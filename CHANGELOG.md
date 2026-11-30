@@ -20,13 +20,23 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 - Fields are warmed up when you click into them, so the first suggestion in a new field takes about 40 to 150 ms.
 - A keystroke cuts a warm-up short, and the tray says when there is too little text to suggest from.
-- A new landing page.
+- A new landing page, with screen recordings of Pith in Gmail and Notepad.
+- Linux downloads: an AppImage and a `.deb` next to the tarball. Their names carry no version, so `releases/latest/download/pith-x86_64.AppImage` and `releases/latest/download/pith_amd64.deb` always point at the newest release.
+- A one-line Linux install that needs no sudo: `curl -fsSL https://github.com/kunalgoesbyken/pith/releases/latest/download/install.sh | sh`. It checks the tarball against `SHA256SUMS` first, installs to `~/.local/bin` and adds a menu entry. Running it again updates Pith, and `--uninstall` removes it.
+- A Scoop bucket in this repository: `scoop bucket add pith https://github.com/kunalgoesbyken/pith`.
+- The first-run window shows when the model is ready and lists your keys, with a tick when each one works in the practice box.
+- An optional key to turn Pith on and off everywhere, a key that sends Tab through, and "Turn off in this app for 15 min" in the tray.
+- An optional weekly update check, off by default. It only tells you; it installs nothing.
+- Copy diagnostics in Settings, or `pith --diagnostics` on Linux. It copies the version, system, model, settings and the last 50 log lines, with paths and quoted text removed.
+- Each release opens with a download table for every system.
+- New docs: troubleshooting, uninstall, verifying a download, and the code signing policy.
 
 ### Fixed
 
 - The window title no longer leaks into suggestions. Notepad names each tab after the first line of the document, so Pith could suggest "- Notepad". The title is now cut at the first " - " or " | " and left out when it repeats what you typed.
 - Pith no longer ends with exit code 2170. It releases its drawing resources before it exits.
 - The privacy lines in the README and on the site now match what Pith does.
+- An AppImage opens on double-click, and starting it at login records the AppImage path instead of a temporary one.
 
 ## [0.1.0] - 2026-11-25
 
