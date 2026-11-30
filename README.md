@@ -1,40 +1,83 @@
-<img src="assets/icon.svg" width="72" height="72" alt="Pith logo">
+<p align="center">
+  <img src="assets/icon.svg" width="72" height="72" alt="Pith logo">
+</p>
 
-# Pith
+<h1 align="center">Pith</h1>
 
-Local autocomplete for every text box. Pause while you type and Pith shows the rest of your sentence in grey at the caret.
+<p align="center">
+  Local autocomplete for every text box. Free, open source, and nothing you type leaves your PC.
+</p>
 
-- Tab keeps all of it, Shift+Tab or Ctrl+Right keeps one word, Esc hides it.
-- Ctrl+Shift+Space asks for a suggestion right away.
+<p align="center">
+  <a href="https://github.com/kunalgoesbyken/pith/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/kunalgoesbyken/pith?label=release&color=dd6528"></a>
+  <a href="https://github.com/kunalgoesbyken/pith/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/kunalgoesbyken/pith/total?color=1c1814"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/github/license/kunalgoesbyken/pith?color=1c1814"></a>
+  <img alt="Windows 10 and 11, Linux X11" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20X11-1c1814">
+</p>
+
+<p align="center">
+  <a href="https://github.com/kunalgoesbyken/pith/releases/latest/download/pith.exe"><b>Download for Windows</b></a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#linux-x11">Install on Linux</a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://pith.kunalrc.xyz">Website</a>
+</p>
+
+<p align="center">
+  <img src="assets/demo/pith-gmail.gif" width="800" alt="Pith in a Gmail reply in Chrome on Windows 11: grey words appear after the cursor and Tab keeps them">
+</p>
+
+<p align="center"><sub>Gmail in Chrome on Windows 11. Typing sped up; the grey words and Tab are at real speed. The text is made up.</sub></p>
+
+Pause while you type and Pith shows the rest of your sentence in grey at the caret.
+
+- **Tab** keeps all of it. **Ctrl+Right** or **Shift+Tab** keeps one word. **Esc** hides it.
+- **Ctrl+Shift+Space** asks for a suggestion right away.
 - After a misspelled word it offers the fix instead (`teh → the`), and Tab applies it.
 
-A small model runs on your CPU. No account, no telemetry, no GPU; 8 GB of RAM is enough. Windows today, Linux with X11 is experimental, macOS is planned.
+A small model runs on your CPU: no account, no telemetry, no GPU, and 8 GB of RAM is enough.
 
-<img src="assets/demo/pith-gmail.gif" width="800" alt="Pith in a Gmail reply in Chrome on Windows 11: grey words appear after the cursor and Tab keeps them">
+## Where it works
 
-*Gmail in Chrome on Windows 11. Typing sped up; the grey words and Tab are at real speed. The text is made up.*
+| | |
+|---|---|
+| **Works** | Gmail in Chrome, Windows Notepad, and text boxes, search boxes and rich text boxes in Chrome on Windows. Automated tests also cover Edge and an Electron app. |
+| **Not yet** | Google Docs. Suggestions in the middle of a line (Pith only suggests at the end of the text, or before closing punctuation). |
+| **Not tested yet** | Word, Outlook, Slack, Teams, Discord. |
+| **Never** | Password fields, password managers and sign-in screens. |
 
 <img src="assets/demo/pith-notepad.gif" width="800" alt="Pith in Windows Notepad: grey words appear after the cursor and Tab keeps them">
 
-*Windows Notepad. Typing sped up; the grey words and Tab are at real speed.*
-
-**Works in:** Gmail in Chrome, Windows Notepad, and text boxes, search boxes and rich text boxes in Chrome on Windows. Not yet in Google Docs.
-
-> **Linux:** X11 only, and experimental. Pith will not start in a Wayland session, and Wayland is the default on GNOME, Ubuntu 26.04 and Fedora. Pick an X11 session at login if your desktop still offers one. See [docs/linux.md](docs/linux.md).
-
-Website: [pith.kunalrc.xyz](https://pith.kunalrc.xyz)
+<sub>Windows Notepad. Typing sped up; the grey words and Tab are at real speed.</sub>
 
 ## Install
 
-**Windows 10 and 11:** download [`pith.exe`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith.exe) and run it. On first start it downloads a model and shows a tray icon. The exe is not code-signed yet, so Windows may say the publisher is unknown: click More info, then Run anyway. [Verify the download](docs/verify.md) first if you like; see the [code-signing plan](docs/code-signing.md). To remove Pith, see [docs/uninstall.md](docs/uninstall.md).
+### Windows 10 and 11
 
-**Linux, X11 session:** paste this in a terminal (no sudo; it checks the download against `SHA256SUMS` and adds Pith to your app menu):
+Download [`pith.exe`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith.exe) and run it. There is no installer. On first start Pith downloads a model and shows a tray icon.
+
+The exe is not code-signed yet, so Windows may say the publisher is unknown. Click **More info**, then **Run anyway**. You can [verify the download](docs/verify.md) first, and read the [code-signing plan](docs/code-signing.md).
+
+With [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add pith https://github.com/kunalgoesbyken/pith
+scoop install pith
+```
+
+To remove Pith, see [docs/uninstall.md](docs/uninstall.md).
+
+### Linux (X11)
+
+Paste this in a terminal. It needs no sudo, checks the download against `SHA256SUMS`, and adds Pith to your app menu. Run it again to update, or add `--uninstall` to remove it.
 
 ```sh
 curl -fsSL https://github.com/kunalgoesbyken/pith/releases/latest/download/install.sh | sh
 ```
 
-Or use [`pith_amd64.deb`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith_amd64.deb) on Ubuntu and Debian, or [`pith-x86_64.AppImage`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-x86_64.AppImage) anywhere. Pith does not run on Wayland yet; see [docs/linux.md](docs/linux.md).
+Or use [`pith_amd64.deb`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith_amd64.deb) on Ubuntu and Debian, or [`pith-x86_64.AppImage`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-x86_64.AppImage) anywhere.
+
+Linux support is experimental and X11 only. Pith will not start in a Wayland session, and Wayland is the default on GNOME, Ubuntu 26.04 and Fedora. Pick an X11 session at login if your desktop still offers one. See [docs/linux.md](docs/linux.md).
 
 Pith needs a CPU with AVX2 (most PCs since 2015).
 
@@ -42,7 +85,7 @@ Pith needs a CPU with AVX2 (most PCs since 2015).
 
 - What you type is read from the focused field and the labels around it, kept in memory, never sent.
 - Your style is off until you turn it on. Then the sentences stay on this PC, encrypted on Windows.
-- The network is used once for the model download, and for update checks you start yourself.
+- The network is used once for the model download, and for update checks: when you click Check for updates, or once a week if you turn that on. Nothing is installed for you.
 - Password fields, password managers and sign-in screens are never read.
 - On Windows there is no keyboard hook, so Pith never sees your keystrokes.
 - No telemetry.
@@ -68,7 +111,7 @@ Checked on 30 November 2026. Prices and limits change, so check the links.
 | Price or cap | Free, no word cap, no account, GPL-3.0 | Free up to 100 accepted words a day. $6 a month or $72 a year to remove the cap | $49.95 a year or $229.95 once, after a 30-day trial | Free, part of Windows | Free plan with 100 AI prompts a month. Paid plan about $12 a month billed yearly |
 | Local or cloud | On your CPU. Nothing you type leaves the PC | On your Mac, not in the cloud | On your PC, offline, by its own description | Microsoft's page does not say | Cloud. It needs an internet connection |
 | Platforms | Windows. Linux on X11 is experimental | Mac only, Apple Silicon. Windows has a waitlist | Windows | Windows 10 and 11 | Windows, Mac, browsers, phones, Office, Google Docs |
-| Size | One 7.4 MB exe, a 271 MB to 1.1 GB model, about 370 MB to 1.3 GB of RAM | About 1 to 2 GB of memory | Not stated | Built in | Not stated |
+| Size | One 8 MB exe, a 271 MB to 1.1 GB model, about 370 MB to 1.3 GB of RAM | About 1 to 2 GB of memory | Not stated | Built in | Not stated |
 
 What the others do better:
 
@@ -78,11 +121,7 @@ What the others do better:
 - **More controls on the paid Cotypist plans.** Custom instructions, suggestions in the middle of a line, a list of alternatives and clipboard awareness. Pith has none of these, and only suggests before closing punctuation, not before other text.
 - **Nothing to install.** Windows text suggestions is already in Windows. Settings warns you if it clashes with Pith.
 - **A different job.** Grammarly checks and rewrites your writing in many more places. Pith only finishes your sentence.
-- **A published app list.** Cotypist publishes which apps work, which work in part and which do not. Pith's tests run in Chrome, Edge, an Electron app and Notepad; Gmail, Slack, Teams, Outlook and Word are not tested yet. Pith's exe is also not code-signed yet.
-
-## Linux
-
-Experimental, X11 only: run `pith --allow-accessibility`. It will not start on Wayland. See [docs/linux.md](docs/linux.md).
+- **A longer app list.** Cotypist publishes which apps work, which work in part and which do not. Pith's list is [above](#where-it-works) and still short. Pith's exe is also not code-signed yet.
 
 ## Docs
 
