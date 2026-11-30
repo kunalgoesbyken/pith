@@ -33,6 +33,11 @@ impl Standing {
         arrived
     }
 
+    pub fn reload(&mut self) {
+        self.downloaded = false;
+        self.model = Model::Loading;
+    }
+
     pub fn can_retry(&self) -> bool {
         matches!(self.model, Model::Failed(_))
     }

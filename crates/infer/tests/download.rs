@@ -4,21 +4,25 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
+use std::time::Duration;
 
 use pith_core::Transfer;
-use pith_infer::{ModelSpec, download, partial_path};
+use pith_infer::{ModelSpec, download, download_with_idle_limit, partial_path};
 use sha2::{Digest, Sha256};
 
 const SIZE: usize = 600_000;
 const KEPT: usize = 100_000;
 const CUT_AFTER: usize = 200_000;
 const FILE: &str = "tiny.gguf";
+const IDLE_LIMIT: Duration = Duration::from_millis(800);
+const STALL_HOLD: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Copy)]
 enum Plan {
     Serve,
     Ignore,
     Cut(usize),
+    Stall(usize),
     Status(u16),
     WrongStart,
 }
@@ -108,11 +112,14 @@ fn answer(stream: &mut TcpStream, plan: Plan, from: Option<u64>) {
         ),
     };
     let payload = match plan {
-        Plan::Cut(limit) => payload[..limit.min(payload.len())].to_vec(),
+        Plan::Cut(limit) | Plan::Stall(limit) => payload[..limit.min(payload.len())].to_vec(),
         _ => payload,
     };
     let _ = stream.write_all(head.as_bytes());
     let _ = stream.write_all(&payload);
+    if matches!(plan, Plan::Stall(_)) {
+        std::thread::sleep(STALL_HOLD);
+    }
 }
 
 fn serve(plans: &[Plan]) -> Server {
@@ -299,4 +306,18 @@ fn cancelling_stops_the_download_and_keeps_what_was_saved() {
     assert_eq!(result.unwrap_err(), "download cancelled");
     assert!(fs::metadata(partial_path(&spec, &dir)).unwrap().len() > 0);
     drop(server);
+}
+
+#[test]
+fn a_connection_that_goes_silent_fails_after_the_idle_limit_and_keeps_the_part() {
+    let dir = folder("stall");
+    let server = serve(&[Plan::Stall(CUT_AFTER), Plan::Serve]);
+    let spec = spec(server.url.clone(), good_sha(), SIZE);
+    let first = download_with_idle_limit(&spec, &dir, IDLE_LIMIT, &|| false, &|_| {});
+    assert!(first.unwrap_err().contains("stopped sending data"));
+    let kept = fs::metadata(partial_path(&spec, &dir)).unwrap().len();
+    assert_eq!(kept, CUT_AFTER as u64);
+    let (second, _) = run(&spec, &dir);
+    assert_eq!(fs::read(second.unwrap()).unwrap(), content());
+    assert_eq!(server.finish(), [None, Some(kept)]);
 }

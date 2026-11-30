@@ -1,6 +1,6 @@
 use std::time::SystemTime;
 
-use pith_core::{Event, Model, PauseSpan, Preferences, Setting};
+use pith_core::{Event, PauseSpan, Preferences, Setting};
 
 use super::App;
 use crate::onboarding::Event as OnboardingEvent;
@@ -49,7 +49,7 @@ impl App {
     }
 
     fn reload_model(&mut self) {
-        self.presenter.standing.set_model(Model::Loading);
+        self.presenter.standing.reload();
         self.worker.reload(self.prefs.saved().clone());
         self.refresh();
     }

@@ -46,7 +46,8 @@ impl Shell {
 
     pub(super) fn retrying(&mut self) {
         self.reported = None;
-        self.set_model(Model::Loading);
+        self.logged_tenth = None;
+        self.standing.reload();
     }
 
     pub(super) fn is_download_milestone(&mut self, transfer: &Transfer) -> bool {

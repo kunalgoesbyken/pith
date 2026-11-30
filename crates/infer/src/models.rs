@@ -10,6 +10,7 @@ use ureq::http::Response;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(30);
 const BODY_TIMEOUT: Duration = Duration::from_secs(60 * 60);
+const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 const READ_BUFFER: usize = 1 << 16;
 const PARTIAL_TAG_CHARS: usize = 8;
 const RANGE_HEADER: &str = "Range";
@@ -20,6 +21,7 @@ const PARTIAL_CONTENT: u16 = 206;
 const RANGE_NOT_SATISFIABLE: u16 = 416;
 const OFFLINE: &str = "Could not reach Hugging Face. Check your internet connection, then retry.";
 const DROPPED: &str = "The connection dropped. Retry to continue where it stopped.";
+const STALLED: &str = "The connection stopped sending data. Retry to continue where it stopped.";
 const DISK_FULL: &str =
     "There is not enough free disk space for the model. Free some space, then retry.";
 const DAMAGED: &str =
@@ -111,7 +113,17 @@ fn disk_fault(error: io::Error) -> Fault {
     }
 }
 
+fn is_timeout(error: &io::Error) -> bool {
+    error
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<ureq::Error>())
+        .is_some_and(|inner| matches!(inner, ureq::Error::Timeout(_)))
+}
+
 fn read_fault(error: io::Error) -> Fault {
+    if is_timeout(&error) {
+        return Fault::resumable(STALLED);
+    }
     match error.kind() {
         io::ErrorKind::TimedOut
         | io::ErrorKind::ConnectionReset
@@ -143,10 +155,21 @@ pub fn download(
     cancelled: &dyn Fn() -> bool,
     progress: &dyn Fn(Transfer),
 ) -> Result<PathBuf, String> {
+    download_with_idle_limit(spec, dir, IDLE_TIMEOUT, cancelled, progress)
+}
+
+pub fn download_with_idle_limit(
+    spec: &ModelSpec,
+    dir: &Path,
+    idle: Duration,
+    cancelled: &dyn Fn() -> bool,
+    progress: &dyn Fn(Transfer),
+) -> Result<PathBuf, String> {
     fs::create_dir_all(dir).map_err(|e| disk_fault(e).message)?;
     let target = dir.join(spec.file);
     let partial = partial_path(spec, dir);
-    let result = fetch(spec, &partial, cancelled, progress)
+    let agent = agent(idle);
+    let result = fetch(spec, &agent, &partial, cancelled, progress)
         .and_then(|()| fs::rename(&partial, &target).map_err(disk_fault));
     match result {
         Ok(()) => Ok(target),
@@ -159,8 +182,9 @@ pub fn download(
     }
 }
 
-fn agent() -> ureq::Agent {
+fn agent(idle: Duration) -> ureq::Agent {
     ureq::Agent::config_builder()
+        .timeout_per_read(Some(idle))
         .timeout_connect(Some(CONNECT_TIMEOUT))
         .timeout_recv_response(Some(RESPONSE_TIMEOUT))
         .timeout_recv_body(Some(BODY_TIMEOUT))
@@ -193,6 +217,7 @@ fn hash_saved(partial: &Path, hasher: &mut Sha256) -> Result<(), Fault> {
 
 fn fetch(
     spec: &ModelSpec,
+    agent: &ureq::Agent,
     partial: &Path,
     cancelled: &dyn Fn() -> bool,
     progress: &dyn Fn(Transfer),
@@ -204,15 +229,27 @@ fn fetch(
         hash_saved(partial, &mut hasher)?;
     }
     let written = if saved < spec.bytes {
-        receive(spec, partial, saved, &mut hasher, cancelled, progress)?
+        receive(
+            spec,
+            agent,
+            partial,
+            saved,
+            &mut hasher,
+            cancelled,
+            progress,
+        )?
     } else {
         saved
     };
     verify(spec, written, hasher)
 }
 
-fn request(spec: &ModelSpec, from: u64) -> Result<Response<ureq::Body>, Fault> {
-    let call = agent().get(spec.url);
+fn request(
+    spec: &ModelSpec,
+    agent: &ureq::Agent,
+    from: u64,
+) -> Result<Response<ureq::Body>, Fault> {
+    let call = agent.get(spec.url);
     let call = if from > 0 {
         call.header(RANGE_HEADER, format!("{RANGE_UNIT}{from}-"))
     } else {
@@ -266,13 +303,14 @@ fn open_partial(partial: &Path, keep: u64) -> io::Result<File> {
 
 fn receive(
     spec: &ModelSpec,
+    agent: &ureq::Agent,
     partial: &Path,
     saved: u64,
     hasher: &mut Sha256,
     cancelled: &dyn Fn() -> bool,
     progress: &dyn Fn(Transfer),
 ) -> Result<u64, Fault> {
-    let mut response = request(spec, saved)?;
+    let mut response = request(spec, agent, saved)?;
     let start = accepted_start(&response, spec, saved)?;
     if start == 0 {
         *hasher = Sha256::new();

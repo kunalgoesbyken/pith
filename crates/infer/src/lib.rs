@@ -12,7 +12,8 @@ mod worker;
 #[cfg(feature = "llama")]
 pub use llama::{LlamaModelHandle, LlamaSession};
 pub use models::{
-    LARGE_MODEL, ModelSpec, SMALL_MODEL, STANDARD_MODEL, download, find_local, partial_path, preset,
+    LARGE_MODEL, ModelSpec, SMALL_MODEL, STANDARD_MODEL, download, download_with_idle_limit,
+    find_local, partial_path, preset,
 };
 pub use remote::RemoteCompleter;
 pub use resolve::{Stage, resolve_backend};

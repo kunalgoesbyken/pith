@@ -36,11 +36,13 @@ impl Step {
             (Step::Practice, Event::Done) => Step::Finished,
             (Step::Failed(_), Event::Done) => Step::Closed,
             (Step::Failed(_), Event::Retry) => Step::Preparing,
-            (step @ Step::Practice, _) | (step @ Step::Failed(_), _) => step,
+            (step @ Step::Practice, _) => step,
             (_, Event::Ready) => Step::Practice,
             (_, Event::Failed(error)) => Step::Failed(error),
             (_, Event::Progress(transfer)) => Step::Downloading(transfer),
-            (Step::Preparing | Step::Downloading(_), Event::Loading) => Step::Loading,
+            (Step::Preparing | Step::Downloading(_) | Step::Failed(_), Event::Loading) => {
+                Step::Loading
+            }
             (step, _) => step,
         }
     }
@@ -156,7 +158,14 @@ mod tests {
                 Event::Failed("offline".into()),
                 failed("offline"),
             ),
-            (failed("offline"), Event::Ready, failed("offline")),
+            (failed("offline"), Event::Ready, Step::Practice),
+            (failed("offline"), progress(1, 2), downloading(1, 2)),
+            (failed("offline"), Event::Loading, Step::Loading),
+            (
+                failed("offline"),
+                Event::Failed("again".into()),
+                failed("again"),
+            ),
             (failed("x"), Event::Done, Step::Closed),
             (failed("offline"), Event::Retry, Step::Preparing),
             (Step::Preparing, Event::Retry, Step::Preparing),
