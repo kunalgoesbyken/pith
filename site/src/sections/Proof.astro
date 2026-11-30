@@ -26,8 +26,8 @@ const clips = [
     <div class="proof__grid">
       {clips.map((clip) => (
         <figure class="proof__clip">
-          <div class="proof__frame" tabindex="0" role="group" aria-label={`${clip.app} recording. Scrolls sideways on a narrow screen.`}>
-            <video class={`proof__video proof__video--${clip.id}`} data-proof-video width={clip.width} height={clip.height} muted autoplay loop playsinline preload="metadata" poster={`/demo/pith-${clip.id}-poster.webp`} aria-describedby={`proof-${clip.id}`}>
+          <div class="proof__frame">
+            <video class="proof__video" data-proof-video width={clip.width} height={clip.height} muted loop playsinline controls preload="metadata" poster={`/demo/pith-${clip.id}-poster.webp`} aria-describedby={`proof-${clip.id}`}>
               <source src={`/demo/pith-${clip.id}.webm`} type="video/webm" />
               <source src={`/demo/pith-${clip.id}.mp4`} type="video/mp4" />
             </video>
@@ -40,7 +40,7 @@ const clips = [
       ))}
     </div>
     <div class="proof__foot">
-      <p class="proof__works"><b>Works in</b> Gmail in Chrome, Windows Notepad, and text boxes, search boxes and rich text boxes in Chrome on Windows. The text in the recordings is made up.</p>
+      <p class="proof__works"><b>Works in</b> Gmail in Chrome, Windows Notepad, and text boxes, search boxes and rich text boxes in Chrome on Windows. Not yet in Google Docs. The text in the recordings is made up.</p>
       <button class="proof__toggle" type="button" data-proof-toggle hidden>Pause recordings</button>
     </div>
   </div>
@@ -49,30 +49,41 @@ const clips = [
 <script>
   const videos = [...document.querySelectorAll<HTMLVideoElement>('[data-proof-video]')];
   const toggle = document.querySelector<HTMLButtonElement>('[data-proof-toggle]');
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   if (videos.length && toggle) {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      for (const video of videos) {
-        video.removeAttribute('autoplay');
-        video.preload = 'none';
-        video.pause();
-        video.load();
-      }
-    }
-
+    const visible = new Set<HTMLVideoElement>();
+    let wanted = !calm.matches;
+    const start = (video: HTMLVideoElement) => video.play().catch(() => sync());
     const sync = () => {
-      toggle.textContent = videos.every((video) => video.paused) ? 'Play recordings' : 'Pause recordings';
+      toggle.textContent = wanted ? 'Pause recordings' : 'Play recordings';
     };
-    for (const video of videos) {
-      video.addEventListener('play', sync);
-      video.addEventListener('pause', sync);
-    }
-    toggle.addEventListener('click', () => {
-      const playing = videos.some((video) => !video.paused);
+    const apply = () => {
       for (const video of videos) {
-        if (playing) video.pause();
-        else void video.play();
+        if (wanted && visible.has(video)) start(video);
+        else video.pause();
       }
+      sync();
+    };
+    const watcher = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const video = entry.target as HTMLVideoElement;
+        if (entry.isIntersecting) visible.add(video);
+        else visible.delete(video);
+      }
+      apply();
+    });
+    for (const video of videos) {
+      video.removeAttribute('controls');
+      watcher.observe(video);
+    }
+    calm.addEventListener('change', () => {
+      wanted = !calm.matches;
+      apply();
+    });
+    toggle.addEventListener('click', () => {
+      wanted = !wanted;
+      apply();
     });
     toggle.hidden = false;
     sync();
@@ -83,7 +94,7 @@ const clips = [
   .proof { padding-block: 0 calc(var(--section-gap-s) + var(--radius-band)); }
   .proof__grid { display: grid; gap: var(--space-2xl); }
   .proof__clip { display: grid; grid-template-columns: minmax(0, 880px) minmax(0, 1fr); align-items: start; gap: var(--space-md) var(--gap-columns); margin: 0; }
-  .proof__frame { overflow-x: auto; border: 1px solid var(--color-rule-2); border-radius: var(--radius-key); background: var(--color-paper-2); }
+  .proof__frame { overflow: hidden; border: 1px solid var(--color-rule-2); border-radius: var(--radius-key); background: var(--color-paper-2); }
   .proof__video { width: 100%; height: auto; }
   .proof__app { font-weight: 600; }
   .proof__note { margin-top: var(--space-2xs); color: var(--color-muted); font-size: var(--text-sm); }
@@ -92,13 +103,9 @@ const clips = [
   .proof__works b { font-weight: 600; color: var(--color-ink); }
   .proof__toggle { min-height: 44px; padding: 0 var(--space-md); border: 1px solid var(--color-rule-2); border-radius: var(--radius-pill); background: transparent; color: var(--color-ink); font-size: var(--text-sm); font-weight: 500; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out); }
   .proof__toggle:hover { background: var(--color-paper-2); border-color: var(--color-ink-2); }
-  .proof__toggle:focus-visible, .proof__frame:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+  .proof__toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
   .proof__toggle:active { background: var(--color-paper-3); }
   @media (max-width: 60rem) {
     .proof__clip { grid-template-columns: minmax(0, 1fr); }
-  }
-  @media (max-width: 40rem) {
-    .proof__video--gmail { min-width: 30rem; }
-    .proof__video--notepad { min-width: 40rem; }
   }
 </style>

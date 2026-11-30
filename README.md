@@ -18,7 +18,7 @@ A small model runs on your CPU. No account, no telemetry, no GPU; 8 GB of RAM is
 
 *Windows Notepad. Typing sped up; the grey words and Tab are at real speed.*
 
-**Works in:** Gmail in Chrome, Windows Notepad, and text boxes, search boxes and rich text boxes in Chrome on Windows. Not working yet: Google Docs.
+**Works in:** Gmail in Chrome, Windows Notepad, and text boxes, search boxes and rich text boxes in Chrome on Windows. Not yet in Google Docs.
 
 > **Linux:** X11 only, and experimental. Pith will not start in a Wayland session, and Wayland is the default on GNOME, Ubuntu 26.04 and Fedora. Pick an X11 session at login if your desktop still offers one. See [docs/linux.md](docs/linux.md).
 
