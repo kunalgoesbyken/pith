@@ -22,7 +22,7 @@ A small model runs on your CPU. No account, no telemetry, no GPU; 8 GB of RAM is
 
 > **Linux:** X11 only, and experimental. Pith will not start in a Wayland session, and Wayland is the default on GNOME, Ubuntu 26.04 and Fedora. Pick an X11 session at login if your desktop still offers one. See [docs/linux.md](docs/linux.md).
 
-Website: [pith-smoky.vercel.app](https://pith-smoky.vercel.app)
+Website: [pith.kunalrc.xyz](https://pith.kunalrc.xyz)
 
 ## Install
 
