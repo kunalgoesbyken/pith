@@ -4,10 +4,6 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
-### Fixed
-
-- Pith now works in Chrome, Edge and apps built on them (Electron) that were started before Pith or never asked to share their web text. Before, Pith could show nothing in Gmail or a plain web text box until you turned on Screen reader support at `chrome://accessibility`. Pith now asks the browser once, the way a screen reader does, when a browser window is in front and Pith is on for it. It never asks for apps that are off in Pith, and never for password fields.
-
 ## [0.2.0] - 2026-11-30
 
 ### Changed

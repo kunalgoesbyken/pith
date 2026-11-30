@@ -1,6 +1,7 @@
-use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow};
 
-use crate::system::process::{class_name, process_name, window_pid};
+use crate::system::process::{process_name, window_pid};
 
 const SHELL_CLASSES: [&str; 5] = [
     "Shell_TrayWnd",
@@ -9,6 +10,12 @@ const SHELL_CLASSES: [&str; 5] = [
     "TopLevelWindowForOverflowXamlIsland",
     "XamlExplorerHostIslandWindow",
 ];
+
+fn class_name(hwnd: HWND) -> String {
+    let mut buffer = [0u16; 256];
+    let length = unsafe { GetClassNameW(hwnd, &mut buffer) };
+    String::from_utf16_lossy(&buffer[..length.max(0) as usize])
+}
 
 #[derive(Default)]
 pub struct Foreground {

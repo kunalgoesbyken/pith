@@ -2,16 +2,8 @@ use windows::Win32::Foundation::{CloseHandle, HWND};
 use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
-use windows::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetWindowTextW, GetWindowThreadProcessId,
-};
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowTextW, GetWindowThreadProcessId};
 use windows::core::PWSTR;
-
-pub fn class_name(hwnd: HWND) -> String {
-    let mut buffer = [0u16; 256];
-    let length = unsafe { GetClassNameW(hwnd, &mut buffer) };
-    String::from_utf16_lossy(&buffer[..length.max(0) as usize])
-}
 
 pub fn window_title(hwnd: HWND) -> String {
     let mut buffer = [0u16; 512];
