@@ -67,7 +67,7 @@ fn pause_row(model: &Model) -> Row {
             })
             .control(Item::button(
                 RESUME_LABEL,
-                Tone::Accent,
+                Tone::Primary,
                 command(TrayCommand::Resume),
             )),
     }

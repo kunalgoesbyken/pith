@@ -1,8 +1,7 @@
 use pith_core::KeyAction;
 
-use super::layout::KeyHint;
 use super::step::{Event, Step};
-use crate::ui::{Scale, Slot, Surface, Theme};
+use crate::ui::{KeyHint, Scale, Slot, Surface, Theme};
 
 #[derive(Debug)]
 pub struct Model {
@@ -56,7 +55,7 @@ impl Model {
         Surface {
             theme: self.theme,
             scale: self.scale,
-            backdrop: self.theme.palette.card,
+            backdrop: self.theme.palette.page,
         }
     }
 

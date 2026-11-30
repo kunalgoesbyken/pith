@@ -6,11 +6,11 @@ pub fn style(theme: &Theme) -> PillStyle {
     let palette = theme.palette;
     match theme.mode {
         Mode::Contrast => PillStyle {
-            fill: palette.card,
+            fill: palette.page,
             stroke: palette.text,
             text: palette.text,
             strong: palette.text,
-            keycap_fill: palette.card,
+            keycap_fill: palette.page,
             keycap_stroke: palette.text,
             keycap_text: palette.text,
         },

@@ -30,12 +30,12 @@ fn paint_sample(canvas: &Canvas, model: &Model, placed: &PlacedSample) {
         Text::new(Role::Body, palette.text),
     );
     canvas.fill(placed.caret, palette.text);
-    let ghost = ink(Some(palette.text), palette.card, sample.opacity);
+    let ghost = ink(Some(palette.text), palette.page, sample.opacity);
     let (first, rest) = sample.ghost.split_at(next_word(&sample.ghost).len());
     let first_alpha = u32::from(next_word_alpha(ghost.alpha));
     let mut left = placed.caret.left;
     for (text, alpha) in [(first, first_alpha), (rest, u32::from(ghost.alpha))] {
-        let style = Text::new(Role::Body, blend(ghost.color, palette.card, alpha));
+        let style = Text::new(Role::Body, blend(ghost.color, palette.page, alpha));
         let run = RECT {
             left,
             ..placed.area
@@ -49,7 +49,7 @@ fn paint_row(canvas: &Canvas, model: &Model, row: &PlacedRow) {
     let palette = &model.theme.palette;
     let scale = model.scale;
     if let Some(line) = row.divider {
-        canvas.fill(line, palette.card_stroke);
+        canvas.fill(line, palette.divider);
     }
     if let Some((bounds, title)) = &row.title {
         canvas.text(*bounds, title, Text::new(Role::Body, palette.text));
@@ -60,7 +60,7 @@ fn paint_row(canvas: &Canvas, model: &Model, row: &PlacedRow) {
     }
     if let Some((bounds, badge)) = &row.badge {
         let pill = canvas.shape(*bounds, Corner::Pill);
-        canvas.card(pill, palette.well, palette.control_stroke);
+        canvas.card(pill, palette.track, palette.stroke);
         let style = Text::new(Role::Caption, palette.text_secondary).aligned(Align::Center);
         canvas.text(*bounds, badge, style);
     }
@@ -96,17 +96,16 @@ fn paint_block(canvas: &Canvas, model: &Model, block: &Block) {
             canvas.text(*bounds, text, style);
         }
         Block::Panel(bounds) => {
-            let shape = canvas.shape(*bounds, Corner::Card);
-            canvas.card(shape, palette.card, palette.card_stroke);
+            let shape = canvas.shape(*bounds, Corner::Control);
+            canvas.card(shape, palette.page, palette.divider);
         }
         Block::Tile(bounds) => {
-            let shape = canvas.shape(*bounds, Corner::Card);
-            canvas.shadow(shape, model.theme.shadow_over(palette.page));
-            canvas.card(shape, palette.card, palette.card_stroke);
+            let shape = canvas.shape(*bounds, Corner::Control);
+            canvas.card(shape, palette.page, palette.divider);
         }
         Block::Card(bounds, rows) => {
-            let shape = canvas.shape(*bounds, Corner::Card);
-            canvas.card(shape, palette.card, palette.card_stroke);
+            let shape = canvas.shape(*bounds, Corner::Control);
+            canvas.card(shape, palette.page, palette.divider);
             for row in rows {
                 paint_row(canvas, model, row);
             }
@@ -116,7 +115,7 @@ fn paint_block(canvas: &Canvas, model: &Model, block: &Block) {
 
 fn paint_sidebar(canvas: &Canvas, model: &Model, layout: &Layout) {
     let palette = &model.theme.palette;
-    canvas.fill(layout.sidebar, palette.sidebar);
+    canvas.fill(layout.sidebar, palette.base);
     if model.theme.is_contrast() {
         let stroke = model.scale.px(STROKE);
         let edge = rect(
@@ -125,7 +124,7 @@ fn paint_sidebar(canvas: &Canvas, model: &Model, layout: &Layout) {
             stroke,
             height(layout.sidebar),
         );
-        canvas.fill(edge, palette.card_stroke);
+        canvas.fill(edge, palette.divider);
     }
     paint_mark(canvas, layout.brand, &model.theme);
     let (bounds, version) = &layout.version;
@@ -141,20 +140,20 @@ pub fn paint_page(canvas: &Canvas, model: &Model) {
     let layout = &model.layout;
     canvas.clear(model.theme.palette.page);
     let (bounds, title) = &layout.title;
-    canvas.text(*bounds, title, Text::new(Role::Display, palette.text));
+    canvas.text(*bounds, title, Text::new(Role::Title, palette.text));
     for block in &layout.blocks {
         paint_block(canvas, model, block);
     }
     paint_sidebar(canvas, model, layout);
     if let Some(thumb) = layout.thumb {
-        canvas.fill_shape(canvas.shape(thumb, Corner::Pill), palette.strong_stroke);
+        canvas.fill_shape(canvas.shape(thumb, Corner::Pill), palette.stroke_strong);
     }
 }
 
 fn paint_tile(canvas: &Canvas, model: &Model, local: RECT, (value, caption): (&str, &str)) {
     let palette = &model.theme.palette;
     let rects = tile_rects(model.scale, local);
-    canvas.text(rects.number, value, Text::new(Role::Stat, palette.text));
+    canvas.text(rects.number, value, Text::new(Role::Title, palette.text));
     canvas.text(
         rects.caption,
         caption,
@@ -181,7 +180,7 @@ fn paint_strip(
         let today = index + 1 == days.len();
         let color = match (today, *words) {
             (true, _) => palette.accent.base,
-            (false, 0) => palette.card_stroke,
+            (false, 0) => palette.divider,
             (false, _) => palette.track,
         };
         canvas.fill_shape(canvas.shape(*bar, Corner::Bar), color);

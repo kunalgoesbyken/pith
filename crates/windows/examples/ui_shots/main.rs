@@ -43,7 +43,7 @@ fn main() {
         "the model could not be downloaded. Check your connection and start Pith again.".into(),
     )];
     for (theme, dark, scheme) in THEMES {
-        let (fallback, card) = (bytes(scheme.page), bytes(scheme.card));
+        let (fallback, card) = (bytes(scheme.page), bytes(scheme.page));
         force_dark_theme(Some(dark));
         for dpi in DPIS {
             pages(&format!("{theme}-{dpi}"), dpi, fallback);

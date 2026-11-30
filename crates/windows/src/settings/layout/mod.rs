@@ -91,11 +91,11 @@ pub fn build(model: &Model) -> Layout {
         left,
         scale.px(PANE_PAD) - model.scroll,
         span,
-        scale.px(Role::Display.line()),
+        scale.px(Role::Title.line()),
     );
     let mut sheet = Sheet::new(
         scale,
-        palette.card,
+        palette.page,
         (left, span),
         Start {
             top: title_bounds.bottom,

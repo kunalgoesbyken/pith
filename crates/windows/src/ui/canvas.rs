@@ -25,7 +25,7 @@ use windows::core::{BOOL, PCWSTR, w};
 use windows_numerics::Vector2;
 
 use super::buffer::Buffer;
-use super::metrics::{BASE_DPI, Role, SHADOW_OFFSET, STROKE, Scale, Typeface, height, width};
+use super::metrics::{BASE_DPI, Role, STROKE, Scale, Typeface, height, width};
 use super::shape::{Corner, Shape};
 use super::theme::Rgb;
 
@@ -50,11 +50,20 @@ impl Resources {
     }
 }
 
-fn candidates(typeface: Typeface) -> [PCWSTR; 2] {
+fn candidates(typeface: Typeface) -> [PCWSTR; 3] {
     match typeface {
-        Typeface::Sans => [w!("Segoe UI Variable Text"), w!("Segoe UI")],
-        Typeface::Serif => [w!("Sitka Display"), w!("Georgia")],
-        Typeface::Icons => [w!("Segoe Fluent Icons"), w!("Segoe MDL2 Assets")],
+        Typeface::Sans => [w!("Segoe UI Variable Text"), w!("Segoe UI"), w!("Segoe UI")],
+        Typeface::Small => [
+            w!("Segoe UI Variable Small"),
+            w!("Segoe UI Variable Text"),
+            w!("Segoe UI"),
+        ],
+        Typeface::Serif => [w!("Sitka Display"), w!("Georgia"), w!("Georgia")],
+        Typeface::Icons => [
+            w!("Segoe Fluent Icons"),
+            w!("Segoe MDL2 Assets"),
+            w!("Segoe MDL2 Assets"),
+        ],
     }
 }
 
@@ -93,12 +102,12 @@ fn create_resources() -> windows::core::Result<Resources> {
         let target = d2d.CreateDCRenderTarget(&properties)?;
         target.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         let families = Typeface::ALL.map(|typeface| {
-            let [preferred, fallback] = candidates(typeface);
-            if installed(&dwrite, preferred) {
-                preferred
-            } else {
-                fallback
-            }
+            let options = candidates(typeface);
+            let [.., last] = options;
+            options
+                .into_iter()
+                .find(|family| installed(&dwrite, *family))
+                .unwrap_or(last)
         });
         Ok(Resources {
             dwrite,
@@ -251,13 +260,6 @@ impl Canvas {
     pub fn card(&self, shape: Shape, fill: Rgb, stroke: Rgb) {
         self.fill_shape(shape, fill);
         self.stroke_shape(shape, stroke, self.scale.px(STROKE));
-    }
-
-    pub fn shadow(&self, shape: Shape, color: Option<Rgb>) {
-        let Some(color) = color else {
-            return;
-        };
-        self.fill_shape(shape.offset(0, self.scale.px(SHADOW_OFFSET)), color);
     }
 
     pub fn line(&self, from: (f32, f32), to: (f32, f32), thickness: f32, color: Rgb) {

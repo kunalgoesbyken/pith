@@ -15,12 +15,12 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::layout::{DONE_LABEL, HINT, Layout, build, key_hints, keys_name, uses_tab};
+use super::layout::{DONE_LABEL, HINT, Layout, build, keys_name, uses_tab};
 use super::model::{self, Model, read, update};
 use super::step::{Event, Step};
 use super::view::{draw_item, paint_page};
 use super::{Controls, DONE_ID, HINT_ID, KEYS_ID, PRACTICE_ID, PROGRESS_ID, STATUS_ID};
-use crate::ui::{self, BASE_DPI, Parent, Role, Scale, Theme, height, width};
+use crate::ui::{self, BASE_DPI, Parent, Role, Scale, Theme, height, key_hints, width};
 
 const WINDOW: WINDOW_STYLE =
     WINDOW_STYLE(WS_CAPTION.0 | WS_SYSMENU.0 | WS_CLIPCHILDREN.0 | WS_CLIPSIBLINGS.0);
@@ -133,7 +133,7 @@ fn style_practice(window: HWND, model: &Model) {
             edit,
             EM_SETBKGNDCOLOR,
             Some(WPARAM(0)),
-            Some(LPARAM(ui::colorref(palette.card).0 as isize)),
+            Some(LPARAM(ui::colorref(palette.page).0 as isize)),
         );
         for scope in [SCF_DEFAULT, SCF_ALL] {
             SendMessageW(

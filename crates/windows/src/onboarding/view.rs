@@ -28,7 +28,7 @@ fn glyph(canvas: &Canvas, model: &Model, bounds: RECT) {
             canvas.stroke_shape(disc, palette.accent.base, ring);
         }
         Glyph::Ready => {
-            canvas.fill_shape(disc, palette.success);
+            canvas.fill_shape(disc, palette.text);
             let unit = half * 2.0 * MARK;
             let tick = [
                 (center.0 - unit, center.1),
@@ -36,12 +36,12 @@ fn glyph(canvas: &Canvas, model: &Model, bounds: RECT) {
                 (center.0 + unit, center.1 - unit * 0.7),
             ];
             let thickness = model.scale.size(1.6);
-            canvas.line(tick[0], tick[1], thickness, palette.card);
-            canvas.line(tick[1], tick[2], thickness, palette.card);
+            canvas.line(tick[0], tick[1], thickness, palette.page);
+            canvas.line(tick[1], tick[2], thickness, palette.page);
         }
         Glyph::Failed => {
             canvas.fill_shape(disc, palette.danger);
-            let mark = Text::new(Role::BodyStrong, palette.card).aligned(Align::Center);
+            let mark = Text::new(Role::BodyStrong, palette.page).aligned(Align::Center);
             canvas.text(bounds, "!", mark);
         }
     }
@@ -51,16 +51,16 @@ pub fn paint_page(canvas: &Canvas, model: &Model, layout: &Layout) {
     let palette = &model.theme.palette;
     let scale = model.scale;
     canvas.clear(palette.page);
-    canvas.text(layout.title, TITLE, Text::new(Role::Display, palette.text));
+    canvas.text(layout.title, TITLE, Text::new(Role::Title, palette.text));
     canvas.text(
         layout.promise,
         &model.promise,
         Text::new(Role::Body, palette.text_secondary).wrapping(),
     );
-    let card = |bounds| canvas.shape(bounds, Corner::Card);
-    canvas.card(card(layout.status_card), palette.card, palette.card_stroke);
+    let card = |bounds| canvas.shape(bounds, Corner::Control);
+    canvas.card(card(layout.status_card), palette.page, palette.divider);
     glyph(canvas, model, layout.glyph);
-    canvas.card(card(layout.keys_card), palette.card, palette.card_stroke);
+    canvas.card(card(layout.keys_card), palette.page, palette.divider);
     if model.tab {
         canvas.text(
             layout.note,
@@ -74,11 +74,7 @@ pub fn paint_page(canvas: &Canvas, model: &Model, layout: &Layout) {
         );
     }
     if model.step.practice_enabled() {
-        canvas.card(
-            card(layout.practice_card),
-            palette.card,
-            palette.card_stroke,
-        );
+        canvas.card(card(layout.practice_card), palette.page, palette.divider);
     }
     canvas.fill(layout.footer, palette.page);
     let divider = rect(
@@ -87,7 +83,7 @@ pub fn paint_page(canvas: &Canvas, model: &Model, layout: &Layout) {
         width(layout.footer),
         scale.px(STROKE),
     );
-    canvas.fill(divider, palette.card_stroke);
+    canvas.fill(divider, palette.divider);
 }
 
 fn paint_keys(canvas: &Canvas, model: &Model, bounds: RECT) {
@@ -141,7 +137,7 @@ pub fn draw_item(item: &DRAWITEMSTRUCT, model: &Model) {
             item,
             &model.page_surface(),
             Look::Button {
-                tone: Tone::Accent,
+                tone: Tone::Primary,
                 label: DONE_LABEL,
             },
         ),

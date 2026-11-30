@@ -179,10 +179,10 @@ impl Drop for Onboarding {
 
 #[cfg(test)]
 mod tests {
-    use super::layout::{build, key_hints};
+    use super::layout::build;
     use super::model::Model;
     use super::*;
-    use crate::ui::{self, Scale, Theme, force_dark_theme};
+    use crate::ui::{self, Scale, Theme, force_dark_theme, key_hints};
     use pith_core::Config;
     use windows::Win32::Foundation::RECT;
     use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, WM_DPICHANGED, WM_SETTINGCHANGE};

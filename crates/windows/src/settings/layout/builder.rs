@@ -141,12 +141,12 @@ impl Sheet {
                 self.px(TOGGLE_HEIGHT) + margins,
             ),
             Face::Segment(_) => (segment, self.px(BUTTON_HEIGHT)),
-            Face::Button(_) => (
-                button_width(scale, &item.label) + margins,
+            Face::Button(tone) => (
+                button_width(scale, &item.label, *tone) + margins,
                 self.px(BUTTON_HEIGHT) + margins,
             ),
-            Face::Chip(state) => (
-                chip_width(scale, *state, &item.label) + margins,
+            Face::Chip(_) => (
+                chip_width(scale, &item.label) + margins,
                 self.px(KEYCAP_HEIGHT) + margins,
             ),
             Face::Slider { .. } => (self.px(SLIDER_WIDTH) + margins, self.px(BUTTON_HEIGHT)),

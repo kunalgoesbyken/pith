@@ -12,12 +12,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 pub use pith_core::Rgb;
-use pith_core::Scheme;
+use pith_core::{Scheme, blend};
 
 use crate::system::registry::{apps_use_dark_theme, system_uses_dark_theme};
 
-const SHADOW_ALPHA_LIGHT: u32 = 18;
-const SHADOW_ALPHA_DARK: u32 = 110;
+const INK_HOVER_ALPHA: u32 = 235;
+const INK_PRESSED_ALPHA: u32 = 204;
+
 pub fn d2d(color: Rgb) -> D2D1_COLOR_F {
     let [r, g, b] = color.unit_channels();
     D2D1_COLOR_F { r, g, b, a: 1.0 }
@@ -40,18 +41,14 @@ pub struct Accent {
 }
 
 impl Accent {
-    const LIGHT: Accent = Accent {
-        base: Scheme::LIGHT.text,
-        hover: Rgb(0x343432),
-        pressed: Rgb::BLACK,
-        on: Scheme::LIGHT.page,
-    };
-    const DARK: Accent = Accent {
-        base: Scheme::DARK.text,
-        hover: Rgb(0xF5F4F0),
-        pressed: Rgb(0xC8C8C2),
-        on: Scheme::DARK.page,
-    };
+    fn ink(text: Rgb, page: Rgb) -> Self {
+        Self {
+            base: text,
+            hover: blend(text, page, INK_HOVER_ALPHA),
+            pressed: blend(text, page, INK_PRESSED_ALPHA),
+            on: page,
+        }
+    }
 
     fn highlight() -> Self {
         let base = system_color(COLOR_HIGHLIGHT);
@@ -66,70 +63,66 @@ impl Accent {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Palette {
+    pub base: Rgb,
     pub page: Rgb,
-    pub sidebar: Rgb,
-    pub card: Rgb,
-    pub card_stroke: Rgb,
+    pub field: Rgb,
+    pub raised: Rgb,
     pub text: Rgb,
     pub text_secondary: Rgb,
-    pub control: Rgb,
-    pub control_hover: Rgb,
-    pub control_pressed: Rgb,
-    pub control_stroke: Rgb,
-    pub strong_stroke: Rgb,
-    pub track: Rgb,
+    pub text_tertiary: Rgb,
+    pub divider: Rgb,
+    pub stroke: Rgb,
+    pub stroke_strong: Rgb,
+    pub wash: Rgb,
     pub selected: Rgb,
-    pub well: Rgb,
-    pub knob: Rgb,
+    pub track: Rgb,
+    pub bar: Rgb,
     pub accent: Accent,
     pub danger: Rgb,
-    pub success: Rgb,
 }
 
 impl Palette {
     fn light() -> Self {
+        let scheme = Scheme::LIGHT;
         Self {
-            page: Scheme::LIGHT.page,
-            sidebar: Rgb(0xF5F4F0),
-            card: Scheme::LIGHT.card,
-            card_stroke: Scheme::LIGHT.stroke,
-            text: Scheme::LIGHT.text,
-            text_secondary: Scheme::LIGHT.text_secondary,
-            control: Scheme::LIGHT.card,
-            control_hover: Rgb(0xF8F7F3),
-            control_pressed: Scheme::LIGHT.stroke,
-            control_stroke: Rgb(0xDEDDD7),
-            strong_stroke: Rgb(0xA39D8E),
-            track: Rgb(0xC5C0B3),
-            selected: Scheme::LIGHT.stroke,
-            well: Scheme::LIGHT.stroke,
-            knob: Rgb::WHITE,
-            accent: Accent::LIGHT,
-            danger: Rgb(0xDC2626),
-            success: Rgb(0x059669),
+            base: Rgb(0xF1ECE2),
+            page: scheme.page,
+            field: Rgb::WHITE,
+            raised: Rgb::WHITE,
+            text: scheme.text,
+            text_secondary: scheme.text_secondary,
+            text_tertiary: Rgb(0x6A6256),
+            divider: Rgb(0xE7E1D4),
+            stroke: Rgb(0xBDB4A3),
+            stroke_strong: Rgb(0x8A8172),
+            wash: Rgb(0xF0EDE7),
+            selected: Rgb(0xE0DBD2),
+            track: Rgb(0xEEEBE5),
+            bar: Rgb(0xAFABA6),
+            accent: Accent::ink(scheme.text, scheme.page),
+            danger: Rgb(0xB42318),
         }
     }
 
     fn dark() -> Self {
+        let scheme = Scheme::DARK;
         Self {
-            page: Scheme::DARK.page,
-            sidebar: Rgb(0x202020),
-            card: Scheme::DARK.card,
-            card_stroke: Scheme::DARK.stroke,
-            text: Scheme::DARK.text,
-            text_secondary: Scheme::DARK.text_secondary,
-            control: Scheme::DARK.card,
-            control_hover: Rgb(0x30302F),
-            control_pressed: Rgb(0x202020),
-            control_stroke: Rgb(0x464544),
-            strong_stroke: Rgb(0x878683),
-            track: Rgb(0x5B5B59),
-            selected: Rgb(0x30302F),
-            well: Rgb(0x202020),
-            knob: Rgb::WHITE,
-            accent: Accent::DARK,
-            danger: Rgb(0xF87171),
-            success: Rgb(0x34D399),
+            base: Rgb(0x1B1916),
+            page: scheme.page,
+            field: Rgb(0x2C2925),
+            raised: Rgb(0x3A3631),
+            text: scheme.text,
+            text_secondary: scheme.text_secondary,
+            text_tertiary: Rgb(0x8F887B),
+            divider: Rgb(0x353129),
+            stroke: Rgb(0x4D473E),
+            stroke_strong: Rgb(0x8C8577),
+            wash: Rgb(0x2F2C28),
+            selected: Rgb(0x2C2A26),
+            track: Rgb(0x312E2A),
+            bar: Rgb(0x6C6862),
+            accent: Accent::ink(scheme.text, scheme.page),
+            danger: Rgb(0xF4877B),
         }
     }
 
@@ -139,24 +132,22 @@ impl Palette {
         let face = system_color(COLOR_BTNFACE);
         let accent = Accent::highlight();
         Self {
+            base: window,
             page: window,
-            sidebar: window,
-            card: window,
-            card_stroke: text,
+            field: window,
+            raised: window,
             text,
             text_secondary: system_color(COLOR_GRAYTEXT),
-            control: face,
-            control_hover: accent.base,
-            control_pressed: accent.base,
-            control_stroke: system_color(COLOR_BTNTEXT),
-            strong_stroke: text,
-            track: face,
+            text_tertiary: system_color(COLOR_GRAYTEXT),
+            divider: text,
+            stroke: system_color(COLOR_BTNTEXT),
+            stroke_strong: text,
+            wash: accent.base,
             selected: accent.base,
-            well: face,
-            knob: text,
+            track: face,
+            bar: text,
             accent,
             danger: text,
-            success: text,
         }
     }
 }
@@ -248,14 +239,5 @@ impl Theme {
 
     pub fn is_contrast(&self) -> bool {
         self.mode == Mode::Contrast
-    }
-
-    pub fn shadow_over(&self, backdrop: Rgb) -> Option<Rgb> {
-        let alpha = match self.mode {
-            Mode::Contrast => return None,
-            Mode::Light => SHADOW_ALPHA_LIGHT,
-            Mode::Dark => SHADOW_ALPHA_DARK,
-        };
-        Some(pith_core::blend(Rgb::BLACK, backdrop, alpha))
     }
 }

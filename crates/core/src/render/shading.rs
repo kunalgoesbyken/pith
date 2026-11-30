@@ -1,6 +1,6 @@
 use super::ink::Ink;
 use super::ink::{best_plain, ink, next_word_alpha};
-use super::scene::{Form, KEYCAP_RADIUS, PILL_EDGE, PILL_RADIUS, PILL_WRAPPED_RADIUS, Placed};
+use super::scene::{Form, KEYCAP_RADIUS, PILL_EDGE, PILL_RADIUS, Placed};
 use crate::{CHANNEL_MAX, Rect, Rgb, Scale, argb};
 
 const FULL: f32 = CHANNEL_MAX as f32;
@@ -14,30 +14,30 @@ const AMBIENT_BLUR_SHARE: f32 = 6.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Scheme {
     pub page: Rgb,
-    pub card: Rgb,
-    pub stroke: Rgb,
-    pub accent: Rgb,
+    pub surface: Rgb,
+    pub edge: Rgb,
+    pub keycap: Rgb,
     pub text: Rgb,
     pub text_secondary: Rgb,
 }
 
 impl Scheme {
     pub const LIGHT: Self = Self {
-        page: Rgb(0xFCFCFB),
-        card: Rgb(0xFFFFFF),
-        stroke: Rgb(0xEEEBE3),
-        accent: Rgb(0xCC4C08),
-        text: Rgb(0x1A1A1A),
-        text_secondary: Rgb(0x6A6A67),
+        page: Rgb(0xFBF8F2),
+        surface: Rgb(0xFFFEFB),
+        edge: Rgb(0xD9D2C3),
+        keycap: Rgb(0xF2F1ED),
+        text: Rgb(0x211D18),
+        text_secondary: Rgb(0x5F584C),
     };
 
     pub const DARK: Self = Self {
-        page: Rgb(0x1A1A1A),
-        card: Rgb(0x2A2A29),
-        stroke: Rgb(0x343432),
-        accent: Rgb(0xF5A04A),
-        text: Rgb(0xE9E8E1),
-        text_secondary: Rgb(0x9D9C98),
+        page: Rgb(0x25221E),
+        surface: Rgb(0x2B2824),
+        edge: Rgb(0x4D473E),
+        keycap: Rgb(0x37342F),
+        text: Rgb(0xF0EBE1),
+        text_secondary: Rgb(0xB9B1A3),
     };
 
     pub fn over(background: Rgb) -> Self {
@@ -138,12 +138,12 @@ impl Pill {
 impl PillStyle {
     pub fn of(scheme: Scheme) -> Self {
         Self {
-            fill: scheme.card,
-            stroke: scheme.stroke,
+            fill: scheme.surface,
+            stroke: scheme.edge,
             text: scheme.text_secondary,
             strong: scheme.text,
-            keycap_fill: scheme.stroke,
-            keycap_stroke: scheme.stroke,
+            keycap_fill: scheme.keycap,
+            keycap_stroke: scheme.edge,
             keycap_text: scheme.text_secondary,
         }
     }
@@ -194,18 +194,13 @@ impl Shading {
     }
 
     pub fn pill(style: PillStyle, placed: &Placed, scale: Scale) -> Self {
-        let radius = if placed.lines.len() > 1 {
-            PILL_WRAPPED_RADIUS
-        } else {
-            PILL_RADIUS
-        };
         Self::Pill {
             style,
             shape: Pill {
                 width: placed.size.width - 2 * placed.margin,
                 height: placed.size.height - 2 * placed.margin,
                 margin: placed.margin,
-                radius: scale.px(radius),
+                radius: scale.px(PILL_RADIUS),
                 edge: scale.px(PILL_EDGE).max(1),
                 keycap: placed.keycap.map(|rect| Keycap {
                     rect,

@@ -2,31 +2,35 @@ use windows::Win32::Foundation::RECT;
 
 pub use pith_core::{BASE_DPI, Scale};
 
+pub const S1: i32 = 4;
+pub const S2: i32 = 8;
+pub const S3: i32 = 12;
+pub const S4: i32 = 16;
+pub const S5: i32 = 24;
+pub const S6: i32 = 32;
+pub const S7: i32 = 48;
+
 pub const FOCUS_RING: i32 = 2;
 pub const FOCUS_GAP: i32 = 1;
 pub const STROKE: i32 = 1;
-pub const RADIUS_CARD: i32 = 12;
-pub const RADIUS_CONTROL: i32 = 8;
-pub const RADIUS_KEY: i32 = 6;
+pub const RADIUS_CONTROL: i32 = 4;
 pub const RADIUS_BAR: i32 = 2;
-pub const SHADOW_OFFSET: i32 = 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Typeface {
     Sans,
+    Small,
     Serif,
     Icons,
 }
 
 impl Typeface {
-    pub const ALL: [Self; 3] = [Self::Sans, Self::Serif, Self::Icons];
+    pub const ALL: [Self; 4] = [Self::Sans, Self::Small, Self::Serif, Self::Icons];
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
-    Display,
-    Wordmark,
-    Stat,
+    Title,
     BodyStrong,
     Body,
     Caption,
@@ -36,16 +40,16 @@ pub enum Role {
 impl Role {
     pub fn typeface(self) -> Typeface {
         match self {
-            Role::Display | Role::Wordmark => Typeface::Serif,
+            Role::Title => Typeface::Serif,
             Role::Icon => Typeface::Icons,
-            Role::Stat | Role::BodyStrong | Role::Body | Role::Caption => Typeface::Sans,
+            Role::Caption => Typeface::Small,
+            Role::BodyStrong | Role::Body => Typeface::Sans,
         }
     }
 
     pub fn size(self) -> f32 {
         match self {
-            Role::Display => 30.0,
-            Role::Wordmark | Role::Stat => 24.0,
+            Role::Title => 28.0,
             Role::BodyStrong | Role::Body => 14.0,
             Role::Caption => 12.0,
             Role::Icon => 16.0,
@@ -54,15 +58,14 @@ impl Role {
 
     pub fn weight(self) -> i32 {
         match self {
-            Role::Stat | Role::BodyStrong => 600,
-            Role::Display | Role::Wordmark | Role::Body | Role::Caption | Role::Icon => 400,
+            Role::BodyStrong => 600,
+            Role::Title | Role::Body | Role::Caption | Role::Icon => 400,
         }
     }
 
     pub fn line(self) -> i32 {
         match self {
-            Role::Display => 40,
-            Role::Wordmark | Role::Stat => 32,
+            Role::Title => 36,
             Role::BodyStrong | Role::Body => 20,
             Role::Caption | Role::Icon => 16,
         }

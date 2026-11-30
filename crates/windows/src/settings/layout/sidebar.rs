@@ -26,7 +26,7 @@ pub fn build(model: &Model) -> Sidebar {
     let brand = rect(text_left, top, scale.px(BRAND_MARK), scale.px(BRAND_MARK));
     let first = brand.bottom + scale.px(BRAND_GAP);
     let stride = scale.px(NAV_HEIGHT) + scale.px(NAV_GAP);
-    let backdrop = model.theme.palette.sidebar;
+    let backdrop = model.theme.palette.base;
     let controls = Page::ALL
         .into_iter()
         .enumerate()

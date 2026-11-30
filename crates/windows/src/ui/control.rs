@@ -10,27 +10,31 @@ use windows::core::{PCWSTR, w};
 
 use super::canvas::{Align, Canvas, Text, measure, paint};
 use super::hover;
-use super::metrics::{FOCUS_GAP, FOCUS_RING, Role, STROKE, Scale, height, inset, origin, width};
+use super::metrics::{
+    FOCUS_GAP, FOCUS_RING, Role, S2, S3, S4, STROKE, Scale, height, inset, origin, width,
+};
 use super::shape::Corner;
 use super::skin;
 use super::theme::{Palette, Rgb, Theme};
 use super::widgets;
 use crate::system::wide::wide;
+use pith_core::blend;
 
 pub const TOGGLE_WIDTH: i32 = 40;
-pub const TOGGLE_HEIGHT: i32 = 22;
+pub const TOGGLE_HEIGHT: i32 = 20;
 pub const BUTTON_HEIGHT: i32 = 32;
 pub const SLIDER_WIDTH: i32 = 200;
 pub const FOCUS_MARGIN: i32 = FOCUS_RING + FOCUS_GAP;
-const BUTTON_PAD: i32 = 16;
-const BUTTON_MIN: i32 = 88;
+const BUTTON_MIN: i32 = 72;
 const SEGMENT_MIN: i32 = 72;
+const DANGER_OUTLINE_ALPHA: u32 = 115;
 const SS_OWNERDRAW: u32 = 0x0D;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {
     Standard,
-    Accent,
+    Primary,
+    Quiet,
     Danger,
 }
 
@@ -124,9 +128,8 @@ impl Interaction {
 }
 
 struct Fill {
-    fill: Rgb,
+    fill: Option<Rgb>,
     stroke: Option<Rgb>,
-    raised: bool,
     text: Rgb,
 }
 
@@ -138,23 +141,11 @@ pub(super) fn pick(state: Interaction, rest: Rgb, hot: Rgb, pressed: Rgb) -> Rgb
     }
 }
 
-fn standard(theme: &Theme, state: Interaction, text: Rgb) -> Fill {
-    let palette = &theme.palette;
-    let engaged = theme.is_contrast() && (state.hot || state.pressed);
-    Fill {
-        fill: pick(
-            state,
-            palette.control,
-            palette.control_hover,
-            palette.control_pressed,
-        ),
-        stroke: Some(palette.control_stroke),
-        raised: true,
-        text: match (state.disabled, engaged) {
-            (true, _) => palette.text_secondary,
-            (false, true) => palette.accent.on,
-            (false, false) => text,
-        },
+pub(super) fn wash_fill(palette: &Palette, state: Interaction) -> Option<Rgb> {
+    match (state.pressed, state.hot) {
+        (true, _) => Some(palette.selected),
+        (false, true) => Some(palette.wash),
+        (false, false) => None,
     }
 }
 
@@ -163,28 +154,60 @@ pub(super) fn accent_fill(palette: &Palette, state: Interaction) -> Rgb {
     pick(state, accent.base, accent.hover, accent.pressed)
 }
 
-fn accent(theme: &Theme, state: Interaction) -> Fill {
+fn appearance(surface: &Surface, tone: Tone, state: Interaction) -> Fill {
+    let theme = &surface.theme;
     let palette = &theme.palette;
-    if state.disabled {
-        return standard(theme, state, palette.text_secondary);
+    let engaged = theme.is_contrast() && (state.hot || state.pressed);
+    if engaged && !state.disabled {
+        return Fill {
+            fill: Some(palette.accent.base),
+            stroke: None,
+            text: palette.accent.on,
+        };
     }
-    Fill {
-        fill: accent_fill(palette, state),
-        stroke: None,
-        raised: false,
-        text: palette.accent.on,
-    }
-}
-
-fn appearance(theme: &Theme, tone: Tone, state: Interaction) -> Fill {
+    let fill = if state.disabled {
+        None
+    } else {
+        wash_fill(palette, state)
+    };
+    let text = if state.disabled {
+        palette.text_secondary
+    } else {
+        palette.text
+    };
     match tone {
-        Tone::Standard => standard(theme, state, theme.palette.text),
-        Tone::Danger => standard(theme, state, theme.palette.danger),
-        Tone::Accent => accent(theme, state),
+        Tone::Primary if !state.disabled => Fill {
+            fill: Some(accent_fill(palette, state)),
+            stroke: None,
+            text: palette.accent.on,
+        },
+        Tone::Quiet => Fill {
+            fill,
+            stroke: None,
+            text,
+        },
+        Tone::Danger => Fill {
+            fill,
+            stroke: Some(danger_outline(surface)),
+            text: if state.disabled { text } else { palette.danger },
+        },
+        Tone::Standard | Tone::Primary => Fill {
+            fill,
+            stroke: Some(palette.stroke),
+            text,
+        },
     }
 }
 
-fn draw_button(
+fn danger_outline(surface: &Surface) -> Rgb {
+    let palette = &surface.theme.palette;
+    if surface.theme.is_contrast() {
+        return palette.stroke;
+    }
+    blend(palette.danger, surface.backdrop, DANGER_OUTLINE_ALPHA)
+}
+
+pub(super) fn draw_button(
     canvas: &Canvas,
     surface: &Surface,
     bounds: RECT,
@@ -194,11 +217,10 @@ fn draw_button(
     let scale = surface.scale;
     let body = inset(bounds, scale.px(FOCUS_MARGIN));
     let shape = canvas.shape(body, Corner::Control);
-    let look = appearance(&surface.theme, tone, state);
-    if look.raised {
-        canvas.shadow(shape, surface.theme.shadow_over(surface.backdrop));
+    let look = appearance(surface, tone, state);
+    if let Some(fill) = look.fill {
+        canvas.fill_shape(shape, fill);
     }
-    canvas.fill_shape(shape, look.fill);
     if let Some(stroke) = look.stroke {
         canvas.stroke_shape(shape, stroke, scale.px(STROKE));
     }
@@ -252,16 +274,23 @@ pub fn toggle_width(scale: Scale) -> i32 {
     scale.px(TOGGLE_WIDTH)
 }
 
-pub fn button_width(scale: Scale, label: &str) -> i32 {
+pub fn button_width(scale: Scale, label: &str, tone: Tone) -> i32 {
     let style = Text::new(Role::Body, Rgb::BLACK);
-    let wanted = measure(scale, label, style, 0).0 + 2 * scale.px(BUTTON_PAD);
-    wanted.max(scale.px(BUTTON_MIN))
+    let pad = match tone {
+        Tone::Quiet => S2,
+        _ => S4,
+    };
+    let wanted = measure(scale, label, style, 0).0 + 2 * scale.px(pad);
+    match tone {
+        Tone::Quiet => wanted,
+        _ => wanted.max(scale.px(BUTTON_MIN)),
+    }
 }
 
 pub fn segment_width<'a>(scale: Scale, labels: impl Iterator<Item = &'a str>) -> i32 {
     let style = Text::new(Role::BodyStrong, Rgb::BLACK);
     labels
-        .map(|label| measure(scale, label, style, 0).0 + 2 * scale.px(BUTTON_PAD))
+        .map(|label| measure(scale, label, style, 0).0 + 2 * scale.px(S3))
         .fold(scale.px(SEGMENT_MIN), i32::max)
 }
 

@@ -1,50 +1,15 @@
-use pith_core::{Chord, Key, KeyAction, Keymap};
+use pith_core::{Key, Keymap};
 use windows::Win32::Foundation::RECT;
 
 use super::model::Model;
 use super::step::Glyph;
-use crate::ui::{BUTTON_HEIGHT, Role, Text, expand, inset, measure, rect};
+use crate::ui::{BUTTON_HEIGHT, KeyHint, Role, Text, expand, inset, measure, rect};
 
 pub const TITLE: &str = "Welcome to Pith";
 pub const HINT: &str = "Try it. Click at the end of the sentence below and pause for a second. The rest of the sentence appears in grey. Then press the keys above.";
 pub const KEYS_NOTE: &str = "With no suggestion showing, Tab is a normal Tab.";
 pub const CLASH_NOTE: &str = "Tab can clash with Word and Outlook text predictions, Gmail Smart Compose and Windows text suggestions. Turn theirs off: Word and Outlook under File > Options, Gmail under Settings > Smart Compose, Windows under Settings > Time & language > Typing.";
 pub const DONE_LABEL: &str = "Done";
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct KeyHint {
-    pub action: KeyAction,
-    pub chord: String,
-}
-
-impl KeyHint {
-    pub fn caption(&self, tried: bool) -> &'static str {
-        match (self.action, tried) {
-            (KeyAction::AcceptAll, false) => "keeps the suggestion",
-            (KeyAction::AcceptAll, true) => "\u{2713} kept the suggestion",
-            (KeyAction::AcceptWord, false) => "keeps one word",
-            (KeyAction::AcceptWord, true) => "\u{2713} kept one word",
-            (_, false) => "hides it",
-            (_, true) => "\u{2713} hid it",
-        }
-    }
-}
-
-pub fn key_hints(keymap: &Keymap) -> Vec<KeyHint> {
-    [
-        (KeyAction::AcceptAll, keymap.accept_all.first()),
-        (KeyAction::AcceptWord, keymap.accept_word.first()),
-        (KeyAction::Dismiss, Some(&Chord::ESCAPE)),
-    ]
-    .into_iter()
-    .filter_map(|(action, chord)| {
-        chord.map(|chord| KeyHint {
-            action,
-            chord: chord.label(),
-        })
-    })
-    .collect()
-}
 
 pub fn uses_tab(keymap: &Keymap) -> bool {
     keymap
@@ -112,7 +77,7 @@ pub fn build(model: &Model) -> Layout {
     let left = px(MARGIN);
     let inner = px(WIDTH) - 2 * left;
     let mut y = px(MARGIN);
-    let title = rect(left, y, inner, px(Role::Display.line()));
+    let title = rect(left, y, inner, px(Role::Title.line()));
     y = title.bottom;
     let (_, promise_height) = measure(
         scale,
