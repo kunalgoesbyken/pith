@@ -52,8 +52,12 @@ impl App {
             UiEvent::ResetStats => self.reset_stats(),
             UiEvent::ForgetSentence { app, text } => self.forget_sentence(&app, &text),
             UiEvent::ForgetStyle => self.forget_all_style(),
-            UiEvent::SaveAbout(text) => self.save_about(&text),
-            UiEvent::AddAbout(lines) => self.add_about(lines),
+            UiEvent::SaveAbout(text) => {
+                self.save_about(&text);
+            }
+            UiEvent::AddAbout(lines) => {
+                self.add_about(lines);
+            }
             UiEvent::ForgetAbout => self.forget_all_about(),
             UiEvent::KeepNoticed(line) => self.keep_noticed(line),
             UiEvent::DropNoticed(line) => self.drop_noticed(&line),

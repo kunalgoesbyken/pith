@@ -156,3 +156,23 @@ fn nothing_is_noticed_when_off_for_password_fields_blocked_apps_or_a_saved_sign_
     ]))));
     assert!(run(&mut saved, false).is_empty());
 }
+
+#[test]
+fn changing_the_profile_hides_a_suggestion_built_from_the_old_one() {
+    let mut engine = Engine::new(enabled());
+    suggest(
+        &mut engine,
+        "Please ask my manager Priya about the",
+        " offsite",
+    );
+    assert!(engine.suggestion().is_some());
+    let same = engine.handle(Event::About(Arc::default()));
+    assert!(same.is_empty());
+    assert!(engine.suggestion().is_some());
+    let out = engine.handle(Event::About(Arc::new(Profile::new(vec!["a fact".into()]))));
+    assert!(
+        out.iter().any(|action| matches!(action, Action::Hide)),
+        "{out:?}"
+    );
+    assert!(engine.suggestion().is_none());
+}

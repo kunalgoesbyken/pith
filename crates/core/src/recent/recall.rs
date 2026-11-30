@@ -3,9 +3,10 @@ use std::time::Instant;
 
 use unicode_segmentation::UnicodeSegmentation;
 
+use super::RECALL_TOKENS;
 use super::rank::{select, terms};
 use super::{Recent, WINDOW};
-use crate::context::budget::fit_lines;
+use crate::context::budget::fit_each;
 use crate::context::field::FieldKey;
 use crate::text::{open_sentence, tail_chars};
 use crate::{ABOUT_SOURCE, Config, FieldSnapshot, Profile, SignOff, app_name};
@@ -49,7 +50,15 @@ pub struct Recalled(Vec<Pick>);
 
 impl Recalled {
     pub(super) fn new(picks: Vec<Pick>) -> Self {
-        Self(picks)
+        let fits = fit_each(picks.iter().map(|pick| pick.text.as_str()), RECALL_TOKENS);
+        Self(
+            picks
+                .into_iter()
+                .enumerate()
+                .filter(|(index, _)| fits.contains(index))
+                .map(|(_, pick)| pick)
+                .collect(),
+        )
     }
 
     pub(crate) fn standing(profile: &Profile) -> Self {
@@ -57,7 +66,7 @@ impl Recalled {
             app: ABOUT_SOURCE.to_string(),
             title: String::new(),
         };
-        Self(
+        Self::new(
             profile
                 .lines()
                 .iter()
@@ -80,7 +89,11 @@ impl Recalled {
     }
 
     pub fn fit(&self, tokens: usize) -> Vec<&str> {
-        fit_lines(self.0.iter().map(|pick| pick.text.as_str()), tokens)
+        let fits = fit_each(self.0.iter().map(|pick| pick.text.as_str()), tokens);
+        fits.into_iter()
+            .rev()
+            .map(|index| self.0[index].text.as_str())
+            .collect()
     }
 
     fn stale(&self, now: Instant) -> bool {

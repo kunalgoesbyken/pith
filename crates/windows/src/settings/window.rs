@@ -1,4 +1,4 @@
-use pith_core::{KeyAction, Profile, Setting, Tidied};
+use pith_core::{KeyAction, Setting, Tidied};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, EndPaint, HDC, MapWindowPoints, PAINTSTRUCT, RDW_ALLCHILDREN, RDW_INVALIDATE,
@@ -15,7 +15,7 @@ use super::controls::{plan, reconcile};
 use super::layout::{self, DEFAULT_CLIENT, FIELD_ID, Field, MIN_CLIENT, NAV_ID, PAGE_ID};
 use super::model::{self, Model, read, update};
 use super::page::Page;
-use super::pages::dropped_note;
+use super::pages::refused_note;
 use super::recorder::{Recorded, interpret};
 use super::slider::{self, TBM_GETPOS};
 use super::view::{draw_item, paint_page};
@@ -187,10 +187,16 @@ fn restyle_fields(window: HWND) {
 }
 
 fn save_about(window: HWND) {
-    let (profile, tidied) = Profile::typed(&field::text(field_control(window, Field::Facts)));
-    set_field_text(window, Field::Facts, &profile.text());
-    update(|model| model.notice = dropped_note(&tidied));
-    dispatch(window, UiEvent::SaveAbout(profile.text()));
+    let tidied = Tidied::typed(&field::text(field_control(window, Field::Facts)));
+    if let Some(note) = refused_note(&tidied) {
+        update(|model| model.notice = Some(note));
+        relayout(window);
+        return;
+    }
+    let text = tidied.lines.join("\n");
+    set_field_text(window, Field::Facts, &text);
+    update(|model| model.notice = None);
+    dispatch(window, UiEvent::SaveAbout(text));
 }
 
 fn review_import(window: HWND) {

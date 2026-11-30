@@ -165,10 +165,13 @@ impl Engine {
             Event::Trigger => self.on_trigger(&mut out),
             Event::Resume(app) => self.on_resume(&app, &mut out),
             Event::Style(memory) => self.style = memory,
-            Event::About(profile) => {
+            Event::About(profile) if profile != self.about => {
                 self.about = profile;
                 self.recall.get_mut().clear();
+                self.reset(&mut out);
+                self.schedule(&mut out);
             }
+            Event::About(_) => {}
             Event::Seen(glimpse) => {
                 self.recent.see(glimpse, &self.config);
                 self.recall.get_mut().clear();

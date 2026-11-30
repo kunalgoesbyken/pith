@@ -687,3 +687,37 @@ fn guarded_windows_are_refused_before_any_text_is_read() {
     }
     assert!(!super::may_recall(&config, "1Password", "Vault"));
 }
+
+fn pick_of(text: &str, distinctive: &[&str]) -> super::recall::Pick {
+    super::recall::Pick {
+        text: text.to_string(),
+        distinctive: distinctive.iter().map(|term| term.to_string()).collect(),
+        source: super::recall::Source {
+            app: "About you".into(),
+            title: String::new(),
+        },
+        at: None,
+    }
+}
+
+#[test]
+fn a_pick_that_does_not_fit_is_skipped_and_never_credited() {
+    let long = "你".repeat(70);
+    let recalled = Recalled::new(vec![
+        pick_of(&long, &["longterm"]),
+        pick_of("My manager is Priya Nair", &["priya", "nair"]),
+    ]);
+    assert_eq!(
+        recalled.lines().collect::<Vec<_>>(),
+        ["My manager is Priya Nair"]
+    );
+    assert_eq!(
+        recalled.fit(crate::RECALL_TOKENS),
+        ["My manager is Priya Nair"]
+    );
+    assert_eq!(
+        recalled.source_of("Priya", "Please ask"),
+        Some("from About you".to_string())
+    );
+    assert_eq!(recalled.source_of("longterm", "Please ask"), None);
+}

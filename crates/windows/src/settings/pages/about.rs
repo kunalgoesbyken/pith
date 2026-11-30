@@ -20,7 +20,7 @@ const NOTICED: &str = "If you end three messages with the same closing and name,
 const FACT_ROWS: i32 = 6;
 const PASTE_ROWS: i32 = 4;
 
-pub fn dropped_note(tidied: &Tidied) -> Option<String> {
+fn problems(tidied: &Tidied) -> Vec<String> {
     let mut parts = Vec::new();
     if tidied.overlong > 0 {
         parts.push(format!(
@@ -34,7 +34,17 @@ pub fn dropped_note(tidied: &Tidied) -> Option<String> {
             tidied.over_limit
         ));
     }
+    parts
+}
+
+pub fn dropped_note(tidied: &Tidied) -> Option<String> {
+    let parts = problems(tidied);
     (!parts.is_empty()).then(|| format!("Left out: {}.", parts.join(", ")))
+}
+
+pub fn refused_note(tidied: &Tidied) -> Option<String> {
+    let parts = problems(tidied);
+    (!parts.is_empty()).then(|| format!("Not saved. Shorten or remove: {}.", parts.join(", ")))
 }
 
 fn review_caption(review: &Tidied) -> String {

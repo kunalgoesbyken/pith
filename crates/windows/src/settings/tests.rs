@@ -358,3 +358,26 @@ fn a_refresh_does_not_overwrite_what_is_being_typed_but_new_saved_facts_replace_
     window.refresh(&config, &saved);
     assert_eq!(typed_text(&window, "Your facts"), "Sign-off: Best, Kunal");
 }
+
+#[test]
+fn a_save_that_would_drop_a_line_is_refused_and_keeps_the_text_until_it_is_fixed() {
+    let _ui = ui::one_window_at_a_time();
+    let window = open(&Config::default());
+    window.show_page(Page::About);
+    take_events();
+    let long = "x".repeat(pith_core::MAX_LINE_CHARS + 1);
+    let text = format!("short fact\r\n{long}");
+    typed_in(&window, "Your facts", &text);
+    click(&window, "Save");
+    assert_eq!(take_events(), []);
+    assert_eq!(typed_text(&window, "Your facts"), text);
+    let note = read(|model| model.notice.clone()).flatten().unwrap();
+    assert!(note.starts_with("Not saved."), "{note}");
+    typed_in(&window, "Your facts", "short fact");
+    click(&window, "Save");
+    assert_eq!(
+        take_events(),
+        [UiEvent::SaveAbout("short fact".to_string())]
+    );
+    assert_eq!(read(|model| model.notice.clone()).flatten(), None);
+}

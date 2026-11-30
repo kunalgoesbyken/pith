@@ -35,6 +35,19 @@ pub fn fit_lines<'a>(lines: impl Iterator<Item = &'a str>, tokens: usize) -> Vec
     kept
 }
 
+pub fn fit_each<'a>(lines: impl Iterator<Item = &'a str>, tokens: usize) -> Vec<usize> {
+    let mut left = tokens;
+    let mut kept = Vec::new();
+    for (index, line) in lines.enumerate() {
+        let cost = estimate_tokens(line) + 1;
+        if cost <= left {
+            left -= cost;
+            kept.push(index);
+        }
+    }
+    kept
+}
+
 pub fn clip_head(text: &str, tokens: usize) -> &str {
     let mut end = 0;
     for (start, segment) in text.split_word_bound_indices() {
