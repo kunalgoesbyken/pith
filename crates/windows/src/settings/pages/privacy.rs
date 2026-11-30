@@ -11,7 +11,7 @@ const OPEN: (&str, Tone) = ("Open", Tone::Standard);
 
 const READS: &str = "Reads the text around your caret to write a suggestion. Skips password fields and terminals. Keeps counts, never your text.";
 
-const RECENT: &str = "Uses text from windows you looked at in the last 45 minutes, and says where it came from. Kept in memory only and cleared when you pause, lock or quit. Skips password boxes, sign-in pages, private windows and blocked apps.";
+const RECENT: &str = "Uses text from windows you looked at in the last 45 minutes, and says where it came from. Kept in memory only, cleared when you pause, lock or quit. Skips password boxes, sign-in pages, private windows and blocked apps.";
 
 const NEARBY: &str = "Reads the subject, labels and last message near the box you type in. Never password boxes. Stays on this PC.";
 

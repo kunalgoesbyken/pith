@@ -83,7 +83,7 @@ fn performance_rows(model: &Model) -> Vec<Row> {
     );
     vec![
         Row::titled("Free memory when idle")
-            .caption("Unloads the model after you stop typing for this long.")
+            .caption("Unloads the model after it sits unused.")
             .segments(idle),
         Row::titled("Pause on battery saver")
             .caption("Stops suggesting while Windows battery saver is on.")
