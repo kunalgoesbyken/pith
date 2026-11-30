@@ -1,5 +1,6 @@
 use pith_core::{
-    After, Completion, Config, Gate, Primer, exceeds_words, next_word, split_partial, suggestion,
+    After, Completion, Config, Gate, Primer, TabAccepts, exceeds_words, next_phrase, next_word,
+    split_partial, suggestion,
 };
 
 pub const MISS_TOKENS: usize = 16;
@@ -30,10 +31,18 @@ pub struct Record {
     pub primer: Primer,
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct Tab {
+    pub presses: usize,
+    pub right: usize,
+    pub wrong: usize,
+}
+
 pub struct Shown {
     pub text: String,
     pub common: usize,
     pub accepted: usize,
+    pub tab: Tab,
 }
 
 impl Shown {
@@ -62,6 +71,31 @@ fn accepted_chars(suggestion: &str, rest: &str) -> usize {
     }
 }
 
+fn tab_run(text: &str, rest: &str, span: TabAccepts) -> Tab {
+    let mut run = Tab::default();
+    let (mut left, mut ahead) = (text, rest);
+    while !left.is_empty() && first_word_right(left, ahead) {
+        let unit = match span {
+            TabAccepts::Phrase => next_phrase(left),
+            TabAccepts::All => left,
+        };
+        let common = unit
+            .chars()
+            .zip(ahead.chars())
+            .take_while(|(a, b)| a == b)
+            .count();
+        run.presses += 1;
+        run.right += common;
+        let length = unit.chars().count();
+        if common < length {
+            run.wrong += length - common;
+            break;
+        }
+        (left, ahead) = (&left[unit.len()..], &ahead[unit.len()..]);
+    }
+    run
+}
+
 pub fn show(record: &Record, config: &Config) -> Option<Shown> {
     let text = suggestion(
         &record.completion,
@@ -78,10 +112,12 @@ pub fn show(record: &Record, config: &Config) -> Option<Shown> {
         .take_while(|(a, b)| a == b)
         .count();
     let accepted = accepted_chars(&text, &record.rest);
+    let tab = tab_run(&text, &record.rest, config.tab_accepts);
     Some(Shown {
         text,
         common,
         accepted,
+        tab,
     })
 }
 
@@ -121,6 +157,8 @@ pub struct Stats {
     word_hits: usize,
     word_total: usize,
     saved: usize,
+    presses: usize,
+    inserted_wrong: usize,
     chars: usize,
     requests: usize,
     shown: usize,
@@ -163,16 +201,12 @@ impl Stats {
         self.after_backspace.push(record.evaluated as f64);
     }
 
-    pub fn record(
-        &mut self,
-        record: &Record,
-        shown: Option<&Shown>,
-        saved: usize,
-        config: &Config,
-    ) {
+    pub fn record(&mut self, record: &Record, shown: Option<&Shown>, taken: Tab, config: &Config) {
         self.latency_only(record);
         self.requests += 1;
-        self.saved += saved;
+        self.saved += taken.right;
+        self.presses += taken.presses;
+        self.inserted_wrong += taken.wrong;
         if record.evaluated > MISS_TOKENS {
             self.misses.push((record.position, record.evaluated));
         }
@@ -220,6 +254,8 @@ impl Stats {
         self.word_hits += other.word_hits;
         self.word_total += other.word_total;
         self.saved += other.saved;
+        self.presses += other.presses;
+        self.inserted_wrong += other.inserted_wrong;
         self.chars += other.chars;
         self.requests += other.requests;
         self.shown += other.shown;
@@ -244,7 +280,7 @@ impl Stats {
 
 pub fn print_header() {
     println!(
-        "{:<14} {:>4} {:>11} {:>7} {:>6} {:>6} {:>7} {:>6} {:>6} {:>7} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>6}",
+        "{:<14} {:>4} {:>11} {:>7} {:>6} {:>6} {:>7} {:>6} {:>6} {:>7} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>6} {:>5} {:>5} {:>6}",
         "sample",
         "req",
         "word hit",
@@ -264,13 +300,16 @@ pub fn print_header() {
         "evmax",
         "miss",
         "bksp",
-        "copied"
+        "copied",
+        "press",
+        "bad",
+        "net%"
     );
 }
 
 pub fn print_row(name: &str, stats: &Stats) {
     println!(
-        "{:<14} {:>4} {:>4}/{:<4}{:>2.0}% {:>6.1} {:>6} {:>6} {:>7} {:>6} {:>6.1} {:>7.1} {:>5} {:>5.0} {:>5.0} {:>5.1} {:>5.0} {:>5.0} {:>5.0} {:>5} {:>5.0} {:>6}",
+        "{:<14} {:>4} {:>4}/{:<4}{:>2.0}% {:>6.1} {:>6} {:>6} {:>7} {:>6} {:>6.1} {:>7.1} {:>5} {:>5.0} {:>5.0} {:>5.1} {:>5.0} {:>5.0} {:>5.0} {:>5} {:>5.0} {:>6} {:>5} {:>5} {:>6.1}",
         name,
         stats.requests,
         stats.word_hits,
@@ -293,6 +332,14 @@ pub fn print_row(name: &str, stats: &Stats) {
         stats.misses.len(),
         percentile(&stats.after_backspace, 0.5),
         stats.copied,
+        stats.presses,
+        stats.inserted_wrong,
+        ratio(
+            stats
+                .saved
+                .saturating_sub(stats.presses + stats.inserted_wrong),
+            stats.chars
+        ),
     );
 }
 

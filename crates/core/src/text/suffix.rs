@@ -13,7 +13,8 @@ use crate::LINE_BREAKS;
 
 pub(crate) const CATEGORIES: CodePointMapDataBorrowed<'static, GeneralCategory> =
     CodePointMapData::new();
-const TERMINAL: CodePointSetDataBorrowed<'static> = CodePointSetData::new::<TerminalPunctuation>();
+pub(crate) const TERMINAL: CodePointSetDataBorrowed<'static> =
+    CodePointSetData::new::<TerminalPunctuation>();
 pub(crate) const SENTENCE: CodePointSetDataBorrowed<'static> =
     CodePointSetData::new::<SentenceTerminal>();
 const QUOTES: CodePointSetDataBorrowed<'static> = CodePointSetData::new::<QuotationMark>();
@@ -77,7 +78,7 @@ impl From<String> for After {
     }
 }
 
-fn is_closer(c: char) -> bool {
+pub(crate) fn is_closer(c: char) -> bool {
     let category = CATEGORIES.get(c);
     CLOSING.contains(category)
         || TERMINAL.contains(c)

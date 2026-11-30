@@ -4,8 +4,8 @@ use super::show::Shown;
 use super::{Action, Engine, Phase};
 use crate::context::policy::enough_context;
 use crate::{
-    Completion, CompletionRequest, FieldSnapshot, Gate, Primer, TriggerMode, build, check,
-    suggestion,
+    Completion, CompletionRequest, FieldSnapshot, Gate, Primer, TriggerMode, build, build_reply,
+    check, reply_suggestion, suggestion,
 };
 
 impl Engine {
@@ -67,6 +67,17 @@ impl Engine {
         )
     }
 
+    pub(super) fn asked_request(&self, field: &FieldSnapshot) -> CompletionRequest {
+        if !self.replies_to(field) {
+            return self.request(field);
+        }
+        build_reply(
+            field,
+            &self.config,
+            &Primer::select(&self.style, field, &self.config),
+        )
+    }
+
     pub(super) fn on_completed(
         &mut self,
         generation: u64,
@@ -79,6 +90,7 @@ impl Engine {
         self.phase = Phase::Idle;
         let Ok(completion) = result else { return };
         let Some(field) = &self.field else { return };
+        let reply = self.is_forced(field) && self.replies_to(field);
         let gate = if self.is_forced(field) {
             Gate::Asked
         } else {
@@ -86,10 +98,12 @@ impl Engine {
                 ignored_in_a_row: self.ignores.in_a_row(&field.app),
             }
         };
-        let Some(text) = suggestion(&completion, &field.before, &field.after, &self.config, gate)
-        else {
-            return;
+        let text = if reply {
+            reply_suggestion(&completion, &field.before, &field.after, &self.config)
+        } else {
+            suggestion(&completion, &field.before, &field.after, &self.config, gate)
         };
+        let Some(text) = text else { return };
         if field.placement.is_none() {
             return;
         }
@@ -101,6 +115,7 @@ impl Engine {
             shown_at: Some(Instant::now()),
             engaged: false,
             counted: false,
+            reply,
         });
         self.show_current(out);
     }

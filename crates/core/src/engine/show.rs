@@ -11,6 +11,7 @@ pub(super) struct Shown {
     pub(super) shown_at: Option<Instant>,
     pub(super) engaged: bool,
     pub(super) counted: bool,
+    pub(super) reply: bool,
 }
 
 impl Engine {

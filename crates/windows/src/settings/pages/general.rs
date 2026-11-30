@@ -1,4 +1,6 @@
-use pith_core::{Length, MAX_GHOST_OPACITY, MIN_GHOST_OPACITY, Setting, Suggestions, TriggerMode};
+use pith_core::{
+    Length, MAX_GHOST_OPACITY, MIN_GHOST_OPACITY, Setting, Suggestions, TabAccepts, TriggerMode,
+};
 
 use super::super::UiEvent;
 use super::super::action::Action;
@@ -30,6 +32,13 @@ fn trigger_label(mode: TriggerMode) -> &'static str {
     }
 }
 
+fn tab_label(span: TabAccepts) -> &'static str {
+    match span {
+        TabAccepts::Phrase => "A phrase",
+        TabAccepts::All => "Everything",
+    }
+}
+
 fn suggestion_rows(model: &Model) -> Vec<Row> {
     let config = &model.config;
     let triggers = choice(
@@ -48,6 +57,11 @@ fn suggestion_rows(model: &Model) -> Vec<Row> {
         Length::of(config),
         Setting::Length,
     );
+    let tab = choice(
+        [TabAccepts::Phrase, TabAccepts::All].map(|span| (tab_label(span).to_string(), span)),
+        Some(config.tab_accepts),
+        Setting::TabAccepts,
+    );
     vec![
         Row::titled("Suggest as I type")
             .caption("Show the rest of your sentence in grey.")
@@ -65,6 +79,9 @@ fn suggestion_rows(model: &Model) -> Vec<Row> {
         Row::titled("Suggestion length")
             .caption("Shorter or longer suggestions.")
             .segments(length),
+        Row::titled("Tab keeps")
+            .caption("A phrase stops at a comma or full stop. Press Tab again for the next one.")
+            .segments(tab),
     ]
 }
 

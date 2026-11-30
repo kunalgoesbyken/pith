@@ -25,9 +25,27 @@ Pith pauses and frees the model while Windows battery saver is on.
 
 ## First run
 
-The first start opens a welcome window. It shows the model downloading (how many MB are done and about how long is left), then checked and loading, then `Model ready` with a green tick. If the download fails, the window says why and its button reads Retry. Once the model is ready, a practice box opens with the start of a sentence. Click at the end of it and pause for a second: the rest appears in grey. Press Tab to keep it all, Shift+Tab to keep one word and Esc to hide it. Each key in the window gets a tick the first time it works in the practice box. The keys shown are the ones in your settings.
+The first start opens a welcome window. It shows the model downloading (how many MB are done and about how long is left), then checked and loading, then `Model ready` with a green tick. If the download fails, the window says why and its button reads Retry. Once the model is ready, a practice box opens with the start of a sentence. Click at the end of it and pause for a second: the rest appears in grey. Press Tab to keep the next phrase, Shift+Tab to keep one word and Esc to hide it. Each key in the window gets a tick the first time it works in the practice box. The keys shown are the ones in your settings.
 
 Tab can clash with other tools that suggest text: Word and Outlook text predictions, Gmail Smart Compose and Windows text suggestions. The welcome window says how to turn those off, and [troubleshooting.md](troubleshooting.md) lists the steps, along with an ordered checklist for when no suggestion shows.
+
+## Keeping a suggestion
+
+Tab keeps a phrase: the suggestion up to the next comma, semicolon, colon, full stop, question mark or exclamation mark, or the end of the suggestion when it has none. What is left stays in grey, so another Tab keeps the next phrase. Shift+Tab and Ctrl+Right keep one word, and Esc hides the suggestion. `tab_accepts = "all"`, or Tab keeps in Settings, General, makes Tab keep everything instead.
+
+- A phrase is cut with Unicode rules, not a word list: the marks are the characters Unicode calls terminal punctuation, in any script (`,` `;` `:` `.` `?` `!` `…`, `、` `。` `，` `।` and more). A phrase always holds at least one whole word and never ends inside one.
+- A mark only ends a phrase when a space or the end follows it, so `3.5`, `1,250`, `9:30` and `https://example.com` stay whole, and so do `e.g.`, `a.m.` and `U.S.`. Chinese, Japanese and the other scripts written without spaces end a phrase at the mark with no space after it. Closing quotes and brackets stay with the phrase they close.
+- `Dr.` and other short forms with one letter after the dot are not told apart from the end of a sentence, so a phrase can end there.
+- The suggestion that is left is not asked for again, so a second Tab costs no model time.
+
+## Writing a reply
+
+Put the cursor in an empty reply box, or one with under 12 characters in it, and press the force-trigger key (Ctrl+Shift+Space). When the text around the box holds a message to answer (see Nearby text), Pith writes a reply of up to three sentences instead of one short suggestion, and Tab keeps all of it. If it does not fit in the space Pith has to draw it, Pith shows the part that does and the rest follows on the next Tab. The reply stops after three sentences, at the end of the model's text, or at the token budget, in which case it is cut back to the last full stop. Line breaks in it are turned into spaces, so it is one line of text; it stops at a third line break.
+
+- The text sent to the model is the subject and recipient lines, then the message, then the line `My reply to this message:`. That line is always English, and the box's own label and caption are left out. Replies read best for an email in English. A small model can repeat itself or answer a very short chat message badly, and in some other languages it answers in English or copies the header lines, so read a reply before you send it.
+- It is only asked for with the force-trigger key. Typing, the pause before a suggestion and the other keys work as before, so the speed of normal suggestions does not change. A reply takes longer because it is longer (`reply_max_tokens`, 80 by default).
+- With no message to answer, or with Use nearby text turned off or a remote server set, the key works as it always did, and an empty box is still skipped.
+- There is no Tab-twice shortcut: Tab is only taken from an app while a suggestion is showing, and taking it in every empty box would break Tab everywhere.
 
 ## Typo fixes
 

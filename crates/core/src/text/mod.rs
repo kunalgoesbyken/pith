@@ -1,7 +1,10 @@
+pub(crate) mod phrase;
 pub(crate) mod suffix;
 pub(crate) mod typo;
 
 use unicode_segmentation::UnicodeSegmentation;
+
+pub use phrase::next_phrase;
 
 pub(crate) fn is_word_like(segment: &str) -> bool {
     segment.chars().any(char::is_alphanumeric)
@@ -65,6 +68,25 @@ pub(crate) fn open_sentence(before: &str) -> &str {
         return "";
     }
     before.unicode_sentences().last().unwrap_or_default()
+}
+
+pub fn one_line(raw: &str) -> String {
+    let mut lines = raw.split(LINE_BREAKS);
+    let first = lines.next().unwrap_or_default().trim_end();
+    std::iter::once(first)
+        .chain(lines.map(str::trim))
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+pub fn whole_sentences(text: &str) -> &str {
+    let end = text
+        .split_sentence_bound_indices()
+        .map(|(start, sentence)| start + sentence.len())
+        .filter(|end| sentence_end(&text[..*end]).is_some())
+        .last();
+    end.map_or(text, |end| text[..end].trim_end())
 }
 
 pub fn tail_chars(text: &str, window: usize) -> &str {
@@ -292,6 +314,45 @@ mod tests {
                 expected,
                 "{raw:?}"
             );
+        }
+    }
+
+    #[test]
+    fn one_line_joins_the_lines_of_a_reply() {
+        let cases = [
+            (
+                " Dear Sarah,\n\nThanks for the contract.",
+                " Dear Sarah, Thanks for the contract.",
+            ),
+            (" one\r\ntwo\u{2028} three ", " one two three"),
+            ("\n\n  hello", "hello"),
+            (" same line", " same line"),
+            ("", ""),
+            ("\n\n", ""),
+        ];
+        for (raw, expected) in cases {
+            assert_eq!(one_line(raw), expected, "{raw:?}");
+        }
+    }
+
+    #[test]
+    fn whole_sentences_cases() {
+        let cases = [
+            (" Yes. I will send it. And then we", " Yes. I will send it."),
+            (
+                " Yes I can send it today and then we",
+                " Yes I can send it today and then we",
+            ),
+            (" Done. ", " Done."),
+            (" costs 3.5 dollars. See e.g. the", " costs 3.5 dollars."),
+            (
+                " \u{597D}\u{7684}\u{3002}\u{6211}\u{4F1A}\u{53D1}",
+                " \u{597D}\u{7684}\u{3002}",
+            ),
+            ("", ""),
+        ];
+        for (text, expected) in cases {
+            assert_eq!(whole_sentences(text), expected, "{text:?}");
         }
     }
 

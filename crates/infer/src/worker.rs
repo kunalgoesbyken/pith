@@ -392,6 +392,8 @@ mod tests {
             forced_prefix: String::new(),
             max_tokens: 1,
             max_words: 1,
+            max_sentences: 1,
+            max_line_breaks: 0,
             min_continue_logprob: 0.0,
         }
     }

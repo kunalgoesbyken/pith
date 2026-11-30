@@ -3,7 +3,7 @@ use std::path::Path;
 use super::stored::{patch, read, write_atomically};
 use super::{MAX_GHOST_OPACITY, MIN_GHOST_OPACITY};
 use crate::input::keybind::ensure_bindable;
-use crate::{AppCatalog, Chord, Config, KeyAction, ModelPreset, TriggerMode};
+use crate::{AppCatalog, Chord, Config, KeyAction, ModelPreset, TabAccepts, TriggerMode};
 
 pub const IDLE_UNLOAD_CHOICES: [u64; 4] = [60, 300, 900, 0];
 
@@ -107,6 +107,7 @@ pub enum Setting {
     Length(Length),
     GhostOpacity(u8),
     TriggerMode(TriggerMode),
+    TabAccepts(TabAccepts),
     SmartSpace(bool),
     AutoPause(bool),
     Bind(KeyAction, usize, Option<Chord>),
@@ -147,6 +148,7 @@ impl Setting {
                 config.trigger_mode = *mode;
                 config.force_trigger |= *mode == TriggerMode::Manual;
             }
+            Self::TabAccepts(span) => config.tab_accepts = *span,
             Self::SmartSpace(on) => config.smart_space = *on,
             Self::AutoPause(on) => match (*on, config.auto_pause_after) {
                 (false, _) => config.auto_pause_after = 0,
@@ -352,6 +354,33 @@ mod tests {
             .map(|entry| entry.unwrap().file_name())
             .collect();
         assert_eq!(names, ["config.toml"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_tab_choice_is_stored_by_name_and_leaves_the_other_keys_alone() {
+        let dir = scratch("tab");
+        let path = dir.join("config.toml");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            &path,
+            "max_words = 9 # short
+",
+        )
+        .unwrap();
+        for (span, name) in [(TabAccepts::All, "all"), (TabAccepts::Phrase, "phrase")] {
+            Setting::TabAccepts(span)
+                .persist(&path, &AppCatalog::EMPTY)
+                .unwrap();
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert!(
+                text.contains(&format!("tab_accepts = \"{name}\"")),
+                "{text}"
+            );
+            assert!(text.contains("max_words = 9 # short"), "{text}");
+            let loaded = Config::from_toml(&text, &AppCatalog::EMPTY).unwrap();
+            assert_eq!(loaded.tab_accepts, span);
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

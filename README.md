@@ -31,8 +31,8 @@
 
 Pause while you type and Pith shows the rest of your sentence in grey at the caret.
 
-- **Tab** keeps all of it. **Ctrl+Right** or **Shift+Tab** keeps one word. **Esc** hides it.
-- **Ctrl+Shift+Space** asks for a suggestion right away.
+- **Tab** keeps the next phrase, up to a comma or full stop, and the rest stays in grey for the next Tab. **Ctrl+Right** or **Shift+Tab** keeps one word. **Esc** hides it.
+- **Ctrl+Shift+Space** asks for a suggestion right away. In an empty reply box with a message above it, it writes a short reply.
 - After a misspelled word it offers the fix instead (`teh → the`), and Tab applies it.
 
 A small model runs on your CPU: no account, no telemetry, no GPU, and 8 GB of RAM is enough.

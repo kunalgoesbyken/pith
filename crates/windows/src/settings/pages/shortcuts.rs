@@ -10,7 +10,10 @@ const RECORDING_HINT: &str = "Press the new keys. Esc cancels, Backspace removes
 
 pub(super) fn describe(binding: KeyAction) -> (&'static str, &'static str) {
     match binding {
-        KeyAction::AcceptAll => ("Keep the suggestion", "Keeps the whole suggestion."),
+        KeyAction::AcceptAll => (
+            "Keep the suggestion",
+            "Keeps a phrase or everything, as set in General.",
+        ),
         KeyAction::AcceptWord => ("Keep one word", "Keeps only the next word."),
         KeyAction::Trigger => ("Suggest now", "Asks for a suggestion on demand."),
         KeyAction::Toggle => ("Turn Pith on or off", "Works in every app."),

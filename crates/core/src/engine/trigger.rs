@@ -1,6 +1,6 @@
 use super::{Action, Engine, Phase};
 use crate::context::field::FieldKey;
-use crate::context::policy::check_forced;
+use crate::context::policy::{check_forced, enough_context};
 use crate::{FieldSnapshot, SkipReason, check};
 
 impl Engine {
@@ -10,9 +10,22 @@ impl Engine {
 
     pub(super) fn eligible(&self, field: &FieldSnapshot) -> Result<(), SkipReason> {
         if self.is_forced(field) {
-            check_forced(field, &self.config)
+            self.check_asked(field)
         } else {
             check(field, &self.config)
+        }
+    }
+
+    pub(super) fn replies_to(&self, field: &FieldSnapshot) -> bool {
+        self.config.uses_nearby()
+            && field.nearby.has_message()
+            && !enough_context(field, &self.config)
+    }
+
+    fn check_asked(&self, field: &FieldSnapshot) -> Result<(), SkipReason> {
+        match check_forced(field, &self.config) {
+            Err(SkipReason::TooShort) if self.replies_to(field) => Ok(()),
+            verdict => verdict,
         }
     }
 
@@ -26,7 +39,7 @@ impl Engine {
         if !matches!(self.phase, Phase::Idle | Phase::Checking(_))
             || self.replacing.is_some()
             || field.placement.is_none()
-            || check_forced(field, &self.config).is_err()
+            || self.check_asked(field).is_err()
         {
             return;
         }
@@ -38,7 +51,7 @@ impl Engine {
         if let Some(field) = &self.field {
             out.push(Action::StartCompletion {
                 generation: self.generation,
-                request: self.request(field),
+                request: self.asked_request(field),
             });
         }
     }

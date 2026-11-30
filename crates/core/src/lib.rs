@@ -18,12 +18,13 @@ pub use config::reach::Reach;
 pub use config::setting::{
     Backend, IDLE_UNLOAD_CHOICES, Length, Setting, Suggestions, thread_choices,
 };
-pub use config::{Config, Keymap, MAX_GHOST_OPACITY, MIN_GHOST_OPACITY, TriggerMode};
+pub use config::{Config, Keymap, MAX_GHOST_OPACITY, MIN_GHOST_OPACITY, TabAccepts, TriggerMode};
 pub use context::budget::estimate_tokens;
 pub use context::field::{AFTER_CHARS, FieldParts, Surrounding, is_redacted};
 pub use context::nearby::{CueKind, Nearby, NearbyCache, RawCue, WALK};
 pub use context::policy::{SkipReason, check};
 pub use context::prompt::{CompletionRequest, Gate, build, suggestion};
+pub use context::reply::{build_reply, reply_suggestion};
 pub use engine::{Action, Engine, Event, SelectOutcome};
 pub use input::chord::{Chord, Key};
 pub use input::keys::{Binding, KeyAction, Keys, Press, PressQueue, Registrar};
@@ -64,8 +65,8 @@ pub use style::{PlainVault, Primer, Sample, Sentence, StyleMemory, StyleStore, V
 pub use text::suffix::{After, Suffix};
 pub use text::typo::{Correction, Label, Spelling};
 pub use text::{
-    LINE_BREAKS, SentenceEnd, clean_completion, exceeds_words, next_word, sentence_end,
-    split_partial, tail_chars,
+    LINE_BREAKS, SentenceEnd, clean_completion, exceeds_words, next_phrase, next_word, one_line,
+    sentence_end, split_partial, tail_chars, whole_sentences,
 };
 pub use types::{Completion, Drawn, FieldSnapshot, Rect, StopReason, TextStyle, average_logprob};
 

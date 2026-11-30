@@ -125,6 +125,18 @@ force_trigger_key = \"WIN+shift+Space\"",
             ("trigger_mode = \"manual\"", true),
             ("trigger_mode = \"manual\"\nforce_trigger = false", false),
             ("trigger_mode = \"sometimes\"", false),
+            ("tab_accepts = \"phrase\"", true),
+            ("tab_accepts = \"all\"", true),
+            ("tab_accepts = \"word\"", false),
+            ("tab_accepts = \"\"", false),
+            ("reply_max_tokens = 200", true),
+            ("reply_max_tokens = 0", false),
+            ("reply_max_tokens = 1000", false),
+            (
+                "context_tokens = 2048
+reply_max_tokens = 1000",
+                true,
+            ),
             ("accept_keys = [\"Right\", \"Tab\"]", true),
             ("accept_keys = []", true),
             ("accept_keys = [\"Tab\", \"Tab\"]", false),
@@ -214,6 +226,7 @@ max_words = 4",
 }
 
 const MIN_CONTEXT_HEADROOM: u32 = 64;
+const DEFAULT_REPLY_TOKENS: usize = 80;
 const LOOKBACK_WINDOWS: usize = 16;
 const MAX_DEBOUNCE_MS: u64 = 5_000;
 pub const MIN_GHOST_OPACITY: u8 = 10;
@@ -229,6 +242,14 @@ pub enum TriggerMode {
     #[default]
     Auto,
     Manual,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum TabAccepts {
+    #[default]
+    Phrase,
+    All,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -253,6 +274,7 @@ pub struct Config {
     pub debounce_ms: u64,
     pub max_tokens: usize,
     pub max_words: usize,
+    pub reply_max_tokens: usize,
     #[serde(serialize_with = "shortest_decimal")]
     pub min_continue_logprob: f32,
     #[serde(serialize_with = "shortest_decimal")]
@@ -264,6 +286,7 @@ pub struct Config {
     pub smart_space: bool,
     pub typo_fix: bool,
     pub trigger_mode: TriggerMode,
+    pub tab_accepts: TabAccepts,
     pub accept_keys: Vec<Chord>,
     pub accept_word_keys: Vec<Chord>,
     pub accept_race_ms: u64,
@@ -299,6 +322,7 @@ impl Default for Config {
             debounce_ms: 120,
             max_tokens: 16,
             max_words: 6,
+            reply_max_tokens: DEFAULT_REPLY_TOKENS,
             min_continue_logprob: -0.8,
             min_first_word_logprob: -1.0,
             min_word_end_logprob: -1.2,
@@ -308,6 +332,7 @@ impl Default for Config {
             smart_space: false,
             typo_fix: true,
             trigger_mode: TriggerMode::Auto,
+            tab_accepts: TabAccepts::default(),
             accept_keys: vec![Chord::plain(Key::Tab)],
             accept_word_keys: vec![
                 Chord {
@@ -445,10 +470,15 @@ impl Config {
         let rules = [
             (self.max_words >= 1, "max_words must be at least 1"),
             (self.max_tokens >= 1, "max_tokens must be at least 1"),
+            (
+                self.reply_max_tokens >= 1,
+                "reply_max_tokens must be at least 1",
+            ),
             (self.context_chars >= 1, "context_chars must be at least 1"),
             (
-                self.context_tokens as usize >= self.max_tokens + MIN_CONTEXT_HEADROOM as usize,
-                "context_tokens must exceed max_tokens by at least 64",
+                self.context_tokens as usize
+                    >= self.max_tokens.max(self.reply_max_tokens) + MIN_CONTEXT_HEADROOM as usize,
+                "context_tokens must exceed max_tokens and reply_max_tokens by at least 64",
             ),
             (
                 !self.min_continue_logprob.is_nan()
@@ -497,6 +527,15 @@ impl Config {
             self.threads
         } else {
             (available / 2).clamp(1, 4)
+        }
+    }
+
+    pub fn for_reply(&self) -> Self {
+        Self {
+            max_tokens: self.reply_max_tokens,
+            max_words: self.reply_max_tokens,
+            min_continue_logprob: f32::NEG_INFINITY,
+            ..self.clone()
         }
     }
 

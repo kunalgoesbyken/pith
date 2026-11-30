@@ -52,6 +52,17 @@ The Suggestions setting in Settings moves these thresholds together (`typing_ben
 
 The text-before-the-first-suggestion column is not part of the replay, which starts after 12 characters.
 
+## Tab keeps a phrase or everything
+
+`typing_bench tab_accepts=all` and `tab_accepts=phrase` replay the same 12 samples with a person who only uses Tab: they press it when the first word of what Tab would insert is right, keep what matches, and delete what does not (one keystroke per wrong character). `standard`, `warm=true`, 4 threads, before the show-more change to how often suggestions are shown.
+
+| `tab_accepts` | Keystrokes saved | Tab presses | Wrong characters inserted | First word wrong | Model work per keystroke p50 / p90 |
+|---|---|---|---|---|---|
+| `all` | 43.2% | 416 | 30 | 43.5% | 75 / 130 ms |
+| `phrase` | 43.2% | 416 | 20 | 43.6% | 79 / 141 ms |
+
+The suggestions Pith shows today are short (about two tokens on average), so a phrase and the whole suggestion are the same text almost every time and the two rows only differ by 10 wrong characters. The difference grows with longer, less certain suggestions. With `max_words=10 max_tokens=27 min_continue=-2.5`, `all` inserts 3,871 wrong characters and `phrase` 3,552, with the same keystrokes saved (49.5%) and 304 against 306 Tab presses. `phrase` was never worse on these runs, so it is the default. The latency difference is run to run noise: both modes ask the model the same questions, and the same number of prompt tokens is evaluated.
+
 ## Per model
 
 | `model` | File | Download | RAM loaded | Median / p90 per keystroke | Keystrokes saved | Wrong | Notes |

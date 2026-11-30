@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::*;
+use crate::TabAccepts;
 
 fn accepted_insert(config: Config, before: &str, text: &str, event: Event) -> String {
     let mut engine = Engine::new(config);
@@ -183,4 +184,81 @@ fn caret_keys_only_accept_at_the_end_of_the_text() {
         assert!(engine.can_accept(Instant::now(), false), "{after:?}");
         assert_eq!(engine.can_accept(Instant::now(), true), at_end, "{after:?}");
     }
+}
+
+fn tab(span: TabAccepts) -> Config {
+    Config {
+        tab_accepts: span,
+        ..Config::default()
+    }
+}
+
+#[test]
+fn tab_takes_a_phrase_or_everything_as_configured_and_word_keys_ignore_the_setting() {
+    let text = " contract, please sign it by Friday.";
+    let cases = [
+        (TabAccepts::Phrase, Event::AcceptAll, " contract,"),
+        (TabAccepts::All, Event::AcceptAll, text),
+        (TabAccepts::Phrase, Event::AcceptWord, " contract,"),
+        (TabAccepts::All, Event::AcceptWord, " contract,"),
+    ];
+    for (span, event, expected) in cases {
+        let inserted = accepted_insert(tab(span), "Please sign the", text, event.clone());
+        assert_eq!(inserted, expected, "{span:?} {event:?}");
+    }
+    for span in [TabAccepts::Phrase, TabAccepts::All] {
+        let inserted = accepted_insert(
+            tab(span),
+            "Please sign the",
+            " form by Friday",
+            Event::AcceptAll,
+        );
+        assert_eq!(inserted, " form by Friday", "{span:?}");
+    }
+}
+
+#[test]
+fn a_phrase_accept_keeps_the_rest_showing_so_the_next_tab_continues_without_model_work() {
+    let mut engine = Engine::new(tab(TabAccepts::Phrase));
+    suggest(
+        &mut engine,
+        "Please sign the",
+        " contract, send it by Friday; thanks.",
+    );
+    let mut typed = String::from("Please sign the");
+    for (phrase, rest) in [
+        (" contract,", " send it by Friday; thanks."),
+        (" send it by Friday;", " thanks."),
+    ] {
+        let out = engine.handle(Event::AcceptAll);
+        assert_eq!(out[0], Action::Insert(phrase.into()));
+        assert!(
+            matches!(&out[1], Action::Show { cuts, .. } if cuts[0] == rest),
+            "{out:?}"
+        );
+        assert!(no_model_work(&out), "{out:?}");
+        typed.push_str(phrase);
+        let out = engine.handle(Event::Field(Some(field(&typed))));
+        assert!(out.is_empty(), "{out:?}");
+        assert_eq!(engine.suggestion(), Some(rest));
+    }
+    let out = engine.handle(Event::AcceptAll);
+    assert_eq!(out[0], Action::Insert(" thanks.".into()));
+    assert_eq!(engine.suggestion(), None);
+}
+
+#[test]
+fn the_last_phrase_gets_the_smart_space_and_the_stats_count_every_tab() {
+    let mut engine = Engine::new(Config {
+        smart_space: true,
+        ..tab(TabAccepts::Phrase)
+    });
+    suggest(&mut engine, "Please sign the", " contract, now");
+    let out = engine.handle(Event::AcceptAll);
+    assert_eq!(out[0], Action::Insert(" contract,".into()));
+    engine.handle(Event::Field(Some(field("Please sign the contract,"))));
+    let out = engine.handle(Event::AcceptAll);
+    assert_eq!(out[0], Action::Insert(" now ".into()));
+    let counts = engine.counts();
+    assert_eq!((counts.accepted, counts.accepted_words), (2, 0));
 }

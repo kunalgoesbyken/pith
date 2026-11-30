@@ -257,6 +257,8 @@ impl Completer for LlamaSession<'_> {
         let mut produced = 0usize;
         let mut logits_index = batch.n_tokens() - 1;
         let mut awaiting_space = false;
+        let mut sentences = 0usize;
+        let mut counted = 0usize;
         let stop = loop {
             if cancelled() {
                 return Ok(Completion::cancelled(evaluated));
@@ -277,7 +279,11 @@ impl Completer for LlamaSession<'_> {
             }
             let piece = handle.pieces[token.0 as usize].clone();
             if awaiting_space && piece.first().is_some_and(u8::is_ascii_whitespace) {
-                break StopReason::Sentence;
+                sentences += 1;
+                counted = valid_utf8_prefix(&output).len();
+                if sentences >= request.max_sentences {
+                    break StopReason::Sentence;
+                }
             }
             awaiting_space = false;
             let forced = !remaining.is_empty();
@@ -299,14 +305,26 @@ impl Completer for LlamaSession<'_> {
             }
             produced += 1;
             let text = valid_utf8_prefix(&output);
-            if let Some(newline) = text.find(LINE_BREAKS) {
+            let line_end = text
+                .match_indices(LINE_BREAKS)
+                .nth(request.max_line_breaks)
+                .map(|(index, _)| index);
+            if let Some(newline) = line_end {
                 output.truncate(newline);
                 break StopReason::Newline;
             }
-            match sentence_end(text) {
-                Some(SentenceEnd::Closed) => break StopReason::Sentence,
-                Some(SentenceEnd::NeedsSpace) => awaiting_space = true,
-                None => {}
+            if text[counted..].contains(char::is_alphanumeric) {
+                match sentence_end(text) {
+                    Some(SentenceEnd::Closed) => {
+                        sentences += 1;
+                        counted = text.len();
+                        if sentences >= request.max_sentences {
+                            break StopReason::Sentence;
+                        }
+                    }
+                    Some(SentenceEnd::NeedsSpace) => awaiting_space = true,
+                    None => {}
+                }
             }
             if exceeds_words(text, request.max_words) {
                 break StopReason::WordLimit;

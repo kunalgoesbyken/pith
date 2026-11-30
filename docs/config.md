@@ -14,16 +14,18 @@ Every setting lives in `%APPDATA%\Pith\config\config.toml`. An invalid value is 
 | `debounce_ms` | 120 | pause before asking the model |
 | `max_words` | 6 | longest suggestion; set by Suggestion length |
 | `max_tokens` | 16 | token budget for one suggestion; set by Suggestion length |
+| `reply_max_tokens` | 80 | token budget for a reply written with the force-trigger key, at most three sentences; at least 1, and `context_tokens` must exceed it by 64 |
 | `min_first_word_logprob` | -1.0 | confidence the model needs in the next word before it suggests one: after a space, or right after a word you finished. Raise it toward 0 for fewer, safer suggestions; set by Suggestions. A remote server that returns no logprobs has unknown confidence, so this gate lets its suggestions through |
 | `min_word_end_logprob` | -1.2 | confidence the model needs in the rest of a word you are typing, judged only among words that start with the letters you typed; set by Suggestions. Scripts written without spaces (Chinese, Japanese, Thai, Lao, Khmer, Myanmar) always use `min_first_word_logprob`. A remote server's confidence is its first token's logprob |
 | `min_continue_logprob` | -0.8 | a suggestion stops at the first later token below this, so it ends before the model starts guessing |
 | `ghost_opacity` | 50 | ghost text strength, 10 to 100 percent; raised automatically to keep 3:1 contrast |
 | `trigger_mode` | auto | `auto` suggests as you pause; `manual` only on the force-trigger key |
-| `accept_keys` | ["Tab"] | keys that accept the whole suggestion, e.g. `["Tab", "Right"]` (Right accepts only at the end of the text) |
+| `tab_accepts` | phrase | what `accept_keys` take: `phrase` keeps the suggestion up to the next comma, semicolon, colon, full stop or similar mark (the whole suggestion when it has none) and leaves the rest showing for the next press; `all` keeps everything. A reply written with the force-trigger key is always kept whole. Set by Tab keeps in Settings |
+| `accept_keys` | ["Tab"] | keys that accept a phrase or the whole suggestion, as `tab_accepts` says, e.g. `["Tab", "Right"]` (Right accepts only at the end of the text) |
 | `accept_word_keys` | ["Shift+Tab", "Ctrl+Right"] | keys that accept one word |
 | `accept_race_ms` | 150 | a key pressed this soon after a suggestion appears goes to the app, so a Tab you were already typing is not swallowed |
 | `force_trigger` | true | register the force-trigger key |
-| `force_trigger_key` | Ctrl+Shift+Space | asks for a suggestion now, even where short or non-prose text is skipped |
+| `force_trigger_key` | Ctrl+Shift+Space | asks for a suggestion now, even where short or non-prose text is skipped. In an empty box, or one with under `min_context_chars` of text, that has a message nearby, it writes a whole reply instead (see `reply_max_tokens`) |
 | `toggle_key` | none | a key that turns Pith on or off from any app, e.g. `"Ctrl+Shift+F9"`. It needs Ctrl or Alt, or a function key, because it works everywhere and a plain key would stop you typing. Turning on also ends a pause you started. Pith shows a notice with the new state |
 | `tab_through_key` | none | a key that types a real Tab into the app while a suggestion is showing, e.g. `"Ctrl+Shift+Tab"` (Ctrl and Shift only; Alt and Win would open a menu). The held Ctrl or Shift is lifted for that one Tab. Without a suggestion the key does nothing special |
 | `idle_unload_secs` | 300 | free the model after this much idle time (0 = never) |

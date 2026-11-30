@@ -7,6 +7,9 @@ use crate::{
     tail_chars,
 };
 
+const SUGGESTION_SENTENCES: usize = 1;
+const SUGGESTION_LINE_BREAKS: usize = 0;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct CompletionRequest {
     pub field_id: u64,
@@ -14,6 +17,8 @@ pub struct CompletionRequest {
     pub forced_prefix: String,
     pub max_tokens: usize,
     pub max_words: usize,
+    pub max_sentences: usize,
+    pub max_line_breaks: usize,
     pub min_continue_logprob: f32,
 }
 
@@ -80,6 +85,8 @@ pub fn build(
         forced_prefix: partial.to_string(),
         max_tokens: config.max_tokens,
         max_words: config.max_words,
+        max_sentences: SUGGESTION_SENTENCES,
+        max_line_breaks: SUGGESTION_LINE_BREAKS,
         min_continue_logprob: config.min_continue_logprob,
     }
 }

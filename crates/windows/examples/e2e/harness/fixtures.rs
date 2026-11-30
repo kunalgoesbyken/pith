@@ -1,4 +1,4 @@
-use pith_core::Config;
+use pith_core::{Config, TabAccepts};
 use pith_windows::APPS;
 
 pub(crate) fn rig_config() -> Config {
@@ -6,6 +6,7 @@ pub(crate) fn rig_config() -> Config {
         min_first_word_logprob: f32::NEG_INFINITY,
         min_word_end_logprob: f32::NEG_INFINITY,
         min_continue_logprob: f32::NEG_INFINITY,
+        tab_accepts: TabAccepts::All,
         ..Config::with_apps(&APPS)
     }
 }

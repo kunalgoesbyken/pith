@@ -11,13 +11,14 @@ use cues::Mode;
 use personas::Style;
 use pith_core::{
     After, AppCatalog, Completer, Completion, CompletionRequest, Config, FieldParts, FieldSnapshot,
-    Primer, RawCue, Recall, Recent, StyleMemory, Surrounding, build, estimate_tokens,
+    Nearby, Primer, RawCue, Recall, Recent, StyleMemory, Surrounding, TabAccepts, build,
+    build_reply, estimate_tokens, reply_suggestion,
 };
 use pith_infer::{LlamaModelHandle, LlamaSession};
 use recall::Corpus;
 use report::{
-    Prompt, Record, Retrieval, Shown, Stats, dump, print_estimator, print_header, print_recall,
-    print_row, print_sweep, show,
+    Prompt, Record, Retrieval, Shown, Stats, Tab, dump, print_estimator, print_header,
+    print_recall, print_row, print_sweep, show,
 };
 use samples::Sample;
 
@@ -34,6 +35,7 @@ struct Options {
     model: PathBuf,
     threads: usize,
     config: Config,
+    tab: Option<TabAccepts>,
     only: Option<String>,
     stride: Option<usize>,
     distract_every: usize,
@@ -44,6 +46,7 @@ struct Options {
     style: Style,
     eval: Style,
     sweep: bool,
+    reply: bool,
     verbose: bool,
     warm: bool,
     start: Option<usize>,
@@ -57,12 +60,21 @@ fn parse<T: std::str::FromStr>(key: &str, value: &str) -> T {
         .unwrap_or_else(|_| panic!("bad value for {key}: {value}"))
 }
 
+fn parse_tab(value: &str) -> TabAccepts {
+    match value {
+        "phrase" => TabAccepts::Phrase,
+        "all" => TabAccepts::All,
+        _ => panic!("bad value for tab_accepts: {value}"),
+    }
+}
+
 fn options() -> Options {
     let mut args = std::env::args().skip(1);
     let mut options = Options {
         model: PathBuf::from(args.next().expect("model path")),
         threads: 4,
         config: Config::default(),
+        tab: None,
         only: None,
         stride: None,
         distract_every: 0,
@@ -73,6 +85,7 @@ fn options() -> Options {
         style: Style::Off,
         eval: Style::Off,
         sweep: false,
+        reply: false,
         verbose: false,
         warm: false,
         start: None,
@@ -90,6 +103,7 @@ fn options() -> Options {
             "min_continue" => config.min_continue_logprob = parse(key, value),
             "min_first" => config.min_first_word_logprob = parse(key, value),
             "min_word_end" => config.min_word_end_logprob = parse(key, value),
+            "tab_accepts" => options.tab = Some(parse_tab(value)),
             "max_words" => config.max_words = parse(key, value),
             "max_tokens" => config.max_tokens = parse(key, value),
             "context_chars" => config.context_chars = parse(key, value),
@@ -104,6 +118,7 @@ fn options() -> Options {
             "style" => options.style = parse(key, value),
             "eval" => options.eval = parse(key, value),
             "sweep" => options.sweep = parse(key, value),
+            "reply" => options.reply = parse(key, value),
             "verbose" => options.verbose = parse(key, value),
             "warm" => options.warm = parse(key, value),
             "start" => options.start = Some(parse(key, value)),
@@ -111,6 +126,9 @@ fn options() -> Options {
             "dump" => options.dump = Some(value.to_string()),
             _ => panic!("unknown option {key}"),
         }
+    }
+    if let Some(tab) = options.tab {
+        options.config.tab_accepts = tab;
     }
     options.config.nearby_context = options.nearby != Mode::Off;
     options.config.style_memory = options.style != Style::Off;
@@ -191,17 +209,67 @@ fn ask(
     )
 }
 
+fn reply_field(config: &Config, sample: &Sample, cues: Vec<RawCue>) -> FieldSnapshot {
+    FieldSnapshot::from_parts(
+        config,
+        FieldParts {
+            field_id: SAMPLE_FIELD,
+            app: Some("bench".into()),
+            window_title: sample.title.into(),
+            surrounding: Some(Surrounding {
+                before: String::new(),
+                after: String::new(),
+            }),
+            has_selection: false,
+            is_password: false,
+            composing: false,
+            language: None,
+            placement: None,
+            style: Default::default(),
+            nearby: cues,
+        },
+    )
+}
+
+fn replies(session: &mut LlamaSession, config: &Config) {
+    for sample in samples::all() {
+        let cues = cues::raw(&sample.name, Mode::On);
+        let field = reply_field(config, &sample, cues.clone());
+        if !Nearby::shape(cues, sample.title, "").has_message() {
+            continue;
+        }
+        let request = build_reply(&field, config, &Primer::default());
+        for _ in 0..2 {
+            let started = Instant::now();
+            let completion = session.complete(&request, &|| false).expect("complete");
+            let ms = started.elapsed().as_secs_f64() * 1e3;
+            let text = reply_suggestion(&completion, "", &After::default(), config);
+            println!(
+                "{:<14} {:>6.0} ms {:>3} tok {:?} {:?}",
+                sample.name, ms, completion.tokens, completion.stop, text
+            );
+        }
+    }
+}
+
 fn title_of(sample: &Sample, options: &Options) -> &'static str {
     if options.titles { sample.title } else { "" }
 }
 
-fn advance(shown: Option<&Shown>, step: usize, stride: Option<usize>) -> (usize, usize) {
-    if let Some(stride) = stride {
-        return (stride, 0);
+fn advance(shown: Option<&Shown>, step: usize, options: &Options) -> (usize, Tab) {
+    if let Some(stride) = options.stride {
+        return (stride, Tab::default());
     }
     match shown {
-        Some(shown) if shown.accepted > 0 => (shown.accepted, shown.accepted),
-        _ => (1 + step % 3, 0),
+        Some(shown) if options.tab.is_some() && shown.tab.right > 0 => (shown.tab.right, shown.tab),
+        Some(shown) if options.tab.is_none() && shown.accepted > 0 => (
+            shown.accepted,
+            Tab {
+                right: shown.accepted,
+                ..Tab::default()
+            },
+        ),
+        _ => (1 + step % 3, Tab::default()),
     }
 }
 
@@ -327,7 +395,7 @@ fn replay(
             primer,
         };
         let shown = show(&record, config);
-        let (moved, saved) = advance(shown.as_ref(), step, options.stride);
+        let (moved, taken) = advance(shown.as_ref(), step, options);
         if cold {
             println!(
                 "  {:<14} cold {:.0} ms, {} prompt tokens",
@@ -335,7 +403,7 @@ fn replay(
             );
             cold = false;
         } else {
-            stats.record(&record, shown.as_ref(), saved, config);
+            stats.record(&record, shown.as_ref(), taken, config);
             if after_junk {
                 stats.after_backspace(&record);
             }
@@ -433,10 +501,11 @@ fn main() {
         .session(options.threads, options.config.context_tokens)
         .expect("session");
     println!(
-        "model {} threads {} load {:.0} ms\nconfig: min_first {} min_word_end {} min_context {} min_continue {} max_words {} max_tokens {} context_chars {} context_tokens {} nearby {:?} nearby_tokens {} recent {:?} style {:?} eval {:?}\n",
+        "model {} threads {} load {:.0} ms\nconfig: tab {:?} min_first {} min_word_end {} min_context {} min_continue {} max_words {} max_tokens {} context_chars {} context_tokens {} nearby {:?} nearby_tokens {} recent {:?} style {:?} eval {:?}\n",
         options.model.file_name().unwrap().to_string_lossy(),
         options.threads,
         started.elapsed().as_secs_f64() * 1e3,
+        options.config.tab_accepts,
         options.config.min_first_word_logprob,
         options.config.min_word_end_logprob,
         options.config.min_context_chars,
@@ -451,6 +520,10 @@ fn main() {
         options.style,
         options.eval,
     );
+    if options.reply {
+        replies(&mut session, &options.config);
+        return;
+    }
     let mut total = Stats::default();
     let mut midline = Stats::default();
     let mut held = Stats::default();

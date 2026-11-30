@@ -227,6 +227,17 @@ impl Nearby {
         self.0.is_empty()
     }
 
+    pub fn for_reply(&self) -> Self {
+        let cues = self.0.iter().filter(|cue| cue.kind != CueKind::FieldLabel);
+        let (messages, others): (Vec<&Cue>, Vec<&Cue>) =
+            cues.partition(|cue| cue.kind == CueKind::Message);
+        Self(others.into_iter().chain(messages).cloned().collect())
+    }
+
+    pub fn has_message(&self) -> bool {
+        self.0.iter().any(|cue| cue.kind == CueKind::Message)
+    }
+
     pub fn fit(&self, tokens: usize) -> Vec<&str> {
         let mut by_priority: Vec<usize> = (0..self.0.len()).rev().collect();
         by_priority.sort_by_key(|index| self.0[*index].kind.priority());
