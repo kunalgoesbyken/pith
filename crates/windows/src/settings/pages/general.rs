@@ -71,7 +71,7 @@ fn suggestion_rows(model: &Model) -> Vec<Row> {
                 Setting::Enabled,
             )),
         Row::titled("When to suggest")
-            .caption("Only when I ask uses your Suggest now shortcut.")
+            .caption("Ask with your Suggest now shortcut.")
             .segments(triggers),
         Row::titled("How often")
             .caption("More shows suggestions sooner.")
