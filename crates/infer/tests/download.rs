@@ -7,7 +7,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use pith_core::Transfer;
-use pith_infer::{ModelSpec, download, download_with_idle_limit, partial_path};
+use pith_infer::{Failure, ModelSpec, download, download_with_idle_limit, partial_path};
 use sha2::{Digest, Sha256};
 
 const SIZE: usize = 600_000;
@@ -146,7 +146,7 @@ fn folder(name: &str) -> PathBuf {
     dir
 }
 
-fn run(spec: &ModelSpec, dir: &Path) -> (Result<PathBuf, String>, Vec<Transfer>) {
+fn run(spec: &ModelSpec, dir: &Path) -> (Result<PathBuf, Failure>, Vec<Transfer>) {
     let seen = Mutex::new(Vec::new());
     let result = download(spec, dir, &|| false, &|transfer| {
         seen.lock().unwrap().push(transfer)
@@ -178,7 +178,7 @@ fn a_dropped_connection_keeps_the_part_and_the_next_try_resumes() {
     let server = serve(&[Plan::Cut(CUT_AFTER), Plan::Serve]);
     let spec = spec(server.url.clone(), good_sha(), SIZE);
     let (first, _) = run(&spec, &dir);
-    assert!(first.unwrap_err().contains("connection dropped"));
+    assert!(first.unwrap_err().message.contains("connection dropped"));
     let kept = fs::metadata(partial_path(&spec, &dir)).unwrap().len();
     assert_eq!(kept, CUT_AFTER as u64);
     let (second, seen) = run(&spec, &dir);
@@ -205,7 +205,7 @@ fn a_part_from_the_wrong_offset_is_refused_and_thrown_away() {
     let spec = spec(server.url.clone(), good_sha(), SIZE);
     save_prefix(&spec, &dir, KEPT);
     let (result, _) = run(&spec, &dir);
-    assert!(result.unwrap_err().contains("different part"));
+    assert!(result.unwrap_err().message.contains("different part"));
     assert!(!partial_path(&spec, &dir).exists());
     server.finish();
 }
@@ -216,7 +216,9 @@ fn a_wrong_checksum_is_reported_as_damaged_and_nothing_is_kept() {
     let server = serve(&[Plan::Serve]);
     let spec = spec(server.url.clone(), "0".repeat(64), SIZE);
     let (result, _) = run(&spec, &dir);
-    assert!(result.unwrap_err().contains("checksum mismatch"));
+    let failure = result.unwrap_err();
+    assert!(failure.message.contains("checksum mismatch"));
+    assert!(!failure.retry_automatically);
     assert!(!partial_path(&spec, &dir).exists());
     assert!(!dir.join(FILE).exists());
     server.finish();
@@ -251,8 +253,8 @@ fn server_errors_and_a_missing_network_give_plain_messages_and_keep_the_part() {
     save_prefix(&spec, &dir, KEPT);
     let (result, _) = run(&spec, &dir);
     assert_eq!(
-        result.unwrap_err(),
-        "Hugging Face answered with error 503. Try again in a few minutes."
+        result.unwrap_err().message,
+        "Hugging Face is busy or down (error 503). Try again in a few minutes."
     );
     assert_eq!(
         fs::metadata(partial_path(&spec, &dir)).unwrap().len(),
@@ -271,6 +273,7 @@ fn server_errors_and_a_missing_network_give_plain_messages_and_keep_the_part() {
     assert!(
         result
             .unwrap_err()
+            .message
             .starts_with("Could not reach Hugging Face")
     );
 }
@@ -282,7 +285,12 @@ fn a_416_throws_the_part_away() {
     let spec = spec(server.url.clone(), good_sha(), SIZE);
     save_prefix(&spec, &dir, KEPT);
     let (result, _) = run(&spec, &dir);
-    assert!(result.unwrap_err().contains("could not be continued"));
+    assert!(
+        result
+            .unwrap_err()
+            .message
+            .contains("could not be continued")
+    );
     assert!(!partial_path(&spec, &dir).exists());
     server.finish();
 }
@@ -303,7 +311,7 @@ fn cancelling_stops_the_download_and_keeps_what_was_saved() {
         },
         &|_| {},
     );
-    assert_eq!(result.unwrap_err(), "download cancelled");
+    assert_eq!(result.unwrap_err().message, "download cancelled");
     assert!(fs::metadata(partial_path(&spec, &dir)).unwrap().len() > 0);
     drop(server);
 }
@@ -314,10 +322,56 @@ fn a_connection_that_goes_silent_fails_after_the_idle_limit_and_keeps_the_part()
     let server = serve(&[Plan::Stall(CUT_AFTER), Plan::Serve]);
     let spec = spec(server.url.clone(), good_sha(), SIZE);
     let first = download_with_idle_limit(&spec, &dir, IDLE_LIMIT, &|| false, &|_| {});
-    assert!(first.unwrap_err().contains("stopped sending data"));
+    assert!(first.unwrap_err().message.contains("stopped sending data"));
     let kept = fs::metadata(partial_path(&spec, &dir)).unwrap().len();
     assert_eq!(kept, CUT_AFTER as u64);
     let (second, _) = run(&spec, &dir);
     assert_eq!(fs::read(second.unwrap()).unwrap(), content());
     assert_eq!(server.finish(), [None, Some(kept)]);
+}
+
+#[test]
+fn starting_a_download_removes_parts_of_other_models_and_keeps_other_files() {
+    let dir = folder("sweep");
+    let server = serve(&[Plan::Serve]);
+    let spec = spec(server.url.clone(), good_sha(), SIZE);
+    let stale = dir.join("Other-Model.gguf.12345678.part");
+    let old_format = dir.join("Old-Model.gguf.part");
+    let model = dir.join("Finished-Model.gguf");
+    for path in [&stale, &old_format, &model] {
+        fs::write(path, b"x").unwrap();
+    }
+    let (result, _) = run(&spec, &dir);
+    result.unwrap();
+    assert!(!stale.exists() && !old_format.exists());
+    assert!(model.exists());
+    server.finish();
+}
+
+#[test]
+fn cancelling_while_the_saved_part_is_checked_keeps_it() {
+    let dir = folder("cancel-hash");
+    let spec = spec("http://127.0.0.1:1/unused".into(), good_sha(), SIZE);
+    save_prefix(&spec, &dir, KEPT);
+    let result = download(&spec, &dir, &|| true, &|_| {});
+    assert_eq!(result.unwrap_err().message, "download cancelled");
+    assert_eq!(
+        fs::metadata(partial_path(&spec, &dir)).unwrap().len(),
+        KEPT as u64
+    );
+}
+
+#[test]
+fn a_refused_file_is_not_retried_by_itself_but_a_busy_server_is() {
+    let dir = folder("refused");
+    let server = serve(&[Plan::Status(404), Plan::Status(429)]);
+    let spec = spec(server.url.clone(), good_sha(), SIZE);
+    let (missing, _) = run(&spec, &dir);
+    let missing = missing.unwrap_err();
+    assert!(missing.message.contains("error 404") && !missing.message.contains("few minutes"));
+    assert!(!missing.retry_automatically);
+    let (busy, _) = run(&spec, &dir);
+    let busy = busy.unwrap_err();
+    assert!(busy.message.contains("few minutes") && busy.retry_automatically);
+    server.finish();
 }

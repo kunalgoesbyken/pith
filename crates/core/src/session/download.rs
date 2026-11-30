@@ -5,6 +5,7 @@ use crate::duration;
 
 const MEGABYTE: u64 = 1_000_000;
 const PERMILLE: u128 = 1000;
+const MILLIS_PER_SECOND: u128 = 1000;
 const SPEED_WINDOW: Duration = Duration::from_secs(5);
 const MIN_SPEED_SPAN: Duration = Duration::from_millis(500);
 const MIN_UPDATE_GAP: Duration = Duration::from_millis(250);
@@ -126,7 +127,7 @@ impl Meter {
             return None;
         }
         let bytes = u128::from(done.saturating_sub(before));
-        Some((bytes * 1000 / span.as_millis().max(1)) as u64)
+        Some((bytes * MILLIS_PER_SECOND / span.as_millis().max(1)) as u64)
     }
 }
 

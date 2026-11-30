@@ -50,7 +50,9 @@ pub use session::pause::{APP_PAUSE_MINUTES, Pause, PauseSpan, Pauses};
 pub use session::preferences::Preferences;
 pub use session::standing::Standing;
 pub use session::stats::{Counts, Day, HISTORY_DAYS, Ledger, Stats};
-pub use session::status::{MODEL_READY_NOTICE, Model, Status};
+pub use session::status::{
+    DOWNLOADING_TITLE, MODEL_READY_NOTICE, Model, Status, model_failed_notice,
+};
 pub use session::tray::{
     ForegroundApp, QUIT_LABEL, RESUME_LABEL, RETRY_LABEL, TrayCommand, TrayView, auto_paused_label,
     menu_line,

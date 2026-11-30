@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use pith_core::{Completer, Completion, CompletionRequest, Config};
 
-use crate::RemoteCompleter;
+use crate::{Failure, RemoteCompleter};
 
 pub enum Backend {
     Local {
@@ -23,7 +23,7 @@ pub enum Backend {
 
 pub type DoneCallback = Box<dyn Fn(u64, Result<Completion, String>) + Send>;
 pub type ReadyCallback = Box<dyn Fn(Result<String, String>) + Send>;
-pub type Prepare = Box<dyn Fn(&Config, &dyn Fn() -> bool) -> Result<Backend, String> + Send>;
+pub type Prepare = Box<dyn Fn(&Config, &dyn Fn() -> bool) -> Result<Backend, Failure> + Send>;
 
 const RETRY_AFTER: Duration = Duration::from_secs(30);
 
@@ -216,6 +216,10 @@ fn serve(
     }
 }
 
+fn retry_due(retry_automatically: bool, since_failure: Duration) -> bool {
+    retry_automatically && since_failure >= RETRY_AFTER
+}
+
 fn work(
     config: Config,
     prepare: Prepare,
@@ -231,6 +235,7 @@ fn work(
     let mut pending = None;
     loop {
         let superseded = || signals.reloads.load(Ordering::SeqCst) != active.epoch;
+        let mut retry_automatically = true;
         let outcome = prepare(&active.config, &superseded).and_then(|backend| {
             run(
                 backend,
@@ -247,13 +252,16 @@ fn work(
                 active = reload;
                 continue;
             }
-            Err(error) if !superseded() => on_ready(Err(error)),
+            Err(failure) if !superseded() => {
+                retry_automatically = failure.retry_automatically;
+                on_ready(Err(failure.message));
+            }
             Err(_) => {}
         }
         let failed_at = Instant::now();
         loop {
             match next_job(&rx) {
-                Ok(job) if failed_at.elapsed() >= RETRY_AFTER => {
+                Ok(job) if retry_due(retry_automatically, failed_at.elapsed()) => {
                     pending = Some(job);
                     break;
                 }
@@ -275,7 +283,7 @@ fn run(
     on_ready: &ReadyCallback,
     on_done: &DoneCallback,
     pending: &mut Option<Job>,
-) -> Result<Option<Reload>, String> {
+) -> Result<Option<Reload>, Failure> {
     match backend {
         Backend::Remote { url, model } => {
             on_ready(Ok("remote server".into()));
@@ -440,6 +448,19 @@ mod tests {
         );
         drop(tx);
         assert!(matches!(next_job(&rx), Err(Exit::Closed)));
+    }
+
+    #[test]
+    fn only_a_failure_that_may_repeat_is_retried_by_itself_and_only_after_the_wait() {
+        let rows = [
+            (true, RETRY_AFTER, true),
+            (true, RETRY_AFTER - Duration::from_millis(1), false),
+            (false, RETRY_AFTER, false),
+            (false, Duration::MAX, false),
+        ];
+        for (automatic, waited, due) in rows {
+            assert_eq!(retry_due(automatic, waited), due, "{automatic} {waited:?}");
+        }
     }
 
     #[test]

@@ -1,10 +1,8 @@
-use pith_core::Transfer;
+use pith_core::{DOWNLOADING_TITLE, RETRY_LABEL, Transfer};
 
 const READY_DETAIL: &str = "Suggestions are ready to use.";
 const CHECKING_HEADLINE: &str = "Checking the download";
-const DOWNLOADING_HEADLINE: &str = "Downloading the model";
 const DONE_LABEL: &str = "Done";
-const RETRY_LABEL: &str = "Retry";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -77,7 +75,7 @@ impl Step {
         match self {
             Step::Preparing => "Starting Pith".to_string(),
             Step::Downloading(transfer) if transfer.is_complete() => CHECKING_HEADLINE.to_string(),
-            Step::Downloading(_) => DOWNLOADING_HEADLINE.to_string(),
+            Step::Downloading(_) => DOWNLOADING_TITLE.to_string(),
             Step::Loading => "Loading the model".to_string(),
             Step::Practice | Step::Finished | Step::Closed => "Ready".to_string(),
             Step::Failed(_) => self.status(),

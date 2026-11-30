@@ -7,9 +7,10 @@ use pith_core::{Meter, ModelPreset, Transfer, log};
 use sha2::{Digest, Sha256};
 use ureq::http::Response;
 
+use crate::Failure;
+
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(30);
-const BODY_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 const READ_BUFFER: usize = 1 << 16;
 const PARTIAL_TAG_CHARS: usize = 8;
@@ -18,6 +19,10 @@ const CONTENT_RANGE_HEADER: &str = "Content-Range";
 const RANGE_UNIT: &str = "bytes=";
 const CONTENT_RANGE_UNIT: &str = "bytes ";
 const PARTIAL_CONTENT: u16 = 206;
+const TOO_MANY_REQUESTS: u16 = 429;
+const SERVER_ERRORS: std::ops::RangeInclusive<u16> = 500..=599;
+const PARTIAL_EXTENSION: &str = "part";
+const OVERRUN_PROBE_BYTES: u64 = 1;
 const RANGE_NOT_SATISFIABLE: u16 = 416;
 const OFFLINE: &str = "Could not reach Hugging Face. Check your internet connection, then retry.";
 const DROPPED: &str = "The connection dropped. Retry to continue where it stopped.";
@@ -32,6 +37,8 @@ const WRONG_PART: &str =
     "Hugging Face sent a different part of the file than asked for. Retry to download it again.";
 const UNUSABLE_PART: &str =
     "The saved part of the download could not be continued. Retry to download it again.";
+const NOT_ALLOWED: &str = "Pith is not allowed to save the model file. Check the folder permissions or your antivirus, then retry.";
+const BUSY_SERVER: &str = "Hugging Face is busy or down";
 const CANCELLED: &str = "download cancelled";
 
 pub struct ModelSpec {
@@ -90,6 +97,16 @@ struct Fault {
     keep_partial: bool,
 }
 
+impl From<Fault> for Failure {
+    fn from(fault: Fault) -> Self {
+        if fault.keep_partial {
+            Failure::from(fault.message)
+        } else {
+            Failure::once(fault.message)
+        }
+    }
+}
+
 impl Fault {
     fn resumable(message: impl Into<String>) -> Self {
         Self {
@@ -108,7 +125,8 @@ impl Fault {
 
 fn disk_fault(error: io::Error) -> Fault {
     match error.kind() {
-        io::ErrorKind::StorageFull => Fault::resumable(DISK_FULL),
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => Fault::resumable(DISK_FULL),
+        io::ErrorKind::PermissionDenied => Fault::resumable(NOT_ALLOWED),
         _ => Fault::resumable(error.to_string()),
     }
 }
@@ -138,8 +156,15 @@ fn read_fault(error: io::Error) -> Fault {
 fn network_fault(error: ureq::Error) -> Fault {
     match error {
         ureq::Error::StatusCode(RANGE_NOT_SATISFIABLE) => Fault::damaged(UNUSABLE_PART),
-        ureq::Error::StatusCode(code) => Fault::resumable(format!(
-            "Hugging Face answered with error {code}. Try again in a few minutes."
+        ureq::Error::StatusCode(code)
+            if code == TOO_MANY_REQUESTS || SERVER_ERRORS.contains(&code) =>
+        {
+            Fault::resumable(format!(
+                "{BUSY_SERVER} (error {code}). Try again in a few minutes."
+            ))
+        }
+        ureq::Error::StatusCode(code) => Fault::damaged(format!(
+            "Hugging Face refused the download (error {code}). The model file may have moved, so check for a newer Pith."
         )),
         ureq::Error::Io(_)
         | ureq::Error::Timeout(_)
@@ -154,7 +179,7 @@ pub fn download(
     dir: &Path,
     cancelled: &dyn Fn() -> bool,
     progress: &dyn Fn(Transfer),
-) -> Result<PathBuf, String> {
+) -> Result<PathBuf, Failure> {
     download_with_idle_limit(spec, dir, IDLE_TIMEOUT, cancelled, progress)
 }
 
@@ -164,10 +189,11 @@ pub fn download_with_idle_limit(
     idle: Duration,
     cancelled: &dyn Fn() -> bool,
     progress: &dyn Fn(Transfer),
-) -> Result<PathBuf, String> {
-    fs::create_dir_all(dir).map_err(|e| disk_fault(e).message)?;
+) -> Result<PathBuf, Failure> {
+    fs::create_dir_all(dir).map_err(|e| Failure::from(disk_fault(e)))?;
     let target = dir.join(spec.file);
     let partial = partial_path(spec, dir);
+    remove_other_partials(dir, &partial);
     let agent = agent(idle);
     let result = fetch(spec, &agent, &partial, cancelled, progress)
         .and_then(|()| fs::rename(&partial, &target).map_err(disk_fault));
@@ -177,7 +203,7 @@ pub fn download_with_idle_limit(
             if !fault.keep_partial {
                 let _ = fs::remove_file(&partial);
             }
-            Err(fault.message)
+            Err(fault.into())
         }
     }
 }
@@ -187,9 +213,20 @@ fn agent(idle: Duration) -> ureq::Agent {
         .timeout_per_read(Some(idle))
         .timeout_connect(Some(CONNECT_TIMEOUT))
         .timeout_recv_response(Some(RESPONSE_TIMEOUT))
-        .timeout_recv_body(Some(BODY_TIMEOUT))
         .build()
         .into()
+}
+
+fn remove_other_partials(dir: &Path, keep: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path != keep && path.extension().is_some_and(|ext| ext == PARTIAL_EXTENSION) {
+            let _ = fs::remove_file(path);
+        }
+    }
 }
 
 fn saved_length(spec: &ModelSpec, partial: &Path) -> u64 {
@@ -203,10 +240,17 @@ fn saved_length(spec: &ModelSpec, partial: &Path) -> u64 {
     }
 }
 
-fn hash_saved(partial: &Path, hasher: &mut Sha256) -> Result<(), Fault> {
+fn hash_saved(
+    partial: &Path,
+    hasher: &mut Sha256,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(), Fault> {
     let mut file = File::open(partial).map_err(disk_fault)?;
     let mut buffer = vec![0u8; READ_BUFFER];
     loop {
+        if cancelled() {
+            return Err(Fault::resumable(CANCELLED));
+        }
         let read = file.read(&mut buffer).map_err(disk_fault)?;
         if read == 0 {
             return Ok(());
@@ -226,7 +270,7 @@ fn fetch(
     progress(Transfer::new(saved, spec.bytes));
     let mut hasher = Sha256::new();
     if saved > 0 {
-        hash_saved(partial, &mut hasher)?;
+        hash_saved(partial, &mut hasher, cancelled)?;
     }
     let written = if saved < spec.bytes {
         receive(
@@ -319,7 +363,7 @@ fn receive(
     let mut reader = response
         .body_mut()
         .with_config()
-        .limit(spec.bytes - start + 1)
+        .limit(spec.bytes - start + OVERRUN_PROBE_BYTES)
         .reader();
     let mut meter = Meter::new(spec.bytes, start);
     let clock = Instant::now();
@@ -364,4 +408,30 @@ fn verify(spec: &ModelSpec, written: u64, hasher: Sha256) -> Result<(), Fault> {
         return Err(Fault::damaged(DAMAGED));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn disk_errors_get_plain_messages_and_keep_the_part() {
+        let rows = [
+            (io::ErrorKind::StorageFull, DISK_FULL),
+            (io::ErrorKind::QuotaExceeded, DISK_FULL),
+            (io::ErrorKind::PermissionDenied, NOT_ALLOWED),
+        ];
+        for (kind, expected) in rows {
+            let fault = disk_fault(io::Error::from(kind));
+            assert_eq!(fault.message, expected, "{kind:?}");
+            assert!(fault.keep_partial);
+        }
+        assert_eq!(disk_fault(io::Error::other("odd")).message, "odd");
+    }
+
+    #[test]
+    fn a_damaged_download_is_never_retried_by_itself() {
+        assert!(!Failure::from(Fault::damaged("x")).retry_automatically);
+        assert!(Failure::from(Fault::resumable("x")).retry_automatically);
+    }
 }

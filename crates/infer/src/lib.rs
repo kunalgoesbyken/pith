@@ -1,3 +1,4 @@
+mod failure;
 #[cfg(feature = "llama")]
 mod llama;
 mod models;
@@ -9,6 +10,7 @@ mod slots;
 mod update;
 mod worker;
 
+pub use failure::Failure;
 #[cfg(feature = "llama")]
 pub use llama::{LlamaModelHandle, LlamaSession};
 pub use models::{

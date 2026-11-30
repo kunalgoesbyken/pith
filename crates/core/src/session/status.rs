@@ -1,6 +1,11 @@
 use crate::{Pause, SkipReason, Transfer};
 
 pub const MODEL_READY_NOTICE: &str = "The model is downloaded and checked. Pith is ready.";
+pub const DOWNLOADING_TITLE: &str = "Downloading the model";
+
+pub fn model_failed_notice(error: &str) -> String {
+    format!("Pith could not load its model: {error}")
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Model {
@@ -51,7 +56,7 @@ impl Status {
             (None, Model::Failed(error)) if detail => format!("Error: {error}"),
             (None, Model::Failed(_)) => "Error: the model could not start".to_string(),
             (None, Model::Downloading(transfer)) => {
-                format!("Downloading model: {}", transfer.describe())
+                format!("{DOWNLOADING_TITLE}: {}", transfer.describe())
             }
             (None, Model::Loading) => "Loading model".to_string(),
             (None, Model::Ready) => match (&self.notice, self.skip) {
@@ -111,7 +116,7 @@ mod tests {
                     true,
                     None,
                 ),
-                "Downloading model: 120 of 271 MB, about 40 s left",
+                "Downloading the model: 120 of 271 MB, about 40 s left",
             ),
             (
                 status(Model::Failed("no CPU".into()), None, true, skip),

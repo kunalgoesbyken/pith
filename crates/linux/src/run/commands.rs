@@ -77,6 +77,9 @@ impl App {
     }
 
     fn retry_model(&mut self) {
+        if !self.shell.standing.can_retry() {
+            return;
+        }
         self.shell.retrying();
         self.worker.reload(self.prefs.saved().clone());
         self.refresh();

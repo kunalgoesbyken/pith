@@ -1,8 +1,9 @@
-use crate::{Model, Preferences, SkipReason, TrayView};
+use crate::{DOWNLOADING_TITLE, Model, Preferences, SkipReason, TrayView};
 
 pub struct Standing {
     model: Model,
     downloaded: bool,
+    reported: Option<String>,
     skip: Option<SkipReason>,
     notice: Option<String>,
     app: Option<String>,
@@ -13,6 +14,7 @@ impl Standing {
         Self {
             model: Model::Loading,
             downloaded: false,
+            reported: None,
             skip: None,
             notice,
             app: None,
@@ -23,7 +25,8 @@ impl Standing {
         match model {
             Model::Downloading(_) => self.downloaded = true,
             Model::Failed(_) => self.downloaded = false,
-            Model::Loading | Model::Ready => {}
+            Model::Ready => self.reported = None,
+            Model::Loading => {}
         }
         let arrived = self.downloaded && model == Model::Ready;
         if arrived {
@@ -35,7 +38,16 @@ impl Standing {
 
     pub fn reload(&mut self) {
         self.downloaded = false;
+        self.reported = None;
         self.model = Model::Loading;
+    }
+
+    pub fn is_new_failure(&mut self, error: &str) -> bool {
+        let fresh = self.reported.as_deref() != Some(error);
+        if fresh {
+            self.reported = Some(error.to_string());
+        }
+        fresh
     }
 
     pub fn can_retry(&self) -> bool {
@@ -47,7 +59,7 @@ impl Standing {
             return None;
         };
         Some(format!(
-            "Pith \u{b7} downloading the model: {}",
+            "Pith \u{b7} {DOWNLOADING_TITLE}: {}",
             transfer.describe()
         ))
     }
@@ -103,6 +115,18 @@ mod tests {
     }
 
     #[test]
+    fn a_failure_is_new_once_until_the_model_is_ready_or_reloaded() {
+        let mut standing = Standing::new(None);
+        assert!(standing.is_new_failure("offline"));
+        assert!(!standing.is_new_failure("offline"));
+        assert!(standing.is_new_failure("disk full"));
+        standing.set_model(Model::Ready);
+        assert!(standing.is_new_failure("disk full"));
+        standing.reload();
+        assert!(standing.is_new_failure("disk full"));
+    }
+
+    #[test]
     fn a_failed_download_can_be_retried_and_shows_progress_in_the_tooltip() {
         let mut standing = Standing::new(None);
         standing.set_model(Model::Downloading(Transfer {
@@ -112,7 +136,7 @@ mod tests {
         }));
         assert_eq!(
             standing.tooltip().as_deref(),
-            Some("Pith \u{b7} downloading the model: 120 of 271 MB, about 40 s left")
+            Some("Pith \u{b7} Downloading the model: 120 of 271 MB, about 40 s left")
         );
         assert!(!standing.can_retry());
         standing.set_model(Model::Failed("offline".into()));

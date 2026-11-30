@@ -44,6 +44,9 @@ impl App {
     }
 
     pub(super) fn retry_model(&mut self) {
+        if !self.presenter.standing.can_retry() {
+            return;
+        }
         self.presenter.onboard(OnboardingEvent::Retry);
         self.reload_model();
     }

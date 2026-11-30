@@ -1,4 +1,6 @@
-use pith_core::{Completion, Event, FieldSnapshot, MODEL_READY_NOTICE, Model, log};
+use pith_core::{
+    Completion, Event, FieldSnapshot, MODEL_READY_NOTICE, Model, log, model_failed_notice,
+};
 use pith_infer::Stage;
 
 use super::App;
@@ -85,8 +87,8 @@ impl App {
             }
             Err(error) => {
                 log(&format!("error: {error}"));
-                if self.shell.is_new_failure(&error) {
-                    notify(format!("Pith could not load its model: {error}"));
+                if self.shell.standing.is_new_failure(&error) {
+                    notify(model_failed_notice(&error));
                 }
                 self.shell.set_model(Model::Failed(error));
             }

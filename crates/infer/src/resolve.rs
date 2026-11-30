@@ -2,6 +2,7 @@ use std::path::Path;
 
 use pith_core::{Config, Model, ModelPreset, Transfer, available_cores};
 
+use crate::Failure;
 use crate::models::{download, find_local, preset};
 use crate::worker::{Backend, cpu_supported};
 
@@ -26,7 +27,7 @@ pub fn resolve_backend(
     models: &Path,
     superseded: &dyn Fn() -> bool,
     on_stage: &dyn Fn(Stage),
-) -> Result<Backend, String> {
+) -> Result<Backend, Failure> {
     if let Some(url) = config.remote_url.clone() {
         return Ok(Backend::Remote {
             url,

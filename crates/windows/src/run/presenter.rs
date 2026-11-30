@@ -1,5 +1,6 @@
 use pith_core::{
     Config, Counts, KeyAction, MODEL_READY_NOTICE, Preferences, Standing, TrayView, log,
+    model_failed_notice,
 };
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{IsDialogMessageW, MSG};
@@ -93,6 +94,12 @@ impl Presenter {
     pub fn announce_model_ready(&self) {
         if self.onboarding.is_none() {
             self.notify(MODEL_READY_NOTICE);
+        }
+    }
+
+    pub fn announce_model_failed(&self, error: &str) {
+        if self.onboarding.is_none() {
+            self.notify(&model_failed_notice(error));
         }
     }
 
