@@ -1,4 +1,4 @@
-use super::model::read;
+use super::model::{Model, read};
 use super::*;
 use crate::control::messages::WM_RECORDED;
 use crate::ui::{self, Theme, force_dark_theme};
@@ -380,4 +380,200 @@ fn a_save_that_would_drop_a_line_is_refused_and_keeps_the_text_until_it_is_fixed
         [UiEvent::SaveAbout("short fact".to_string())]
     );
     assert_eq!(read(|model| model.notice.clone()).flatten(), None);
+}
+
+const MAX_CAPTION_CHARS: usize = 220;
+const BANNED_WORDS: [&str; 6] = [
+    "logprob",
+    "token",
+    "inference",
+    "gguf",
+    "threshold",
+    "latency",
+];
+const SEPARATOR_DOT: char = '\u{b7}';
+const LONG_STATUS: &str = "Error: the model could not be loaded because the file on this PC looks damaged, so Pith could not start suggesting text in any app";
+
+struct PageText {
+    page: Page,
+    headings: Vec<String>,
+    captions: Vec<String>,
+    all: Vec<String>,
+}
+
+fn sample_overview() -> Overview {
+    Overview {
+        status: "Ready".into(),
+        about: AboutView {
+            lines: vec!["I live in Bengaluru".into()],
+            noticed: vec!["Sign-off: Best, Kunal".into()],
+        },
+        style: vec![StyleLine {
+            app: "Slack".into(),
+            text: "Thanks for the update.".into(),
+        }],
+        ..Overview::default()
+    }
+}
+
+fn configs() -> Vec<Config> {
+    vec![
+        Config::default(),
+        Config {
+            blocked_apps: vec!["Slack".into()],
+            allowed_apps: vec!["Code".into()],
+            ..Config::default()
+        },
+        Config {
+            remote_url: Some("https://api.example.com/v1".into()),
+            ..Config::default()
+        },
+    ]
+}
+
+fn built(page: Page, config: &Config, overview: &Overview) -> layout::Layout {
+    let mut model = Model::new(
+        (config, ModelPreset::Standard),
+        overview,
+        (Theme::detect(), ui::Scale(96)),
+        layout::DEFAULT_CLIENT,
+    );
+    model.page = page;
+    layout::build(&model)
+}
+
+fn texts_of(page: Page, layout: &layout::Layout) -> PageText {
+    let mut text = PageText {
+        page,
+        headings: Vec::new(),
+        captions: Vec::new(),
+        all: Vec::new(),
+    };
+    for block in &layout.blocks {
+        match block {
+            layout::Block::Title(_, line)
+            | layout::Block::Lead(_, line)
+            | layout::Block::Note(_, line, _) => text.all.push(line.clone()),
+            layout::Block::Heading(_, line) => {
+                text.headings.push(line.clone());
+                text.all.push(line.clone());
+            }
+            layout::Block::List(rows) => {
+                for row in rows {
+                    let caption = row.caption.iter().map(|(_, line, _)| line);
+                    text.captions.extend(caption.clone().cloned());
+                    let others = row.title.iter().map(|(_, line)| line);
+                    let marks = row
+                        .status
+                        .iter()
+                        .chain(row.value.iter())
+                        .map(|(_, line)| line);
+                    text.all.extend(caption.chain(others).chain(marks).cloned());
+                }
+            }
+            layout::Block::Keys(_, columns) => {
+                text.all
+                    .extend(columns.iter().map(|(_, line)| line.clone()));
+            }
+            layout::Block::Card(_) | layout::Block::Rule(_) => {}
+        }
+    }
+    text.all.extend(
+        layout
+            .controls
+            .iter()
+            .map(|placed| placed.item.label.clone()),
+    );
+    text
+}
+
+fn every_page_text() -> Vec<PageText> {
+    let _ui = ui::one_window_at_a_time();
+    let overviews = [sample_overview(), Overview::default()];
+    let mut found = Vec::new();
+    for config in configs() {
+        for overview in &overviews {
+            for page in Page::ALL {
+                let layout = built(page, &config, overview);
+                found.push(texts_of(page, &layout));
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn the_words_on_every_page_are_plain_and_never_joined_by_a_dot() {
+    for text in every_page_text() {
+        for line in &text.all {
+            assert!(!line.contains(SEPARATOR_DOT), "{:?}: {line}", text.page);
+            let lower = line.to_lowercase();
+            for word in BANNED_WORDS {
+                assert!(!lower.contains(word), "{:?}: {line}", text.page);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_caption_is_short_enough_to_read_in_a_glance() {
+    for text in every_page_text() {
+        for caption in &text.captions {
+            let length = caption.chars().count();
+            assert!(
+                length <= MAX_CAPTION_CHARS,
+                "{:?}: {length} characters: {caption}",
+                text.page
+            );
+        }
+    }
+}
+
+#[test]
+fn a_heading_never_repeats_the_page_title() {
+    for text in every_page_text() {
+        let title = text.page.label();
+        for heading in &text.headings {
+            assert_ne!(heading, title, "{:?}", text.page);
+            assert!(
+                !title.starts_with(heading.as_str()),
+                "{:?}: {heading}",
+                text.page
+            );
+        }
+    }
+}
+
+#[test]
+fn the_ghost_opacity_reads_as_a_percent() {
+    let _ui = ui::one_window_at_a_time();
+    let layout = built(Page::General, &Config::default(), &Overview::default());
+    let values: Vec<String> = layout
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            layout::Block::List(rows) => Some(rows),
+            _ => None,
+        })
+        .flatten()
+        .filter_map(|row| row.value.as_ref().map(|(_, text)| text.clone()))
+        .collect();
+    assert_eq!(values, [format!("{}%", Config::default().ghost_opacity)]);
+}
+
+#[test]
+fn a_long_status_wraps_inside_the_home_banner_instead_of_being_cut() {
+    let _ui = ui::one_window_at_a_time();
+    let overview = Overview {
+        status: LONG_STATUS.into(),
+        ..Overview::default()
+    };
+    let layout = built(Page::Home, &Config::default(), &overview);
+    let lead = layout.blocks.iter().find_map(|block| match block {
+        layout::Block::Lead(bounds, _) => Some(*bounds),
+        _ => None,
+    });
+    let bounds = lead.expect("the banner has a lead line");
+    let one_line = ui::Scale(96).px(ui::Role::Body.line());
+    assert!(ui::height(bounds) > one_line, "{bounds:?}");
 }

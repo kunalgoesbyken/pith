@@ -226,6 +226,7 @@ mod tests {
         let failed = Step::Failed("offline".into());
         assert_eq!(failed.status(), "Pith could not start: offline");
         assert!(!failed.practice_enabled() && failed.done_enabled());
+        assert!(failed.detail().is_some_and(|hint| hint.contains("Retry")));
     }
 
     #[test]
