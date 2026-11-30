@@ -33,9 +33,9 @@ running() {
   command -v pgrep >/dev/null 2>&1 && pgrep -x pith >/dev/null 2>&1
 }
 
-uninstall() {
+uninstall_pith() {
   rm -f "$binary" "$entry" "$icon"
-  if [ -f "$autostart" ] && grep -qF "$binary" "$autostart"; then
+  if [ -f "$autostart" ] && grep -qF "$(desktop_quoted "$binary")" "$autostart"; then
     rm -f "$autostart"
   fi
   command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q "$data_dir/applications" || true
@@ -45,7 +45,7 @@ uninstall() {
   say "Pith is removed. Your settings are in $config_dir/pith and the model in $data_dir/pith; delete them too if you like."
 }
 
-install() {
+install_pith() {
   [ "$(uname -s)" = Linux ] || fail "this script is for Linux"
   [ "$(uname -m)" = x86_64 ] || fail "only x86_64 builds exist for now"
   command -v sha256sum >/dev/null 2>&1 || fail "needs sha256sum"
@@ -85,7 +85,7 @@ install() {
 }
 
 case "${1:-}" in
-  --uninstall) uninstall ;;
-  "") install ;;
+  --uninstall) uninstall_pith ;;
+  "") install_pith ;;
   *) fail "unknown option $1 (use --uninstall to remove Pith)" ;;
 esac

@@ -1,6 +1,6 @@
 # Verify your download
 
-Every release carries `pith.exe`, a portable zip, the Linux tarball and one `SHA256SUMS` that lists all three. GitHub Actions also signs a build provenance attestation for each of these files, `SHA256SUMS` included. It says which commit and which workflow of this repository built the file.
+Every release carries `pith.exe`, a portable zip, the Linux tarball, `pith-x86_64.AppImage`, `pith_amd64.deb`, the Linux `install.sh`, and one `SHA256SUMS` that lists all of them. The install script checks the tarball against `SHA256SUMS` before it installs anything. GitHub Actions also signs a build provenance attestation for each of these files, `SHA256SUMS` included. It says which commit and which workflow of this repository built the file.
 
 Check where the file came from (needs the [GitHub CLI](https://cli.github.com)):
 

@@ -175,20 +175,19 @@ jobs:
           mkdir "$release"
           cp "tarball/$NAME.tar.gz" "$release/"
           (cd "$release" && sha256sum "$NAME.tar.gz" > SHA256SUMS)
-          home="$PWD/home with space"
+          home="$PWD/home with space 100%"
+          quoted="\"$PWD/home with space 100%%/.local/bin/pith\""
           mkdir "$home"
           run() { env -i HOME="$home" PATH="$PATH" PITH_RELEASE="file://$release" sh packaging/linux/install.sh "$@"; }
           run
           run
           cmp "$home/.local/bin/pith" "$NAME/pith"
           desktop-file-validate "$home/.local/share/applications/pith.desktop"
-          grep -Fx "Exec=\"$home/.local/bin/pith\" --allow-accessibility" "$home/.local/share/applications/pith.desktop"
+          grep -Fx "Exec=$quoted --allow-accessibility" "$home/.local/share/applications/pith.desktop"
           test -f "$home/.local/share/icons/hicolor/scalable/apps/pith.svg"
           "$home/.local/bin/pith" --diagnostics > /dev/null
           mkdir -p "$home/.config/autostart"
-          printf '[Desktop Entry]
-Exec="%s" --allow-accessibility
-' "$home/.local/bin/pith" > "$home/.config/autostart/pith.desktop"
+          printf '[Desktop Entry]\nExec=%s --allow-accessibility\n' "$quoted" > "$home/.config/autostart/pith.desktop"
           run --uninstall
           test ! -e "$home/.local/bin/pith"
           test ! -e "$home/.local/share/applications/pith.desktop"

@@ -1,3 +1,6 @@
 #!/bin/sh
 here=$(dirname "$(readlink -f "$0")")
+for argument in "$@"; do
+  [ "$argument" = --allow-accessibility ] && exec "$here/usr/bin/pith" "$@"
+done
 exec "$here/usr/bin/pith" --allow-accessibility "$@"
