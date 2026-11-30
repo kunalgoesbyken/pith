@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use pith_core::Reach;
+use pith_core::{Config, Reach};
 use pith_windows::{Onboarding, OnboardingEvent, OnboardingStep, Outcome};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
@@ -20,8 +20,13 @@ fn onboarding_flow(marker: PathBuf) -> usize {
         passed: 0,
         failed: 0,
     };
-    let mut window =
-        Onboarding::create(marker.clone(), false, &Reach::ThisPc).expect("onboarding window");
+    let mut window = Onboarding::create(
+        marker.clone(),
+        false,
+        &Reach::ThisPc,
+        &Config::default().keymap(),
+    )
+    .expect("onboarding window");
     let controls = window.controls();
     report.check(
         "onboarding starts quiet",
@@ -53,7 +58,7 @@ fn onboarding_flow(marker: PathBuf) -> usize {
     let seeded = get_text(controls.practice.0 as isize);
     report.check(
         "onboarding opens the practice box with a sentence start",
-        window_title(controls.status) == "Ready"
+        window_title(controls.status) == "Model ready"
             && shown(controls.practice)
             && unsafe { IsWindowEnabled(controls.practice).as_bool() }
             && !seeded.is_empty()
@@ -98,8 +103,13 @@ fn onboarding_failure() -> usize {
         failed: 0,
     };
     let marker = std::env::temp_dir().join("pith-e2e-onboarding-failed");
-    let mut window =
-        Onboarding::create(marker.clone(), false, &Reach::ThisPc).expect("onboarding window");
+    let mut window = Onboarding::create(
+        marker.clone(),
+        false,
+        &Reach::ThisPc,
+        &Config::default().keymap(),
+    )
+    .expect("onboarding window");
     let controls = window.controls();
     window.event(OnboardingEvent::Failed("offline & retry".into()));
     report.check(

@@ -21,6 +21,12 @@ The pill is also used when the only text after the caret on the line is closing 
 
 Pith pauses and frees the model while Windows battery saver is on.
 
+## First run
+
+The first start opens a welcome window. It shows the model downloading, then loading, then `Model ready` with a green tick. Once the model is ready, a practice box opens with the start of a sentence. Click at the end of it and pause for a second: the rest appears in grey. Press Tab to keep it all, Shift+Tab to keep one word and Esc to hide it. Each key in the window gets a tick the first time it works in the practice box. The keys shown are the ones in your settings.
+
+Tab can clash with other tools that suggest text: Word and Outlook text predictions, Gmail Smart Compose and Windows text suggestions. The welcome window says how to turn those off, and [troubleshooting.md](troubleshooting.md) lists the steps, along with an ordered checklist for when no suggestion shows.
+
 ## Typo fixes
 
 When you type a space after a word the Windows spell checker does not know, Pith shows the correction in a pill under the caret instead of a completion, for example `teh → the`, with the fix in stronger text. Tab (or Shift+Tab or Ctrl+Right, or any key you set in `accept_keys` or `accept_word_keys`) replaces the word and keeps the space and the caret where they were. Esc dismisses it, and so does typing on without taking it: either way that word is not offered again until you restart Pith. The completion for that spot waits while the check runs (the first check of a session can take a moment while Windows loads its dictionaries; Pith waits at most one second) and while the fix is shown, then carries on once you accept, dismiss or type. In manual trigger mode no fix is offered unprompted.

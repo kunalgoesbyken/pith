@@ -1,3 +1,6 @@
+use pith_core::KeyAction;
+
+use super::layout::KeyHint;
 use super::step::{Event, Step};
 use crate::ui::{Scale, Slot, Surface, Theme};
 
@@ -7,6 +10,8 @@ pub struct Model {
     pub scale: Scale,
     pub step: Step,
     pub promise: String,
+    pub hints: Vec<KeyHint>,
+    pub tried: Vec<KeyAction>,
 }
 
 thread_local! {
@@ -34,6 +39,16 @@ impl Model {
         let was_practice = self.step.practice_enabled();
         self.step = std::mem::replace(&mut self.step, Step::Preparing).next(event);
         self.step.practice_enabled() && !was_practice
+    }
+
+    pub fn mark_tried(&mut self, action: KeyAction) -> bool {
+        let wanted = self.step.practice_enabled()
+            && self.hints.iter().any(|hint| hint.action == action)
+            && !self.tried.contains(&action);
+        if wanted {
+            self.tried.push(action);
+        }
+        wanted
     }
 
     pub fn card_surface(&self) -> Surface {

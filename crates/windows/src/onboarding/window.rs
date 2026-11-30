@@ -1,5 +1,6 @@
 use std::cell::Cell;
 
+use pith_core::Keymap;
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, DeleteObject, EndPaint, HDC, HFONT, PAINTSTRUCT, RDW_ALLCHILDREN, RDW_INVALIDATE,
@@ -14,7 +15,7 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::layout::{DONE_LABEL, HINT, KEYS_NAME, Layout, build};
+use super::layout::{DONE_LABEL, HINT, Layout, build, key_hints, keys_name};
 use super::model::{self, Model, read, update};
 use super::step::{Event, Step};
 use super::view::{draw_item, paint_page};
@@ -34,6 +35,12 @@ thread_local! {
 
 pub fn take_command() -> Option<Event> {
     COMMAND.with(Cell::take)
+}
+
+pub fn redraw(control: HWND) {
+    unsafe {
+        let _ = RedrawWindow(Some(control), None, None, RDW_INVALIDATE);
+    }
 }
 
 pub fn release_font() {
@@ -242,7 +249,7 @@ fn center(window: HWND, layout: &Layout, scale: Scale) {
     }
 }
 
-pub fn create(promise: String) -> windows::core::Result<Controls> {
+pub fn create(promise: String, keymap: &Keymap) -> windows::core::Result<Controls> {
     unsafe {
         let _ = LoadLibraryW(w!("Msftedit.dll"));
         let instance = ui::instance()?;
@@ -269,8 +276,11 @@ pub fn create(promise: String) -> windows::core::Result<Controls> {
             scale,
             step: Step::Preparing,
             promise,
+            hints: key_hints(keymap),
+            tried: Vec::new(),
         };
         let layout = build(&model);
+        let keys_name = keys_name(&model.hints);
         model::install(model);
         let parent = Parent {
             hwnd: window,
@@ -287,7 +297,7 @@ pub fn create(promise: String) -> windows::core::Result<Controls> {
             layout.practice,
         )?;
         ui::make_opaque(practice);
-        let keys = parent.label(KEYS_ID as i32, KEYS_NAME, layout.keys)?;
+        let keys = parent.label(KEYS_ID as i32, &keys_name, layout.keys)?;
         let done = parent.button(DONE_ID as i32, DONE_LABEL, layout.done)?;
         read(|model| style_practice(window, model));
         relayout(window);

@@ -80,6 +80,7 @@ impl App {
     pub(super) fn release_keys(&mut self) {
         for press in self.keyboard.queue.take() {
             if press.handled_by(&self.engine) {
+                self.presenter.onboard_tried(press.action);
                 self.dispatch(press.action.event());
             } else {
                 self.pass_through(press);

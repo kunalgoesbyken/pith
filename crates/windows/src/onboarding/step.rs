@@ -66,7 +66,7 @@ impl Step {
                 megabytes(*total)
             ),
             Step::Loading => "Loading the model".to_string(),
-            Step::Practice | Step::Finished | Step::Closed => "Ready".to_string(),
+            Step::Practice | Step::Finished | Step::Closed => "Model ready".to_string(),
             Step::Failed(error) => format!("Pith could not start: {error}"),
         }
     }
@@ -187,7 +187,7 @@ mod tests {
         );
         assert_eq!(downloading.permille(), Some(500));
         assert!(!downloading.practice_enabled() && !downloading.done_enabled());
-        assert_eq!(Step::Practice.status(), "Ready");
+        assert_eq!(Step::Practice.status(), "Model ready");
         assert!(Step::Practice.practice_enabled() && Step::Practice.done_enabled());
         let failed = Step::Failed("offline".into());
         assert_eq!(failed.status(), "Pith could not start: offline");

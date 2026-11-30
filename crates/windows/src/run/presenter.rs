@@ -1,4 +1,4 @@
-use pith_core::{Config, Counts, Preferences, Standing, TrayView, log};
+use pith_core::{Config, Counts, KeyAction, Preferences, Standing, TrayView, log};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{IsDialogMessageW, MSG};
 use windows::core::w;
@@ -35,9 +35,11 @@ impl Presenter {
             None
         };
         let onboarding = match &options.start {
-            Start::Onboarding(marker) => Onboarding::create(marker.clone(), true, &config.reach())
-                .map_err(|error| log(&format!("welcome window failed: {error}")))
-                .ok(),
+            Start::Onboarding(marker) => {
+                Onboarding::create(marker.clone(), true, &config.reach(), &config.keymap())
+                    .map_err(|error| log(&format!("welcome window failed: {error}")))
+                    .ok()
+            }
             Start::Tray | Start::Home => None,
         };
         Self {
@@ -83,6 +85,12 @@ impl Presenter {
     pub fn onboard(&mut self, event: OnboardingEvent) {
         if let Some(onboarding) = &mut self.onboarding {
             onboarding.event(event);
+        }
+    }
+
+    pub fn onboard_tried(&self, action: KeyAction) {
+        if let Some(onboarding) = &self.onboarding {
+            onboarding.tried(action);
         }
     }
 

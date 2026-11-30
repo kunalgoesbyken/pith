@@ -1,13 +1,13 @@
 use windows::Win32::Foundation::RECT;
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 
-use super::layout::{DONE_LABEL, HINT, KEY_HINTS, KEYS_NOTE, Layout, TITLE};
+use super::layout::{CLASH_NOTE, DONE_LABEL, HINT, KEYS_NOTE, Layout, TITLE};
 use super::model::Model;
 use super::step::Glyph;
 use super::{DONE_ID, HINT_ID, KEYS_ID, PROGRESS_ID, STATUS_ID};
 use crate::ui::{
-    self, Align, Canvas, Corner, KEYCAP_HEIGHT, Look, Role, STROKE, Text, Tone, height, keycaps,
-    paint_backdrop, rect, width,
+    self, Align, Canvas, Corner, KEYCAP_HEIGHT, Look, Role, STROKE, Text, Tone, height, key_labels,
+    keycaps, paint_backdrop, rect, width,
 };
 
 const KEY_CAPTION_GAP: i32 = 8;
@@ -66,6 +66,11 @@ pub fn paint_page(canvas: &Canvas, model: &Model, layout: &Layout) {
         KEYS_NOTE,
         Text::new(Role::Caption, palette.text_secondary),
     );
+    canvas.text(
+        layout.clash,
+        CLASH_NOTE,
+        Text::new(Role::Caption, palette.text_secondary).wrapping(),
+    );
     if model.step.practice_enabled() {
         canvas.card(
             card(layout.practice_card),
@@ -86,19 +91,25 @@ pub fn paint_page(canvas: &Canvas, model: &Model, layout: &Layout) {
 fn paint_keys(canvas: &Canvas, model: &Model, bounds: RECT) {
     let palette = &model.theme.palette;
     let scale = model.scale;
-    let columns = KEY_HINTS.len() as i32;
+    let columns = model.hints.len().max(1) as i32;
     let column = width(bounds) / columns;
     let content = scale.px(KEYCAP_HEIGHT + KEY_CAPTION_GAP + Role::Caption.line());
     let top = bounds.top + (height(bounds) - content) / 2;
-    for (index, (keys, caption)) in KEY_HINTS.iter().enumerate() {
+    for (index, hint) in model.hints.iter().enumerate() {
         let left = bounds.left + index as i32 * column;
-        keycaps(canvas, (scale, palette), (left, top), keys.iter().copied());
+        keycaps(
+            canvas,
+            (scale, palette),
+            (left, top),
+            key_labels(&hint.chord),
+        );
         let caption_bounds = rect(
             left,
             top + scale.px(KEYCAP_HEIGHT + KEY_CAPTION_GAP),
             column,
             scale.px(Role::Caption.line()),
         );
+        let caption = hint.caption(model.tried.contains(&hint.action));
         canvas.text(
             caption_bounds,
             caption,

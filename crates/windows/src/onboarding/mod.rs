@@ -7,10 +7,10 @@ mod window;
 use std::fs;
 use std::path::PathBuf;
 
-use pith_core::{Reach, log};
+use pith_core::{KeyAction, Keymap, Reach, log};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::Controls::EM_SETSEL;
-use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus};
+use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetFocus, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::{
     DestroyWindow, SW_HIDE, SW_SHOWNORMAL, SendMessageW, SetWindowTextW, ShowWindow, WM_SETTEXT,
 };
@@ -57,8 +57,13 @@ pub struct Onboarding {
 }
 
 impl Onboarding {
-    pub fn create(marker: PathBuf, visible: bool, reach: &Reach) -> windows::core::Result<Self> {
-        let controls = window::create(reach.promise())?;
+    pub fn create(
+        marker: PathBuf,
+        visible: bool,
+        reach: &Reach,
+        keymap: &Keymap,
+    ) -> windows::core::Result<Self> {
+        let controls = window::create(reach.promise(), keymap)?;
         if visible {
             unsafe {
                 let _ = ShowWindow(controls.window, SW_SHOWNORMAL);
@@ -84,6 +89,13 @@ impl Onboarding {
     pub fn event(&mut self, event: Event) {
         if let Some(opened_practice) = model::update(|model| model.advance(event)) {
             self.render(opened_practice);
+        }
+    }
+
+    pub fn tried(&self, action: KeyAction) {
+        let practicing = unsafe { GetFocus() } == self.controls.practice;
+        if practicing && model::update(|model| model.mark_tried(action)) == Some(true) {
+            window::redraw(self.controls.keys);
         }
     }
 
@@ -167,10 +179,11 @@ impl Drop for Onboarding {
 
 #[cfg(test)]
 mod tests {
-    use super::layout::build;
+    use super::layout::{build, key_hints};
     use super::model::Model;
     use super::*;
     use crate::ui::{self, Scale, Theme, force_dark_theme};
+    use pith_core::Config;
     use windows::Win32::Foundation::RECT;
     use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, WM_DPICHANGED, WM_SETTINGCHANGE};
     use windows::core::w;
@@ -190,7 +203,13 @@ mod tests {
     #[test]
     fn dpi_and_theme_changes_are_applied_live() {
         let _ui = ui::one_window_at_a_time();
-        let window = Onboarding::create(marker("live"), false, &Reach::ThisPc).unwrap();
+        let window = Onboarding::create(
+            marker("live"),
+            false,
+            &Reach::ThisPc,
+            &Config::default().keymap(),
+        )
+        .unwrap();
         let hwnd = window.controls().window;
         let before = frame_width(hwnd);
         let suggested = RECT::default();
@@ -224,6 +243,8 @@ mod tests {
                 scale: Scale(dpi),
                 step: Step::Failed("a long failure message ".repeat(8)),
                 promise: Reach::ThisPc.promise(),
+                hints: key_hints(&Config::default().keymap()),
+                tried: Vec::new(),
             };
             let layout = build(&model);
             let stack = [
@@ -233,6 +254,7 @@ mod tests {
                 layout.keys_card,
                 layout.note,
                 layout.practice_card,
+                layout.clash,
                 layout.footer,
             ];
             for pair in stack.windows(2) {

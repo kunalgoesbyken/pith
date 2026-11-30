@@ -1,3 +1,4 @@
+use pith_core::{Chord, KeyAction, Keymap};
 use windows::Win32::Foundation::RECT;
 
 use super::model::Model;
@@ -5,15 +6,53 @@ use super::step::Glyph;
 use crate::ui::{BUTTON_HEIGHT, Role, Text, expand, inset, measure, rect};
 
 pub const TITLE: &str = "Welcome to Pith";
-pub const HINT: &str = "Try it. Click at the end of the sentence below and pause for a second. The rest of the sentence appears in grey.";
+pub const HINT: &str = "Try it. Click at the end of the sentence below and pause for a second. The rest of the sentence appears in grey. Then press the keys above.";
 pub const KEYS_NOTE: &str = "With no suggestion showing, Tab is a normal Tab.";
-pub const KEYS_NAME: &str = "Tab keeps the suggestion. Shift+Tab or Ctrl+Right keeps one word. Esc hides it. With no suggestion showing, Tab is a normal Tab.";
-pub const KEY_HINTS: [(&[&str], &str); 3] = [
-    (&["Tab"], "keeps the suggestion"),
-    (&["Ctrl", "\u{2192}"], "keeps one word"),
-    (&["Esc"], "hides it"),
-];
+pub const CLASH_NOTE: &str = "Tab can clash with Word and Outlook text predictions, Gmail Smart Compose and Windows text suggestions. Turn theirs off: Word and Outlook under File > Options, Gmail under Settings > Smart Compose, Windows under Settings > Time & language > Typing.";
 pub const DONE_LABEL: &str = "Done";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeyHint {
+    pub action: KeyAction,
+    pub chord: String,
+}
+
+impl KeyHint {
+    pub fn caption(&self, tried: bool) -> &'static str {
+        match (self.action, tried) {
+            (KeyAction::AcceptAll, false) => "keeps the suggestion",
+            (KeyAction::AcceptAll, true) => "\u{2713} kept the suggestion",
+            (KeyAction::AcceptWord, false) => "keeps one word",
+            (KeyAction::AcceptWord, true) => "\u{2713} kept one word",
+            (_, false) => "hides it",
+            (_, true) => "\u{2713} hid it",
+        }
+    }
+}
+
+pub fn key_hints(keymap: &Keymap) -> Vec<KeyHint> {
+    [
+        (KeyAction::AcceptAll, keymap.accept_all.first()),
+        (KeyAction::AcceptWord, keymap.accept_word.first()),
+        (KeyAction::Dismiss, Some(&Chord::ESCAPE)),
+    ]
+    .into_iter()
+    .filter_map(|(action, chord)| {
+        chord.map(|chord| KeyHint {
+            action,
+            chord: chord.label(),
+        })
+    })
+    .collect()
+}
+
+pub fn keys_name(hints: &[KeyHint]) -> String {
+    let sentences: Vec<String> = hints
+        .iter()
+        .map(|hint| format!("{} {}.", hint.chord, hint.caption(false)))
+        .collect();
+    format!("{} {KEYS_NOTE}", sentences.join(" "))
+}
 
 const WIDTH: i32 = 560;
 const MARGIN: i32 = 28;
@@ -46,6 +85,7 @@ pub struct Layout {
     pub keys_card: RECT,
     pub keys: RECT,
     pub note: RECT,
+    pub clash: RECT,
     pub practice_card: RECT,
     pub hint: RECT,
     pub practice: RECT,
@@ -117,7 +157,15 @@ pub fn build(model: &Model) -> Layout {
         px(EDIT_HEIGHT),
     );
     let practice_card = rect(left, y, inner, practice.bottom + pad - y);
-    y = practice_card.bottom + px(GAP);
+    y = practice_card.bottom + px(NOTE_GAP);
+    let (_, clash_height) = measure(
+        scale,
+        CLASH_NOTE,
+        Text::new(Role::Caption, model.theme.palette.text_secondary).wrapping(),
+        inner,
+    );
+    let clash = rect(left, y, inner, clash_height);
+    y = clash.bottom + px(GAP);
 
     let footer = rect(0, y, px(WIDTH), px(FOOTER));
     let button_height = px(BUTTON_HEIGHT);
@@ -141,6 +189,7 @@ pub fn build(model: &Model) -> Layout {
         keys_card,
         keys,
         note,
+        clash,
         practice_card,
         hint,
         practice,
