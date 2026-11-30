@@ -144,8 +144,8 @@ fn click(window: HWND, id: i32) {
     match action {
         Action::None => {}
         Action::Go(page) => go(window, page),
-        Action::StylePage(page) => {
-            update(|model| model.style_page = page);
+        Action::ListPage(page) => {
+            update(|model| model.list_page = page);
             relayout(window);
         }
         Action::Apply(setting) => apply(window, setting),
@@ -181,7 +181,7 @@ fn restyle_fields(window: HWND) {
     let Some((theme, scale)) = read(|model| (model.theme, model.scale)) else {
         return;
     };
-    for field in [Field::Facts, Field::Paste] {
+    for field in [Field::Facts, Field::Paste, Field::Search] {
         field::style(field_control(window, field), &theme, scale);
     }
 }
@@ -197,6 +197,13 @@ fn save_about(window: HWND) {
     set_field_text(window, Field::Facts, &text);
     update(|model| model.notice = None);
     dispatch(window, UiEvent::SaveAbout(text));
+}
+
+fn search_changed(window: HWND) {
+    let text = field::text(field_control(window, Field::Search));
+    if update(|model| model.search(text)) == Some(true) {
+        relayout(window);
+    }
 }
 
 fn review_import(window: HWND) {
@@ -320,6 +327,7 @@ fn command(window: HWND, wparam: WPARAM, lparam: LPARAM) {
         BN_CLICKED => click(window, id),
         EN_SETFOCUS if (FIELD_ID..PAGE_ID).contains(&id) => reveal(window, control),
         BN_SETFOCUS => reveal(window, control),
+        EN_CHANGE if id == Field::Search.id() => search_changed(window),
         BN_KILLFOCUS => recorder_lost_focus(window),
         slider::MOVED => slide(window, control, false),
         slider::RELEASED => slide(window, control, true),

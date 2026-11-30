@@ -1,0 +1,85 @@
+use serde::{Deserialize, Serialize};
+use unicode_segmentation::UnicodeSegmentation;
+
+const MINUTE: u64 = 60;
+const HOUR: u64 = 60 * MINUTE;
+const DAY: u64 = 24 * HOUR;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Wrote,
+    Saw,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Item {
+    pub kind: Kind,
+    pub text: String,
+    pub app: String,
+    #[serde(default)]
+    pub title: String,
+    pub at: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Note {
+    pub kind: Kind,
+    pub text: String,
+    pub app: String,
+    pub title: String,
+}
+
+impl Item {
+    pub(crate) fn bytes(&self) -> usize {
+        self.text.len() + self.app.len() + self.title.len()
+    }
+
+    pub(crate) fn key(&self) -> String {
+        Self::key_of(&self.text)
+    }
+
+    pub(crate) fn key_of(text: &str) -> String {
+        text.unicode_words()
+            .map(str::to_lowercase)
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+}
+
+impl Note {
+    pub(crate) fn at(self, at: u64) -> Item {
+        Item {
+            kind: self.kind,
+            text: self.text,
+            app: self.app,
+            title: self.title,
+            at,
+        }
+    }
+}
+
+pub fn age_text(now: u64, at: u64) -> String {
+    let seconds = now.saturating_sub(at);
+    let plural = |count: u64, unit: &str| {
+        if count == 1 {
+            format!("1 {unit} ago")
+        } else {
+            format!("{count} {unit}s ago")
+        }
+    };
+    match seconds {
+        s if s < MINUTE => "just now".to_string(),
+        s if s < HOUR => plural(s / MINUTE, "minute"),
+        s if s < DAY => plural(s / HOUR, "hour"),
+        s if s < 2 * DAY => "yesterday".to_string(),
+        s => plural(s / DAY, "day"),
+    }
+}
+
+pub fn matches_query(query: &str, fields: &[&str]) -> bool {
+    let haystack = fields.join("\n").to_lowercase();
+    query
+        .split_whitespace()
+        .all(|term| haystack.contains(&term.to_lowercase()))
+}

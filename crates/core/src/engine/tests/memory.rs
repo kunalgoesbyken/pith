@@ -1,0 +1,290 @@
+use std::sync::Arc;
+use std::time::Instant;
+
+use super::*;
+use crate::memory::{Embed, Item, Kind};
+use crate::{Glimpse, Memory, Note};
+
+const SENTENCE: &str = "I will send the revised budget to Priya on Friday. ";
+const FLIGHT: &str = "My flight to Lisbon departs on Monday at a quarter to nine.";
+const ASK: &str = "Do you remember what time the Lisbon flight departs on";
+
+fn enabled() -> Config {
+    Config {
+        long_memory: true,
+        apps: &crate::apps::TESTED,
+        ..Config::default()
+    }
+}
+
+fn snapshot(id: u64, before: &str) -> FieldSnapshot {
+    FieldSnapshot {
+        field_id: id,
+        window_key: "Re: Q3 offsite".into(),
+        ..field(before)
+    }
+}
+
+fn type_in(engine: &mut Engine, shape: FieldSnapshot, from: &str, text: &str) -> Vec<Note> {
+    let mut so_far = from.to_string();
+    let mut notes = Vec::new();
+    let start = FieldSnapshot {
+        before: so_far.clone(),
+        ..shape.clone()
+    };
+    engine.handle(Event::Field(Some(start)));
+    for c in text.chars() {
+        so_far.push(c);
+        let typed = FieldSnapshot {
+            before: so_far.clone(),
+            ..shape.clone()
+        };
+        notes.extend(remembered(&engine.handle(Event::Field(Some(typed)))));
+    }
+    notes
+}
+
+fn remembered(out: &[Action]) -> Vec<Note> {
+    out.iter()
+        .filter_map(|action| match action {
+            Action::Remember(notes) => Some(notes.clone()),
+            _ => None,
+        })
+        .flatten()
+        .collect()
+}
+
+fn texts(notes: &[Note]) -> Vec<&str> {
+    notes.iter().map(|note| note.text.as_str()).collect()
+}
+
+#[test]
+fn a_sentence_typed_by_hand_is_remembered_with_its_app_and_window() {
+    let mut engine = Engine::new(enabled());
+    let notes = type_in(&mut engine, snapshot(1, ""), "", SENTENCE);
+    assert_eq!(texts(&notes), [SENTENCE.trim()]);
+    assert_eq!(notes[0].kind, Kind::Wrote);
+    assert_eq!(notes[0].app, "notepad");
+    assert_eq!(notes[0].title, "Re: Q3 offsite");
+}
+
+#[test]
+fn pasted_or_half_typed_sentences_are_not_remembered() {
+    let mut engine = Engine::new(enabled());
+    let pasted = format!("{SENTENCE}Next one starts here and goes on");
+    let out = engine.handle(Event::Field(Some(snapshot(1, &pasted))));
+    assert!(remembered(&out).is_empty());
+    let more = type_in(&mut engine, snapshot(1, ""), &pasted, " and ends. ");
+    assert!(more.is_empty());
+
+    let mut engine = Engine::new(enabled());
+    let start = "we were thinking about the venue and ";
+    let notes = type_in(
+        &mut engine,
+        snapshot(2, ""),
+        start,
+        "the date. Then I wrote this whole sentence myself. ",
+    );
+    assert_eq!(texts(&notes), ["Then I wrote this whole sentence myself."]);
+}
+
+#[test]
+fn a_chat_message_without_a_full_stop_is_remembered_when_the_box_is_cleared() {
+    let mut engine = Engine::new(enabled());
+    let message = "ok sounds good see you at five tomorrow";
+    assert!(type_in(&mut engine, snapshot(1, ""), "", message).is_empty());
+    let out = engine.handle(Event::Field(Some(snapshot(1, ""))));
+    assert_eq!(texts(&remembered(&out)), [message]);
+}
+
+#[test]
+fn nothing_typed_is_remembered_where_it_must_not_be() {
+    let skipped = Config {
+        memory_skip_apps: vec!["notepad".into()],
+        ..enabled()
+    };
+    let remote = Config {
+        remote_url: Some("https://example.com/v1".into()),
+        ..enabled()
+    };
+    let off = Config {
+        long_memory: false,
+        ..enabled()
+    };
+    let blocked = Config {
+        blocked_apps: vec!["notepad".into()],
+        ..enabled()
+    };
+    for config in [skipped, remote, off, blocked] {
+        let mut engine = Engine::new(config);
+        assert!(type_in(&mut engine, snapshot(1, ""), "", SENTENCE).is_empty());
+    }
+    let shapes: [fn(&mut FieldSnapshot); 3] = [
+        |f| f.is_password = true,
+        |f| f.composing = true,
+        |f| f.private_window = true,
+    ];
+    for change in shapes {
+        let mut shape = snapshot(1, "");
+        change(&mut shape);
+        let mut engine = Engine::new(enabled());
+        assert!(type_in(&mut engine, shape, "", SENTENCE).is_empty());
+    }
+}
+
+#[test]
+fn sentences_with_links_numbers_or_secrets_are_dropped_like_window_text() {
+    for text in [
+        "Please open https://example.com/reset today. ",
+        "My card number is 4242 4242 4242 4242 so charge it. ",
+        "The password for the wifi is on the fridge door. ",
+        "Mail it to priya@example.com before the meeting. ",
+    ] {
+        let mut engine = Engine::new(enabled());
+        assert!(
+            type_in(&mut engine, snapshot(1, ""), "", text).is_empty(),
+            "{text}"
+        );
+    }
+}
+
+fn glimpse(app: &str, title: &str, text: &str) -> Event {
+    Event::Seen(Glimpse {
+        app: app.into(),
+        title: title.into(),
+        text: text.into(),
+        at: Instant::now(),
+    })
+}
+
+#[test]
+fn window_text_becomes_a_few_seen_notes_unless_the_window_is_private_or_skipped() {
+    let page = "Offsite kickoff on Thursday 14 March at 3 pm in Room B. \
+        The catering quote for thirty people came to a fair price. \
+        Please send the agenda to the whole team before Friday morning. \
+        Flights to Lisbon leave every day of the week at eight. \
+        Dinner is booked at the harbour restaurant for all of us.";
+    let mut engine = Engine::new(enabled());
+    let out = engine.handle(glimpse("chrome", "Calendar - Google Chrome", page));
+    let notes = remembered(&out);
+    assert_eq!(notes.len(), crate::memory::NOTES_PER_LOOK);
+    assert!(
+        notes
+            .iter()
+            .all(|n| n.kind == Kind::Saw && n.title == "Calendar")
+    );
+    for title in ["Sign in - Google Chrome", "New Tab - InPrivate"] {
+        assert!(remembered(&engine.handle(glimpse("chrome", title, page))).is_empty());
+    }
+    let mut skipped = Engine::new(Config {
+        memory_skip_apps: vec!["chrome".into()],
+        ..enabled()
+    });
+    assert!(remembered(&skipped.handle(glimpse("chrome", "Calendar", page))).is_empty());
+    let mut off = Engine::new(Config {
+        long_memory: false,
+        ..enabled()
+    });
+    assert!(remembered(&off.handle(glimpse("chrome", "Calendar", page))).is_empty());
+}
+
+fn memory_with(text: &str) -> Arc<Memory> {
+    let item = Item {
+        kind: Kind::Wrote,
+        text: text.into(),
+        app: "outlook".into(),
+        title: "Re: Q3 offsite".into(),
+        at: 1,
+    };
+    Arc::new(Memory::default().sync(&[item]))
+}
+
+fn request_prompt(engine: &mut Engine, before: &str) -> (u64, String) {
+    let out = engine.handle(Event::Field(Some(field(before))));
+    let Some(Action::ScheduleDebounce { generation, .. }) = out.last().cloned() else {
+        panic!("{out:?}")
+    };
+    let out = engine.handle(Event::DebounceElapsed(generation));
+    let [Action::StartCompletion { request, .. }] = out.as_slice() else {
+        panic!("{out:?}")
+    };
+    (generation, request.prompt.clone())
+}
+
+#[test]
+fn a_remembered_sentence_reaches_the_prompt_and_the_suggestion_names_its_source() {
+    let mut engine = Engine::new(enabled());
+    engine.handle(Event::Memory(memory_with(FLIGHT)));
+    let (generation, prompt) = request_prompt(&mut engine, ASK);
+    assert!(prompt.contains(FLIGHT), "{prompt}");
+    let out = engine.handle(Event::Completed {
+        generation,
+        result: Ok(completion(" Monday at a quarter")),
+    });
+    let Some(Action::Show { source, .. }) = out.first() else {
+        panic!("{out:?}")
+    };
+    assert_eq!(source.as_deref(), Some("from outlook: Re: Q3 offsite"));
+}
+
+#[test]
+fn forgetting_everything_hides_a_suggestion_that_is_showing_and_stops_using_it() {
+    let mut engine = Engine::new(enabled());
+    engine.handle(Event::Memory(memory_with(FLIGHT)));
+    let (generation, _) = request_prompt(&mut engine, ASK);
+    engine.handle(Event::Completed {
+        generation,
+        result: Ok(completion(" Monday at a quarter")),
+    });
+    engine.handle(Event::Drawn(Drawn::Shown(0)));
+    assert!(engine.suggestion().is_some());
+    let out = engine.handle(Event::Memory(Arc::default()));
+    assert!(out.contains(&Action::Hide), "{out:?}");
+    assert!(engine.suggestion().is_none());
+    let Some(Action::ScheduleDebounce { generation, .. }) = out.last().cloned() else {
+        panic!("{out:?}")
+    };
+    let out = engine.handle(Event::DebounceElapsed(generation));
+    let [Action::StartCompletion { request, .. }] = out.as_slice() else {
+        panic!("{out:?}")
+    };
+    assert!(!request.prompt.contains(FLIGHT));
+}
+
+#[test]
+fn adding_a_memory_does_not_disturb_a_suggestion_that_is_showing() {
+    let mut engine = Engine::new(enabled());
+    let (generation, _) = request_prompt(&mut engine, ASK);
+    engine.handle(Event::Completed {
+        generation,
+        result: Ok(completion(" Monday")),
+    });
+    engine.handle(Event::Drawn(Drawn::Shown(0)));
+    let out = engine.handle(Event::Memory(memory_with(FLIGHT)));
+    assert!(out.is_empty());
+    assert!(engine.suggestion().is_some());
+}
+
+struct Silent;
+
+impl Embed for Silent {
+    fn embed(&self, _: &str) -> Vec<f32> {
+        vec![1.0]
+    }
+}
+
+#[test]
+fn a_memory_with_a_model_but_the_meaning_switch_off_uses_words_only() {
+    let item = Item {
+        kind: Kind::Wrote,
+        text: FLIGHT.into(),
+        app: "outlook".into(),
+        title: String::new(),
+        at: 1,
+    };
+    let memory = Arc::new(Memory::new(Some(Arc::new(Silent))).sync(&[item]));
+    let mut engine = Engine::new(enabled());
+    engine.handle(Event::Memory(memory));
+    let unrelated = "Quick update for the team, the design review went well and we";
+    assert!(!request_prompt(&mut engine, unrelated).1.contains(FLIGHT));
+}

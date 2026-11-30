@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use super::replacing::SelectOutcome;
 use crate::{
-    Completion, CompletionRequest, Config, Correction, Drawn, FieldSnapshot, Glimpse, Placement,
-    Profile, Sample, SignOff, Spelling, StyleMemory, TextStyle,
+    Completion, CompletionRequest, Config, Correction, Drawn, FieldSnapshot, Glimpse, Memory, Note,
+    Placement, Profile, Sample, SignOff, Spelling, StyleMemory, TextStyle,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -32,6 +32,7 @@ pub enum Event {
     Resume(String),
     Style(Arc<StyleMemory>),
     About(Arc<Profile>),
+    Memory(Arc<Memory>),
     Seen(Glimpse),
     Wipe,
     SetConfig(Config),
@@ -85,4 +86,5 @@ pub enum Action {
     AutoPaused(Vec<String>),
     Learn(Sample),
     Noticed(SignOff),
+    Remember(Vec<Note>),
 }

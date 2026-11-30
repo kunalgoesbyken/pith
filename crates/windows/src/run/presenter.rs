@@ -10,7 +10,7 @@ use super::stats::Records;
 use super::{App, Options, Start};
 use crate::field::foreground::Foreground;
 use crate::onboarding::{Event as OnboardingEvent, Onboarding, Outcome};
-use crate::settings::{AboutView, Overview, SettingsWindow, StyleLine};
+use crate::settings::{AboutView, MemoryView, Overview, SettingsWindow, StyleLine};
 use crate::system::appearance::Appearance;
 use crate::system::registry;
 use crate::system::rival;
@@ -29,6 +29,7 @@ pub struct Presenter {
     appearance: Appearance,
     style: Vec<StyleLine>,
     about: AboutView,
+    memory: MemoryView,
 }
 
 impl Presenter {
@@ -57,11 +58,16 @@ impl Presenter {
             appearance,
             style: Vec::new(),
             about: AboutView::default(),
+            memory: MemoryView::default(),
         }
     }
 
     pub fn set_about(&mut self, about: AboutView) {
         self.about = about;
+    }
+
+    pub fn set_memory(&mut self, memory: MemoryView) {
+        self.memory = memory;
     }
 
     pub fn set_style(&mut self, style: Vec<StyleLine>) {
@@ -198,6 +204,7 @@ impl Presenter {
             start_with_windows: registry::start_with_windows(),
             style: self.style.clone(),
             about: self.about.clone(),
+            memory: self.memory.clone(),
         }
     }
 
@@ -260,6 +267,16 @@ impl Presenter {
             self.settings_owner(),
             w!("Forget what Pith knows about me"),
             w!("Forget every fact in About you? This cannot be undone."),
+        )
+    }
+
+    pub fn confirm_forget_memory(&self) -> bool {
+        confirm_warning(
+            self.settings_owner(),
+            w!("Forget my memory"),
+            w!(
+                "Forget everything Pith remembers from your writing and your windows? This cannot be undone."
+            ),
         )
     }
 

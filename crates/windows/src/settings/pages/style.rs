@@ -42,7 +42,7 @@ fn sentence_row(line: &StyleLine) -> Row {
 
 fn pager_row(page: usize, pages: usize) -> Row {
     let turn = |label: &str, target: usize, enabled: bool| {
-        Item::button(label, Tone::Standard, Action::StylePage(target)).enabled(enabled)
+        Item::button(label, Tone::Standard, Action::ListPage(target)).enabled(enabled)
     };
     Row::titled(&format!("Page {} of {pages}", page + 1)).buttons(vec![
         turn("Previous", page.saturating_sub(1), page > 0),
@@ -58,7 +58,7 @@ fn learned_rows(model: &Model) -> Vec<Row> {
         )];
     }
     let pages = lines.len().div_ceil(ROWS_PER_PAGE);
-    let page = model.style_page.min(pages - 1);
+    let page = model.list_page.min(pages - 1);
     let mut rows: Vec<Row> = lines
         .iter()
         .skip(page * ROWS_PER_PAGE)

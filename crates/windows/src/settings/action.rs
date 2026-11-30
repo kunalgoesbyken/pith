@@ -11,7 +11,7 @@ pub enum Action {
     Emit(UiEvent),
     Record(KeyAction, usize),
     ChooseApp,
-    StylePage(usize),
+    ListPage(usize),
     SaveAbout,
     ReviewImport,
     SkipImport(usize),

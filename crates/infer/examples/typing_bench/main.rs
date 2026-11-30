@@ -1,5 +1,6 @@
 mod about;
 mod cues;
+mod memory;
 mod personas;
 mod recall;
 mod report;
@@ -10,6 +11,7 @@ use std::time::Instant;
 
 use about::Mode as About;
 use cues::Mode;
+use memory::Mode as MemoryMode;
 use personas::Style;
 use pith_core::{
     After, AppCatalog, Completer, Completion, CompletionRequest, Config, FieldParts, FieldSnapshot,
@@ -44,6 +46,11 @@ struct Options {
     nearby: Mode,
     corpus: Corpus,
     recall_samples: bool,
+    memory: MemoryMode,
+    memory_samples: bool,
+    memory_model: Option<PathBuf>,
+    fill: usize,
+    remembered: pith_core::Memory,
     about: About,
     about_samples: bool,
     profile: Profile,
@@ -52,6 +59,7 @@ struct Options {
     eval: Style,
     sweep: bool,
     reply: bool,
+    probe: bool,
     verbose: bool,
     warm: bool,
     start: Option<usize>,
@@ -86,6 +94,11 @@ fn options() -> Options {
         nearby: Mode::Off,
         corpus: Corpus::Off,
         recall_samples: false,
+        memory: MemoryMode::Off,
+        memory_samples: false,
+        memory_model: None,
+        fill: 0,
+        remembered: pith_core::Memory::default(),
         about: About::Off,
         about_samples: false,
         profile: Profile::default(),
@@ -94,6 +107,7 @@ fn options() -> Options {
         eval: Style::Off,
         sweep: false,
         reply: false,
+        probe: false,
         verbose: false,
         warm: false,
         start: None,
@@ -123,12 +137,17 @@ fn options() -> Options {
             "nearby_tokens" => config.nearby_tokens = parse(key, value),
             "recent" => options.corpus = parse(key, value),
             "recall" => options.recall_samples = parse(key, value),
+            "memory" => options.memory = parse(key, value),
+            "earlier" => options.memory_samples = parse(key, value),
+            "memory_model" => options.memory_model = Some(PathBuf::from(value)),
+            "fill" => options.fill = parse(key, value),
             "about" => options.about = parse(key, value),
             "facts" => options.about_samples = parse(key, value),
             "style" => options.style = parse(key, value),
             "eval" => options.eval = parse(key, value),
             "sweep" => options.sweep = parse(key, value),
             "reply" => options.reply = parse(key, value),
+            "probe" => options.probe = parse(key, value),
             "verbose" => options.verbose = parse(key, value),
             "warm" => options.warm = parse(key, value),
             "start" => options.start = Some(parse(key, value)),
@@ -144,10 +163,18 @@ fn options() -> Options {
     options.config.style_memory = options.style != Style::Off;
     options.config.recent_work = options.corpus != Corpus::Off;
     options.config.about_you = options.about != About::Off;
+    options.config.long_memory = options.memory != MemoryMode::Off;
+    options.config.memory_meaning = options.memory == MemoryMode::Meaning;
     if options.about != About::Off {
         options.profile = about::profile();
     }
     options.recent = recall::store(options.corpus, &options.config);
+    options.remembered = memory::store(
+        options.memory,
+        options.memory_model.as_deref(),
+        options.fill,
+        options.memory_samples,
+    );
     options
 }
 
@@ -159,16 +186,17 @@ struct Query<'a> {
     cues: &'a [RawCue],
 }
 
-struct Memory<'a> {
+struct Stores<'a> {
     style: &'a StyleMemory,
     recent: &'a Recent,
+    remembered: &'a pith_core::Memory,
     about: (About, &'a Profile),
     recall: &'a mut Recall,
 }
 
 fn request_for(
     config: &Config,
-    memory: &mut Memory,
+    memory: &mut Stores,
     query: Query,
 ) -> (CompletionRequest, Primer, Retrieval) {
     let field = FieldSnapshot::from_parts(
@@ -184,6 +212,7 @@ fn request_for(
             has_selection: false,
             is_password: false,
             composing: false,
+            private_window: false,
             language: None,
             placement: None,
             style: Default::default(),
@@ -194,11 +223,12 @@ fn request_for(
     let started = Instant::now();
     let recalled = match memory.about {
         (About::Always, profile) => profile.everything(),
-        (_, profile) => {
-            memory
-                .recall
-                .pick((memory.recent, profile), &field, config, Instant::now())
-        }
+        (_, profile) => memory.recall.pick(
+            (memory.recent, profile, memory.remembered),
+            &field,
+            config,
+            Instant::now(),
+        ),
     };
     let retrieval = Retrieval {
         micros: started.elapsed().as_secs_f64() * 1e6,
@@ -210,7 +240,7 @@ fn request_for(
 fn ask(
     session: &mut LlamaSession,
     config: &Config,
-    memory: &mut Memory,
+    memory: &mut Stores,
     query: Query,
 ) -> (Completion, f64, Prompt, Primer) {
     let (request, primer, retrieval) = request_for(config, memory, query);
@@ -243,6 +273,7 @@ fn reply_field(config: &Config, sample: &Sample, cues: Vec<RawCue>) -> FieldSnap
             has_selection: false,
             is_password: false,
             composing: false,
+            private_window: false,
             language: None,
             placement: None,
             style: Default::default(),
@@ -300,9 +331,10 @@ fn replay(
     all: &mut Vec<Record>,
 ) -> Stats {
     let mut recall = Recall::default();
-    let mut memory = Memory {
+    let mut memory = Stores {
         style,
         recent: &options.recent,
+        remembered: &options.remembered,
         about: (options.about, &options.profile),
         recall: &mut recall,
     };
@@ -468,6 +500,8 @@ enum Group {
     Recall,
     Facts,
     Misses,
+    Memory,
+    MemoryControl,
 }
 
 struct Case {
@@ -491,6 +525,13 @@ fn cases(options: &Options) -> Vec<Case> {
             sample,
             memory: memory.clone(),
             group: Group::Recall,
+        }));
+    }
+    if options.memory_samples {
+        cases.extend(memory::samples().into_iter().map(|sample| Case {
+            memory: memory.clone(),
+            group: memory::group(&sample.name),
+            sample,
         }));
     }
     if options.about_samples {
@@ -523,15 +564,61 @@ fn cases(options: &Options) -> Vec<Case> {
     cases
 }
 
+fn probe(options: &Options) {
+    for case in cases(options) {
+        let sample = &case.sample;
+        let chars: Vec<char> = sample.text.chars().collect();
+        let mut recall = Recall::default();
+        let mut memory = Stores {
+            style: &case.memory,
+            recent: &options.recent,
+            remembered: &options.remembered,
+            about: (options.about, &options.profile),
+            recall: &mut recall,
+        };
+        let (mut picked, mut first, mut last) = (0, None, String::new());
+        let steps = chars.len() - sample.start;
+        for position in sample.start..chars.len() {
+            let query = Query {
+                field_id: SAMPLE_FIELD,
+                title: title_of(sample, options),
+                before: chars[..position].iter().collect(),
+                after: sample.suffix,
+                cues: &[],
+            };
+            let (request, _, retrieval) = request_for(&options.config, &mut memory, query);
+            if retrieval.picked > 0 {
+                picked += 1;
+                first.get_or_insert(position - sample.start);
+                last = request
+                    .prompt
+                    .lines()
+                    .rev()
+                    .nth(2)
+                    .unwrap_or_default()
+                    .to_string();
+            }
+        }
+        println!(
+            "probe {:<20} picked in {:>3} of {:>3} positions, first at +{:?}, {:?}",
+            sample.name, picked, steps, first, last
+        );
+    }
+}
+
 fn main() {
     let options = options();
+    if options.probe {
+        probe(&options);
+        return;
+    }
     let started = Instant::now();
     let handle = LlamaModelHandle::load(&options.model).expect("load");
     let mut session = handle
         .session(options.threads, options.config.context_tokens)
         .expect("session");
     println!(
-        "model {} threads {} load {:.0} ms\nconfig: tab {:?} min_first {} min_word_end {} min_context {} min_continue {} max_words {} max_tokens {} context_chars {} context_tokens {} nearby {:?} nearby_tokens {} recent {:?} about {:?} style {:?} eval {:?}\n",
+        "model {} threads {} load {:.0} ms\nconfig: tab {:?} min_first {} min_word_end {} min_context {} min_continue {} max_words {} max_tokens {} context_chars {} context_tokens {} nearby {:?} nearby_tokens {} recent {:?} about {:?} memory {:?} style {:?} eval {:?}\n",
         options.model.file_name().unwrap().to_string_lossy(),
         options.threads,
         started.elapsed().as_secs_f64() * 1e3,
@@ -548,6 +635,7 @@ fn main() {
         options.config.nearby_tokens,
         options.corpus,
         options.about,
+        options.memory,
         options.style,
         options.eval,
     );
@@ -562,6 +650,8 @@ fn main() {
     let mut recalled = Stats::default();
     let mut facts = Stats::default();
     let mut misses = Stats::default();
+    let mut earlier = Stats::default();
+    let mut earlier_control = Stats::default();
     let mut overall = Stats::default();
     let mut rows = Vec::new();
     let mut records = Vec::new();
@@ -583,6 +673,8 @@ fn main() {
             (Group::Recall, _) => &mut recalled,
             (Group::Facts, _) => &mut facts,
             (Group::Misses, _) => &mut misses,
+            (Group::Memory, _) => &mut earlier,
+            (Group::MemoryControl, _) => &mut earlier_control,
         };
         group.merge(&stats);
         overall.merge(&stats);
@@ -600,6 +692,8 @@ fn main() {
     print_row("RECALL", &recalled);
     print_row("ABOUT-FACTS", &facts);
     print_row("ABOUT-MISSES", &misses);
+    print_row("MEMORY", &earlier);
+    print_row("MEMORY-CONTROL", &earlier_control);
     print_stops("ALL", &overall);
     print_positions("TOTAL", &total);
     print_positions("ALL", &overall);
@@ -608,10 +702,13 @@ fn main() {
     print_recall("RECALL", &recalled);
     print_recall("ABOUT-FACTS", &facts);
     print_recall("ABOUT-MISSES", &misses);
-    for (name, stats) in rows
-        .iter()
-        .filter(|(name, _)| name.starts_with("recall-") || name.starts_with("about-"))
-    {
+    print_recall("MEMORY", &earlier);
+    print_recall("MEMORY-CONTROL", &earlier_control);
+    for (name, stats) in rows.iter().filter(|(name, _)| {
+        ["recall-", "about-", "memory-"]
+            .iter()
+            .any(|prefix| name.starts_with(prefix))
+    }) {
         print_recall(name, stats);
     }
     for (name, stats) in &rows {

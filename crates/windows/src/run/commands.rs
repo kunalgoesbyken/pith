@@ -59,6 +59,9 @@ impl App {
                 self.add_about(lines);
             }
             UiEvent::ForgetAbout => self.forget_all_about(),
+            UiEvent::ForgetMemory(text) => self.forget_memory(&text),
+            UiEvent::ForgetAllMemory => self.forget_all_memory(),
+            UiEvent::RetryMeaning => self.retry_meaning(),
             UiEvent::KeepNoticed(line) => self.keep_noticed(line),
             UiEvent::DropNoticed(line) => self.drop_noticed(&line),
             UiEvent::OpenTypingSettings => open_target(rival::TYPING_SETTINGS_PAGE),
@@ -88,6 +91,7 @@ impl App {
             TrayCommand::ResumeApp(app) => self.dispatch(Event::Resume(app)),
             TrayCommand::ChangeApp => self.change_foreground_app(),
             TrayCommand::PauseApp => self.toggle_app_pause(),
+            TrayCommand::ToggleMemory => self.toggle_memory_pause(),
             TrayCommand::Open => self.presenter.open_settings(&self.prefs),
             TrayCommand::Retry => self.retry_model(),
             TrayCommand::Quit => return true,

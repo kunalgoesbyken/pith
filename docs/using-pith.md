@@ -91,6 +91,17 @@ When you turn on Use what Pith knows about me in Settings, About you (Windows on
 - Pith noticed: with the switch on, if you end three messages with the same closing and name, Settings shows `You sign off with "Best, Kunal"` with Keep and Not now, and a tray notice tells you. Pith only looks at what you type, never at what you read, and saves nothing unless you press Keep.
 - The facts are encrypted with your Windows account in `about.bin`, never sent, never in the log. Forget all removes them. With `remote_url` pointing to another computer they are not used (a server on this PC still counts as this PC). Linux has no About you screen yet.
 
+## Memory
+
+When you turn on Remember what I write and work on in Settings, Memory (Windows only for now), Pith keeps sentences you wrote and short notes from windows you used, each with its app, window title and time, for 30 days. A suggestion can then use something you wrote or saw last week, and a label under it says where it came from, like `from Outlook: Re: Q3 offsite`. Nothing is saved until you turn it on.
+
+- What it keeps: a sentence only when you typed it yourself (not pasted, not accepted from a suggestion), and a few lines from a window after you stopped typing in it for about 3 seconds. Sentences or lines with a link, an email address, a card-like number, a long code-like word, or the words password, secret, verification code or private key are dropped. Nothing is kept from password boxes, sign-in pages, private windows, password managers, apps turned off in Pith, or while Pith is paused.
+- Apps: Memory remembers only from the apps listed on the page. An app appears there once Pith remembers something from it. Remove it to forget what was saved from that app and stop saving more; Allow brings it back.
+- Memory page: search what is saved, Delete one item, Forget everything. Pause memory in the tray menu stops saving and using it until you resume or quit.
+- Limits: 30 days, at most 2,000 items and 512 KB of text. When it is full the oldest items go first.
+- Search by meaning (off by default): also finds notes that mean the same with different words. It downloads a 31 MB model once (`minishlab/blink-8M`, MIT) from Hugging Face when you turn it on, checks its SHA-256 and resumes if the download stops. English text only; other scripts use word matching.
+- Encrypted with your Windows account in `memory.bin`. Other programs running as you could still read it. Never sent, never in the log. With `remote_url` pointing to another computer it is not used or saved. Linux has no Memory screen yet.
+
 ## Your style
 
 When you turn on Learn my writing style in Settings, Privacy & data, Pith remembers the finished sentences in which you kept a suggestion with Tab, so later suggestions sound more like you. Nothing is learned until you do.

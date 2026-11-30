@@ -1,5 +1,12 @@
-use pith_core::{Access, Config, Counts, ForegroundApp, ModelPreset, Pause, Setting};
-use pith_windows::{AboutView, Overview, Page, Rival, SettingsWindow, StatsView};
+use std::sync::Arc;
+
+use pith_core::{
+    Access, Config, Counts, ForegroundApp, MemoryKind, ModelPreset, Pause, Setting, Transfer,
+};
+use pith_windows::{
+    AboutView, MeaningView, MemoryLine, MemoryView, Overview, Page, Rival, SettingsWindow,
+    StatsView,
+};
 
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_MOUSEWHEEL};
@@ -8,18 +15,81 @@ use crate::capture::{capture, park, pump, resize};
 
 pub(crate) const FULL_PAGE: (i32, i32) = (880, 1000);
 const SMALL_LAPTOP_CLIENT: (i32, i32) = (800, 392);
-const PAGE_NAMES: [&str; 7] = [
+const PAGE_NAMES: [&str; 8] = [
     "home",
     "general",
     "shortcuts",
     "apps",
     "model",
     "about",
+    "memory",
     "privacy",
 ];
 
+fn memory_line(kind: MemoryKind, text: &str, (app, title): (&str, &str), when: &str) -> MemoryLine {
+    MemoryLine {
+        kind,
+        text: text.to_string(),
+        app: app.to_string(),
+        title: title.to_string(),
+        when: when.to_string(),
+    }
+}
+
+fn sample_memory() -> MemoryView {
+    let lines = vec![
+        memory_line(
+            MemoryKind::Wrote,
+            "The offsite kickoff is on Thursday 14 March at 3 pm in Room B.",
+            ("Outlook", "Re: Q3 offsite"),
+            "12 minutes ago",
+        ),
+        memory_line(
+            MemoryKind::Saw,
+            "Harbor Catering can serve thirty people for a total of $4,200 including drinks.",
+            ("Chrome", "Quote: catering"),
+            "2 hours ago",
+        ),
+        memory_line(
+            MemoryKind::Wrote,
+            "I will send the revised budget to Priya on Friday.",
+            ("Slack", "design-team"),
+            "yesterday",
+        ),
+        memory_line(
+            MemoryKind::Saw,
+            "Flight LH 402 from Berlin to Lisbon departs Monday 3 June at 8:45 am.",
+            ("Chrome", "Flights"),
+            "3 days ago",
+        ),
+        memory_line(
+            MemoryKind::Wrote,
+            "Happy to join the call, anything after five in the evening works for me.",
+            ("Outlook", "Re: Call"),
+            "5 days ago",
+        ),
+        memory_line(
+            MemoryKind::Wrote,
+            "Quick update for the team, the hero visuals are approved.",
+            ("Slack", "design-team"),
+            "9 days ago",
+        ),
+        memory_line(
+            MemoryKind::Saw,
+            "Backend engineer interview is scheduled for Wednesday 6 March at 11 am.",
+            ("Notion", "Hiring plan"),
+            "12 days ago",
+        ),
+    ];
+    MemoryView {
+        lines: Arc::new(lines),
+        meaning: MeaningView::Ready,
+    }
+}
+
 pub(crate) fn sample_overview() -> Overview {
     Overview {
+        memory: sample_memory(),
         style: Vec::new(),
         about: AboutView {
             lines: [
@@ -100,6 +170,8 @@ pub(crate) fn pages(tag: &str, dpi: u32, fallback: [u8; 3]) {
         allowed_apps: vec!["Code".into()],
         ghost_opacity: 70,
         max_words: 10,
+        long_memory: true,
+        memory_meaning: true,
         ..Config::default()
     };
     let window = home(&config, &sample_overview(), None);
@@ -143,7 +215,42 @@ pub(crate) fn variants(theme: &str, fallback: [u8; 3]) {
             quiet.clone(),
             None,
         ),
-        ("about-new", Page::About, Config::default(), quiet, None),
+        (
+            "about-new",
+            Page::About,
+            Config::default(),
+            quiet.clone(),
+            None,
+        ),
+        (
+            "memory-new",
+            Page::Memory,
+            Config::default(),
+            quiet.clone(),
+            None,
+        ),
+        (
+            "memory-downloading",
+            Page::Memory,
+            Config {
+                long_memory: true,
+                memory_meaning: true,
+                memory_skip_apps: vec!["Banking".into()],
+                ..Config::default()
+            },
+            Overview {
+                memory: MemoryView {
+                    meaning: MeaningView::Downloading(Transfer {
+                        done: 12_000_000,
+                        total: 31_000_000,
+                        bytes_per_second: Some(900_000),
+                    }),
+                    ..sample_memory()
+                },
+                ..sample_overview()
+            },
+            None,
+        ),
         ("home-paused", Page::Home, Config::default(), paused, None),
         (
             "home-rival",

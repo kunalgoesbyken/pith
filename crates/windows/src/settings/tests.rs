@@ -2,7 +2,8 @@ use super::model::{Model, read};
 use super::*;
 use crate::control::messages::WM_RECORDED;
 use crate::ui::{self, Theme, force_dark_theme};
-use pith_core::{Chord, KeyAction, Length, PauseSpan, Suggestions};
+use pith_core::{Chord, KeyAction, Length, MemoryKind, PauseSpan, Suggestions};
+use std::sync::Arc;
 use windows::Win32::Foundation::{LPARAM, RECT, WPARAM};
 use windows::Win32::UI::Controls::BST_CHECKED;
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_F9;
@@ -576,4 +577,83 @@ fn a_long_status_wraps_inside_the_home_banner_instead_of_being_cut() {
     let bounds = lead.expect("the banner has a lead line");
     let one_line = ui::Scale(96).px(ui::Role::Body.line());
     assert!(ui::height(bounds) > one_line, "{bounds:?}");
+}
+
+fn memory_line(kind: MemoryKind, text: &str, app: &str, title: &str) -> MemoryLine {
+    MemoryLine {
+        kind,
+        text: text.into(),
+        app: app.into(),
+        title: title.into(),
+        when: "today".into(),
+    }
+}
+
+fn has_control(name: &str) -> bool {
+    read(|model| {
+        model
+            .layout
+            .controls
+            .iter()
+            .any(|placed| placed.item.name == name)
+    })
+    .unwrap_or(false)
+}
+
+const KICKOFF: &str = "The offsite kickoff is on Thursday at three.";
+const CATERING: &str = "The catering quote came to a fair price.";
+
+#[test]
+fn the_memory_page_lists_filters_and_forgets_items_and_apps() {
+    let _ui = ui::one_window_at_a_time();
+    let overview = Overview {
+        memory: MemoryView {
+            lines: Arc::new(vec![
+                memory_line(MemoryKind::Wrote, KICKOFF, "Outlook", "Re: Q3 offsite"),
+                memory_line(MemoryKind::Saw, CATERING, "Chrome", "Quote"),
+            ]),
+            meaning: MeaningView::Failed("No internet.".into()),
+        },
+        ..Overview::default()
+    };
+    let config = Config {
+        long_memory: true,
+        memory_meaning: true,
+        memory_skip_apps: vec!["Banking".into()],
+        ..Config::default()
+    };
+    let window = SettingsWindow::open(&config, ModelPreset::Standard, &overview).unwrap();
+    window.show_page(Page::Memory);
+    take_events();
+    click(&window, &format!("Delete {KICKOFF}"));
+    click(&window, "Remove Outlook");
+    click(&window, "Allow Banking");
+    click(&window, "Retry");
+    click(&window, "Forget everything");
+    assert_eq!(
+        take_events(),
+        [
+            UiEvent::ForgetMemory(KICKOFF.to_string()),
+            UiEvent::Apply(Setting::MemorySkip("Outlook".into())),
+            UiEvent::Apply(Setting::MemoryUnskip("Banking".into())),
+            UiEvent::RetryMeaning,
+            UiEvent::ForgetAllMemory,
+        ]
+    );
+    typed_in(&window, "Search memory", "CATERING quote");
+    assert_eq!(
+        read(|model| model.memory_query.clone()).as_deref(),
+        Some("CATERING quote")
+    );
+    assert!(has_control(&format!("Delete {CATERING}")));
+    assert!(!has_control(&format!("Delete {KICKOFF}")));
+    typed_in(&window, "Search memory", "nothing like this");
+    assert!(!has_control(&format!("Delete {CATERING}")));
+    window.show_page(Page::General);
+    window.show_page(Page::Memory);
+    assert_eq!(
+        read(|model| model.memory_query.clone()).as_deref(),
+        Some("")
+    );
+    assert!(has_control(&format!("Delete {CATERING}")));
 }

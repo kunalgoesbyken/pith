@@ -8,6 +8,7 @@ use crate::{
 pub struct Preferences {
     saved: Config,
     pub pauses: Pauses,
+    pub memory_paused: bool,
     config_path: Option<PathBuf>,
     recommended: ModelPreset,
     spelling: bool,
@@ -23,6 +24,7 @@ impl Preferences {
         Self {
             saved,
             pauses: Pauses::default(),
+            memory_paused: false,
             config_path,
             recommended,
             spelling,
@@ -49,6 +51,10 @@ impl Preferences {
         self.saved.enabled && !self.paused()
     }
 
+    pub fn memory_state(&self) -> Option<bool> {
+        self.saved.uses_memory().then_some(self.memory_paused)
+    }
+
     pub fn shown_pause(&self) -> Option<Pause> {
         self.pauses.shown(&self.saved)
     }
@@ -59,6 +65,7 @@ impl Preferences {
         Config {
             blocked_apps,
             enabled: self.enabled(),
+            long_memory: self.saved.long_memory && !self.memory_paused,
             typo_fix: self.saved.typo_fix && self.spelling,
             ..self.saved.clone()
         }
@@ -134,5 +141,40 @@ impl Preferences {
 
     pub fn release_model(&mut self) -> bool {
         self.pauses.release_model(&self.saved)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn preferences(config: Config) -> Preferences {
+        Preferences::new(config, None, ModelPreset::Standard, true)
+    }
+
+    #[test]
+    fn pausing_memory_turns_off_saving_and_using_without_touching_the_saved_choice() {
+        let on = Config {
+            long_memory: true,
+            ..Config::default()
+        };
+        let mut prefs = preferences(on);
+        assert_eq!(prefs.memory_state(), Some(false));
+        assert!(prefs.effective().uses_memory());
+        prefs.memory_paused = true;
+        assert_eq!(prefs.memory_state(), Some(true));
+        assert!(!prefs.effective().uses_memory());
+        assert!(prefs.saved().long_memory);
+    }
+
+    #[test]
+    fn the_tray_item_is_off_when_memory_is_off_or_leaves_this_pc() {
+        assert_eq!(preferences(Config::default()).memory_state(), None);
+        let remote = Config {
+            long_memory: true,
+            remote_url: Some("https://example.com/v1".into()),
+            ..Config::default()
+        };
+        assert_eq!(preferences(remote).memory_state(), None);
     }
 }

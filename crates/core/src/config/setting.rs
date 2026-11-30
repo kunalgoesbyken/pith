@@ -103,6 +103,10 @@ pub enum Setting {
     StyleMemory(bool),
     RecentWork(bool),
     AboutYou(bool),
+    LongMemory(bool),
+    MemoryMeaning(bool),
+    MemorySkip(String),
+    MemoryUnskip(String),
     CheckUpdates(bool),
     Suggestions(Suggestions),
     Length(Length),
@@ -142,6 +146,14 @@ impl Setting {
             Self::StyleMemory(on) => config.style_memory = *on,
             Self::RecentWork(on) => config.recent_work = *on,
             Self::AboutYou(on) => config.about_you = *on,
+            Self::LongMemory(on) => config.long_memory = *on,
+            Self::MemoryMeaning(on) => config.memory_meaning = *on,
+            Self::MemorySkip(app) => {
+                config.skip_memory(app);
+            }
+            Self::MemoryUnskip(app) => {
+                config.unskip_memory(app);
+            }
             Self::CheckUpdates(on) => config.check_updates = *on,
             Self::Suggestions(level) => level.apply(config),
             Self::Length(length) => length.apply(config),

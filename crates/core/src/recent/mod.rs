@@ -1,3 +1,4 @@
+mod fuse;
 mod glimpse;
 mod rank;
 mod recall;
@@ -7,7 +8,8 @@ mod tests;
 
 use std::time::Duration;
 
-pub use glimpse::{Glimpse, admits as may_recall};
+pub use glimpse::{Glimpse, admits as may_recall, is_private_title, may_look};
+pub(crate) use glimpse::{MAX_TITLE_CHARS, is_guarded, looks_secret, snippets};
 pub use recall::{Recall, Recalled};
 pub use store::Recent;
 pub(crate) use store::Window;

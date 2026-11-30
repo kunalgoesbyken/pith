@@ -56,6 +56,10 @@ pub fn spaces_words(text: &str) -> bool {
     script_of(text).is_none_or(|script| !UNSPACED.contains(&script))
 }
 
+pub fn is_latin(text: &str) -> bool {
+    script_of(text).is_none_or(|script| script == Script::Latin)
+}
+
 pub fn script_of(text: &str) -> Option<Script> {
     let mut counts: Vec<(Script, usize)> = Vec::new();
     for script in text

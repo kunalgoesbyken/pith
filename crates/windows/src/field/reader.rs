@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use pith_core::{
     AFTER_CHARS, Config, FieldParts, FieldSnapshot, NearbyCache, SelectOutcome, Surrounding,
-    is_redacted, place,
+    is_private_title, is_redacted, place,
 };
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{
@@ -273,6 +273,11 @@ fn read(
             Some(Surrounding { before, after })
         };
         let title = window_title(root);
+        let private_window = config.uses_memory()
+            && automation
+                .ElementFromHandle(root)
+                .and_then(|window| window.CurrentName())
+                .is_ok_and(|name| is_private_title(&name.to_string()));
         let own_window = matches!(source, Source::Focused) && pid == own_pid;
         let cues = if redacted || own_window || pid != owner || !config.uses_nearby() {
             nearby.clear();
@@ -298,6 +303,7 @@ fn read(
                 has_selection: has_selection(&element),
                 is_password,
                 composing: composing(&element),
+                private_window,
                 language: input_language(root),
                 placement: place(caret_rect(&caret, foreground), element_rect, &work_areas()),
                 style,

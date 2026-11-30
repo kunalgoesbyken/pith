@@ -9,7 +9,7 @@ use crate::{Config, LINE_BREAKS};
 
 pub(super) const MAX_WINDOW_CHARS: usize = 3000;
 pub(super) const MAX_SNIPPETS: usize = 40;
-pub(super) const MAX_TITLE_CHARS: usize = 200;
+pub(crate) const MAX_TITLE_CHARS: usize = 200;
 const MIN_SNIPPET_GRAPHEMES: usize = 24;
 const MAX_SNIPPET_GRAPHEMES: usize = 200;
 const MAX_DIGIT_RUN: usize = 12;
@@ -50,11 +50,21 @@ pub struct Glimpse {
     pub at: Instant,
 }
 
-pub fn admits(config: &Config, app: &str, title: &str) -> bool {
+pub fn is_private_title(title: &str) -> bool {
     let lowered = title.to_lowercase();
-    config.uses_recent()
-        && !config.is_blocked(app)
-        && !GUARDED_TITLES.iter().any(|marker| lowered.contains(marker))
+    GUARDED_TITLES.iter().any(|marker| lowered.contains(marker))
+}
+
+pub(crate) fn is_guarded(config: &Config, app: &str, title: &str) -> bool {
+    config.is_blocked(app) || is_private_title(title)
+}
+
+pub fn admits(config: &Config, app: &str, title: &str) -> bool {
+    config.uses_recent() && !is_guarded(config, app, title)
+}
+
+pub fn may_look(config: &Config, app: &str, title: &str) -> bool {
+    (config.uses_recent() || config.uses_memory()) && !is_guarded(config, app, title)
 }
 
 fn longest_digit_run(text: &str) -> usize {
@@ -87,7 +97,7 @@ fn is_opaque(word: &str) -> bool {
     length >= OPAQUE_WORD_CHARS || (length >= OPAQUE_MIXED_CHARS && digits && letters)
 }
 
-fn looks_secret(text: &str) -> bool {
+pub(crate) fn looks_secret(text: &str) -> bool {
     let lowered = text.to_lowercase();
     text.contains("://")
         || longest_digit_run(text) > MAX_DIGIT_RUN
@@ -168,7 +178,7 @@ impl Builder {
     }
 }
 
-pub(super) fn snippets(text: &str) -> Vec<String> {
+pub(crate) fn snippets(text: &str) -> Vec<String> {
     let mut builder = Builder::default();
     for unit in units(text) {
         builder.add(&unit);

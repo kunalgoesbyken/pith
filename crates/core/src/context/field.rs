@@ -1,6 +1,7 @@
 use super::nearby::{Nearby, RawCue};
 use super::title;
 use crate::config::Config;
+use crate::recent::is_private_title;
 use crate::render::placement::Placement;
 use crate::text::suffix::After;
 use crate::types::{FieldSnapshot, TextStyle};
@@ -22,6 +23,7 @@ pub struct FieldParts {
     pub has_selection: bool,
     pub is_password: bool,
     pub composing: bool,
+    pub private_window: bool,
     pub language: Option<String>,
     pub placement: Option<Placement>,
     pub style: TextStyle,
@@ -73,6 +75,7 @@ impl FieldSnapshot {
             has_selection: parts.has_selection,
             is_password: parts.is_password,
             composing: parts.composing,
+            private_window: parts.private_window || is_private_title(&parts.window_title),
             language: parts.language,
             placement: parts.placement,
             style: parts.style,

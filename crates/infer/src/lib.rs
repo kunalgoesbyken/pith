@@ -1,3 +1,4 @@
+mod embed;
 mod failure;
 #[cfg(feature = "llama")]
 mod llama;
@@ -10,6 +11,10 @@ mod slots;
 mod update;
 mod worker;
 
+pub use embed::{
+    EMBEDDER_FILES, EMBEDDER_FOLDER, StaticEmbedder, download_embedder, embedder_bytes,
+    embedder_ready,
+};
 pub use failure::Failure;
 #[cfg(feature = "llama")]
 pub use llama::{LlamaModelHandle, LlamaSession};

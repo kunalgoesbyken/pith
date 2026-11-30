@@ -7,17 +7,19 @@ pub enum Page {
     Apps,
     Model,
     About,
+    Memory,
     Privacy,
 }
 
 impl Page {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Home,
         Self::General,
         Self::Shortcuts,
         Self::Apps,
         Self::Model,
         Self::About,
+        Self::Memory,
         Self::Privacy,
     ];
 
@@ -29,6 +31,7 @@ impl Page {
             Self::Apps => '\u{E71D}',
             Self::Model => '\u{E950}',
             Self::About => '\u{E77B}',
+            Self::Memory => '\u{E81C}',
             Self::Privacy => '\u{EA18}',
         }
     }
@@ -41,6 +44,7 @@ impl Page {
             Self::Apps => "Apps",
             Self::Model => "Model",
             Self::About => "About you",
+            Self::Memory => "Memory",
             Self::Privacy => "Privacy & data",
         }
     }

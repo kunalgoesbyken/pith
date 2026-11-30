@@ -1,0 +1,249 @@
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use pith_core::{Embed, Event, Memory, MemoryItem, MemoryStore, Note, Transfer, age_text, log};
+use pith_infer::{EMBEDDER_FOLDER, StaticEmbedder, download_embedder};
+
+use super::{App, Inbound};
+use crate::settings::{MeaningView, MemoryLine, MemoryView};
+use crate::system::vault::DpapiVault;
+
+const MEMORY_FILE: &str = "memory.bin";
+const SAVE_EVERY: Duration = Duration::from_secs(120);
+const NOT_SAVED: &str = "Memory could not be saved.";
+
+pub enum Meaning {
+    Downloading(Transfer),
+    Loading,
+    Ready(Arc<dyn Embed>),
+    Failed(String),
+}
+
+pub struct Memories {
+    store: Option<MemoryStore>,
+    memory: Arc<Memory>,
+    meaning: Option<Meaning>,
+    epoch: u64,
+    cancel: Arc<AtomicBool>,
+    saved_at: Instant,
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs())
+}
+
+impl Memories {
+    pub fn open(data_dir: Option<&Path>) -> Self {
+        let store = data_dir.and_then(|dir| {
+            MemoryStore::open(dir.join(MEMORY_FILE), Box::new(DpapiVault), now_secs())
+                .inspect_err(|error| log(&format!("memory not loaded: {error}")))
+                .ok()
+        });
+        let memory = Memory::default().sync(store.as_ref().map_or(&[], |store| store.items()));
+        Self {
+            store,
+            memory: Arc::new(memory),
+            meaning: None,
+            epoch: 0,
+            cancel: Arc::default(),
+            saved_at: Instant::now(),
+        }
+    }
+
+    fn items(&self) -> &[MemoryItem] {
+        self.store.as_ref().map_or(&[], |store| store.items())
+    }
+
+    fn embedder(&self) -> Option<Arc<dyn Embed>> {
+        match &self.meaning {
+            Some(Meaning::Ready(embedder)) => Some(Arc::clone(embedder)),
+            _ => None,
+        }
+    }
+
+    fn resync(&mut self) {
+        let base = Memory::new(self.embedder());
+        self.memory = Arc::new(base.sync(self.items()));
+    }
+
+    pub fn view(&self) -> MemoryView {
+        let now = now_secs();
+        let lines = self
+            .items()
+            .iter()
+            .rev()
+            .map(|item| MemoryLine {
+                kind: item.kind,
+                text: item.text.clone(),
+                app: item.app.clone(),
+                title: item.title.clone(),
+                when: age_text(now, item.at),
+            })
+            .collect();
+        let meaning = match &self.meaning {
+            None => MeaningView::Off,
+            Some(Meaning::Downloading(transfer)) => MeaningView::Downloading(*transfer),
+            Some(Meaning::Loading) => MeaningView::Loading,
+            Some(Meaning::Ready(_)) => MeaningView::Ready,
+            Some(Meaning::Failed(reason)) => MeaningView::Failed(reason.clone()),
+        };
+        MemoryView {
+            lines: Arc::new(lines),
+            meaning,
+        }
+    }
+
+    pub fn flush(&mut self, force: bool) {
+        if !force && self.saved_at.elapsed() < SAVE_EVERY {
+            return;
+        }
+        self.saved_at = Instant::now();
+        if let Some(Err(error)) = self.store.as_mut().map(MemoryStore::flush) {
+            log(&format!("memory not saved: {error}"));
+        }
+    }
+}
+
+pub enum MeaningEvent {
+    Downloading(Transfer),
+    Loading,
+    Ready(Arc<dyn Embed>),
+    Failed(String),
+}
+
+impl App {
+    pub(super) fn remember(&mut self, notes: Vec<Note>) {
+        let changed = self
+            .memories
+            .store
+            .as_mut()
+            .is_some_and(|store| store.add(notes, now_secs()));
+        if changed {
+            self.memory_changed();
+        }
+    }
+
+    pub(super) fn forget_memory(&mut self, text: &str) {
+        self.edit_memory(|store| store.forget(text));
+    }
+
+    pub(super) fn forget_excluded_memory(&mut self) {
+        let config = self.prefs.saved().clone();
+        self.edit_memory(|store| store.forget_excluded(&config));
+    }
+
+    pub(super) fn forget_all_memory(&mut self) {
+        if !self.presenter.confirm_forget_memory() {
+            return;
+        }
+        if let Some(Err(error)) = self.memories.store.as_mut().map(MemoryStore::erase) {
+            log(&format!("memory not erased: {error}"));
+            self.presenter.notify("Memory could not be fully erased.");
+        }
+        self.memory_changed();
+    }
+
+    fn edit_memory(&mut self, change: impl FnOnce(&mut MemoryStore) -> Result<bool, String>) {
+        let Some(store) = self.memories.store.as_mut() else {
+            return;
+        };
+        match change(store) {
+            Ok(true) => self.memory_changed(),
+            Ok(false) => {}
+            Err(error) => {
+                log(&format!("memory not saved: {error}"));
+                self.presenter.notify(NOT_SAVED);
+            }
+        }
+    }
+
+    pub(super) fn memory_changed(&mut self) {
+        self.memories.resync();
+        self.presenter.set_memory(self.memories.view());
+        self.dispatch(Event::Memory(Arc::clone(&self.memories.memory)));
+    }
+
+    pub(super) fn save_memory(&mut self, force: bool) {
+        self.memories.flush(force);
+    }
+
+    pub(super) fn sync_meaning(&mut self) {
+        let wanted = self.prefs.saved().uses_meaning();
+        match (wanted, &self.memories.meaning) {
+            (true, None) => self.start_meaning(),
+            (false, Some(_)) => self.stop_meaning(),
+            _ => {}
+        }
+    }
+
+    pub(super) fn retry_meaning(&mut self) {
+        if matches!(self.memories.meaning, Some(Meaning::Failed(_))) {
+            self.start_meaning();
+        }
+    }
+
+    fn start_meaning(&mut self) {
+        let Some(dir) = self.data_dir.as_ref().map(|dir| dir.join(EMBEDDER_FOLDER)) else {
+            return;
+        };
+        self.memories.cancel.store(true, Ordering::SeqCst);
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.memories.cancel = Arc::clone(&cancel);
+        self.memories.epoch += 1;
+        let epoch = self.memories.epoch;
+        self.memories.meaning = Some(Meaning::Downloading(Transfer::default()));
+        let inbox = self.inbox.clone();
+        std::thread::spawn(move || {
+            let post = |event| inbox.post(Inbound::Meaning(epoch, event));
+            let fetched = download_embedder(&dir, &|| cancel.load(Ordering::SeqCst), &|transfer| {
+                post(MeaningEvent::Downloading(transfer))
+            });
+            let loaded = fetched.map_err(|failure| failure.message).and_then(|()| {
+                post(MeaningEvent::Loading);
+                StaticEmbedder::load(&dir)
+            });
+            post(match loaded {
+                Ok(embedder) => MeaningEvent::Ready(Arc::new(embedder)),
+                Err(reason) => MeaningEvent::Failed(reason),
+            });
+        });
+        self.meaning_changed();
+    }
+
+    fn stop_meaning(&mut self) {
+        self.memories.cancel.store(true, Ordering::SeqCst);
+        self.memories.epoch += 1;
+        self.memories.meaning = None;
+        self.memory_changed();
+    }
+
+    pub(super) fn meaning_event(&mut self, epoch: u64, event: MeaningEvent) {
+        if epoch != self.memories.epoch || self.memories.meaning.is_none() {
+            return;
+        }
+        let ready = matches!(event, MeaningEvent::Ready(_));
+        if let MeaningEvent::Failed(reason) = &event {
+            log(&format!("meaning search not ready: {reason}"));
+        }
+        self.memories.meaning = Some(match event {
+            MeaningEvent::Downloading(transfer) => Meaning::Downloading(transfer),
+            MeaningEvent::Loading => Meaning::Loading,
+            MeaningEvent::Ready(embedder) => Meaning::Ready(embedder),
+            MeaningEvent::Failed(reason) => Meaning::Failed(reason),
+        });
+        if ready {
+            self.memory_changed();
+        } else {
+            self.meaning_changed();
+        }
+    }
+
+    fn meaning_changed(&mut self) {
+        self.presenter.set_memory(self.memories.view());
+        self.refresh();
+    }
+}

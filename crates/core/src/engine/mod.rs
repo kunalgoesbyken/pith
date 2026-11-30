@@ -18,10 +18,11 @@ use std::time::Instant;
 
 use crate::about::Notice;
 use crate::context::field::FieldKey;
+use crate::memory::Writer;
 use crate::session::stats::Counts;
 use crate::style::Harvest;
 use crate::text::typo::{Declined, Finished};
-use crate::{Config, FieldSnapshot, Profile, Recall, Recent, StyleMemory};
+use crate::{Config, FieldSnapshot, Memory, Profile, Recall, Recent, StyleMemory};
 use accept::Span;
 use correction::Offer;
 use dismissal::Dismissal;
@@ -59,6 +60,8 @@ pub struct Engine {
     harvest: Harvest,
     recent: Recent,
     about: Arc<Profile>,
+    memory: Arc<Memory>,
+    writer: Writer,
     notice: Notice,
     recall: RefCell<Recall>,
 }
@@ -84,6 +87,8 @@ impl Engine {
             harvest: Harvest::default(),
             recent: Recent::default(),
             about: Arc::default(),
+            memory: Arc::default(),
+            writer: Writer::default(),
             notice: Notice::default(),
             recall: RefCell::default(),
         }
@@ -172,7 +177,20 @@ impl Engine {
                 self.schedule(&mut out);
             }
             Event::About(_) => {}
+            Event::Memory(memory) => {
+                let removed = memory.len() < self.memory.len();
+                self.memory = memory;
+                self.recall.get_mut().clear();
+                if removed {
+                    self.reset(&mut out);
+                    self.schedule(&mut out);
+                }
+            }
             Event::Seen(glimpse) => {
+                let notes = crate::memory::seen(&glimpse, &self.config);
+                if !notes.is_empty() {
+                    out.push(Action::Remember(notes));
+                }
                 self.recent.see(glimpse, &self.config);
                 self.recall.get_mut().clear();
             }
@@ -181,6 +199,7 @@ impl Engine {
                 self.config = config;
                 self.apply_recent_policy();
                 self.harvest.clear();
+                self.writer.clear();
                 self.notice.clear();
                 self.reset(&mut out);
                 self.schedule(&mut out);

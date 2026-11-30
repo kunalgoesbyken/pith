@@ -166,6 +166,7 @@ pub(crate) async fn read(
             has_selection: caret::has_selection(&text).await,
             is_password,
             composing: false,
+            private_window: false,
             language: None,
             placement: place(rect, element, works),
             style: style::read(&text, view.caret).await,

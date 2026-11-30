@@ -326,6 +326,9 @@ pub struct Config {
     pub style_memory: bool,
     pub recent_work: bool,
     pub about_you: bool,
+    pub long_memory: bool,
+    pub memory_meaning: bool,
+    pub memory_skip_apps: Vec<String>,
     pub check_updates: bool,
 }
 
@@ -385,6 +388,9 @@ impl Default for Config {
             style_memory: false,
             recent_work: false,
             about_you: false,
+            long_memory: false,
+            memory_meaning: false,
+            memory_skip_apps: Vec::new(),
             check_updates: false,
         }
     }
@@ -578,12 +584,24 @@ impl Config {
         self.style_memory && self.reach() == Reach::ThisPc
     }
 
+    fn local(&self, on: bool) -> bool {
+        self.enabled && on && self.reach() == Reach::ThisPc
+    }
+
     pub fn uses_recent(&self) -> bool {
-        self.enabled && self.recent_work && self.reach() == Reach::ThisPc
+        self.local(self.recent_work)
     }
 
     pub fn uses_about(&self) -> bool {
-        self.enabled && self.about_you && self.reach() == Reach::ThisPc
+        self.local(self.about_you)
+    }
+
+    pub fn uses_memory(&self) -> bool {
+        self.local(self.long_memory)
+    }
+
+    pub fn uses_meaning(&self) -> bool {
+        self.uses_memory() && self.memory_meaning
     }
 
     pub fn preset(&self, recommended: ModelPreset) -> ModelPreset {

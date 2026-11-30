@@ -54,6 +54,28 @@ impl Config {
             })
     }
 
+    pub fn remembers(&self, app: &str) -> bool {
+        !self
+            .memory_skip_apps
+            .iter()
+            .any(|skipped| self.apps.same_app(skipped, app))
+    }
+
+    pub fn skip_memory(&mut self, app: &str) -> bool {
+        let added = self.remembers(app) && !app_name(app).is_empty();
+        if added {
+            self.memory_skip_apps.push(app_name(app).to_string());
+        }
+        added
+    }
+
+    pub fn unskip_memory(&mut self, app: &str) -> bool {
+        let before = self.memory_skip_apps.len();
+        self.memory_skip_apps
+            .retain(|skipped| !self.apps.same_app(skipped, app));
+        self.memory_skip_apps.len() != before
+    }
+
     pub fn block_app(&mut self, app: &str) -> bool {
         match self.access(app) {
             Access::On => {

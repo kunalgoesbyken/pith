@@ -1,6 +1,7 @@
 mod about;
 mod accept;
 mod auto_pause;
+mod memory;
 mod recent;
 mod reply;
 mod trigger;

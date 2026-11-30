@@ -1,0 +1,346 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Instant;
+
+use super::{
+    Embed, Item, Kind, MAX_BYTES, MAX_ITEMS, Memory, MemoryStore, Note, RETENTION,
+    SAVED_PER_WINDOW, age_text, matches_query,
+};
+use crate::apps::TESTED;
+use crate::{Config, FieldSnapshot, PlainVault, Profile, Recall, Recent};
+
+const DAY: u64 = 24 * 60 * 60;
+const NOW: u64 = 100 * DAY;
+const FLIGHT: &str = "My flight to Lisbon departs on Monday at a quarter to nine.";
+const CATERING: &str = "The catering quote for thirty people came to a fair price.";
+const TRIP_QUERY: &str = "Before the trip I still need to check the travel plan and then";
+
+struct Topics;
+
+impl Embed for Topics {
+    fn embed(&self, text: &str) -> Vec<f32> {
+        let groups: [&[&str]; 2] = [
+            &["flight", "trip", "travel", "lisbon", "departs"],
+            &["catering", "lunch", "quote", "dinner"],
+        ];
+        let lowered = text.to_lowercase();
+        let mut vector: Vec<f32> = groups
+            .iter()
+            .map(|words| {
+                lowered
+                    .split(|c: char| !c.is_alphabetic())
+                    .filter(|word| words.contains(word))
+                    .count() as f32
+            })
+            .collect();
+        let length = vector.iter().map(|x| x * x).sum::<f32>().sqrt();
+        if length > 0.0 {
+            vector.iter_mut().for_each(|x| *x /= length);
+        }
+        vector
+    }
+}
+
+fn note(kind: Kind, text: &str, app: &str, title: &str) -> Note {
+    Note {
+        kind,
+        text: text.into(),
+        app: app.into(),
+        title: title.into(),
+    }
+}
+
+fn wrote(text: &str) -> Note {
+    note(Kind::Wrote, text, "outlook", "Re: Q3 offsite")
+}
+
+fn item(text: &str, at: u64) -> Item {
+    wrote(text).at(at)
+}
+
+fn directory(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("pith-memory-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+fn open(path: &std::path::Path, now: u64) -> MemoryStore {
+    MemoryStore::open(path.to_path_buf(), Box::new(PlainVault), now).unwrap()
+}
+
+fn config() -> Config {
+    Config {
+        long_memory: true,
+        memory_meaning: true,
+        apps: &TESTED,
+        ..Config::default()
+    }
+}
+
+fn field(before: &str) -> FieldSnapshot {
+    FieldSnapshot {
+        field_id: 1,
+        app: "notepad".into(),
+        window_title: "Draft".into(),
+        window_key: "Draft".into(),
+        before: before.into(),
+        ..Default::default()
+    }
+}
+
+fn picked(memory: &Memory, config: &Config, before: &str) -> Vec<String> {
+    Recall::default()
+        .pick(
+            (&Recent::default(), &Profile::default(), memory),
+            &field(before),
+            config,
+            Instant::now(),
+        )
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
+fn memory_of(texts: &[&str], embedder: bool) -> Memory {
+    let items: Vec<Item> = texts.iter().map(|text| item(text, NOW)).collect();
+    let embedder: Option<Arc<dyn Embed>> = embedder.then(|| Arc::new(Topics) as Arc<dyn Embed>);
+    Memory::new(embedder).sync(&items)
+}
+
+#[test]
+fn the_store_round_trips_sets_garbage_aside_and_erases() {
+    let dir = directory("store");
+    let path = dir.join("memory.bin");
+    let mut store = open(&path, NOW);
+    assert!(store.items().is_empty());
+    assert!(store.add(vec![wrote(FLIGHT)], NOW));
+    store.flush().unwrap();
+    assert!(!dir.join("memory.bin.tmp").exists());
+    assert_eq!(open(&path, NOW).items(), [item(FLIGHT, NOW)]);
+    std::fs::write(&path, b"not toml at all \xff").unwrap();
+    assert!(open(&path, NOW).items().is_empty());
+    assert!(dir.join("memory.bin.bad").exists());
+    std::fs::write(&path, "version = 9\nitem = []").unwrap();
+    assert!(open(&path, NOW).items().is_empty());
+    let mut store = open(&path, NOW);
+    store.add(vec![wrote(FLIGHT)], NOW);
+    store.flush().unwrap();
+    store.erase().unwrap();
+    assert!(!path.exists() && !dir.join("memory.bin.bad").exists());
+    assert!(store.items().is_empty() && !store.is_dirty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_repeated_sentence_is_kept_once_and_moves_to_the_newest_place() {
+    let mut store = open(&directory("dup").join("m.bin"), NOW);
+    store.add(vec![wrote(FLIGHT), wrote(CATERING)], NOW);
+    store.add(
+        vec![wrote(&format!("  {}!! ", FLIGHT.to_uppercase()))],
+        NOW + 1,
+    );
+    let texts: Vec<&str> = store.items().iter().map(|i| i.text.as_str()).collect();
+    assert_eq!(
+        texts,
+        [CATERING, format!("  {}!! ", FLIGHT.to_uppercase()).as_str()]
+    );
+}
+
+#[test]
+fn a_seen_note_never_replaces_a_written_one_and_each_window_keeps_a_few() {
+    let mut store = open(&directory("saw").join("m.bin"), NOW);
+    store.add(vec![wrote(FLIGHT)], NOW);
+    let seen = note(Kind::Saw, FLIGHT, "chrome", "Flights");
+    assert!(!store.add(vec![seen], NOW + 1));
+    assert_eq!(store.items()[0].kind, Kind::Wrote);
+    let many: Vec<Note> = (0..SAVED_PER_WINDOW + 3)
+        .map(|n| {
+            note(
+                Kind::Saw,
+                &format!("Seen line number {n} here"),
+                "chrome",
+                "Docs",
+            )
+        })
+        .collect();
+    store.add(many, NOW + 2);
+    let kept = store.items().iter().filter(|i| i.kind == Kind::Saw).count();
+    assert_eq!(kept, SAVED_PER_WINDOW);
+    assert!(store.items().iter().any(|i| i.text.ends_with("7 here")));
+}
+
+#[test]
+fn items_older_than_the_retention_are_dropped_on_open() {
+    let dir = directory("age");
+    let path = dir.join("m.bin");
+    let mut store = open(&path, NOW);
+    store.add(vec![wrote(FLIGHT)], NOW - RETENTION.as_secs() - 1);
+    store.add(vec![wrote(CATERING)], NOW - RETENTION.as_secs());
+    store.flush().unwrap();
+    assert_eq!(open(&path, NOW).items().len(), 1);
+    assert_eq!(open(&path, NOW).items()[0].text, CATERING);
+}
+
+#[test]
+fn the_item_and_byte_limits_keep_the_newest() {
+    let mut store = open(&directory("cap").join("m.bin"), NOW);
+    let notes: Vec<Note> = (0..MAX_ITEMS + 1)
+        .map(|n| wrote(&format!("Sentence number {n} that I wrote today")))
+        .collect();
+    store.add(notes, NOW);
+    assert_eq!(store.items().len(), MAX_ITEMS);
+    assert!(store.items()[0].text.contains("number 1 "));
+    let long = "x".repeat(MAX_BYTES / 4);
+    let big: Vec<Note> = (0..6).map(|n| wrote(&format!("{long}{n}"))).collect();
+    store.add(big, NOW + 1);
+    let bytes: usize = store.items().iter().map(Item::bytes).sum();
+    assert!(bytes <= MAX_BYTES);
+    assert!(store.items().last().unwrap().text.ends_with('5'));
+}
+
+#[test]
+fn forgetting_one_item_blocked_apps_and_everything_write_at_once() {
+    let dir = directory("forget");
+    let path = dir.join("m.bin");
+    let mut store = open(&path, NOW);
+    store.add(
+        vec![
+            wrote(FLIGHT),
+            wrote(CATERING),
+            note(
+                Kind::Wrote,
+                "I wrote this in the bank app today",
+                "bank",
+                "",
+            ),
+        ],
+        NOW,
+    );
+    assert!(store.forget(&FLIGHT.to_uppercase()).unwrap());
+    assert!(!store.forget("never saved").unwrap());
+    assert_eq!(open(&path, NOW).items().len(), 2);
+    let blocked = Config {
+        blocked_apps: vec!["bank".into()],
+        ..config()
+    };
+    assert!(store.forget_excluded(&blocked).unwrap());
+    assert_eq!(open(&path, NOW).items(), [item(CATERING, NOW)]);
+}
+
+#[test]
+fn ages_and_search_terms_read_plainly() {
+    for (seconds, expected) in [
+        (5, "just now"),
+        (60, "1 minute ago"),
+        (7_200, "2 hours ago"),
+        (DAY + 5, "yesterday"),
+        (3 * DAY, "3 days ago"),
+    ] {
+        assert_eq!(age_text(NOW, NOW - seconds), expected);
+    }
+    assert_eq!(age_text(NOW, NOW + 10), "just now");
+    let fields = ["Send the Budget", "outlook", "Re: Q3 offsite"];
+    for (query, found) in [
+        ("", true),
+        ("budget", true),
+        ("BUDGET offsite", true),
+        ("budget lisbon", false),
+        ("__proto__", false),
+        ("  ", true),
+    ] {
+        assert_eq!(matches_query(query, &fields), found, "{query:?}");
+    }
+}
+
+#[test]
+fn syncing_reuses_what_it_already_has() {
+    let first = memory_of(&[FLIGHT, CATERING], true);
+    let items: Vec<Item> = [FLIGHT, CATERING, "A brand new sentence to remember"]
+        .iter()
+        .map(|text| item(text, NOW))
+        .collect();
+    let next = first.sync(&items);
+    assert_eq!(next.len(), 3);
+    assert!(next.has_embedder());
+    assert_eq!(first.sync(&items[..2]), first);
+}
+
+#[test]
+fn a_memory_that_shares_meaning_but_no_words_is_found_by_the_vector_list() {
+    let with = memory_of(&[FLIGHT, CATERING], true);
+    assert_eq!(picked(&with, &config(), TRIP_QUERY), [FLIGHT.to_string()]);
+    let without = memory_of(&[FLIGHT, CATERING], false);
+    assert!(picked(&without, &config(), TRIP_QUERY).is_empty());
+    let lexical_only = Config {
+        memory_meaning: false,
+        ..config()
+    };
+    assert!(picked(&with, &lexical_only, TRIP_QUERY).is_empty());
+}
+
+#[test]
+fn text_in_another_script_never_goes_through_the_english_model() {
+    let hindi = "मेरी उड़ान सोमवार सुबह लिस्बन के लिए रवाना होती है";
+    let memory = memory_of(&[hindi], true);
+    assert!(memory.embed("मेरी यात्रा की योजना क्या है आज सुबह").is_none());
+    let before = "मेरी उड़ान सोमवार को कितने बजे लिस्बन के लिए रवाना होती है";
+    assert_eq!(picked(&memory, &config(), before), [hindi.to_string()]);
+}
+
+#[test]
+fn a_memory_that_shares_words_is_found_without_the_model() {
+    let before = "Do you remember what time the Lisbon flight departs on";
+    let without = memory_of(&[FLIGHT, CATERING], false);
+    assert_eq!(picked(&without, &config(), before), [FLIGHT.to_string()]);
+    let with = memory_of(&[FLIGHT, CATERING], true);
+    assert_eq!(picked(&with, &config(), before)[0], FLIGHT);
+}
+
+#[test]
+fn the_switch_and_the_server_decide_whether_memory_is_used() {
+    let memory = memory_of(&[FLIGHT, CATERING], true);
+    let off = Config {
+        long_memory: false,
+        ..config()
+    };
+    let remote = Config {
+        remote_url: Some("https://example.com/v1".into()),
+        ..config()
+    };
+    let paused = Config {
+        enabled: false,
+        ..config()
+    };
+    for config in [off, remote, paused] {
+        assert!(picked(&memory, &config, TRIP_QUERY).is_empty());
+    }
+}
+
+#[test]
+fn memory_from_the_window_being_written_in_or_already_in_the_box_is_skipped() {
+    let own = Item {
+        kind: Kind::Wrote,
+        text: FLIGHT.into(),
+        app: "notepad".into(),
+        title: "Draft".into(),
+        at: NOW,
+    };
+    let memory = Memory::new(Some(Arc::new(Topics))).sync(&[own]);
+    assert!(picked(&memory, &config(), TRIP_QUERY).is_empty());
+    let echoed = format!("{FLIGHT} Before the trip I still need to check the travel plan");
+    let memory = memory_of(&[FLIGHT], true);
+    assert!(picked(&memory, &config(), &echoed).is_empty());
+}
+
+#[test]
+fn short_text_and_an_empty_memory_pick_nothing() {
+    let memory = memory_of(&[FLIGHT], true);
+    assert!(picked(&memory, &config(), "trip").is_empty());
+    assert!(picked(&Memory::default(), &config(), TRIP_QUERY).is_empty());
+}
+
+#[test]
+fn a_far_away_memory_stays_out_so_control_text_is_untouched() {
+    let memory = memory_of(&[CATERING], true);
+    assert!(picked(&memory, &config(), TRIP_QUERY).is_empty());
+}

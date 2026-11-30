@@ -1,7 +1,7 @@
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
-use pith_core::{Config, Glimpse, RAW_CHARS, log, may_recall};
+use pith_core::{Config, Glimpse, RAW_CHARS, log, may_look};
 use windows::Win32::Foundation::{E_FAIL, HWND};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
@@ -130,7 +130,7 @@ fn serve(configs: Receiver<Config>, on_seen: SeenCallback) {
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }
-        if !config.uses_recent() {
+        if !config.uses_recent() && !config.uses_memory() {
             watch.forget();
             continue;
         }
@@ -171,7 +171,7 @@ fn look(
     let Some(app) = process_name(pid) else {
         return Look::Refused;
     };
-    if !may_recall(config, &app, title) {
+    if !may_look(config, &app, title) {
         return Look::Refused;
     }
     let started = Instant::now();
@@ -233,7 +233,7 @@ fn read(
     unsafe {
         let root = automation.ElementFromHandle(window)?;
         let accessible = root.CurrentName()?.to_string();
-        if !may_recall(config, app, &accessible)
+        if !may_look(config, app, &accessible)
             || focused_is_password(automation)
             || has_password(automation, &root)?
         {

@@ -1,0 +1,19 @@
+mod capture;
+mod index;
+mod item;
+mod store;
+#[cfg(test)]
+mod tests;
+
+use std::time::Duration;
+
+pub(crate) use capture::{Writer, seen};
+pub use index::{Embed, Memory};
+pub use item::{Item, Kind, Note, age_text, matches_query};
+pub use store::MemoryStore;
+
+pub const RETENTION: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+pub const MAX_ITEMS: usize = 2000;
+pub const MAX_BYTES: usize = 512 * 1024;
+pub const SAVED_PER_WINDOW: usize = 5;
+pub const NOTES_PER_LOOK: usize = 3;

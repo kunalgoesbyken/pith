@@ -9,6 +9,7 @@ use crate::ui::{ChipState, Seam, Tone};
 pub enum Field {
     Facts,
     Paste,
+    Search,
 }
 
 impl Field {

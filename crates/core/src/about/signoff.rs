@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::context::field::FieldKey;
+use crate::context::typed::TypedRun;
 use crate::{Config, FieldSnapshot};
 
 const CLOSINGS: [&str; 22] = [
@@ -34,7 +34,6 @@ const MAX_NAME_WORDS: usize = 3;
 const MAX_NAME_CHARS: usize = 40;
 const NAME_JOINERS: [char; 4] = ['.', '-', '\'', '\u{2019}'];
 const TYPED_TAIL_CHARS: usize = 200;
-const TYPED_STEP_CHARS: usize = 8;
 const NOTICE_AFTER: u32 = 3;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -139,22 +138,11 @@ pub(super) fn sign_off_for(lines: &[String], before: &str) -> Option<SignOff> {
     })
 }
 
-struct Run {
-    key: FieldKey,
-    last: String,
-    typed: String,
-}
-
 #[derive(Default)]
 pub(crate) struct Notice {
-    run: Option<Run>,
+    run: Option<TypedRun>,
     seen: HashMap<(String, String), u32>,
     offered: HashSet<(String, String)>,
-}
-
-fn tail(text: &str, chars: usize) -> String {
-    let skip = text.chars().count().saturating_sub(chars);
-    text.chars().skip(skip).collect()
 }
 
 impl Notice {
@@ -176,42 +164,18 @@ impl Notice {
             self.run = None;
             return None;
         }
-        let key = FieldKey::of(field);
-        let Some(run) = self.run.as_mut().filter(|run| run.key.matches(field)) else {
-            let offer = self.lost();
-            self.run = Some(Run {
-                key,
-                last: field.before.clone(),
-                typed: String::new(),
-            });
-            return offer;
-        };
-        if let Some(delta) = field.before.strip_prefix(run.last.as_str()) {
-            if delta.chars().count() > TYPED_STEP_CHARS {
-                return self.restart(field);
-            }
-            run.typed = tail(&format!("{}{delta}", run.typed), TYPED_TAIL_CHARS);
-        } else if let Some(removed) = run.last.strip_prefix(field.before.as_str()) {
-            let removed = removed.chars().count();
-            if removed > TYPED_STEP_CHARS || field.before.is_empty() {
-                return self.restart(field);
-            }
-            let keep = run.typed.chars().count().saturating_sub(removed);
-            run.typed = run.typed.chars().take(keep).collect();
-        } else {
+        let Some(run) = self.run.as_mut().filter(|run| run.matches(field)) else {
             return self.restart(field);
+        };
+        if run.follow(field, TYPED_TAIL_CHARS) {
+            return None;
         }
-        run.last = field.before.clone();
-        None
+        self.restart(field)
     }
 
     fn restart(&mut self, field: &FieldSnapshot) -> Option<SignOff> {
         let offer = self.lost();
-        self.run = Some(Run {
-            key: FieldKey::of(field),
-            last: field.before.clone(),
-            typed: String::new(),
-        });
+        self.run = Some(TypedRun::begin(field));
         offer
     }
 

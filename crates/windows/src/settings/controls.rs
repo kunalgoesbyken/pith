@@ -7,7 +7,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::PCWSTR;
 
-use super::layout::{Class, Face, PAGE_ID, Placed};
+use super::layout::{Class, Face, Field, PAGE_ID, Placed};
 use super::model::{Live, read, update};
 use super::{recorder, slider};
 use crate::system::wide::wide;
@@ -81,7 +81,14 @@ fn create(parent: &Parent, spec: &Spec) -> windows::core::Result<HWND> {
         ),
         Class::Label => parent.label(spec.id, &spec.name, spec.bounds),
         Class::Edit => {
-            let edit = field::create(parent, spec.id, spec.bounds)?;
+            let single = matches!(
+                spec.face,
+                Face::Field {
+                    field: Field::Search,
+                    ..
+                }
+            );
+            let edit = field::create(parent, spec.id, spec.bounds, single)?;
             if let Some((theme, scale)) = read(|model| (model.theme, model.scale)) {
                 field::style(edit, &theme, scale);
             }

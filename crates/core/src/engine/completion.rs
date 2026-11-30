@@ -56,7 +56,7 @@ impl Engine {
 
     pub(super) fn request(&self, field: &FieldSnapshot) -> CompletionRequest {
         let recalled = self.recall.borrow_mut().pick(
-            (&self.recent, &self.about),
+            (&self.recent, &self.about, &self.memory),
             field,
             &self.config,
             Instant::now(),

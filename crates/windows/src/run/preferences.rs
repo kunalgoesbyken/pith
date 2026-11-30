@@ -33,12 +33,14 @@ impl App {
         let before = self.prefs.saved().clone();
         self.prefs.apply(&setting);
         self.forget_blocked_style();
+        self.forget_excluded_memory();
         if let Setting::GhostOpacity(_) = setting {
             self.overlay.set_opacity(self.prefs.saved().ghost_opacity);
             self.presenter.refresh_settings(&self.prefs);
             return;
         }
         self.sync();
+        self.sync_meaning();
         if !before.same_backend(self.prefs.saved(), self.prefs.recommended()) {
             self.reload_model();
         }
@@ -56,6 +58,11 @@ impl App {
         self.presenter.standing.reload();
         self.worker.reload(self.prefs.saved().clone());
         self.refresh();
+    }
+
+    pub(super) fn toggle_memory_pause(&mut self) {
+        self.prefs.memory_paused = !self.prefs.memory_paused;
+        self.sync();
     }
 
     pub(super) fn toggle(&mut self) {

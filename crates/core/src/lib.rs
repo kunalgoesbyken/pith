@@ -5,6 +5,7 @@ mod context;
 mod engine;
 mod input;
 mod log;
+mod memory;
 mod recent;
 mod redact;
 mod render;
@@ -33,7 +34,14 @@ pub use engine::{Action, Engine, Event, SelectOutcome};
 pub use input::chord::{Chord, Key};
 pub use input::keys::{Binding, KeyAction, Keys, Press, PressQueue, Registrar};
 pub use log::{current_log, init_log, log, log_completion, log_tail};
-pub use recent::{Glimpse, RAW_CHARS, RECALL_TOKENS, Recall, Recalled, Recent, WINDOW, may_recall};
+pub use memory::{
+    Embed, Item as MemoryItem, Kind as MemoryKind, Memory, MemoryStore, Note, age_text,
+    matches_query,
+};
+pub use recent::{
+    Glimpse, RAW_CHARS, RECALL_TOKENS, Recall, Recalled, Recent, WINDOW, is_private_title,
+    may_look, may_recall,
+};
 pub use redact::{hide_paths, hide_remote};
 pub use render::color::{CHANNEL_MAX, Rgb, argb};
 pub use render::emphasis::Emphasis;
@@ -61,8 +69,8 @@ pub use session::status::{
     DOWNLOADING_TITLE, MODEL_READY_NOTICE, Model, Status, model_failed_notice,
 };
 pub use session::tray::{
-    ForegroundApp, QUIT_LABEL, RESUME_LABEL, RETRY_LABEL, TrayCommand, TrayView, auto_paused_label,
-    menu_line,
+    ForegroundApp, PAUSE_MEMORY_LABEL, QUIT_LABEL, RESUME_LABEL, RESUME_MEMORY_LABEL, RETRY_LABEL,
+    TrayCommand, TrayView, auto_paused_label, menu_line,
 };
 pub use session::updates::{CheckOrigin, CheckResult, UpdateWatch};
 pub use style::{PlainVault, Primer, Sample, Sentence, StyleMemory, StyleStore, Vault};

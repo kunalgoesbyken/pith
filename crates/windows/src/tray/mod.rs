@@ -1,8 +1,8 @@
 use std::cell::RefCell;
 
 use pith_core::{
-    PauseSpan, QUIT_LABEL, RESUME_LABEL, RETRY_LABEL, Reach, TrayCommand, TrayView,
-    auto_paused_label, menu_line, render_mark,
+    PAUSE_MEMORY_LABEL, PauseSpan, QUIT_LABEL, RESUME_LABEL, RETRY_LABEL, Reach, TrayCommand,
+    TrayView, auto_paused_label, menu_line, render_mark,
 };
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -62,6 +62,7 @@ pub struct Tray {
     retry: MenuItem,
     pauses: Vec<(MenuItem, PauseSpan)>,
     resume: MenuItem,
+    memory: MenuItem,
     app: MenuItem,
     app_timed: MenuItem,
     update: MenuItem,
@@ -94,6 +95,7 @@ impl Tray {
             .map(|span| (MenuItem::new(span.label(), true, None), span))
             .collect();
         let resume = MenuItem::new(RESUME_LABEL, false, None);
+        let memory = MenuItem::new(PAUSE_MEMORY_LABEL, false, None);
         let app = MenuItem::new(TrayView::default().app_label(), false, None);
         let app_timed = MenuItem::new(TrayView::default().timed_label(), false, None);
         let update = MenuItem::new(Update::default().label(), true, None);
@@ -108,6 +110,7 @@ impl Tray {
             menu.append(item).ok()?;
         }
         menu.append(&resume).ok()?;
+        menu.append(&memory).ok()?;
         menu.append(&PredefinedMenuItem::separator()).ok()?;
         menu.append(&app).ok()?;
         menu.append(&app_timed).ok()?;
@@ -130,6 +133,7 @@ impl Tray {
             retry,
             pauses,
             resume,
+            memory,
             app,
             app_timed,
             update,
@@ -179,6 +183,10 @@ impl Tray {
         }
         if before.is_none_or(|old| old.view.resumable() != view.resumable()) {
             self.resume.set_enabled(view.resumable());
+        }
+        if before.is_none_or(|old| old.view.memory != view.memory) {
+            self.memory.set_text(view.memory_label());
+            self.memory.set_enabled(view.memory.is_some());
         }
         if before.is_none_or(|old| old.view.foreground != view.foreground) {
             self.app.set_text(menu_text(&view.app_label()));
@@ -250,6 +258,8 @@ impl Tray {
             Some(TrayCommand::Pause(*span))
         } else if id == self.resume.id() {
             Some(TrayCommand::Resume)
+        } else if id == self.memory.id() {
+            Some(TrayCommand::ToggleMemory)
         } else if id == self.retry.id() {
             Some(TrayCommand::Retry)
         } else if id == self.app.id() {

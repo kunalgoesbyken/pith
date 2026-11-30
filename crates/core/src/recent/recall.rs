@@ -9,7 +9,7 @@ use super::{Recent, WINDOW};
 use crate::context::budget::fit_each;
 use crate::context::field::FieldKey;
 use crate::text::{open_sentence, tail_chars};
-use crate::{ABOUT_SOURCE, Config, FieldSnapshot, Profile, SignOff, app_name};
+use crate::{ABOUT_SOURCE, Config, FieldSnapshot, Memory, Profile, SignOff, app_name};
 
 const TITLE_GRAPHEMES: usize = 40;
 const LENT_CHARS: usize = 600;
@@ -160,18 +160,18 @@ impl Recall {
 
     pub fn pick(
         &mut self,
-        memory: (&Recent, &Profile),
+        stores: (&Recent, &Profile, &Memory),
         field: &FieldSnapshot,
         config: &Config,
         now: Instant,
     ) -> Recalled {
-        let wanted = config.uses_recent() || config.uses_about();
+        let wanted = config.uses_recent() || config.uses_about() || config.uses_memory();
         if !wanted || field.is_password || config.is_blocked(&field.app) {
             self.clear();
             return Recalled::default();
         }
         if config.uses_about()
-            && let Some(sign_off) = memory.1.sign_off_for(&field.before)
+            && let Some(sign_off) = stores.1.sign_off_for(&field.before)
         {
             return self.hold(
                 field,
@@ -190,7 +190,7 @@ impl Recall {
             held.open = open;
             return held.recalled.clone();
         }
-        let recalled = select(memory, field, config, now);
+        let recalled = select(stores, field, config, now);
         self.hold(field, open, recalled)
     }
 }

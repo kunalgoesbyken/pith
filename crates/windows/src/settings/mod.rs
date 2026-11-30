@@ -14,9 +14,11 @@ mod view;
 mod window;
 
 use std::cell::RefCell;
+use std::sync::Arc;
 
 use pith_core::{
-    Config, Counts, ForegroundApp, HISTORY_DAYS, ModelPreset, Pause, Setting, TrayCommand,
+    Config, Counts, ForegroundApp, HISTORY_DAYS, MemoryKind, ModelPreset, Pause, Setting, Transfer,
+    TrayCommand,
 };
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -47,6 +49,31 @@ pub struct AboutView {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum MeaningView {
+    #[default]
+    Off,
+    Downloading(Transfer),
+    Loading,
+    Ready,
+    Failed(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MemoryLine {
+    pub kind: MemoryKind,
+    pub text: String,
+    pub app: String,
+    pub title: String,
+    pub when: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MemoryView {
+    pub lines: Arc<Vec<MemoryLine>>,
+    pub meaning: MeaningView,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Overview {
     pub status: String,
     pub stats: StatsView,
@@ -55,6 +82,7 @@ pub struct Overview {
     pub start_with_windows: bool,
     pub style: Vec<StyleLine>,
     pub about: AboutView,
+    pub memory: MemoryView,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -74,6 +102,9 @@ pub enum UiEvent {
     ForgetAbout,
     KeepNoticed(String),
     DropNoticed(String),
+    ForgetMemory(String),
+    ForgetAllMemory,
+    RetryMeaning,
     OpenTypingSettings,
     Closed,
 }

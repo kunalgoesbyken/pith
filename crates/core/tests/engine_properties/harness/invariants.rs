@@ -285,7 +285,10 @@ impl Harness {
                     );
                     self.armed = false;
                 }
-                Action::AutoPaused(_) | Action::Learn(_) | Action::Noticed(_) => {}
+                Action::AutoPaused(_)
+                | Action::Learn(_)
+                | Action::Noticed(_)
+                | Action::Remember(_) => {}
                 Action::Insert(inserted_text) => {
                     self.expect(
                         self.shown.is_some() && self.armed,
@@ -441,6 +444,7 @@ impl Harness {
             | Event::Spelled { .. }
             | Event::Style(_)
             | Event::About(_)
+            | Event::Memory(_)
             | Event::Seen(_)
             | Event::Wipe
             | Event::ReplaceTimedOut(_) => {}

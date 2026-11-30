@@ -36,6 +36,7 @@ pub(crate) struct Window {
     pub(super) title: String,
     pub(super) snippets: Vec<Snippet>,
     pub(super) at: Option<Instant>,
+    pub(super) noted: Option<u64>,
 }
 
 impl Window {
@@ -45,6 +46,17 @@ impl Window {
             title: String::new(),
             snippets: lines.iter().cloned().map(Snippet::new).collect(),
             at: None,
+            noted: None,
+        }
+    }
+
+    pub(crate) fn remembered(app: &str, title: &str, text: &str, noted: u64) -> Self {
+        Self {
+            app: app.to_string(),
+            title: title.to_string(),
+            snippets: vec![Snippet::new(text.to_string())],
+            at: None,
+            noted: Some(noted),
         }
     }
 
@@ -131,6 +143,7 @@ impl Recent {
             title,
             snippets,
             at: Some(glimpse.at),
+            noted: None,
         });
         while self.windows.len() > MAX_WINDOWS || self.bytes() > MAX_TEXT_BYTES {
             self.windows.remove(0);

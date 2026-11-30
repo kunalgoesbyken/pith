@@ -4,6 +4,7 @@ mod diagnostics;
 mod effects;
 mod inbox;
 mod keyboard;
+mod memory;
 mod preferences;
 mod presenter;
 mod stats;
@@ -38,6 +39,7 @@ use about::About;
 use effects::Effects;
 pub use inbox::{Inbound, Inbox};
 use keyboard::Keyboard;
+use memory::Memories;
 use presenter::Presenter;
 use style::Style;
 
@@ -88,6 +90,7 @@ struct App {
     erasing: Option<PathBuf>,
     style: Style,
     about: About,
+    memories: Memories,
     inbox: Inbox,
     inbound: Receiver<Inbound>,
     updates: UpdateWatch,
@@ -130,6 +133,7 @@ impl App {
             speller,
             style: Style::open(options.data_dir.as_deref()),
             about: About::open(options.data_dir.as_deref()),
+            memories: Memories::open(options.data_dir.as_deref()),
             updates: UpdateWatch::open(options.data_dir.as_deref()),
             data_dir: options.data_dir,
             erasing: None,
@@ -146,6 +150,9 @@ impl App {
         app.forget_blocked_style();
         app.style_changed();
         app.about_changed();
+        app.forget_excluded_memory();
+        app.memory_changed();
+        app.sync_meaning();
         Ok(app)
     }
 
@@ -190,6 +197,7 @@ impl App {
         self.collect_stats();
         self.expire_pause();
         self.engine.forget_stale(Instant::now());
+        self.save_memory(false);
         self.weekly_update_check();
         self.presenter.poll(&self.prefs);
         if self.engine.config().enabled {
@@ -235,6 +243,7 @@ impl App {
         self.collect_stats();
         if self.erasing.is_none() {
             self.presenter.flush_stats();
+            self.save_memory(true);
         }
         self.overlay.hide();
         self.keyboard.stop();

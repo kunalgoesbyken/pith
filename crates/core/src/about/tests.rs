@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use super::{MAX_LINE_CHARS, MAX_LINES, Profile, ProfileStore, SignOff, Tidied};
 use crate::apps::TESTED;
-use crate::{Config, FieldSnapshot, PlainVault, Primer, Recall, Recent, build};
+use crate::{Config, FieldSnapshot, Memory, PlainVault, Primer, Recall, Recent, build};
 
 fn lines(items: &[&str]) -> Vec<String> {
     items.iter().map(|line| line.to_string()).collect()
@@ -187,7 +187,7 @@ fn picked(profile: &Profile, config: &Config, before: &str) -> Vec<String> {
     let mut recall = Recall::default();
     recall
         .pick(
-            (&Recent::default(), profile),
+            (&Recent::default(), profile, &Memory::default()),
             &field(before),
             config,
             Instant::now(),
@@ -262,7 +262,7 @@ fn password_fields_and_blocked_apps_recall_nothing() {
     };
     for (snapshot, config) in [(password, config()), (field(before), blocked_config)] {
         let recalled = recall.pick(
-            (&Recent::default(), &profile),
+            (&Recent::default(), &profile, &Memory::default()),
             &snapshot,
             &config,
             Instant::now(),
@@ -293,9 +293,19 @@ fn recent_windows_never_leak_when_only_about_you_is_on() {
     assert!(!recent.is_empty());
     let mut recall = Recall::default();
     let before = "Hi Priya, can we confirm the offsite kickoff on";
-    let recalled = recall.pick((&recent, &known()), &field(before), &config(), now);
+    let recalled = recall.pick(
+        (&recent, &known(), &Memory::default()),
+        &field(before),
+        &config(),
+        now,
+    );
     assert!(recalled.is_empty());
-    let recalled = recall.pick((&recent, &known()), &field(before), &only_recent, now);
+    let recalled = recall.pick(
+        (&recent, &known(), &Memory::default()),
+        &field(before),
+        &only_recent,
+        now,
+    );
     assert!(!recalled.is_empty());
 }
 
@@ -306,7 +316,7 @@ fn a_profile_line_names_its_source_and_goes_between_the_title_and_the_typed_text
     let mut recall = Recall::default();
     let snapshot = field(before);
     let recalled = recall.pick(
-        (&Recent::default(), &profile),
+        (&Recent::default(), &profile, &Memory::default()),
         &snapshot,
         &config(),
         Instant::now(),
@@ -328,7 +338,7 @@ fn with_nothing_relevant_the_prompt_is_the_same_as_without_a_profile() {
     let snapshot = field("Are you around this week? Would be good to catch up and");
     let mut recall = Recall::default();
     let with = recall.pick(
-        (&Recent::default(), &known()),
+        (&Recent::default(), &known(), &Memory::default()),
         &snapshot,
         &config(),
         Instant::now(),
@@ -354,7 +364,7 @@ fn a_full_profile_never_overflows_the_recall_budget() {
     let snapshot = field("Please ask my manager Priya about the offsite and");
     let mut recall = Recall::default();
     let recalled = recall.pick(
-        (&Recent::default(), &profile),
+        (&Recent::default(), &profile, &Memory::default()),
         &snapshot,
         &config(),
         Instant::now(),
@@ -428,7 +438,7 @@ fn the_sign_off_rule_puts_the_example_in_the_prompt_and_names_the_source() {
     let snapshot = field(before);
     let mut recall = Recall::default();
     let recalled = recall.pick(
-        (&Recent::default(), &profile),
+        (&Recent::default(), &profile, &Memory::default()),
         &snapshot,
         &config(),
         Instant::now(),

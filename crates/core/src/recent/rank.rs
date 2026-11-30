@@ -1,15 +1,16 @@
 use std::collections::HashSet;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use unicode_segmentation::UnicodeSegmentation;
 
+use super::fuse::{fuse, semantic_query};
 use super::recall::{Pick, Recalled, Source};
 use super::store::{Recent, Snippet, Window};
-use crate::Profile;
 use crate::context::nearby::{plain, repeats};
 use crate::style::spaces_words;
 use crate::text::{open_sentence, split_partial, tail_chars};
 use crate::{Config, FieldSnapshot};
+use crate::{Memory, Profile};
 
 const K1: f32 = 1.2;
 const B: f32 = 0.75;
@@ -26,6 +27,11 @@ const COMMON_SHARE: f32 = 0.10;
 const RARE_SHARE: f32 = 0.05;
 const MIN_NUMBER_CHARS: usize = 2;
 const MIN_CARRIER_CHARS: usize = 6;
+const SIMILARITY_BAR: f32 = 0.45;
+const SEMANTIC_LIMIT: usize = 3;
+const RECENCY_WEIGHT: f32 = 0.1;
+const SAME_APP_WEIGHT: f32 = 0.1;
+const HALF_LIFE_SECS: f32 = 7.0 * 24.0 * 60.0 * 60.0;
 
 fn is_lone_ideograph(word: &str) -> bool {
     word.chars().count() == 1 && !spaces_words(word)
@@ -140,6 +146,26 @@ fn is_own(config: &Config, window: &Window, field: &FieldSnapshot) -> bool {
     config.apps.same_app(&window.app, &field.app) && window.title == field.window_key
 }
 
+fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs())
+}
+
+pub(super) fn boost(window: &Window, field: &FieldSnapshot, config: &Config, now: u64) -> f32 {
+    let Some(noted) = window.noted else {
+        return 1.0;
+    };
+    let age = now.saturating_sub(noted) as f32;
+    let recency = RECENCY_WEIGHT * 0.5f32.powf(age / HALF_LIFE_SECS);
+    let same_app = if config.apps.same_app(&window.app, &field.app) {
+        SAME_APP_WEIGHT
+    } else {
+        0.0
+    };
+    1.0 + recency + same_app
+}
+
 struct Vetoes {
     tail: String,
     lines: Vec<String>,
@@ -167,10 +193,11 @@ impl Vetoes {
     }
 }
 
-struct Candidate<'a> {
-    score: f32,
-    window: &'a Window,
-    snippet: &'a Snippet,
+#[derive(Clone, Copy)]
+pub(super) struct Candidate<'a> {
+    pub(super) score: f32,
+    pub(super) window: &'a Window,
+    pub(super) snippet: &'a Snippet,
 }
 
 struct Term {
@@ -217,7 +244,7 @@ fn score_of(snippet: &Snippet, terms: &[Term], average: f32) -> f32 {
 }
 
 pub(super) fn select(
-    (recent, about): (&Recent, &Profile),
+    (recent, about, memory): (&Recent, &Profile, &Memory),
     field: &FieldSnapshot,
     config: &Config,
     now: Instant,
@@ -228,8 +255,14 @@ pub(super) fn select(
         .into_iter()
         .flatten();
     let standing = config.uses_about().then(|| about.window()).into_iter();
+    let remembered = config
+        .uses_memory()
+        .then(|| memory.windows())
+        .into_iter()
+        .flatten();
     let documents: Vec<(&Window, &Snippet)> = recent
         .chain(standing)
+        .chain(remembered)
         .filter(|window| !is_own(config, window, field))
         .flat_map(|window| window.snippets.iter().map(move |snippet| (window, snippet)))
         .collect();
@@ -241,6 +274,7 @@ pub(super) fn select(
         documents.iter().map(|(_, s)| s.len).sum::<usize>() as f32 / documents.len() as f32;
     let terms = weigh(query, &documents);
     let vetoes = Vetoes::of(field);
+    let clock = unix_now();
     let mut scored: Vec<Candidate> = documents
         .iter()
         .filter_map(|&(window, snippet)| {
@@ -248,8 +282,8 @@ pub(super) fn select(
             let kept = score >= MIN_SCORE
                 && matched_enough(snippet, &terms)
                 && !vetoes.rejects(&snippet.text);
-            kept.then_some(Candidate {
-                score,
+            kept.then(|| Candidate {
+                score: score * boost(window, field, config, clock),
                 window,
                 snippet,
             })
@@ -260,6 +294,26 @@ pub(super) fn select(
             .total_cmp(&a.score)
             .then(b.window.at.cmp(&a.window.at))
     });
+    let near = config
+        .uses_meaning()
+        .then(|| semantic_query(field))
+        .flatten()
+        .and_then(|text| memory.embed(&text))
+        .map(|vector| memory.nearest(&vector, SIMILARITY_BAR, SEMANTIC_LIMIT))
+        .unwrap_or_default();
+    let semantic: Vec<Candidate> = near
+        .into_iter()
+        .filter_map(|(window, score)| {
+            let snippet = window.snippets.first()?;
+            let kept = !is_own(config, window, field) && !vetoes.rejects(&snippet.text);
+            kept.then(|| Candidate {
+                score: score * boost(window, field, config, clock),
+                window,
+                snippet,
+            })
+        })
+        .collect();
+    let scored = fuse(scored, semantic);
     let best = scored.first().map_or(0.0, |top| top.score);
     let picks: Vec<Pick> = scored
         .into_iter()

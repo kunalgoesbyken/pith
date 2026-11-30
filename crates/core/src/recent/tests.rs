@@ -2,9 +2,10 @@ use std::time::{Duration, Instant};
 
 use super::glimpse::MAX_WINDOW_CHARS;
 use super::rank::select;
+use super::store::Window;
 use super::{Glimpse, Recall, Recalled, Recent, WINDOW};
 use crate::apps::TESTED;
-use crate::{Config, FieldSnapshot, Primer, Profile, build};
+use crate::{Config, FieldSnapshot, Memory, Primer, Profile, build};
 
 const CALENDAR: &str = "Offsite kickoff on Thursday 14 March at 3 pm in Room B with the whole team.\nDentist appointment on Friday morning at nine.\nQuarterly budget review moved to next Tuesday afternoon.";
 const QUOTE: &str = "Harbor Catering quote for the offsite: the total is $4,200 for thirty people including drinks.\nDelivery is included in the price.";
@@ -77,7 +78,12 @@ fn select_recent(
     config: &Config,
     now: Instant,
 ) -> Recalled {
-    select((recent, &Profile::default()), field, config, now)
+    select(
+        (recent, &Profile::default(), &Memory::default()),
+        field,
+        config,
+        now,
+    )
 }
 
 fn picked(recent: &Recent, before: &str, now: Instant) -> Vec<String> {
@@ -409,21 +415,21 @@ fn the_pick_stays_put_while_typing_and_changes_with_the_sentence() {
     let config = config();
     let mut recall = Recall::default();
     let first = recall.pick(
-        (&recent, &Profile::default()),
+        (&recent, &Profile::default(), &Memory::default()),
         &field("Hi Priya. Can we confirm the offsite kickoff on"),
         &config,
         now,
     );
     assert!(!first.is_empty());
     let typed = recall.pick(
-        (&recent, &Profile::default()),
+        (&recent, &Profile::default(), &Memory::default()),
         &field("Hi Priya. Can we confirm the offsite kickoff on Thursday and the catering"),
         &config,
         now,
     );
     assert_eq!(first, typed);
     let next = recall.pick(
-        (&recent, &Profile::default()),
+        (&recent, &Profile::default(), &Memory::default()),
         &field(
             "Hi Priya. Can we confirm the offsite kickoff on Thursday? Is the catering total price",
         ),
@@ -437,11 +443,16 @@ fn the_pick_stays_put_while_typing_and_changes_with_the_sentence() {
     };
     assert!(
         !recall
-            .pick((&recent, &Profile::default()), &moved, &config, now)
+            .pick(
+                (&recent, &Profile::default(), &Memory::default()),
+                &moved,
+                &config,
+                now
+            )
             .is_empty()
     );
     let late = recall.pick(
-        (&recent, &Profile::default()),
+        (&recent, &Profile::default(), &Memory::default()),
         &moved,
         &config,
         now + WINDOW + Duration::from_secs(1),
@@ -453,7 +464,12 @@ fn the_pick_stays_put_while_typing_and_changes_with_the_sentence() {
     };
     assert!(
         recall
-            .pick((&recent, &Profile::default()), &blocked, &config, now)
+            .pick(
+                (&recent, &Profile::default(), &Memory::default()),
+                &blocked,
+                &config,
+                now
+            )
             .is_empty()
     );
     let password = FieldSnapshot {
@@ -462,7 +478,12 @@ fn the_pick_stays_put_while_typing_and_changes_with_the_sentence() {
     };
     assert!(
         recall
-            .pick((&recent, &Profile::default()), &password, &config, now)
+            .pick(
+                (&recent, &Profile::default(), &Memory::default()),
+                &password,
+                &config,
+                now
+            )
             .is_empty()
     );
 }
@@ -633,6 +654,7 @@ fn the_window_key_survives_a_title_that_repeats_the_typed_text() {
             has_selection: false,
             is_password: false,
             composing: false,
+            private_window: false,
             language: None,
             placement: None,
             style: Default::default(),
@@ -641,7 +663,12 @@ fn the_window_key_survives_a_title_that_repeats_the_typed_text() {
     );
     assert!(select_recent(&recent, &snapshot, &config, now).is_empty());
     let mut recall = Recall::default();
-    let first = recall.pick((&recent, &Profile::default()), &snapshot, &config, now);
+    let first = recall.pick(
+        (&recent, &Profile::default(), &Memory::default()),
+        &snapshot,
+        &config,
+        now,
+    );
     assert!(first.is_empty());
 }
 
@@ -720,4 +747,39 @@ fn a_pick_that_does_not_fit_is_skipped_and_never_credited() {
         Some("from About you".to_string())
     );
     assert_eq!(recalled.source_of("longterm", "Please ask"), None);
+}
+
+#[test]
+fn a_newer_memory_from_the_same_app_ranks_higher_and_never_by_much() {
+    use super::rank::boost;
+    let day = 24 * 60 * 60;
+    let now = 100 * day;
+    let config = config();
+    let typing = FieldSnapshot {
+        app: "outlook".into(),
+        ..field("x")
+    };
+    let window = |app: &str, noted: Option<u64>| {
+        let mut window = Window::remembered(app, "t", "some remembered text here", 0);
+        window.noted = noted;
+        window
+    };
+    let fresh_same = boost(&window("outlook", Some(now)), &typing, &config, now);
+    let fresh_other = boost(&window("chrome", Some(now)), &typing, &config, now);
+    let old_same = boost(
+        &window("outlook", Some(now - 30 * day)),
+        &typing,
+        &config,
+        now,
+    );
+    let old_other = boost(
+        &window("chrome", Some(now - 30 * day)),
+        &typing,
+        &config,
+        now,
+    );
+    assert!(fresh_same > fresh_other && fresh_other > old_other);
+    assert!(old_same > old_other);
+    assert!(fresh_same <= 1.25 && old_other < 1.01);
+    assert_eq!(boost(&window("outlook", None), &typing, &config, now), 1.0);
 }

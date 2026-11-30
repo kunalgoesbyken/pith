@@ -9,6 +9,7 @@ use pith_infer::{Stage, UpdateCheck, check_for_update};
 use windows::Win32::Foundation::HWND;
 
 use super::App;
+use super::memory::MeaningEvent;
 use crate::control::Waker;
 use crate::onboarding::Event as OnboardingEvent;
 use crate::settings::UiEvent;
@@ -20,6 +21,7 @@ pub enum Inbound {
     Spelled(u64, Spelling),
     Selected(u64, SelectOutcome),
     Seen(Glimpse),
+    Meaning(u64, MeaningEvent),
     Ready(Result<String, String>),
     Preparing(Stage),
     Command(TrayCommand),
@@ -70,6 +72,7 @@ impl App {
                     self.dispatch(Event::Selected { id, outcome });
                 }
                 Inbound::Seen(glimpse) => self.dispatch(Event::Seen(glimpse)),
+                Inbound::Meaning(epoch, event) => self.meaning_event(epoch, event),
                 Inbound::Ready(status) => self.model_ready(status),
                 Inbound::Preparing(stage) => self.model_preparing(stage),
                 Inbound::Command(command) => quit |= self.command(command),

@@ -5,6 +5,8 @@ const MENU_TEXT_CHARS: usize = 100;
 pub const RESUME_LABEL: &str = "Resume";
 pub const QUIT_LABEL: &str = "Quit";
 pub const RETRY_LABEL: &str = "Retry";
+pub const PAUSE_MEMORY_LABEL: &str = "Pause memory";
+pub const RESUME_MEMORY_LABEL: &str = "Resume memory";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TrayCommand {
@@ -12,6 +14,7 @@ pub enum TrayCommand {
     Resume,
     ChangeApp,
     PauseApp,
+    ToggleMemory,
     Open,
     Retry,
     Quit,
@@ -40,9 +43,17 @@ pub struct TrayView {
     pub active: bool,
     pub pause: Option<Pause>,
     pub foreground: Option<ForegroundApp>,
+    pub memory: Option<bool>,
 }
 
 impl TrayView {
+    pub fn memory_label(&self) -> &'static str {
+        match self.memory {
+            Some(true) => RESUME_MEMORY_LABEL,
+            _ => PAUSE_MEMORY_LABEL,
+        }
+    }
+
     pub fn app_label(&self) -> String {
         match &self.foreground {
             Some(ForegroundApp {

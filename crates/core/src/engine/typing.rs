@@ -12,6 +12,7 @@ fn is_grapheme_boundary(text: &str, index: usize) -> bool {
 impl Engine {
     pub(super) fn on_field_lost(&mut self, out: &mut Vec<Action>) {
         self.harvest.clear();
+        self.writer.clear();
         let offer = self.notice.lost();
         self.offer_sign_off(offer, out);
         if let Some(replacing) = &mut self.replacing {
@@ -49,6 +50,10 @@ impl Engine {
         }
         if let Some(sample) = self.harvest.observe(&field, &self.config) {
             out.push(Action::Learn(sample));
+        }
+        let notes = self.writer.observe(&field, &self.config);
+        if !notes.is_empty() {
+            out.push(Action::Remember(notes));
         }
         let offer = self.notice.observe(&field, &self.config);
         self.offer_sign_off(offer, out);

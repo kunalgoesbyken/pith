@@ -3,6 +3,7 @@ mod apps;
 mod backend;
 mod general;
 mod home;
+mod memory;
 mod privacy;
 mod shortcuts;
 mod style;
@@ -27,6 +28,7 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
         Page::Apps => apps::build(model, sheet),
         Page::Model => backend::build(model, sheet),
         Page::About => about::build(model, sheet),
+        Page::Memory => memory::build(model, sheet),
         Page::Privacy => privacy::build(model, sheet),
     }
 }

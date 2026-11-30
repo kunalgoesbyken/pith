@@ -32,6 +32,8 @@ pub struct FieldSnapshot {
     pub has_selection: bool,
     pub is_password: bool,
     pub composing: bool,
+    #[serde(skip)]
+    pub private_window: bool,
     pub language: Option<String>,
     pub placement: Option<Placement>,
     pub style: TextStyle,

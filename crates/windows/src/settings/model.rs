@@ -20,7 +20,8 @@ pub struct Model {
     pub room: i32,
     pub recording: Option<(KeyAction, usize)>,
     pub notice: Option<String>,
-    pub style_page: usize,
+    pub list_page: usize,
+    pub memory_query: String,
     pub review: Option<Tidied>,
     pub preview: Option<u8>,
     pub rival: Option<Rival>,
@@ -75,7 +76,8 @@ impl Model {
             room: 0,
             recording: None,
             notice: None,
-            style_page: 0,
+            list_page: 0,
+            memory_query: String::new(),
             review: None,
             preview: None,
             rival: None,
@@ -104,9 +106,17 @@ impl Model {
         self.scroll = 0;
         self.recording = None;
         self.notice = None;
-        self.style_page = 0;
+        self.list_page = 0;
+        self.memory_query.clear();
         self.review = None;
         moved
+    }
+
+    pub fn search(&mut self, query: String) -> bool {
+        let changed = self.memory_query != query;
+        self.memory_query = query;
+        self.list_page = 0;
+        changed
     }
 
     pub fn scroll_by(&mut self, by: i32) -> bool {
