@@ -1,10 +1,10 @@
 {
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "Local autocomplete for every text box on Windows.",
     "homepage": "https://github.com/kunalgoesbyken/pith",
     "license": "GPL-3.0-only",
-    "url": "https://github.com/kunalgoesbyken/pith/releases/download/v0.1.0/pith-0.1.0-x64-portable.zip",
-    "hash": "63ecb0cfce2ef4c968386858ff16e97b34de4ae3e587dbb14e6ec25d7a220c83",
+    "url": "https://github.com/kunalgoesbyken/pith/releases/download/v0.2.0/pith-0.2.0-x64-portable.zip",
+    "hash": "7de632e0789014c483894a63471770d00f7e6892ed15135101d13e3bdaa715d3",
     "bin": "pith.exe",
     "shortcuts": [
         [
