@@ -14,8 +14,8 @@ Every setting lives in `%APPDATA%\Pith\config\config.toml`. An invalid value is 
 | `debounce_ms` | 120 | pause before asking the model |
 | `max_words` | 6 | longest suggestion; set by Suggestion length |
 | `max_tokens` | 16 | token budget for one suggestion; set by Suggestion length |
-| `min_first_word_logprob` | -0.2 | confidence the model needs in the next word before it suggests one: after a space, or right after a word you finished. Raise it toward 0 for fewer, safer suggestions; set by Suggestions. A remote server that returns no logprobs has unknown confidence, so this gate lets its suggestions through |
-| `min_word_end_logprob` | -0.6 | confidence the model needs in the rest of a word you are typing, judged only among words that start with the letters you typed; set by Suggestions. Scripts written without spaces (Chinese, Japanese, Thai, Lao, Khmer, Myanmar) always use `min_first_word_logprob`. A remote server's confidence is its first token's logprob |
+| `min_first_word_logprob` | -1.0 | confidence the model needs in the next word before it suggests one: after a space, or right after a word you finished. Raise it toward 0 for fewer, safer suggestions; set by Suggestions. A remote server that returns no logprobs has unknown confidence, so this gate lets its suggestions through |
+| `min_word_end_logprob` | -1.2 | confidence the model needs in the rest of a word you are typing, judged only among words that start with the letters you typed; set by Suggestions. Scripts written without spaces (Chinese, Japanese, Thai, Lao, Khmer, Myanmar) always use `min_first_word_logprob`. A remote server's confidence is its first token's logprob |
 | `min_continue_logprob` | -0.8 | a suggestion stops at the first later token below this, so it ends before the model starts guessing |
 | `ghost_opacity` | 50 | ghost text strength, 10 to 100 percent; raised automatically to keep 3:1 contrast |
 | `trigger_mode` | auto | `auto` suggests as you pause; `manual` only on the force-trigger key |

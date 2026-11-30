@@ -35,9 +35,9 @@ The full table is in [docs/privacy.md](docs/privacy.md). To check it on your own
 
 | Model | Download | Memory | Per keystroke | Keystrokes saved |
 |---|---|---|---|---|
-| Small, English first | 271 MB | ~370 MB | 59 ms | 30% |
-| Standard, many languages | 397 MB | ~590 MB | 83 ms | 34% |
-| Large, saves the most | 1107 MB | ~1270 MB | 221 ms | 39% |
+| Small, English first | 271 MB | ~370 MB | 59 ms | 40% |
+| Standard, many languages | 397 MB | ~590 MB | 83 ms | 43% |
+| Large, saves the most | 1107 MB | ~1270 MB | 221 ms | 48% |
 
 Pith picks one from your RAM and cores, and you can switch in Settings. Median on one 8-core PC; more in [docs/benchmarks.md](docs/benchmarks.md).
 

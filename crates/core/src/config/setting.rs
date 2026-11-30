@@ -21,7 +21,7 @@ impl Suggestions {
         match self {
             Self::Fewer => (-0.2, -0.4, 24),
             Self::Normal => Self::current(&Config::default()),
-            Self::More => (-0.6, -1.0, 6),
+            Self::More => (-1.5, -1.5, 6),
         }
     }
 
@@ -438,7 +438,7 @@ note = "kept"
         assert!(!text.contains("Zoom"), "{text}");
         assert!(
             text.contains(
-                "min_first_word_logprob = -0.6
+                "min_first_word_logprob = -1.5
 "
             ),
             "{text}"

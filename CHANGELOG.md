@@ -7,8 +7,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 ### Changed
 
 - Pith is now under the GPL-3.0 license. Version 0.1.0 was released under the MIT license and stays that way.
-- Pith stays quiet unless it is likely to be right. The next word is shown only when the model is confident in it, and the rest of a word you are typing is matched to your letters the way the model reads them, so it no longer guesses odd endings.
-- Each suggestion you type past without taking makes the next one in that app need more confidence, up to three steps. Taking one resets it.
+- Pith shows a suggestion when the model is fairly confident in the next word (`min_first_word_logprob` -1.0) or in the rest of a word you are typing (`min_word_end_logprob` -1.2). On the replay this saves 43% of keystrokes instead of 33%, and more first words are wrong (44% instead of 21%). Fewer, Normal and More in Settings move both numbers together. The rest of a word you are typing is matched to your letters the way the model reads them, so it no longer guesses odd endings.
+- Each suggestion you type past without taking moves the confidence thresholds 10% closer to 0 in that app, up to three steps. Taking one resets it.
 - A suggestion never stops before it holds a whole word.
 - Asking with Ctrl+Shift+Space always shows the model's best guess.
 - The welcome window and Settings have a new look, and Pith has a new icon, tray mark and logo.
@@ -22,6 +22,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- Suggestions no longer stop in an app after two or three ignored ones. The confidence thresholds could be pushed to 0, which no guess can reach.
+- The window title no longer leaks into suggestions. Notepad names each tab after the first line of the document, so Pith could suggest "- Notepad". The title is now cut at the first " - " or " | " and left out when it repeats what you typed.
 - Pith no longer ends with exit code 2170. It releases its drawing resources before it exits.
 - The privacy lines in the README and on the site now match what Pith does.
 
