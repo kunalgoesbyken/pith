@@ -11,15 +11,29 @@ const ghost = 'in grey.'.split(' ');
     <h1 class="hero__head">{typed.map((word, i) => <span class="hero__word" style={`--i:${i}`}>{word}{i < typed.length - 1 ? ' ' : ''}</span>)}<span class="caret caret--display caret--blink" aria-hidden="true"></span>{ghost.map((word, i) => <span class="hero__word hero__word--ghost" style={`--i:${typed.length + i + 2}`}>{i === 0 ? ' ' : ''}{word}{i < ghost.length - 1 ? ' ' : ''}</span>)}</h1>
     <p class="lead hero__lead">Local autocomplete for every text box. Runs on your CPU, no account.</p>
     <div class="actions hero__actions">
-      <a class="btn" href={links.download}>
+      <a class="btn" href={links.download} data-os="windows">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1 2.3 6.6 1.5v5.4H1zm6.4-.9L15 .3v6.6H7.4zM1 7.7h5.6v5.4L1 12.3zm6.4 0H15v6.6l-7.6-1.1z" /></svg>
         Download for Windows
       </a>
-      <a class="btn btn--quiet" href={links.latest}>Linux, experimental</a>
+      <a class="btn btn--quiet" href={links.get} data-os="linux">Download for Linux</a>
     </div>
     <TryField />
   </div>
 </section>
+
+<script>
+  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.userAgent;
+  if (/linux|x11/i.test(platform) && !/android/i.test(navigator.userAgent)) {
+    const actions = document.querySelector('.hero__actions');
+    const windows = actions?.querySelector('[data-os="windows"]');
+    const linux = actions?.querySelector('[data-os="linux"]');
+    if (actions && windows && linux) {
+      windows.classList.add('btn--quiet');
+      linux.classList.remove('btn--quiet');
+      actions.prepend(linux);
+    }
+  }
+</script>
 
 <style>
   .hero { padding: calc(var(--space-4xl) + var(--space-md)) 0 calc(var(--space-3xl) + var(--radius-band)); }

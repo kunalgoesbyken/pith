@@ -19,6 +19,7 @@
   --color-butter: oklch(91% 0.075 92); --color-peach: oklch(87% 0.07 55); --color-sage: oklch(88% 0.045 135); --color-sky: oklch(89% 0.035 235);
   --color-shadow: oklch(30% 0.03 60 / 0.14);
   --font-display: "Newsreader Variable", ui-serif, Georgia, serif; --font-body: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
   --radius-key: 10px; --radius-card: 28px; --radius-band: 56px; --radius-pill: 999px; --rule-hair: 1px;
   --shadow-card: 0 1px 0 var(--color-rule), 0 18px 40px -24px var(--color-shadow);
   --tracking-display: -0.025em; --display-weight: 400;

@@ -49,6 +49,7 @@ What Pith writes. The paths below are the defaults. Pith follows `XDG_CONFIG_HOM
 | Settings | `~/.config/pith/config.toml` |
 | Models, `pith.log`, `style.toml` (only if you turned on `style_memory`) and a small `onboarded` file | `~/.local/share/pith/` |
 | Start at login | `~/.config/autostart/pith.desktop`. It exists only if you turned on Start at login in the tray. |
+| Install script only | `~/.local/bin/pith`, `~/.local/share/applications/pith.desktop`, `~/.local/share/icons/hicolor/scalable/apps/pith.svg` |
 | Desktop accessibility switch | Only if you started Pith with `--allow-accessibility`, which turns accessibility on for the session. Pith turns it back off when it quits normally. |
 
 Pith writes nothing else, and it does not need root.
@@ -62,6 +63,10 @@ rm -r ~/.config/pith ~/.local/share/pith
 rm -f ~/.config/autostart/pith.desktop
 ```
 
-4. Delete `pith`, or the folder you unpacked the tarball into.
+4. Remove the program the way you installed it:
+   - install script: `curl -fsSL https://github.com/kunalgoesbyken/pith/releases/latest/download/install.sh | sh -s -- --uninstall` removes `~/.local/bin/pith`, the app menu entry, the icon and a Start at login entry that points at it
+   - deb: `sudo apt remove pith`
+   - AUR: `sudo pacman -R pith-bin`
+   - AppImage or tarball: delete the file or the folder you unpacked
 
 Linux has no Delete model and data button yet, so the folders are removed by hand.

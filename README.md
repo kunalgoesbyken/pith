@@ -16,7 +16,15 @@ Website: [pith-smoky.vercel.app](https://pith-smoky.vercel.app)
 
 ## Install
 
-Download `pith.exe` from [Releases](https://github.com/kunalgoesbyken/pith/releases) and run it. On first start it downloads a model and shows a tray icon. The exe is not code-signed yet, so Windows may ask you to confirm. [Verify the download](docs/verify.md) first if you like; see the [code-signing plan](docs/code-signing.md). To remove Pith, see [docs/uninstall.md](docs/uninstall.md).
+**Windows 10 and 11:** download [`pith.exe`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith.exe) and run it. On first start it downloads a model and shows a tray icon. The exe is not code-signed yet, so Windows may say the publisher is unknown: click More info, then Run anyway. [Verify the download](docs/verify.md) first if you like; see the [code-signing plan](docs/code-signing.md). To remove Pith, see [docs/uninstall.md](docs/uninstall.md).
+
+**Linux, X11 session:** paste this in a terminal (no sudo; it checks the download against `SHA256SUMS` and adds Pith to your app menu):
+
+```sh
+curl -fsSL https://github.com/kunalgoesbyken/pith/releases/latest/download/install.sh | sh
+```
+
+Or use [`pith_amd64.deb`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith_amd64.deb) on Ubuntu and Debian, or [`pith-x86_64.AppImage`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-x86_64.AppImage) anywhere. Pith does not run on Wayland yet; see [docs/linux.md](docs/linux.md).
 
 Pith needs a CPU with AVX2 (most PCs since 2015).
 

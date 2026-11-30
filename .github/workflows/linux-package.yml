@@ -96,18 +96,18 @@ jobs:
           cp packaging/linux/pith.desktop "$appdir/pith.desktop"
           cp assets/icon.svg "$appdir/pith.svg"
           ln -s pith.svg "$appdir/.DirIcon"
-          ln -s usr/bin/pith "$appdir/AppRun"
+          install -m755 packaging/linux/AppRun "$appdir/AppRun"
           curl -fsSL -o appimagetool "$APPIMAGETOOL_URL"
           curl -fsSL -o runtime "$APPIMAGE_RUNTIME_URL"
           echo "$APPIMAGETOOL_SHA256  appimagetool" | sha256sum -c
           echo "$APPIMAGE_RUNTIME_SHA256  runtime" | sha256sum -c
           chmod +x appimagetool
-          ./appimagetool --no-appstream --runtime-file runtime "$appdir" "$DIST/pith-$VERSION-x86_64.AppImage"
+          ./appimagetool --no-appstream --runtime-file runtime "$appdir" "$DIST/pith-x86_64.AppImage"
       - name: Check the AppImage
         env:
           VERSION: ${{ steps.unpack.outputs.version }}
         run: |
-          appimage="$PWD/$DIST/pith-$VERSION-x86_64.AppImage"
+          appimage="$PWD/$DIST/pith-x86_64.AppImage"
           chmod +x "$appimage"
           mkdir check
           cd check
@@ -116,6 +116,10 @@ jobs:
           cmp squashfs-root/usr/bin/pith "../$NAME/pith"
           if ldd squashfs-root/usr/bin/pith | grep -q "not found"; then exit 1; fi
           desktop-file-validate squashfs-root/pith.desktop
+          cmp squashfs-root/AppRun ../packaging/linux/AppRun
+          test -x squashfs-root/AppRun
+          "$appimage" --diagnostics | tee diagnostics.txt
+          test -s diagnostics.txt
       - name: Deb
         env:
           VERSION: ${{ steps.unpack.outputs.version }}
@@ -150,12 +154,12 @@ jobs:
            session and desktop accessibility, and sends nothing off the machine
            after the one-time model download.
           CONTROL
-          dpkg-deb --root-owner-group -Zxz --build "$root" "$DIST/pith_${VERSION}_amd64.deb"
+          dpkg-deb --root-owner-group -Zxz --build "$root" "$DIST/pith_amd64.deb"
       - name: Check the deb
         env:
           VERSION: ${{ steps.unpack.outputs.version }}
         run: |
-          deb="$DIST/pith_${VERSION}_amd64.deb"
+          deb="$DIST/pith_amd64.deb"
           dpkg-deb --info "$deb"
           dpkg-deb --contents "$deb"
           sudo apt-get install -y --no-install-recommends "./$deb"
@@ -165,6 +169,34 @@ jobs:
           test -f /usr/share/icons/hicolor/scalable/apps/pith.svg
           sudo apt-get remove -y pith
           test ! -e /usr/bin/pith
+      - name: Check the install script
+        run: |
+          release="$PWD/release"
+          mkdir "$release"
+          cp "tarball/$NAME.tar.gz" "$release/"
+          (cd "$release" && sha256sum "$NAME.tar.gz" > SHA256SUMS)
+          home="$PWD/home with space"
+          mkdir "$home"
+          run() { env -i HOME="$home" PATH="$PATH" PITH_RELEASE="file://$release" sh packaging/linux/install.sh "$@"; }
+          run
+          run
+          cmp "$home/.local/bin/pith" "$NAME/pith"
+          desktop-file-validate "$home/.local/share/applications/pith.desktop"
+          grep -Fx "Exec=\"$home/.local/bin/pith\" --allow-accessibility" "$home/.local/share/applications/pith.desktop"
+          test -f "$home/.local/share/icons/hicolor/scalable/apps/pith.svg"
+          "$home/.local/bin/pith" --diagnostics > /dev/null
+          mkdir -p "$home/.config/autostart"
+          printf '[Desktop Entry]
+Exec="%s" --allow-accessibility
+' "$home/.local/bin/pith" > "$home/.config/autostart/pith.desktop"
+          run --uninstall
+          test ! -e "$home/.local/bin/pith"
+          test ! -e "$home/.local/share/applications/pith.desktop"
+          test ! -e "$home/.config/autostart/pith.desktop"
+          echo "0000000000000000000000000000000000000000000000000000000000000000  $NAME.tar.gz" > "$release/SHA256SUMS"
+          if run; then exit 1; fi
+          test ! -e "$home/.local/bin/pith"
+          cp packaging/linux/install.sh "$DIST/install.sh"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pith-linux-packages

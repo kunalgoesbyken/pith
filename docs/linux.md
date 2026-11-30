@@ -6,12 +6,20 @@ Run `pith --allow-accessibility` in an X11 session. It refuses to start in a Way
 
 ## Install
 
-Every file is on the GitHub release, listed in `SHA256SUMS`, and each one has a build provenance attestation. Check one with `sha256sum -c --ignore-missing SHA256SUMS`. All of them are built on Ubuntu 22.04, so they run on glibc 2.35 and newer. Start Pith with `pith --allow-accessibility`; the app menu entry that the deb and the AUR package add does this for you.
+The quickest way, with no sudo:
 
-- **AppImage**, `pith-<version>-x86_64.AppImage`: `chmod +x pith-*-x86_64.AppImage`, then `./pith-*-x86_64.AppImage --allow-accessibility`. An AppImage mounts itself with FUSE. The runtime inside it is linked statically, so `libfuse2` is normally not needed, but the system still needs the FUSE kernel module and a `fusermount` helper. If it stops with a FUSE error, install `libfuse2` (`libfuse2t64` on Ubuntu 24.04 and newer), or run it without FUSE: `./pith-*-x86_64.AppImage --appimage-extract-and-run --allow-accessibility`. Start at login from the tray records the AppImage's temporary mount path, which is gone after a reboot, so use the deb, the AUR package or the tarball if you want Pith to start with the session.
-- **deb**, `pith_<version>_amd64.deb`, for Debian, Ubuntu and derivatives: `sudo apt install ./pith_<version>_amd64.deb`. It depends on `at-spi2-core` and the libraries the binary links, puts `pith` in `/usr/bin` and adds a Pith entry (with an icon) to the app menu.
+```sh
+curl -fsSL https://github.com/kunalgoesbyken/pith/releases/latest/download/install.sh | sh
+```
+
+It downloads the tarball of the latest release, checks it against `SHA256SUMS`, and installs `pith` to `~/.local/bin`, a Pith entry to your app menu and its icon (under `$XDG_BIN_HOME` and `$XDG_DATA_HOME` if you set them). Run the same command again to update. To remove it, run `curl -fsSL https://github.com/kunalgoesbyken/pith/releases/latest/download/install.sh | sh -s -- --uninstall`; that keeps your settings and the model and prints where they are. You can read the script first: it is `packaging/linux/install.sh` in this repository.
+
+Every file is on the GitHub release, listed in `SHA256SUMS`, and each one has a build provenance attestation. Check one with `sha256sum -c --ignore-missing SHA256SUMS`. All of them are built on Ubuntu 22.04, so they run on glibc 2.35 and newer. The links below always point at the latest release. The app menu entry and the AppImage pass `--allow-accessibility` for you; from a terminal, start Pith with `pith --allow-accessibility`.
+
+- **deb**, [`pith_amd64.deb`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith_amd64.deb), for Debian, Ubuntu, Mint and derivatives: open it with your software centre, or `sudo apt install ./pith_amd64.deb`. It depends on `at-spi2-core` and the libraries the binary links, puts `pith` in `/usr/bin` and adds a Pith entry (with an icon) to the app menu. Install a newer deb the same way to update; `sudo apt remove pith` removes it.
+- **AppImage**, [`pith-x86_64.AppImage`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-x86_64.AppImage): make it executable (`chmod +x pith-x86_64.AppImage`, or Properties, then Allow executing file as program, in your file manager) and double-click it or run `./pith-x86_64.AppImage`. An AppImage mounts itself with FUSE. The runtime inside it is linked statically, so `libfuse2` is normally not needed, but the system still needs the FUSE kernel module and a `fusermount` helper. If it stops with a FUSE error, install `libfuse2` (`libfuse2t64` on Ubuntu 24.04 and newer), or run it without FUSE: `./pith-x86_64.AppImage --appimage-extract-and-run`. Start at login from the tray records where the AppImage file is, so keep it in one place (for example `~/Applications`); if you move it, open it once from the new place and the login entry follows.
 - **AUR**, `pith-bin`, for Arch and derivatives: the `PKGBUILD` is in `packaging/aur/` and installs the release tarball after checking its sha256. It is not on the AUR yet; until it is, download the rendered `PKGBUILD` from a release run and build it with `makepkg -si`.
-- **Tarball**, `pith-linux-x86_64.tar.gz`: unpack and run `pith --allow-accessibility`.
+- **Tarball**, [`pith-linux-x86_64.tar.gz`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-linux-x86_64.tar.gz): unpack and run `pith --allow-accessibility`.
 
 ## Behaviour
 

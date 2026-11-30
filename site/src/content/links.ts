@@ -1,10 +1,16 @@
 const repo = 'https://github.com/kunalgoesbyken/pith';
+const latest = `${repo}/releases/latest/download`;
 
 export const links = {
   repo,
-  download: `${repo}/releases/latest/download/pith.exe`,
+  download: `${latest}/pith.exe`,
+  deb: `${latest}/pith_amd64.deb`,
+  appimage: `${latest}/pith-x86_64.AppImage`,
+  install: `curl -fsSL ${latest}/install.sh | sh`,
+  get: '#download',
   latest: `${repo}/releases/latest`,
   releases: `${repo}/releases`,
+  linux: `${repo}/blob/master/docs/linux.md`,
   privacy: `${repo}/blob/master/docs/privacy.md`,
   licence: `${repo}/blob/master/LICENSE`,
 };

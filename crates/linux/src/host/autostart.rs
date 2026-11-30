@@ -10,6 +10,8 @@ const FILE: &str = "pith.desktop";
 const EXEC: &str = "Exec";
 const HIDDEN: &str = "Hidden";
 const GNOME_ENABLED: &str = "X-GNOME-Autostart-enabled";
+const APPIMAGE: &str = "APPIMAGE";
+const APPDIR: &str = "APPDIR";
 
 #[derive(Clone)]
 pub struct Autostart {
@@ -95,6 +97,19 @@ fn disabled(entry: &str) -> bool {
     field(entry, HIDDEN) == Some("true") || field(entry, GNOME_ENABLED) == Some("false")
 }
 
+fn launcher(running: PathBuf) -> PathBuf {
+    let appimage = std::env::var_os(APPIMAGE).map(PathBuf::from);
+    let mount = std::env::var_os(APPDIR).map(PathBuf::from);
+    match (appimage, mount) {
+        (Some(appimage), Some(mount))
+            if appimage.is_absolute() && appimage.is_file() && running.starts_with(&mount) =>
+        {
+            appimage
+        }
+        _ => running,
+    }
+}
+
 fn read(path: &Path) -> io::Result<Option<String>> {
     match std::fs::read_to_string(path) {
         Ok(entry) => Ok(Some(entry)),
@@ -106,7 +121,7 @@ fn read(path: &Path) -> io::Result<Option<String>> {
 impl Autostart {
     pub fn new(arguments: &[&str]) -> Option<Self> {
         let path = BaseDirs::new()?.config_dir().join(DIRECTORY).join(FILE);
-        let executable = std::env::current_exe().ok()?;
+        let executable = launcher(std::env::current_exe().ok()?);
         let Some(executable) = executable.to_str() else {
             log("start at login is off: the path of this program is not valid text");
             return None;

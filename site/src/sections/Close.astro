@@ -2,21 +2,68 @@
 import { links } from '../content/links';
 ---
 
-<section class="close">
-  <div class="container close__inner" data-reveal>
-    <h2>Try it on your own sentences<span class="caret caret--display caret--blink" aria-hidden="true"></span></h2>
-    <p class="lead">The welcome window fetches the model once.</p>
-    <div class="actions close__actions">
-      <a class="btn" href={links.download}>Download for Windows</a>
-      <a class="btn btn--quiet" href={links.releases}>All releases</a>
+<section class="close" id="download">
+  <div class="container close__inner">
+    <div class="close__head" data-reveal>
+      <h2>Try it on your own sentences<span class="caret caret--display caret--blink" aria-hidden="true"></span></h2>
+      <p class="lead">Free. The welcome window fetches the model once.</p>
+    </div>
+    <div class="get">
+      <div class="get__os" data-os="windows" data-reveal>
+        <h3>Windows 10 and 11</h3>
+        <div class="actions">
+          <a class="btn" href={links.download}>Download for Windows</a>
+        </div>
+        <p>Windows may say the publisher is unknown, because Pith is not signed yet. Click More info, then Run anyway.</p>
+      </div>
+      <div class="get__os" data-os="linux" data-reveal style="--i:1">
+        <h3>Linux, on X11</h3>
+        <div class="get__command">
+          <code id="install-command">{links.install}</code>
+          <button class="btn btn--quiet get__copy" type="button" data-copy="install-command" hidden>Copy</button>
+        </div>
+        <p>Paste it in a terminal. No sudo; it checks the download and adds Pith to your app menu.</p>
+        <div class="actions">
+          <a class="btn btn--quiet" href={links.deb}>.deb for Ubuntu and Debian</a>
+          <a class="btn btn--quiet" href={links.appimage}>AppImage</a>
+        </div>
+        <p><a href={links.linux}>Other ways to install</a>. Wayland is not supported yet.</p>
+      </div>
     </div>
   </div>
 </section>
 
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+    const source = document.getElementById(button.dataset.copy ?? '');
+    if (!source || !navigator.clipboard) continue;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(source.textContent ?? '');
+        button.textContent = 'Copied';
+      } catch {
+        button.textContent = 'Select and copy';
+      }
+      window.setTimeout(() => { button.textContent = 'Copy'; }, 2000);
+    });
+  }
+</script>
+
 <style>
   .close { padding-block: var(--section-gap); }
-  .close__inner { display: grid; justify-items: center; gap: var(--space-lg); text-align: center; }
+  .close__inner { display: grid; gap: var(--space-2xl); }
+  .close__head { display: grid; justify-items: center; gap: var(--space-lg); text-align: center; }
   .close h2 { font-size: var(--text-section); text-wrap: balance; }
   .close .lead { color: var(--color-muted); }
-  .close__actions { justify-content: center; margin-top: var(--space-sm); }
+  .get { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-2xl); max-width: 1040px; width: 100%; margin-inline: auto; }
+  .get__os { display: grid; align-content: start; gap: var(--space-md); padding-top: var(--space-lg); border-top: 1px solid var(--color-rule); min-width: 0; }
+  .get__os h3 { font-size: var(--text-title); }
+  .get__os p { color: var(--color-muted); font-size: var(--text-sm); }
+  .get__command { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md); border: 1px solid var(--color-rule-2); border-radius: var(--radius-key); background: var(--color-paper-2); }
+  .get__command code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: var(--text-sm) / 1.6 var(--font-mono); user-select: all; }
+  .get__copy { min-height: 40px; padding-inline: var(--space-md); }
+  @media (max-width: 760px) {
+    .get { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

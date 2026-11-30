@@ -11,7 +11,7 @@ Everything here is free to run and nothing publishes by itself. The release work
 
 Placeholders are `{{version}}`, `{{sha256}}` and, for winget, `{{date}}`.
 
-The AppImage (`pith-<version>-x86_64.AppImage`) and the deb (`pith_<version>_amd64.deb`) are built by `.github/workflows/linux-package.yml` from the same binary as the tarball. Both go into `SHA256SUMS`, get a build provenance attestation and are attached to the GitHub release.
+The AppImage (`pith-x86_64.AppImage`) and the deb (`pith_amd64.deb`) are built by `.github/workflows/linux-package.yml` from the same binary as the tarball. Their names carry no version, so `releases/latest/download/<name>` always fetches the newest one; the version is inside (the deb's control file, the AppImage's binary). The AppImage's `AppRun` is `linux/AppRun`, which adds `--allow-accessibility`. `linux/install.sh` installs the tarball for one user without sudo; CI runs it against the built tarball, including a bad checksum and `--uninstall`. All of them go into `SHA256SUMS`, get a build provenance attestation and are attached to the GitHub release, under the notes in `release-notes.md`.
 
 ## winget
 
