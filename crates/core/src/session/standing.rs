@@ -20,7 +20,11 @@ impl Standing {
     }
 
     pub fn set_model(&mut self, model: Model) -> bool {
-        self.downloaded |= matches!(model, Model::Downloading(_));
+        match model {
+            Model::Downloading(_) => self.downloaded = true,
+            Model::Failed(_) => self.downloaded = false,
+            Model::Loading | Model::Ready => {}
+        }
         let arrived = self.downloaded && model == Model::Ready;
         if arrived {
             self.downloaded = false;
@@ -108,5 +112,6 @@ mod tests {
         assert!(!standing.can_retry());
         standing.set_model(Model::Failed("offline".into()));
         assert!(standing.can_retry() && standing.tooltip().is_none());
+        assert!(!standing.set_model(Model::Ready));
     }
 }
