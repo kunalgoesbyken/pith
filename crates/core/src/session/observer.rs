@@ -23,6 +23,7 @@ impl Observer {
         cuts: Vec<String>,
         placement: Placement,
         style: TextStyle,
+        source: Option<String>,
     ) {
         let Drawn::Shown(index) = outcome else { return };
         let Some(cut) = cuts.into_iter().nth(index) else {
@@ -32,6 +33,7 @@ impl Observer {
             cuts: vec![cut],
             placement,
             style,
+            source,
         });
     }
 

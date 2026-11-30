@@ -51,6 +51,22 @@ pub fn sentence_end(text: &str) -> Option<SentenceEnd> {
     }
 }
 
+pub(crate) fn is_finished(before: &str) -> bool {
+    before.ends_with(LINE_BREAKS)
+        || match sentence_end(before) {
+            Some(SentenceEnd::Closed) => true,
+            Some(SentenceEnd::NeedsSpace) => before.ends_with(char::is_whitespace),
+            None => false,
+        }
+}
+
+pub(crate) fn open_sentence(before: &str) -> &str {
+    if is_finished(before) {
+        return "";
+    }
+    before.unicode_sentences().last().unwrap_or_default()
+}
+
 pub fn tail_chars(text: &str, window: usize) -> &str {
     let total = text.graphemes(true).count();
     if window == 0 || total <= window {

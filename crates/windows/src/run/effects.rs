@@ -100,12 +100,19 @@ impl App {
                     cuts,
                     placement,
                     style,
+                    source,
                 } => {
                     let hint = self.key_hint();
-                    let outcome = self.overlay.show(&cuts, placement, &style, hint.as_deref());
+                    let outcome = self.overlay.show(
+                        &cuts,
+                        placement,
+                        &style,
+                        hint.as_deref(),
+                        source.as_deref(),
+                    );
                     self.effects
                         .observer
-                        .observe_shown(outcome, cuts, placement, style);
+                        .observe_shown(outcome, cuts, placement, style, source);
                     drawn = Some(outcome);
                 }
                 Action::Learn(sample) => self.learn(sample),

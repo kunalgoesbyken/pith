@@ -10,8 +10,11 @@ mod style;
 
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
+use std::time::Instant;
 
-use pith_core::{Config, Engine, ModelPreset, Observer, Preferences, TrayCommand, UpdateWatch};
+use pith_core::{
+    Config, Engine, Event, ModelPreset, Observer, Preferences, TrayCommand, UpdateWatch,
+};
 use pith_infer::Worker;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::HiDpi::{
@@ -21,6 +24,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::control::{Signal, control_window, next_signal};
 use crate::field::events::Hooks;
+use crate::field::glance::Glance;
 use crate::field::reader::{Reader, Source};
 use crate::field::spell::Speller;
 use crate::overlay::Overlay;
@@ -74,6 +78,7 @@ struct App {
     presenter: Presenter,
     effects: Effects,
     reader: Reader,
+    glance: Glance,
     worker: Worker,
     speller: Option<Speller>,
     overlay: Overlay,
@@ -90,6 +95,7 @@ impl App {
         control: HWND,
         config: Config,
         reader: Reader,
+        glance: Glance,
         worker: Worker,
         (inbox, inbound): (Inbox, Receiver<Inbound>),
         options: Options,
@@ -116,6 +122,7 @@ impl App {
             engine: Engine::new(prefs.effective()),
             prefs,
             reader,
+            glance,
             worker,
             speller,
             style: Style::open(options.data_dir.as_deref()),
@@ -131,6 +138,7 @@ impl App {
             app.sync();
         }
         app.reader.poke();
+        app.glance.set_config(&app.prefs.effective());
         app.forget_blocked_style();
         app.style_changed();
         Ok(app)
@@ -157,6 +165,7 @@ impl App {
             Signal::Timer(TIMER_REPLACE) => self.replace_timed_out(),
             Signal::Timer(_) => {}
             Signal::Power => self.power_changed(),
+            Signal::Locked => self.dispatch(Event::Wipe),
             Signal::Appearance => self.appearance_changed(),
             Signal::Hotkey(id) => self.hotkey_pressed(id),
             Signal::Reveal => {
@@ -175,6 +184,7 @@ impl App {
     fn poll(&mut self) -> bool {
         self.collect_stats();
         self.expire_pause();
+        self.engine.forget_stale(Instant::now());
         self.weekly_update_check();
         self.presenter.poll(&self.prefs);
         if self.engine.config().enabled {
@@ -248,6 +258,8 @@ pub fn run(
         config.clone(),
         Box::new(move |snapshot, served| snapshots.post(Inbound::Snapshot(snapshot, served))),
     );
+    let seen = inbox.clone();
+    let glance = Glance::spawn(Box::new(move |glimpse| seen.post(Inbound::Seen(glimpse))));
     let _hooks = Hooks::install(reader.sender());
     let _power_watch = power::watch(control);
     unsafe {
@@ -259,7 +271,15 @@ pub fn run(
         );
     }
     let open_home = matches!(options.start, Start::Home);
-    let mut app = App::new(control, config, reader, worker, (inbox, inbound), options)?;
+    let mut app = App::new(
+        control,
+        config,
+        reader,
+        glance,
+        worker,
+        (inbox, inbound),
+        options,
+    )?;
     if open_home {
         app.command(TrayCommand::Open);
     }

@@ -12,13 +12,15 @@ mod tests;
 mod trigger;
 mod typing;
 
+use std::cell::RefCell;
 use std::sync::Arc;
+use std::time::Instant;
 
 use crate::context::field::FieldKey;
 use crate::session::stats::Counts;
 use crate::style::Harvest;
 use crate::text::typo::{Declined, Finished};
-use crate::{Config, FieldSnapshot, StyleMemory};
+use crate::{Config, FieldSnapshot, Recall, Recent, StyleMemory};
 use correction::Offer;
 use dismissal::Dismissal;
 pub use events::{Action, Event};
@@ -52,6 +54,8 @@ pub struct Engine {
     counts: Counts,
     style: Arc<StyleMemory>,
     harvest: Harvest,
+    recent: Recent,
+    recall: RefCell<Recall>,
 }
 
 impl Engine {
@@ -73,6 +77,8 @@ impl Engine {
             counts: Counts::default(),
             style: Arc::default(),
             harvest: Harvest::default(),
+            recent: Recent::default(),
+            recall: RefCell::default(),
         }
     }
 
@@ -82,6 +88,18 @@ impl Engine {
 
     pub fn take_counts(&mut self) -> Counts {
         std::mem::take(&mut self.counts)
+    }
+
+    pub fn recent(&self) -> &Recent {
+        &self.recent
+    }
+
+    pub fn forget_stale(&mut self, now: Instant) -> bool {
+        let dropped = self.recent.expire(now);
+        if dropped {
+            self.recall.get_mut().clear();
+        }
+        dropped
     }
 
     pub fn config(&self) -> &Config {
@@ -101,6 +119,20 @@ impl Engine {
 
     fn is_idle(&self) -> bool {
         matches!(self.phase, Phase::Idle)
+    }
+
+    fn wipe_recent(&mut self) {
+        self.recent.clear();
+        self.recall.get_mut().clear();
+    }
+
+    fn apply_recent_policy(&mut self) {
+        if self.config.uses_recent() {
+            self.recent.forget_blocked(&self.config);
+            self.recall.get_mut().clear();
+        } else {
+            self.wipe_recent();
+        }
     }
 
     pub fn handle(&mut self, event: Event) -> Vec<Action> {
@@ -125,8 +157,14 @@ impl Engine {
             Event::Trigger => self.on_trigger(&mut out),
             Event::Resume(app) => self.on_resume(&app, &mut out),
             Event::Style(memory) => self.style = memory,
+            Event::Seen(glimpse) => {
+                self.recent.see(glimpse, &self.config);
+                self.recall.get_mut().clear();
+            }
+            Event::Wipe => self.wipe_recent(),
             Event::SetConfig(config) => {
                 self.config = config;
+                self.apply_recent_policy();
                 self.harvest.clear();
                 self.reset(&mut out);
                 self.schedule(&mut out);

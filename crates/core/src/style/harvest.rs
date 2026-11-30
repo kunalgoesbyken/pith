@@ -4,7 +4,8 @@ use super::memory::Sample;
 use super::sentence::Sentence;
 use crate::context::field::FieldKey;
 use crate::context::policy::check_forced;
-use crate::{Config, FieldSnapshot, LINE_BREAKS, SentenceEnd, sentence_end};
+use crate::text::{is_finished, open_sentence};
+use crate::{Config, FieldSnapshot};
 
 struct Pending {
     key: FieldKey,
@@ -13,22 +14,6 @@ struct Pending {
 
 #[derive(Default)]
 pub(crate) struct Harvest(Option<Pending>);
-
-fn is_finished(before: &str) -> bool {
-    before.ends_with(LINE_BREAKS)
-        || match sentence_end(before) {
-            Some(SentenceEnd::Closed) => true,
-            Some(SentenceEnd::NeedsSpace) => before.ends_with(char::is_whitespace),
-            None => false,
-        }
-}
-
-fn open_sentence(before: &str) -> &str {
-    if is_finished(before) {
-        return "";
-    }
-    before.unicode_sentences().last().unwrap_or_default()
-}
 
 fn may_learn(field: &FieldSnapshot, config: &Config) -> bool {
     config.uses_style() && check_forced(field, config).is_ok()

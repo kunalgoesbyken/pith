@@ -11,13 +11,13 @@ mod scene;
 mod screen;
 mod window;
 
-use pith_core::{Drawn, Form, Label, Placed, Placement, Rgb, TextStyle, inline_anchor};
+use pith_core::{Drawn, Form, Label, Placed, Placement, Rect, Rgb, TextStyle, inline_anchor};
 
 use compose::{Request, compose, render};
 use inline::Backdrop;
 use scene::Frame;
 use screen::{Monitor, ScreenDc, focused_field, sample_background};
-use window::Layered;
+use window::{Layered, SOURCE_CLASS};
 
 pub use preview::{Picture, Sample, preview};
 pub use window::OVERLAY_CLASS;
@@ -26,6 +26,8 @@ use crate::system::appearance::Appearance;
 
 pub struct Overlay {
     window: Layered,
+    chip: Layered,
+    shown: Option<Rect>,
     background: Rgb,
     appearance: Appearance,
     opacity: u8,
@@ -34,7 +36,9 @@ pub struct Overlay {
 impl Overlay {
     pub fn create(opacity: u8, appearance: Appearance) -> windows::core::Result<Self> {
         Ok(Self {
-            window: Layered::create()?,
+            window: Layered::create(OVERLAY_CLASS)?,
+            chip: Layered::create(SOURCE_CLASS)?,
+            shown: None,
             background: Rgb::WHITE,
             appearance,
             opacity,
@@ -55,12 +59,51 @@ impl Overlay {
         placement: Placement,
         style: &TextStyle,
         key_hint: Option<&str>,
+        source: Option<&str>,
     ) -> Drawn {
         let labels: Vec<Label> = cuts.iter().map(|text| Label::cut(text)).collect();
-        self.draw(&labels, placement, style, key_hint)
+        let drawn = self.draw(&labels, placement, style, key_hint);
+        match (drawn, source, self.shown) {
+            (Drawn::Shown(_), Some(text), Some(anchor)) => self.attach(text, anchor),
+            _ => self.chip.hide(),
+        }
+        drawn
+    }
+
+    fn attach(&mut self, text: &str, anchor: Rect) {
+        let label = Label {
+            text: text.to_string(),
+            strong: 0..0,
+        };
+        let placement = Placement::Anchored(anchor);
+        let request = Request {
+            labels: std::slice::from_ref(&label),
+            placement,
+            text: &TextStyle::default(),
+            theme: self.appearance.theme,
+            key_hint: None,
+        };
+        let backdrop = Backdrop {
+            color: self.background,
+            opacity: self.opacity,
+        };
+        let animated = self.appearance.animated;
+        let screen = ScreenDc::get();
+        let monitor = Monitor::nearest(Form::of(placement, true).target());
+        let chip = &mut self.chip;
+        let drawn = compose(&request, monitor, &screen, None, |frame, placed, _| {
+            render(frame, &request, placed, backdrop).map(|(raster, destination)| {
+                chip.present(frame.screen, &raster, destination, animated);
+            })
+        })
+        .flatten();
+        if drawn.is_none() {
+            self.chip.hide();
+        }
     }
 
     pub fn offer(&mut self, label: &Label, placement: Placement) -> Drawn {
+        self.chip.hide();
         let placement = match placement {
             Placement::Inline(caret) => Placement::BelowCaret(caret),
             other => other,
@@ -80,6 +123,7 @@ impl Overlay {
         style: &TextStyle,
         key_hint: Option<&str>,
     ) -> Drawn {
+        self.shown = None;
         let request = Request {
             labels,
             placement,
@@ -104,6 +148,8 @@ impl Overlay {
 
     pub fn hide(&mut self) {
         self.window.hide();
+        self.chip.hide();
+        self.shown = None;
     }
 
     fn capture(&mut self, frame: &Frame, placement: Placement) {
@@ -122,11 +168,18 @@ impl Overlay {
             color: self.background,
             opacity: self.opacity,
         };
+        let anchor = Rect {
+            x: placed.destination.x + placed.margin,
+            y: placed.destination.y + placed.margin,
+            width: placed.size.width - 2 * placed.margin,
+            height: placed.size.height - 2 * placed.margin,
+        };
         match render(frame, request, placed, backdrop) {
             Some((raster, destination)) => {
                 let animated = self.appearance.animated;
                 self.window
                     .present(frame.screen, &raster, destination, animated);
+                self.shown = Some(anchor);
                 Drawn::Shown(index)
             }
             None => {

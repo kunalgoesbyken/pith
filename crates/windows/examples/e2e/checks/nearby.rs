@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use pith_core::{Config, Primer, WALK, build};
+use pith_core::{Config, Primer, Recalled, WALK, build};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::w;
@@ -34,7 +34,7 @@ pub(crate) fn nearby_context(rig: &mut Rig) {
     let walk_cost = started.elapsed().saturating_sub(plain_cost);
     let prompt = cold
         .as_ref()
-        .map(|s| build(s, &on, &Primer::default()).prompt);
+        .map(|s| build(s, &on, &Primer::default(), &Recalled::default()).prompt);
     rig.check(
         "the prompt carries the subject beside the box",
         prompt
@@ -73,7 +73,7 @@ pub(crate) fn nearby_context(rig: &mut Rig) {
     rig.read(rig.a);
     let fresh = rig
         .read(form)
-        .map(|s| build(&s, &on, &Primer::default()).prompt);
+        .map(|s| build(&s, &on, &Primer::default(), &Recalled::default()).prompt);
     rig.check(
         "switching fields walks the new field again",
         fresh.as_ref().is_some_and(|p| p.contains("Annual review")),

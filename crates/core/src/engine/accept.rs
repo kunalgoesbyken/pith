@@ -67,6 +67,7 @@ impl Engine {
             self.phase = Phase::Showing(Shown {
                 text: rest,
                 cuts: Vec::new(),
+                source: shown.source,
                 shown_at: None,
                 engaged: true,
                 counted: true,

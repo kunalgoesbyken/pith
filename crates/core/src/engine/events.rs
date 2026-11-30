@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use super::replacing::SelectOutcome;
 use crate::{
-    Completion, CompletionRequest, Config, Correction, Drawn, FieldSnapshot, Placement, Sample,
-    Spelling, StyleMemory, TextStyle,
+    Completion, CompletionRequest, Config, Correction, Drawn, FieldSnapshot, Glimpse, Placement,
+    Sample, Spelling, StyleMemory, TextStyle,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -30,6 +30,8 @@ pub enum Event {
     Trigger,
     Resume(String),
     Style(Arc<StyleMemory>),
+    Seen(Glimpse),
+    Wipe,
     SetConfig(Config),
 }
 
@@ -72,6 +74,7 @@ pub enum Action {
         cuts: Vec<String>,
         placement: Placement,
         style: TextStyle,
+        source: Option<String>,
     },
     Hide,
     Insert(String),

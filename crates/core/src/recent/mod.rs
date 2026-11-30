@@ -1,0 +1,16 @@
+mod glimpse;
+mod rank;
+mod recall;
+mod store;
+#[cfg(test)]
+mod tests;
+
+use std::time::Duration;
+
+pub use glimpse::Glimpse;
+pub use recall::{Recall, Recalled};
+pub use store::Recent;
+
+pub const WINDOW: Duration = Duration::from_secs(45 * 60);
+pub const RECALL_TOKENS: usize = 96;
+pub const RAW_CHARS: usize = 8000;

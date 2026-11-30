@@ -10,6 +10,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - A download that stops (no internet, a dropped connection, a restart) continues where it stopped the next time instead of starting again.
 - When the model is downloaded and checked, a notice says Pith is ready.
 - A failed start shows a plain reason (no internet, no disk space, damaged file) and a Retry button in the welcome window and a Retry item in the tray menu, on Windows and Linux.
+- Recent work (Windows). Turn on Use what I worked on recently in Settings, Privacy and Pith remembers text from the windows you looked at in the last 45 minutes. A suggestion can then use a date, a price or a name from another window, and a small label under it says where it came from (`from chrome: Calendar`). It is off by default, kept in memory only, never saved, and forgotten when you pause Pith, lock your PC or quit. It never reads password boxes, sign-in pages, private windows, password managers or apps you turned Pith off in. Setting: `recent_work`. See [using-pith.md](docs/using-pith.md).
+- `typing_bench` takes `recent=on|off|noise` and `recall=true` to measure recent work on its own replay samples.
 
 ### Changed
 

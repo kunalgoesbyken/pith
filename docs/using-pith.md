@@ -50,6 +50,18 @@ Pith adds a few lines from around the box you type in to the start of the prompt
 - The lines go before the text you typed, so the model's cache is reused while you type. They are capped at `nearby_tokens` (300) and by what is left of `context_tokens` after the text you typed. The first suggestion in a field takes a little longer because the lines are read by the model once.
 - With `remote_url` set nothing from around the box is sent, only the text you typed as before. The Use nearby text switch in Settings, Privacy, or `nearby_context = false`, turns the whole feature off.
 
+## Recent work
+
+When you turn on Use what I worked on recently in Settings, Privacy (Windows only for now), Pith remembers text from the windows you looked at in the last 45 minutes, so one sentence can use a date from your calendar and a price from an email. Nothing is remembered until you turn it on.
+
+- About 3 seconds after a window comes to the front and you are not typing, Pith reads the text on screen in it (a web page, a document or a message list) and keeps short snippets. It reads the window again after a minute, and again when its title changes (a new tab or a new email).
+- While you write, Pith scores the snippets against the sentence you are on and the text around the box. It keeps one or two only when they clearly match, and puts them in front of your text in the model's prompt. If nothing matches, the prompt is the same as without it.
+- When a suggestion uses a detail from one of them (a word or number you had not typed), a small label under the suggestion says where it came from, for example `from chrome: Calendar`. A suggestion that does not use one has no label.
+- The text stays in memory. It is never saved, never in the log or the diagnostics, and never sent anywhere. It is forgotten after 45 minutes, and when you turn the switch off, pause Pith, lock Windows, turn Pith off in an app or quit. At most 16 windows and 64 KiB are kept.
+- It never reads password boxes, windows that contain one, password managers, terminals, code editors you have not allowed, apps you turned Pith off in, or windows whose title says private, incognito, sign in or log in. Private windows are recognised by their title in English, so if you use a browser in another language, turn the switch off while you use private windows.
+- Matching is by words, not meaning: it needs at least two shared words of four letters or more (or numbers), so a snippet about "lunch" will not help a sentence about "dinner". With `remote_url` set it is off.
+- Linux does not read other windows yet.
+
 ## Your style
 
 When you turn on Learn my writing style in Settings, Privacy & data, Pith remembers the finished sentences in which you kept a suggestion with Tab, so later suggestions sound more like you. Nothing is learned until you do.

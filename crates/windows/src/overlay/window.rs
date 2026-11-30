@@ -13,6 +13,7 @@ use super::screen::ScreenDc;
 use crate::ui;
 
 pub const OVERLAY_CLASS: PCWSTR = w!("PithGhostText");
+pub const SOURCE_CLASS: PCWSTR = w!("PithSourceChip");
 const ORIGIN: POINT = POINT { x: 0, y: 0 };
 
 unsafe extern "system" fn procedure(
@@ -37,17 +38,17 @@ pub struct Layered {
 }
 
 impl Layered {
-    pub fn create() -> windows::core::Result<Self> {
+    pub fn create(class: PCWSTR) -> windows::core::Result<Self> {
         unsafe {
             let instance = ui::instance()?;
-            ui::register_class(&ui::window_class(Some(procedure), instance, OVERLAY_CLASS));
+            ui::register_class(&ui::window_class(Some(procedure), instance, class));
             let hwnd = CreateWindowExW(
                 WS_EX_LAYERED
                     | WS_EX_TRANSPARENT
                     | WS_EX_NOACTIVATE
                     | WS_EX_TOPMOST
                     | WS_EX_TOOLWINDOW,
-                OVERLAY_CLASS,
+                class,
                 w!("pith"),
                 WS_POPUP,
                 0,

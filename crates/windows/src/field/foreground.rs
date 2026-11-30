@@ -17,6 +17,10 @@ fn class_name(hwnd: HWND) -> String {
     String::from_utf16_lossy(&buffer[..length.max(0) as usize])
 }
 
+pub fn is_shell(hwnd: HWND) -> bool {
+    SHELL_CLASSES.contains(&class_name(hwnd).as_str())
+}
+
 #[derive(Default)]
 pub struct Foreground {
     window: isize,
@@ -30,7 +34,7 @@ impl Foreground {
         }
         self.window = hwnd.0 as isize;
         let pid = window_pid(hwnd)?;
-        if pid == std::process::id() || SHELL_CLASSES.contains(&class_name(hwnd).as_str()) {
+        if pid == std::process::id() || is_shell(hwnd) {
             return None;
         }
         process_name(pid)

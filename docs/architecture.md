@@ -8,6 +8,7 @@
 - **Draws** the suggestion in a click-through, non-activating layered window, in the field's own font and text colour at reduced opacity.
 - **Predicts** with llama.cpp in-process. The KV cache is reused across keystrokes. A half-typed word is removed from the prompt and forced as the start of the generation, so the suggestion finishes the word. Low-confidence suggestions are dropped.
 - **Checks spelling** of the word you just finished through the Windows Spell Checking API on its own thread, in the language of your keyboard layout. A correction takes the place of the completion for that word; the completion waits for the answer and is never delayed past its normal pause. Applying it selects the word with UI Automation, re-reads it and pastes the fix.
+- **Remembers recent windows** (opt-in) on a separate thread: when a window has been in front for about 3 seconds and you are not typing, it reads the visible text through UI Automation and hands it to the engine, which keeps short snippets in memory for 45 minutes and ranks them with BM25 against the sentence you are writing. The one or two best go into the prompt and the suggestion shows its source.
 - **Skips** password fields, IME composition, selections, text after the caret on the same line (unless it is only closing punctuation, which shows in the pill), terminals, password managers, sign-in screens and, until you allow them, code editors.
 - **Re-reads the field** when you press an accept key or Esc, and acts only if the suggestion still fits what is on screen.
 

@@ -2,7 +2,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::SystemTime;
 
 use pith_core::{
-    CheckOrigin, Completion, Event, FieldSnapshot, Model, SelectOutcome, Spelling, TrayCommand, log,
+    CheckOrigin, Completion, Event, FieldSnapshot, Glimpse, Model, SelectOutcome, Spelling,
+    TrayCommand, log,
 };
 use pith_infer::{Stage, UpdateCheck, check_for_update};
 use windows::Win32::Foundation::HWND;
@@ -18,6 +19,7 @@ pub enum Inbound {
     Done(u64, Result<Completion, String>),
     Spelled(u64, Spelling),
     Selected(u64, SelectOutcome),
+    Seen(Glimpse),
     Ready(Result<String, String>),
     Preparing(Stage),
     Command(TrayCommand),
@@ -66,6 +68,7 @@ impl App {
                     self.selection_answered(id);
                     self.dispatch(Event::Selected { id, outcome });
                 }
+                Inbound::Seen(glimpse) => self.dispatch(Event::Seen(glimpse)),
                 Inbound::Ready(status) => self.model_ready(status),
                 Inbound::Preparing(stage) => self.model_preparing(stage),
                 Inbound::Command(command) => quit |= self.command(command),

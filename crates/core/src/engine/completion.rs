@@ -55,10 +55,15 @@ impl Engine {
     }
 
     pub(super) fn request(&self, field: &FieldSnapshot) -> CompletionRequest {
+        let recalled =
+            self.recall
+                .borrow_mut()
+                .pick(&self.recent, field, &self.config, Instant::now());
         build(
             field,
             &self.config,
             &Primer::select(&self.style, field, &self.config),
+            &recalled,
         )
     }
 
@@ -88,9 +93,11 @@ impl Engine {
         if field.placement.is_none() {
             return;
         }
+        let source = self.recall.borrow().source_of(field, &text);
         self.phase = Phase::Showing(Shown {
             text,
             cuts: Vec::new(),
+            source,
             shown_at: Some(Instant::now()),
             engaged: false,
             counted: false,

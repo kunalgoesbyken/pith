@@ -118,11 +118,12 @@ impl App {
                     cuts,
                     placement,
                     style,
+                    source,
                 } => {
                     let outcome = self.overlay.show(&cuts, placement, &style);
                     self.effects
                         .observer
-                        .observe_shown(outcome, cuts, placement, style);
+                        .observe_shown(outcome, cuts, placement, style, source);
                     drawn = Some(outcome);
                 }
                 Action::CheckSpelling { .. }

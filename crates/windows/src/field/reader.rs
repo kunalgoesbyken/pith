@@ -106,7 +106,7 @@ impl Reader {
     }
 }
 
-fn automation() -> Result<IUIAutomation> {
+pub(crate) fn automation() -> Result<IUIAutomation> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         let automation: IUIAutomation =

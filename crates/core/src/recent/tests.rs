@@ -1,0 +1,487 @@
+use std::time::{Duration, Instant};
+
+use super::glimpse::MAX_WINDOW_CHARS;
+use super::{Glimpse, Recall, Recalled, Recent, WINDOW};
+use crate::apps::TESTED;
+use crate::{Config, FieldSnapshot, Primer, build};
+
+const CALENDAR: &str = "Offsite kickoff on Thursday 14 March at 3 pm in Room B with the whole team.\nDentist appointment on Friday morning at nine.\nQuarterly budget review moved to next Tuesday afternoon.";
+const QUOTE: &str = "Harbor Catering quote for the offsite: the total is $4,200 for thirty people including drinks.\nDelivery is included in the price.";
+const CHAT: &str = "Priya says the new ramen place downtown is open late on weekends.\nMike will bring his sister to dinner tonight.";
+
+fn config() -> Config {
+    Config {
+        recent_work: true,
+        apps: &TESTED,
+        ..Config::default()
+    }
+}
+
+fn seen(recent: &mut Recent, config: &Config, app: &str, title: &str, text: &str, at: Instant) {
+    recent.see(
+        Glimpse {
+            app: app.into(),
+            title: title.into(),
+            text: text.into(),
+            at,
+        },
+        config,
+    );
+}
+
+fn corpus(now: Instant) -> Recent {
+    let mut recent = Recent::default();
+    let config = config();
+    seen(
+        &mut recent,
+        &config,
+        "chrome",
+        "Calendar - Google Chrome",
+        CALENDAR,
+        now,
+    );
+    seen(
+        &mut recent,
+        &config,
+        "outlook",
+        "Quote - Outlook",
+        QUOTE,
+        now,
+    );
+    seen(
+        &mut recent,
+        &config,
+        "chrome",
+        "Chat - Google Chrome",
+        CHAT,
+        now,
+    );
+    recent
+}
+
+fn field(before: &str) -> FieldSnapshot {
+    FieldSnapshot {
+        field_id: 1,
+        app: "notepad".into(),
+        window_title: "Draft".into(),
+        before: before.into(),
+        ..Default::default()
+    }
+}
+
+fn picked(recent: &Recent, before: &str, now: Instant) -> Vec<String> {
+    recent
+        .select(&field(before), &config(), now)
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
+#[test]
+fn recalls_the_relevant_snippet_and_nothing_for_unrelated_text() {
+    let now = Instant::now();
+    let recent = corpus(now);
+    let rows = [
+        (
+            "Hi Priya, can we confirm the offsite kickoff on",
+            "Offsite kickoff",
+        ),
+        (
+            "Thanks for the quote. The catering total price is",
+            "Harbor Catering",
+        ),
+    ];
+    for (before, expected) in rows {
+        let found = picked(&recent, before, now);
+        assert!(
+            found.first().is_some_and(|line| line.contains(expected)),
+            "{before:?} -> {found:?}"
+        );
+    }
+    for before in [
+        "How was your weekend and the weather",
+        "the is at of and",
+        "",
+        "   ",
+        "你好世界和平",
+    ] {
+        assert_eq!(
+            picked(&recent, before, now),
+            Vec::<String>::new(),
+            "{before:?}"
+        );
+    }
+}
+
+#[test]
+fn old_entries_are_never_used_and_are_dropped() {
+    let now = Instant::now();
+    let mut recent = corpus(now);
+    let before = "Hi, can we confirm the offsite kickoff on";
+    assert!(!picked(&recent, before, now + WINDOW).is_empty());
+    assert!(picked(&recent, before, now + WINDOW + Duration::from_nanos(1)).is_empty());
+    assert!(!recent.expire(now + WINDOW));
+    assert!(recent.expire(now + WINDOW + Duration::from_nanos(1)));
+    assert!(recent.is_empty());
+}
+
+#[test]
+fn stays_inside_its_size_budget_for_hostile_input() {
+    let now = Instant::now();
+    let config = config();
+    let mut recent = Recent::default();
+    let line = "The quarterly report covers revenue growth and hiring plans across every region. ";
+    let huge = line.repeat(100_000);
+    seen(&mut recent, &config, "chrome", "Huge", &huge, now);
+    let one_line = "x".repeat(200_000);
+    seen(&mut recent, &config, "chrome", "One line", &one_line, now);
+    let numbered: String = (0..10_000)
+        .map(|n| format!("Meeting number {n} starts at noon in the main hall\n"))
+        .collect();
+    seen(&mut recent, &config, "chrome", "Numbers", &numbered, now);
+    assert!(recent.windows() <= 3);
+    assert!(recent.bytes() <= MAX_WINDOW_CHARS * 4 * recent.windows());
+    let mut many = Recent::default();
+    for n in 0..100 {
+        let text = format!("Window number {n} says that the plan for project {n} is on track.");
+        seen(
+            &mut many,
+            &config,
+            "chrome",
+            &format!("Window {n}"),
+            &text,
+            now,
+        );
+    }
+    assert_eq!(many.windows(), 16);
+    let mut exact = Recent::default();
+    for n in 0..16 {
+        let text = format!("Window number {n} says that the plan for project {n} is on track.");
+        seen(
+            &mut exact,
+            &config,
+            "chrome",
+            &format!("Window {n}"),
+            &text,
+            now,
+        );
+    }
+    assert_eq!(exact.windows(), 16);
+    let text = "A seventeenth window says that the plan for the new project is on track.";
+    seen(&mut exact, &config, "chrome", "Window 16", text, now);
+    assert_eq!(exact.windows(), 16);
+}
+
+#[test]
+fn a_window_stays_within_its_snippet_and_character_caps() {
+    let now = Instant::now();
+    let config = config();
+    let mut recent = Recent::default();
+    let numbered: String = (0..10_000)
+        .map(|n| format!("Meeting number {n} starts at noon in the main hall\n"))
+        .collect();
+    seen(&mut recent, &config, "chrome", "Numbers", &numbered, now);
+    let found = recent
+        .select(
+            &field("Is meeting number 42 at noon in the main hall and"),
+            &config,
+            now,
+        )
+        .lines()
+        .count();
+    assert!(found <= 2);
+    assert!(recent.bytes() <= 8000);
+}
+
+#[test]
+fn guarded_apps_titles_and_modes_store_nothing() {
+    let now = Instant::now();
+    let on = config();
+    let text = "Offsite kickoff on Thursday 14 March at 3 pm in Room B with the whole team.";
+    let rows = [
+        ("1Password", "Vault", true),
+        ("KeePass", "Vault", true),
+        ("Code", "main.rs", true),
+        ("chrome", "Work - Google Chrome (Incognito)", true),
+        ("msedge", "Work - InPrivate - Microsoft Edge", true),
+        ("firefox", "Mozilla Firefox Private Browsing", true),
+        ("chrome", "Sign in - Google Accounts", true),
+        ("chrome", "Log in to your bank", true),
+        ("chrome", "Reset password", true),
+        ("", "Anything", true),
+        ("chrome", "Calendar", false),
+        ("chrome", "", false),
+    ];
+    for (app, title, blocked) in rows {
+        let mut recent = Recent::default();
+        seen(&mut recent, &on, app, title, text, now);
+        assert_eq!(recent.is_empty(), blocked, "{app} / {title}");
+    }
+    for off in [
+        Config {
+            recent_work: false,
+            ..on.clone()
+        },
+        Config {
+            enabled: false,
+            ..on.clone()
+        },
+        Config {
+            remote_url: Some("https://example.com".into()),
+            ..on.clone()
+        },
+    ] {
+        let mut recent = Recent::default();
+        seen(&mut recent, &off, "chrome", "Calendar", text, now);
+        assert!(recent.is_empty());
+    }
+}
+
+#[test]
+fn secrets_and_links_are_dropped_before_storage() {
+    let now = Instant::now();
+    let config = config();
+    let lines = [
+        "My card number is 4242 4242 4242 4242 and it expires next year.",
+        "The access key is sk9fj3k2l1m4n5b6v7c8x9z0a1s2d3f4g5 for the server.",
+        "Open https://example.com/reset?token=abc to continue with the form.",
+        "Your password is hunter two and you should change it soon.",
+        "Your verification code arrives by text message within a minute.",
+    ];
+    for line in lines {
+        let mut recent = Recent::default();
+        seen(&mut recent, &config, "chrome", "Page", line, now);
+        assert!(recent.is_empty(), "{line}");
+    }
+    let mut recent = Recent::default();
+    seen(
+        &mut recent,
+        &config,
+        "chrome",
+        "Page",
+        "Call Dana on +1 415 555 0100 about the invoice of $1,250.00 due 2026-12-05.",
+        now,
+    );
+    assert_eq!(recent.windows(), 1);
+}
+
+#[test]
+fn the_same_window_is_replaced_and_duplicate_text_is_kept_once() {
+    let now = Instant::now();
+    let config = config();
+    let mut recent = Recent::default();
+    seen(
+        &mut recent,
+        &config,
+        "chrome",
+        "Calendar - Google Chrome",
+        CALENDAR,
+        now,
+    );
+    seen(
+        &mut recent,
+        &config,
+        "chrome",
+        "Calendar - Google Chrome",
+        QUOTE,
+        now,
+    );
+    assert_eq!(recent.windows(), 1);
+    assert!(
+        picked(&recent, "Is the catering total price", now)
+            .iter()
+            .any(|l| l.contains("Harbor"))
+    );
+    assert!(picked(&recent, "the dentist appointment on Friday", now).is_empty());
+    seen(&mut recent, &config, "outlook", "Copy", QUOTE, now);
+    assert_eq!(recent.windows(), 1);
+    seen(
+        &mut recent,
+        &config,
+        "chrome",
+        "Calendar - Google Chrome",
+        "",
+        now,
+    );
+    seen(
+        &mut recent,
+        &config,
+        "chrome",
+        "Calendar - Google Chrome",
+        "  \n\t ",
+        now,
+    );
+    seen(
+        &mut recent,
+        &config,
+        "chrome",
+        "Calendar - Google Chrome",
+        "\u{200b}\u{200d}",
+        now,
+    );
+    assert_eq!(recent.windows(), 1);
+    seen(
+        &mut recent,
+        &config,
+        "chrome",
+        "Calendar - Google Chrome (Incognito)",
+        QUOTE,
+        now,
+    );
+    assert!(recent.is_empty());
+}
+
+#[test]
+fn skips_its_own_window_and_what_is_already_typed() {
+    let now = Instant::now();
+    let config = config();
+    let mut recent = Recent::default();
+    seen(&mut recent, &config, "notepad", "Draft", CALENDAR, now);
+    assert!(picked(&recent, "can we confirm the offsite kickoff on", now).is_empty());
+    let draft = "The quarterly budget review moved to Tuesday afternoon in the main hall.";
+    let filler = "We also need to talk about hiring plans and the travel policy. ".repeat(6);
+    let mut recent = Recent::default();
+    seen(&mut recent, &config, "outlook", "Re: Budget", draft, now);
+    let before = format!("{draft} {filler}Can we confirm the quarterly budget review on");
+    assert!(picked(&recent, &before, now).is_empty());
+    let mut recent = corpus(now);
+    let typed = "Offsite kickoff on Thursday 14 March at 3 pm in Room B with the whole team. Can we confirm the kickoff on";
+    assert!(
+        picked(&recent, typed, now)
+            .iter()
+            .all(|line| !line.starts_with("Offsite kickoff on Thursday"))
+    );
+    recent.clear();
+    assert!(recent.is_empty());
+}
+
+#[test]
+fn works_in_other_scripts() {
+    let now = Instant::now();
+    let config = config();
+    let mut recent = Recent::default();
+    seen(
+        &mut recent,
+        &config,
+        "chrome",
+        "Calendar",
+        "बैठक गुरुवार को दोपहर तीन बजे कमरा बी में होगी और सबको आना है।\n会议定于下周四下午三点在二号会议室举行，请各位准时参加。\nDie Besprechung findet am Donnerstag um fünfzehn Uhr im Raum B statt.",
+        now,
+    );
+    let rows = [
+        ("बैठक गुरुवार को दोपहर", "बैठक"),
+        ("请确认会议下周四下午", "会议"),
+        ("Wann findet die Besprechung am Donnerstag", "Besprechung"),
+    ];
+    for (before, expected) in rows {
+        let found = picked(&recent, before, now);
+        assert!(
+            found.iter().any(|line| line.contains(expected)),
+            "{before} -> {found:?}"
+        );
+    }
+    assert!(picked(&recent, "下", now).is_empty());
+}
+
+#[test]
+fn the_pick_stays_put_while_typing_and_changes_with_the_sentence() {
+    let now = Instant::now();
+    let recent = corpus(now);
+    let config = config();
+    let mut recall = Recall::default();
+    let first = recall.pick(
+        &recent,
+        &field("Hi Priya. Can we confirm the offsite kickoff on"),
+        &config,
+        now,
+    );
+    assert!(!first.is_empty());
+    let typed = recall.pick(
+        &recent,
+        &field("Hi Priya. Can we confirm the offsite kickoff on Thursday and the catering"),
+        &config,
+        now,
+    );
+    assert_eq!(first, typed);
+    let next = recall.pick(
+        &recent,
+        &field(
+            "Hi Priya. Can we confirm the offsite kickoff on Thursday? Is the catering total price",
+        ),
+        &config,
+        now,
+    );
+    assert_ne!(first, next);
+    let moved = FieldSnapshot {
+        field_id: 2,
+        ..field("Is the catering total price")
+    };
+    assert!(!recall.pick(&recent, &moved, &config, now).is_empty());
+    let late = recall.pick(
+        &recent,
+        &moved,
+        &config,
+        now + WINDOW + Duration::from_secs(1),
+    );
+    assert!(late.is_empty());
+    let blocked = FieldSnapshot {
+        app: "Code".into(),
+        ..moved.clone()
+    };
+    assert!(recall.pick(&recent, &blocked, &config, now).is_empty());
+    let password = FieldSnapshot {
+        is_password: true,
+        ..moved
+    };
+    assert!(recall.pick(&recent, &password, &config, now).is_empty());
+}
+
+#[test]
+fn names_the_source_only_when_the_text_uses_a_new_detail() {
+    let now = Instant::now();
+    let recent = corpus(now);
+    let before = "Hi Priya, can we confirm the offsite kickoff on";
+    let recalled = recent.select(&field(before), &config(), now);
+    assert_eq!(
+        recalled.source_of("Thursday at 3 pm", before),
+        Some("from chrome: Calendar".to_string())
+    );
+    assert_eq!(recalled.source_of("your side soon", before), None);
+    assert_eq!(recalled.source_of("the and for", before), None);
+    assert_eq!(recalled.source_of("kickoff", before), None);
+    assert_eq!(Recalled::default().source_of("Thursday", before), None);
+}
+
+#[test]
+fn memory_goes_between_the_nearby_text_and_the_typed_text() {
+    let now = Instant::now();
+    let recent = corpus(now);
+    let config = config();
+    let before = "Hi Priya, can we confirm the offsite kickoff on";
+    let mut snapshot = field(before);
+    snapshot.window_title = "Draft".into();
+    let recalled = recent.select(&snapshot, &config, now);
+    let request = build(&snapshot, &config, &Primer::default(), &recalled);
+    assert!(request.prompt.starts_with(
+        "Draft
+
+"
+    ));
+    assert!(request.prompt.ends_with(
+        "Offsite kickoff on Thursday 14 March at 3 pm in Room B with the whole team.
+
+Hi Priya, can we confirm the offsite kickoff"
+    ));
+    let plain = build(&snapshot, &config, &Primer::default(), &Recalled::default());
+    assert_eq!(
+        plain.prompt,
+        "Draft\n\nHi Priya, can we confirm the offsite kickoff"
+    );
+    let tight = Config {
+        context_tokens: 80,
+        max_tokens: 16,
+        ..config
+    };
+    let squeezed = build(&snapshot, &tight, &Primer::default(), &recalled);
+    assert_eq!(squeezed.prompt, plain.prompt);
+}

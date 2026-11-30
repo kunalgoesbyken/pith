@@ -439,6 +439,8 @@ impl Harness {
             | Event::Drawn(_)
             | Event::Spelled { .. }
             | Event::Style(_)
+            | Event::Seen(_)
+            | Event::Wipe
             | Event::ReplaceTimedOut(_) => {}
         }
         self.check_dismissal(&event, scheduled_now);

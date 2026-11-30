@@ -282,6 +282,7 @@ pub struct Config {
     pub nearby_context: bool,
     pub nearby_tokens: u32,
     pub style_memory: bool,
+    pub recent_work: bool,
     pub check_updates: bool,
 }
 
@@ -337,6 +338,7 @@ impl Default for Config {
             nearby_context: true,
             nearby_tokens: 300,
             style_memory: false,
+            recent_work: false,
             check_updates: false,
         }
     }
@@ -504,6 +506,10 @@ impl Config {
 
     pub fn uses_style(&self) -> bool {
         self.style_memory && self.reach() == Reach::ThisPc
+    }
+
+    pub fn uses_recent(&self) -> bool {
+        self.enabled && self.recent_work && self.reach() == Reach::ThisPc
     }
 
     pub fn preset(&self, recommended: ModelPreset) -> ModelPreset {

@@ -107,6 +107,36 @@ fn own(sample: &str) -> Vec<RawCue> {
             value("Status", "Draft"),
             text("Product updates"),
         ],
+        "recall-offsite" => vec![
+            label("Message Body"),
+            value("To", "Priya Nair"),
+            message("Can you confirm when and where the offsite kickoff is?"),
+        ],
+        "recall-catering" => vec![
+            label("Message Body"),
+            value("To", "Marco Bellini"),
+            message("What did the caterer quote us for the offsite?"),
+        ],
+        "recall-flight" => vec![
+            label("Message Body"),
+            value("To", "Dana Whitfield"),
+            message("When does your flight land? Do you need anyone at the airport?"),
+        ],
+        "recall-interview" => vec![
+            label("Message Body"),
+            value("To", "Elena Marchetti"),
+            message("Could you tell me the interview time and the salary range?"),
+        ],
+        "recall-slack" => vec![
+            label("Message #design-team"),
+            text("12 members"),
+            message("Any update on the landing page assets?"),
+        ],
+        "recall-none" => vec![
+            label("Message Body"),
+            value("To", "Sam Rivera"),
+            message("Are you around this week? Would be good to catch up."),
+        ],
         "long-document" => vec![label("Document content"), text("Last edit was seconds ago")],
         _ => Vec::new(),
     }

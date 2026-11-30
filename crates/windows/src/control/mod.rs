@@ -8,6 +8,9 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use std::time::Duration;
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::System::RemoteDesktop::{
+    NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification,
+};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
@@ -69,6 +72,7 @@ pub enum Signal {
     Timer(usize),
     Hotkey(i32),
     Power,
+    Locked,
     Appearance,
     Reveal,
 }
@@ -89,6 +93,7 @@ unsafe extern "system" fn control_procedure(
         WM_TIMER => Some(Signal::Timer(wparam.0)),
         WM_HOTKEY => Some(Signal::Hotkey(wparam.0 as i32)),
         WM_POWERBROADCAST if wparam.0 as u32 == PBT_POWERSETTINGCHANGE => Some(Signal::Power),
+        WM_WTSSESSION_CHANGE if wparam.0 as u32 == WTS_SESSION_LOCK => Some(Signal::Locked),
         _ if is_appearance_change(message, wparam, lparam) => Some(Signal::Appearance),
         _ => None,
     };
@@ -108,7 +113,7 @@ pub fn control_window() -> windows::core::Result<HWND> {
             instance,
             CONTROL_CLASS,
         ));
-        CreateWindowExW(
+        let control = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             CONTROL_CLASS,
             w!("pith-control"),
@@ -121,7 +126,11 @@ pub fn control_window() -> windows::core::Result<HWND> {
             None,
             Some(instance),
             None,
-        )
+        )?;
+        if let Err(error) = WTSRegisterSessionNotification(control, NOTIFY_FOR_THIS_SESSION) {
+            pith_core::log(&format!("lock notices unavailable: {error}"));
+        }
+        Ok(control)
     }
 }
 

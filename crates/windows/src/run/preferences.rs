@@ -18,6 +18,7 @@ impl App {
         let config = self.prefs.effective();
         self.keyboard.rebind(&config.keymap());
         self.reader.set_config(&config);
+        self.glance.set_config(&config);
         self.overlay.set_opacity(config.ghost_opacity);
         let enabled = config.enabled;
         self.dispatch(Event::SetConfig(config));

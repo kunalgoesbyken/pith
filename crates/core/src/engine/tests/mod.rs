@@ -1,5 +1,6 @@
 mod accept;
 mod auto_pause;
+mod recent;
 mod trigger;
 mod typing;
 

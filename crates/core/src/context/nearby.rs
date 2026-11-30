@@ -215,6 +215,10 @@ impl Nearby {
         Self(cues)
     }
 
+    pub(crate) fn lines(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(|cue| cue.text.as_str())
+    }
+
     pub fn len(&self) -> usize {
         self.0.len()
     }

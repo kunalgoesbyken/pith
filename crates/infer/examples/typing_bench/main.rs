@@ -1,5 +1,6 @@
 mod cues;
 mod personas;
+mod recall;
 mod report;
 mod samples;
 
@@ -10,11 +11,13 @@ use cues::Mode;
 use personas::Style;
 use pith_core::{
     After, AppCatalog, Completer, Completion, CompletionRequest, Config, FieldParts, FieldSnapshot,
-    Primer, RawCue, StyleMemory, Surrounding, build, estimate_tokens,
+    Primer, RawCue, Recall, Recent, StyleMemory, Surrounding, build, estimate_tokens,
 };
 use pith_infer::{LlamaModelHandle, LlamaSession};
+use recall::Corpus;
 use report::{
-    Prompt, Record, Shown, Stats, dump, print_estimator, print_header, print_row, print_sweep, show,
+    Prompt, Record, Retrieval, Shown, Stats, dump, print_estimator, print_header, print_recall,
+    print_row, print_sweep, show,
 };
 use samples::Sample;
 
@@ -35,6 +38,9 @@ struct Options {
     stride: Option<usize>,
     distract_every: usize,
     nearby: Mode,
+    corpus: Corpus,
+    recall_samples: bool,
+    recent: Recent,
     style: Style,
     eval: Style,
     sweep: bool,
@@ -61,6 +67,9 @@ fn options() -> Options {
         stride: None,
         distract_every: 0,
         nearby: Mode::Off,
+        corpus: Corpus::Off,
+        recall_samples: false,
+        recent: Recent::default(),
         style: Style::Off,
         eval: Style::Off,
         sweep: false,
@@ -90,6 +99,8 @@ fn options() -> Options {
             "distract" => options.distract_every = parse(key, value),
             "nearby" => options.nearby = parse(key, value),
             "nearby_tokens" => config.nearby_tokens = parse(key, value),
+            "recent" => options.corpus = parse(key, value),
+            "recall" => options.recall_samples = parse(key, value),
             "style" => options.style = parse(key, value),
             "eval" => options.eval = parse(key, value),
             "sweep" => options.sweep = parse(key, value),
@@ -103,6 +114,8 @@ fn options() -> Options {
     }
     options.config.nearby_context = options.nearby != Mode::Off;
     options.config.style_memory = options.style != Style::Off;
+    options.config.recent_work = options.corpus != Corpus::Off;
+    options.recent = recall::store(options.corpus, &options.config);
     options
 }
 
@@ -114,7 +127,17 @@ struct Query<'a> {
     cues: &'a [RawCue],
 }
 
-fn request_for(config: &Config, memory: &StyleMemory, query: Query) -> (CompletionRequest, Primer) {
+struct Memory<'a> {
+    style: &'a StyleMemory,
+    recent: &'a Recent,
+    recall: &'a mut Recall,
+}
+
+fn request_for(
+    config: &Config,
+    memory: &mut Memory,
+    query: Query,
+) -> (CompletionRequest, Primer, Retrieval) {
     let field = FieldSnapshot::from_parts(
         config,
         FieldParts {
@@ -134,20 +157,29 @@ fn request_for(config: &Config, memory: &StyleMemory, query: Query) -> (Completi
             nearby: query.cues.to_vec(),
         },
     );
-    let primer = Primer::select(memory, &field, config);
-    (build(&field, config, &primer), primer)
+    let primer = Primer::select(memory.style, &field, config);
+    let started = Instant::now();
+    let recalled = memory
+        .recall
+        .pick(memory.recent, &field, config, Instant::now());
+    let retrieval = Retrieval {
+        micros: started.elapsed().as_secs_f64() * 1e6,
+        picked: recalled.lines().count(),
+    };
+    (build(&field, config, &primer, &recalled), primer, retrieval)
 }
 
 fn ask(
     session: &mut LlamaSession,
     config: &Config,
-    memory: &StyleMemory,
+    memory: &mut Memory,
     query: Query,
 ) -> (Completion, f64, Prompt, Primer) {
-    let (request, primer) = request_for(config, memory, query);
+    let (request, primer, retrieval) = request_for(config, memory, query);
     let prompt = Prompt {
         tokens: session.count_tokens(&request.prompt),
         estimate: estimate_tokens(&request.prompt),
+        retrieval,
     };
     let started = Instant::now();
     let completion = session.complete(&request, &|| false).expect("complete");
@@ -176,9 +208,15 @@ fn advance(shown: Option<&Shown>, step: usize, stride: Option<usize>) -> (usize,
 fn replay(
     session: &mut LlamaSession,
     options: &Options,
-    (sample, memory): (&Sample, &StyleMemory),
+    (sample, style): (&Sample, &StyleMemory),
     all: &mut Vec<Record>,
 ) -> Stats {
+    let mut recall = Recall::default();
+    let mut memory = Memory {
+        style,
+        recent: &options.recent,
+        recall: &mut recall,
+    };
     let chars: Vec<char> = sample.text.chars().collect();
     let config = &options.config;
     let cues = cues::raw(&sample.name, options.nearby);
@@ -191,9 +229,9 @@ fn replay(
     let (mut step, mut after_junk, mut cold) = (0, false, true);
     if options.warm {
         let focused: String = chars[..position].iter().collect();
-        let (request, _) = request_for(
+        let (request, _, _) = request_for(
             config,
-            memory,
+            &mut memory,
             Query {
                 field_id: SAMPLE_FIELD,
                 title: title_of(sample, options),
@@ -211,7 +249,7 @@ fn replay(
             let (completion, ms, prompt, primer) = ask(
                 session,
                 config,
-                memory,
+                &mut memory,
                 Query {
                     field_id: SAMPLE_FIELD,
                     title: title_of(sample, options),
@@ -242,7 +280,7 @@ fn replay(
             let (completion, ms, prompt, primer) = ask(
                 session,
                 config,
-                memory,
+                &mut memory,
                 Query {
                     field_id: DISTRACTION_FIELD,
                     title: DISTRACTION_TITLE,
@@ -267,7 +305,7 @@ fn replay(
         let (completion, ms, prompt, primer) = ask(
             session,
             config,
-            memory,
+            &mut memory,
             Query {
                 field_id: SAMPLE_FIELD,
                 title: title_of(sample, options),
@@ -338,6 +376,7 @@ enum Group {
     Standard,
     HeldOut,
     LeaveOneOut,
+    Recall,
 }
 
 struct Case {
@@ -356,6 +395,13 @@ fn cases(options: &Options) -> Vec<Case> {
             group: Group::Standard,
         })
         .collect();
+    if options.recall_samples {
+        cases.extend(recall::samples().into_iter().map(|sample| Case {
+            sample,
+            memory: memory.clone(),
+            group: Group::Recall,
+        }));
+    }
     let Some(persona) = options.eval.persona() else {
         return cases;
     };
@@ -387,7 +433,7 @@ fn main() {
         .session(options.threads, options.config.context_tokens)
         .expect("session");
     println!(
-        "model {} threads {} load {:.0} ms\nconfig: min_first {} min_word_end {} min_context {} min_continue {} max_words {} max_tokens {} context_chars {} context_tokens {} nearby {:?} nearby_tokens {} style {:?} eval {:?}\n",
+        "model {} threads {} load {:.0} ms\nconfig: min_first {} min_word_end {} min_context {} min_continue {} max_words {} max_tokens {} context_chars {} context_tokens {} nearby {:?} nearby_tokens {} recent {:?} style {:?} eval {:?}\n",
         options.model.file_name().unwrap().to_string_lossy(),
         options.threads,
         started.elapsed().as_secs_f64() * 1e3,
@@ -401,6 +447,7 @@ fn main() {
         options.config.context_tokens,
         options.nearby,
         options.config.nearby_tokens,
+        options.corpus,
         options.style,
         options.eval,
     );
@@ -408,6 +455,7 @@ fn main() {
     let mut midline = Stats::default();
     let mut held = Stats::default();
     let mut left_out = Stats::default();
+    let mut recalled = Stats::default();
     let mut overall = Stats::default();
     let mut rows = Vec::new();
     let mut records = Vec::new();
@@ -426,6 +474,7 @@ fn main() {
             (Group::Standard, false) => &mut midline,
             (Group::HeldOut, _) => &mut held,
             (Group::LeaveOneOut, _) => &mut left_out,
+            (Group::Recall, _) => &mut recalled,
         };
         group.merge(&stats);
         overall.merge(&stats);
@@ -440,7 +489,13 @@ fn main() {
     print_row("MID-LINE", &midline);
     print_row("HELD-OUT", &held);
     print_row("LEAVE-ONE-OUT", &left_out);
+    print_row("RECALL", &recalled);
     print_estimator("ALL", &overall);
+    print_recall("TOTAL", &total);
+    print_recall("RECALL", &recalled);
+    for (name, stats) in rows.iter().filter(|(name, _)| name.starts_with("recall-")) {
+        print_recall(name, stats);
+    }
     for (name, stats) in &rows {
         print_estimator(name, stats);
     }
