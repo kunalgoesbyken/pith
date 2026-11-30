@@ -18,6 +18,8 @@ const MEANING: &str = "Also finds notes that mean the same with different words.
 
 const APPS: &str = "Pith remembers only from these apps. Remove one to forget what it saved from that app and stop saving more.";
 
+const SEARCH: &str = "Type words from the text, the app or the window title.";
+
 const EMPTY: &str = "Sentences you write and notes from windows you use appear here.";
 
 fn meaning_rows(model: &Model) -> Vec<Row> {
@@ -180,6 +182,7 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
     sheet.heading("Apps");
     sheet.list(app_rows(model));
     sheet.heading("What Pith remembers");
+    sheet.list(vec![Row::titled("Search").caption(SEARCH)]);
     sheet.field((Field::Search, "Search memory"), "", 1);
     sheet.list(remembered_rows(model));
     sheet.heading("Forget");
