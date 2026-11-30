@@ -174,6 +174,14 @@ mod tests {
             (|f| f.after = " tail".into(), SkipReason::TextAfterCaret),
             (
                 |f| {
+                    f.after = " link".into();
+                    f.style.color = Some(crate::Rgb::BLACK);
+                    f.after_color = Some(crate::Rgb(0x00_00EE));
+                },
+                SkipReason::TextAfterCaret,
+            ),
+            (
+                |f| {
                     f.after = ".".into();
                     f.style.color = Some(crate::Rgb::BLACK);
                     f.after_color = Some(crate::Rgb(0xA6_A6A6));

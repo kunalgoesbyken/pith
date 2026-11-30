@@ -1,13 +1,17 @@
 use crate::render::ink::contrast;
-use crate::{FieldSnapshot, Suffix};
+use crate::{After, FieldSnapshot, Suffix};
 
 const INK_GAP: f32 = 2.0;
+
+pub fn only_closers_after(after: &str) -> bool {
+    matches!(After::from(after).suffix(), Suffix::Closing(_))
+}
 
 pub fn other_suggestion(field: &FieldSnapshot) -> bool {
     let (Some(typed), Some(ahead)) = (field.style.color, field.after_color) else {
         return false;
     };
-    !matches!(field.after.suffix(), Suffix::Blank) && contrast(typed, ahead) >= INK_GAP
+    matches!(field.after.suffix(), Suffix::Closing(_)) && contrast(typed, ahead) >= INK_GAP
 }
 
 #[cfg(test)]
@@ -33,10 +37,20 @@ mod tests {
 
     #[test]
     fn matrix() {
-        let rows: [(&str, FieldSnapshot, bool); 11] = [
+        let rows: [(&str, FieldSnapshot, bool); 13] = [
             (
-                "a text ghost in grey",
+                "a text ghost in grey is left to the text after the caret rule",
                 ahead(" and send it back by Friday.", Some(INK), Some(GREY)),
+                false,
+            ),
+            (
+                "a blue word after black text",
+                ahead(" link", Some(Rgb::BLACK), Some(Rgb(0x00_00EE))),
+                false,
+            ),
+            (
+                "a grey full stop with a space before it",
+                ahead(" .", Some(INK), Some(GREY)),
                 true,
             ),
             (
@@ -80,6 +94,25 @@ mod tests {
         ];
         for (name, field, expected) in rows {
             assert_eq!(other_suggestion(&field), expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn only_closers_after_matches_the_suffix_rule() {
+        for (after, expected) in [
+            (".", true),
+            (" ?", true),
+            (".)", true),
+            ("", false),
+            ("   ", false),
+            (
+                "
+.", false,
+            ),
+            (" and more", false),
+            (". more", false),
+        ] {
+            assert_eq!(only_closers_after(after), expected, "{after:?}");
         }
     }
 }

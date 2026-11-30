@@ -27,6 +27,7 @@ pub use config::{Config, Keymap, MAX_GHOST_OPACITY, MIN_GHOST_OPACITY, TabAccept
 pub use context::budget::estimate_tokens;
 pub use context::field::{AFTER_CHARS, FieldParts, Surrounding, is_redacted};
 pub use context::nearby::{CueKind, Nearby, NearbyCache, RawCue, WALK};
+pub use context::other::only_closers_after;
 pub use context::policy::{SkipReason, check};
 pub use context::prompt::{CompletionRequest, Gate, build, suggestion};
 pub use context::reply::{build_reply, reply_suggestion};

@@ -290,7 +290,7 @@ fn exercise_other_tool(
     out: &Path,
     shot: &str,
     row: &mut Row,
-    takes_tab: bool,
+    variant: Variant,
 ) {
     let window = window_rect(hwnd);
     if !field_ready(rig, hwnd, out, shot, row) {
@@ -305,8 +305,13 @@ fn exercise_other_tool(
     let showed = latest_show(&seen);
     let armed = seen.contains(&Action::ArmKeys);
     if showed.is_none() && !visible && !armed {
+        let rule = if variant == Variant::GhostText {
+            " (skipped as text after the cursor)"
+        } else {
+            ""
+        };
         row.ghost = format!(
-            "quiet for {} s, overlay not visible, Tab not armed",
+            "quiet for {} s{rule}, overlay not visible, Tab not armed",
             QUIET_WAIT.as_secs()
         );
     } else {
@@ -314,7 +319,7 @@ fn exercise_other_tool(
         row.ghost = format!("no, Pith showed {text:?}, overlay visible {visible}, armed {armed}");
         row.fail("Pith suggested while another tool's grey text was showing");
     }
-    if takes_tab {
+    if variant == Variant::GhostMark {
         tab_goes_to_page(rig, &before, row);
     }
     press(VK_ESCAPE);
@@ -417,8 +422,7 @@ pub fn run_case(rig: &mut Rig, target: &Target, case: Case, out: &Path) -> Row {
         Some(hwnd) => {
             let shot = format!("{}-{}-{}", target.app, case.field, case.variant);
             if case.variant.ghost().is_some() {
-                let takes_tab = matches!(case.variant, Variant::GhostMark);
-                exercise_other_tool(rig, hwnd, out, &shot, &mut row, takes_tab);
+                exercise_other_tool(rig, hwnd, out, &shot, &mut row, case.variant);
             } else {
                 exercise(rig, hwnd, out, &shot, &mut row);
             }

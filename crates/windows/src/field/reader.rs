@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use pith_core::{
     AFTER_CHARS, Config, FieldParts, FieldSnapshot, NearbyCache, SelectOutcome, Surrounding,
-    is_private_title, is_redacted, place,
+    is_private_title, is_redacted, only_closers_after, place,
 };
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{
@@ -274,7 +274,7 @@ fn read(
         };
         let ahead = surrounding
             .as_ref()
-            .filter(|text| !text.after.is_empty())
+            .filter(|text| only_closers_after(&text.after))
             .and_then(|_| after_color(&caret));
         let title = window_title(root);
         let private_window = config.uses_memory()
