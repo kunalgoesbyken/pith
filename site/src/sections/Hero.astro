@@ -8,7 +8,7 @@ const ghost = 'in grey.'.split(' ');
 
 <section class="hero" id="top">
   <div class="hero__inner container">
-    <h1 class="hero__head">{typed.map((word, i) => <span class="hero__word" style={`--i:${i}`}>{word}{i < typed.length - 1 ? ' ' : ''}</span>)}<span class="caret caret--display caret--blink" aria-hidden="true"></span>{ghost.map((word, i) => <span class="hero__word hero__word--ghost" style={`--i:${typed.length + i + 2}`}>{i === 0 ? ' ' : ''}{word}{i < ghost.length - 1 ? ' ' : ''}</span>)}</h1>
+    <h1 class="hero__head">{typed.map((word, i) => <span class="hero__word" style={`--i:${i}`}>{word}{i < typed.length - 1 ? ' ' : ''}</span>)}<span class="hero__caret" style={`--i:${typed.length}`} aria-hidden="true"><span class="caret caret--display caret--blink"></span></span>{ghost.map((word, i) => <span class="hero__word hero__word--ghost" style={`--i:${typed.length + i + 2}`}>{i === 0 ? ' ' : ''}{word}{i < ghost.length - 1 ? ' ' : ''}</span>)}</h1>
     <p class="lead hero__lead">Free and open source autocomplete for every text box. Runs on your CPU, no account.</p>
     <div class="actions hero__actions">
       <a class="btn" href={links.download} data-os="windows">
@@ -53,6 +53,7 @@ const ghost = 'in grey.'.split(' ');
   @media (prefers-reduced-motion: no-preference) {
     .hero__word { animation: rise 900ms var(--ease-out) both; animation-delay: calc(120ms + var(--i) * 70ms); }
     .hero__word--ghost { animation-name: ghost-rise; }
+    .hero__caret { display: inline-block; animation: rise 900ms var(--ease-out) both; animation-delay: calc(120ms + var(--i) * 70ms); }
     .hero__lead, .hero__actions, .hero__source { animation: rise 900ms var(--ease-out) both; animation-delay: 700ms; }
     .hero__actions { animation-delay: 800ms; }
     .hero__source { animation-delay: 900ms; }
