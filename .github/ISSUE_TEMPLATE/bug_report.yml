@@ -1,0 +1,107 @@
+name: Bug report
+description: Pith did something wrong, or did not do something it should have.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. One rule: **never paste text you typed.** Pith reads what you type, and this form is public. If a log line or a screenshot shows private text, cut it out before you send. Describe the text in words instead ("a short email greeting").
+  - type: input
+    id: version
+    attributes:
+      label: Pith version
+      description: On Windows it is at the bottom of the Settings sidebar ("Pith 0.1.0"). On Linux, give the name of the release file you downloaded or the commit you built.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux with X11
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: os_build
+    attributes:
+      label: Windows build or Linux distribution
+      description: For example "Windows 11 24H2" or "Fedora 43, KDE on X11".
+    validations:
+      required: false
+  - type: dropdown
+    id: model
+    attributes:
+      label: Model
+      description: Settings, Model page. Pick the one that was active.
+      options:
+        - Small
+        - Standard
+        - Large
+        - My own GGUF file (model_path)
+        - A remote server (remote_url)
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App where it happened
+      description: The program and its version, for example "Chrome 142", "Slack", "Word".
+    validations:
+      required: true
+  - type: dropdown
+    id: field
+    attributes:
+      label: Type of text field
+      options:
+        - Search or address bar
+        - Single-line text box on a web page
+        - Multi-line text box on a web page
+        - Chat or message box
+        - Email body
+        - Document editor
+        - Native Windows or GTK text box
+        - Code editor
+        - Other or not sure
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What did you see? Did a suggestion show, in what place, and what did you do?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat it
+      description: Does it happen every time, or only sometimes?
+    validations:
+      required: false
+  - type: textarea
+    id: log
+    attributes:
+      label: Log excerpt
+      description: |
+        Open `pith.log` and paste the last 20 to 40 lines from around the problem. It holds timings, errors and app names, and no typed text, but read it before you paste.
+        Windows: `%LOCALAPPDATA%\Pith\data\pith.log` (Settings, Open data folder). Linux: `~/.local/share/pith/pith.log`.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send
+      options:
+        - label: I did not paste any text I typed, or any private text from my screen.
+          required: true

@@ -1,0 +1,39 @@
+name: Feature request
+description: Suggest something Pith should do.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the roadmap in [docs/architecture.md](https://github.com/kunalgoesbyken/pith/blob/master/docs/architecture.md#roadmap) first, and search the open issues. Please do not paste text you typed.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem do you have
+      description: Describe what you were doing and what got in your way. The problem matters more than the fix.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like Pith to do
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do today instead
+      description: Another tool, a setting in Pith, or doing it by hand.
+    validations:
+      required: false
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - Linux with X11
+        - Both
+        - Something else (macOS, Wayland)
+    validations:
+      required: true

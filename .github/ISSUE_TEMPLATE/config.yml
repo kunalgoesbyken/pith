@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/kunalgoesbyken/pith/security/advisories/new
+    about: Report it privately here, not in a public issue. See SECURITY.md.
+  - name: Read how Pith works first
+    url: https://github.com/kunalgoesbyken/pith/blob/master/docs/using-pith.md
+    about: The tray, Settings, typo fixes, nearby text and your style are explained here.

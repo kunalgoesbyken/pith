@@ -10,11 +10,13 @@ Local autocomplete for every text box. Pause while you type and Pith shows the r
 
 A small model runs on your CPU. No account, no telemetry, no GPU; 8 GB of RAM is enough. Windows today, Linux with X11 is experimental, macOS is planned.
 
+> **Linux:** X11 only, and experimental. Pith will not start in a Wayland session, and Wayland is the default on GNOME, Ubuntu 26.04 and Fedora. Pick an X11 session at login if your desktop still offers one. See [docs/linux.md](docs/linux.md).
+
 Website: [pith-smoky.vercel.app](https://pith-smoky.vercel.app)
 
 ## Install
 
-Download `pith.exe` from [Releases](https://github.com/kunalgoesbyken/pith/releases) and run it. On first start it downloads a model and shows a tray icon. The exe is not code-signed yet, so Windows may ask you to confirm; [verify the download](docs/verify.md) first if you like.
+Download `pith.exe` from [Releases](https://github.com/kunalgoesbyken/pith/releases) and run it. On first start it downloads a model and shows a tray icon. The exe is not code-signed yet, so Windows may ask you to confirm. [Verify the download](docs/verify.md) first if you like; a [signing application](docs/code-signing.md) is pending. To remove Pith, see [docs/uninstall.md](docs/uninstall.md).
 
 Pith needs a CPU with AVX2 (most PCs since 2015).
 
@@ -27,7 +29,7 @@ Pith needs a CPU with AVX2 (most PCs since 2015).
 - On Windows there is no keyboard hook, so Pith never sees your keystrokes.
 - No telemetry.
 
-The full table is in [docs/privacy.md](docs/privacy.md).
+The full table is in [docs/privacy.md](docs/privacy.md). To check it on your own PC, see [Check it yourself](docs/verify.md#check-it-yourself-pith-makes-no-network-calls-except-these).
 
 ## Models
 
@@ -39,15 +41,41 @@ The full table is in [docs/privacy.md](docs/privacy.md).
 
 Pith picks one from your RAM and cores, and you can switch in Settings. Median on one 8-core PC; more in [docs/benchmarks.md](docs/benchmarks.md).
 
+## How Pith compares
+
+Checked on 30 November 2026. Prices and limits change, so check the links.
+
+| | Pith | [Cotypist](https://cotypist.app/pricing) | [Lightkey](https://www.lightkey.io/editions) | [Windows text suggestions](https://support.microsoft.com/en-US/accessibility/windows/enable-text-suggestions-in-windows) | [Grammarly](https://www.grammarly.com/plans) |
+|---|---|---|---|---|---|
+| Price or cap | Free, no word cap, no account, GPL-3.0 | Free up to 100 accepted words a day. $6 a month or $72 a year to remove the cap | $49.95 a year or $229.95 once, after a 30-day trial | Free, part of Windows | Free plan with 100 AI prompts a month. Paid plan about $12 a month billed yearly |
+| Local or cloud | On your CPU. Nothing you type leaves the PC | On your Mac, not in the cloud | On your PC, offline, by its own description | Microsoft's page does not say | Cloud. It needs an internet connection |
+| Platforms | Windows. Linux on X11 is experimental | Mac only, Apple Silicon. Windows has a waitlist | Windows | Windows 10 and 11 | Windows, Mac, browsers, phones, Office, Google Docs |
+| Size | One 7.4 MB exe, a 271 MB to 1.1 GB model, about 370 MB to 1.3 GB of RAM | About 1 to 2 GB of memory | Not stated | Built in | Not stated |
+
+What the others do better:
+
+- **macOS.** Cotypist runs on Mac. Pith does not, and a Mac version is only planned.
+- **More languages.** Lightkey says it works in more than 80 languages. Pith has three models and publishes what it measured in nine languages in [docs/benchmarks.md](docs/benchmarks.md); Hindi, Japanese and Chinese are its weakest.
+- **Longer predictions.** Lightkey predicts up to 18 words ahead. Pith suggests up to 6 words by default and 10 with Length set to Long.
+- **More controls on the paid Cotypist plans.** Custom instructions, suggestions in the middle of a line, a list of alternatives and clipboard awareness. Pith has none of these, and only suggests before closing punctuation, not before other text.
+- **Nothing to install.** Windows text suggestions is already in Windows. Settings warns you if it clashes with Pith.
+- **A different job.** Grammarly checks and rewrites your writing in many more places. Pith only finishes your sentence.
+- **A published app list.** Cotypist publishes which apps work, which work in part and which do not. Pith's tests run in Chrome, Edge, an Electron app and Notepad; Gmail, Slack, Teams, Outlook and Word are not tested yet. Pith's exe is also not code-signed yet.
+
 ## Linux
 
-Experimental, X11 only: run `pith --allow-accessibility`. See [docs/linux.md](docs/linux.md).
+Experimental, X11 only: run `pith --allow-accessibility`. It will not start on Wayland. See [docs/linux.md](docs/linux.md).
 
 ## Docs
 
 - [Using Pith](docs/using-pith.md): the tray, Settings, the pill, typo fixes, nearby text and your style
 - [Config](docs/config.md): every key in `config.toml`
 - [How it works](docs/architecture.md): internals, building, tests and the roadmap
+- [Verify your download](docs/verify.md): checksums, build attestations, and how to check that Pith makes no network calls
+- [Code signing policy](docs/code-signing.md): where signing stands
+- [Uninstall](docs/uninstall.md): everything Pith writes, and how to remove it
+- [Changelog](CHANGELOG.md)
+- [Security policy](SECURITY.md) and [Code of conduct](CODE_OF_CONDUCT.md)
 
 ## Build
 
