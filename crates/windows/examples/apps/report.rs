@@ -12,7 +12,18 @@ pub enum App {
     Chrome,
     Edge,
     Electron,
+    ElectronLegacy,
     Notepad,
+}
+
+fn plain_cases() -> Vec<Case> {
+    [Field::Textarea, Field::Editable]
+        .into_iter()
+        .map(|field| Case {
+            field,
+            variant: Variant::Default,
+        })
+        .collect()
 }
 
 impl App {
@@ -21,6 +32,7 @@ impl App {
             "chrome" => Some(App::Chrome),
             "edge" => Some(App::Edge),
             "electron" => Some(App::Electron),
+            "electron-legacy" => Some(App::ElectronLegacy),
             "notepad" => Some(App::Notepad),
             _ => None,
         }
@@ -36,13 +48,9 @@ impl App {
                 field: Field::Native,
                 variant: Variant::Default,
             }],
-            App::Chrome | App::Edge | App::Electron => [Field::Textarea, Field::Editable]
+            App::ElectronLegacy => plain_cases(),
+            App::Chrome | App::Edge | App::Electron => plain_cases()
                 .into_iter()
-                .flat_map(|field| {
-                    [Variant::Default, Variant::AccessibilityFlag]
-                        .into_iter()
-                        .map(move |variant| Case { field, variant })
-                })
                 .chain([
                     Case {
                         field: Field::Editable,
@@ -64,6 +72,7 @@ impl fmt::Display for App {
             App::Chrome => "chrome",
             App::Edge => "edge",
             App::Electron => "electron",
+            App::ElectronLegacy => "electron-legacy",
             App::Notepad => "notepad",
         })
     }
@@ -89,7 +98,6 @@ impl fmt::Display for Field {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Variant {
     Default,
-    AccessibilityFlag,
     Email,
     Chat,
 }
@@ -104,7 +112,6 @@ impl fmt::Display for Variant {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         out.write_str(match self {
             Variant::Default => "default",
-            Variant::AccessibilityFlag => "accessibility-flag",
             Variant::Email => "email",
             Variant::Chat => "chat",
         })

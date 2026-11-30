@@ -23,10 +23,9 @@ use windows::core::{Owned, PCWSTR, PWSTR, w};
 
 use crate::common::wide;
 use crate::input::wait_until_gone;
-use crate::report::{App, Case, Field, Variant};
+use crate::report::{App, Case, Field};
 
 const MEDIUM_INTEGRITY_SID: PCWSTR = w!("S-1-16-8192");
-const FORCE_ACCESSIBILITY: &str = "--force-renderer-accessibility";
 const NO_SANDBOX_FOR_LIMITED_TOKEN: &str = "--no-sandbox";
 const FIXTURE_PAGE: &str = "field.html";
 const FIXTURE_APP: &str = "electron";
@@ -207,7 +206,6 @@ fn arguments(target: &Target, case: Case, profile: Option<&Profile>) -> Vec<Stri
         case.field,
         fixture_title(case.field)
     );
-    let accessibility = case.variant == Variant::AccessibilityFlag;
     let mut args = Vec::new();
     match (target.app, profile) {
         (App::Chrome | App::Edge, Some(profile)) => {
@@ -220,16 +218,10 @@ fn arguments(target: &Target, case: Case, profile: Option<&Profile>) -> Vec<Stri
                 ]
                 .map(String::from),
             );
-            if accessibility {
-                args.push(FORCE_ACCESSIBILITY.to_string());
-            }
             args.push(url);
         }
-        (App::Electron, _) => {
+        (App::Electron | App::ElectronLegacy, _) => {
             args.push(NO_SANDBOX_FOR_LIMITED_TOKEN.to_string());
-            if accessibility {
-                args.push(FORCE_ACCESSIBILITY.to_string());
-            }
             args.push(target.fixtures.join(FIXTURE_APP).display().to_string());
             args.push(url);
         }
@@ -241,7 +233,7 @@ fn arguments(target: &Target, case: Case, profile: Option<&Profile>) -> Vec<Stri
 pub fn launch(target: &Target, case: Case) -> Result<Launched, String> {
     let profile = match target.app {
         App::Chrome | App::Edge => Some(Profile::create(target, case.field)?),
-        App::Electron | App::Notepad => None,
+        App::Electron | App::ElectronLegacy | App::Notepad => None,
     };
     let args = arguments(target, case, profile.as_ref());
     let job = spawn_limited(&target.exe, &args)?;

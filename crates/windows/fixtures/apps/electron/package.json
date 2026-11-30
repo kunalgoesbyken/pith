@@ -4,6 +4,7 @@
   "private": true,
   "main": "main.js",
   "devDependencies": {
-    "electron": "45.3.4"
+    "electron": "45.3.4",
+    "electron-legacy": "npm:electron@36.9.5"
   }
 }
