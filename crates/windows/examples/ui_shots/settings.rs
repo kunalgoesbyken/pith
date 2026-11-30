@@ -1,7 +1,10 @@
 use pith_core::{Access, Config, Counts, ForegroundApp, ModelPreset, Pause, Setting};
 use pith_windows::{AboutView, Overview, Page, Rival, SettingsWindow, StatsView};
 
-use crate::capture::{capture, park, resize};
+use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_MOUSEWHEEL};
+
+use crate::capture::{capture, park, pump, resize};
 
 pub(crate) const FULL_PAGE: (i32, i32) = (880, 1000);
 const SMALL_LAPTOP_CLIENT: (i32, i32) = (800, 392);
@@ -67,11 +70,28 @@ pub(crate) fn home(config: &Config, overview: &Overview, rival: Option<Rival>) -
     window
 }
 
+const SCROLL_TO_END: i16 = i16::MIN;
+
+fn scroll_to_end(window: &SettingsWindow) {
+    let wheel = (SCROLL_TO_END as u16 as usize) << 16;
+    unsafe {
+        SendMessageW(
+            window.hwnd(),
+            WM_MOUSEWHEEL,
+            Some(WPARAM(wheel)),
+            Some(LPARAM(0)),
+        );
+    }
+    pump();
+}
+
 fn page_shot(name: &str, window: &SettingsWindow, page: Page, (dpi, fallback): (u32, [u8; 3])) {
     window.show_page(page);
     park(window.hwnd(), dpi);
     resize(window.hwnd(), dpi, FULL_PAGE);
     capture(window.hwnd(), name, fallback);
+    scroll_to_end(window);
+    capture(window.hwnd(), &format!("{name}-end"), fallback);
 }
 
 pub(crate) fn pages(tag: &str, dpi: u32, fallback: [u8; 3]) {
