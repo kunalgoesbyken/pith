@@ -48,6 +48,7 @@ pub use session::status::{Model, Status};
 pub use session::tray::{
     ForegroundApp, QUIT_LABEL, RESUME_LABEL, TrayCommand, TrayView, auto_paused_label, menu_line,
 };
+pub use session::updates::{CheckResult, UpdateWatch};
 pub use style::{PlainVault, Primer, Sample, Sentence, StyleMemory, StyleStore, Vault};
 pub use text::suffix::{After, Suffix};
 pub use text::typo::{Correction, Label, Spelling};

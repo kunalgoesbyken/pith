@@ -1,5 +1,7 @@
 use std::sync::mpsc::{Receiver, Sender, channel};
 
+use std::time::SystemTime;
+
 use pith_core::{
     Completion, Event, FieldSnapshot, Model, SelectOutcome, Spelling, TrayCommand, log,
 };
@@ -82,7 +84,27 @@ impl App {
         std::thread::spawn(move || inbox.post(Inbound::Update(check_for_update())));
     }
 
+    pub(super) fn weekly_update_check(&mut self) {
+        if self.prefs.saved().check_updates && self.updates.due(SystemTime::now()) {
+            self.updates.begin();
+            self.start_update_check();
+        }
+    }
+
     fn update_done(&mut self, result: UpdateCheck) {
+        log(&format!("update check: {result:?}"));
+        let automatic = self.updates.is_running();
+        let announce = self.updates.finished(SystemTime::now(), result.outcome());
+        if let UpdateCheck::Available(release) = &result
+            && announce
+            && automatic
+            && self.prefs.saved().check_updates
+        {
+            self.presenter.notify(&format!(
+                "Pith {} is available. The release page is in the tray menu.",
+                release.version
+            ));
+        }
         self.presenter.set_update(Update::Done(result));
         self.refresh();
     }

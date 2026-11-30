@@ -282,6 +282,7 @@ pub struct Config {
     pub nearby_context: bool,
     pub nearby_tokens: u32,
     pub style_memory: bool,
+    pub check_updates: bool,
 }
 
 impl Default for Config {
@@ -336,6 +337,7 @@ impl Default for Config {
             nearby_context: true,
             nearby_tokens: 300,
             style_memory: false,
+            check_updates: false,
         }
     }
 }

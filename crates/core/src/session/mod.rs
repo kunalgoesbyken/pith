@@ -6,3 +6,4 @@ pub(crate) mod standing;
 pub(crate) mod stats;
 pub(crate) mod status;
 pub(crate) mod tray;
+pub(crate) mod updates;

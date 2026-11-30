@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use pith_core::CheckResult;
 use semver::Version;
 use serde::Deserialize;
 
@@ -34,6 +35,16 @@ struct Entry {
     tag_name: String,
     draft: bool,
     prerelease: bool,
+}
+
+impl UpdateCheck {
+    pub fn outcome(&self) -> CheckResult<'_> {
+        match self {
+            Self::UpToDate => CheckResult::UpToDate,
+            Self::Available(release) => CheckResult::Available(&release.version),
+            Self::Failed(_) => CheckResult::Failed,
+        }
+    }
 }
 
 fn running() -> Version {

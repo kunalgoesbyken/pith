@@ -1,7 +1,7 @@
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use pith_core::{Completion, TrayCommand};
-use pith_infer::Stage;
+use pith_infer::{Stage, UpdateCheck};
 
 use crate::accessibility::Report;
 use crate::error::ReaderError;
@@ -19,6 +19,7 @@ pub enum Inbound {
     Key(Stroke),
     Failed(DisplayError),
     Unpasted,
+    Update(UpdateCheck),
     Quit,
 }
 

@@ -10,9 +10,9 @@ use std::fmt;
 use std::io;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use pith_core::{Config, Engine, ModelPreset, Observer, Preferences, StyleStore, log};
+use pith_core::{Config, Engine, ModelPreset, Observer, Preferences, StyleStore, UpdateWatch, log};
 use pith_infer::Worker;
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
@@ -130,6 +130,8 @@ struct App {
     overlay: Overlay,
     current: Current,
     style: Option<StyleStore>,
+    updates: UpdateWatch,
+    inbox: Inbox,
 }
 
 impl App {
@@ -159,6 +161,7 @@ impl App {
                 Due::KeyDeadline => self.fail_open(),
                 Due::KeyPoll => self.poll_key(),
                 Due::PauseCheck => self.expire_pause(),
+                Due::UpdateCheck => self.weekly_update_check(),
             }
         }
     }
@@ -256,8 +259,11 @@ pub fn run(
         overlay,
         current,
         style,
+        updates: UpdateWatch::open(options.data_dir.as_deref()),
+        inbox,
     };
     app.share_style();
+    app.timers.start_update_check(Duration::ZERO);
     app.begin(options.start);
     let outcome = app.serve(&inbound);
     app.shutdown();

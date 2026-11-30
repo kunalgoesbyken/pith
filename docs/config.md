@@ -36,6 +36,7 @@ Every setting lives in `%APPDATA%\Pith\config\config.toml`. An invalid value is 
 | `nearby_context` | true | read the label, subject and last message around the box to help the suggestion; never password boxes, never sent to a remote server |
 | `nearby_tokens` | 300 | most tokens of that text added to the prompt, at most half of `context_tokens` |
 | `style_memory` | false | learn the finished sentences in which you accept a suggestion and use the latest three from the same app as examples; stored encrypted on Windows, never sent |
+| `check_updates` | false | ask GitHub once a week for a newer release and show a notice (a tray balloon on Windows, a desktop notice on Linux). Off until you turn it on in Settings, General or here. It sends one request to `api.github.com` for this repository's releases, with no text and no identifier, and installs nothing. The time of the last check and the last version announced are kept in `updates.toml` in the data folder |
 | `typing_wpm` | 40 | your typing speed, used for the time-saved estimate (1 to 500) |
 | `remote_url` | none | use an OpenAI-compatible `/v1/completions` server instead of the local model; `https`, or `http` to this computer |
 | `remote_model` | none | the `model` name sent to that server |

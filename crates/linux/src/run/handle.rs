@@ -31,6 +31,7 @@ impl App {
             Inbound::Tray(tray) => self.tray_ready(tray),
             Inbound::NoTray => self.tray_settled(false),
             Inbound::Key(stroke) => self.key_down(stroke),
+            Inbound::Update(result) => self.update_done(result),
         }
         Flow::Continue
     }

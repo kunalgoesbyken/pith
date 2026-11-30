@@ -6,6 +6,7 @@ pub(super) enum Due {
     KeyDeadline,
     KeyPoll,
     PauseCheck,
+    UpdateCheck,
 }
 
 #[derive(Default)]
@@ -14,6 +15,7 @@ pub(super) struct Timers {
     key_deadline: Option<Instant>,
     key_poll: Option<Instant>,
     pause_check: Option<Instant>,
+    update_check: Option<Instant>,
 }
 
 impl Timers {
@@ -36,6 +38,11 @@ impl Timers {
             .get_or_insert_with(|| Instant::now() + interval);
     }
 
+    pub(super) fn start_update_check(&mut self, interval: Duration) {
+        self.update_check
+            .get_or_insert_with(|| Instant::now() + interval);
+    }
+
     pub(super) fn clear_key_deadline(&mut self) {
         self.key_deadline = None;
     }
@@ -46,6 +53,7 @@ impl Timers {
             self.key_deadline,
             self.key_poll,
             self.pause_check,
+            self.update_check,
         ]
         .into_iter()
         .flatten()
@@ -71,6 +79,10 @@ impl Timers {
         if self.pause_check.is_some_and(|at| at <= now) {
             self.pause_check = None;
             due.push(Due::PauseCheck);
+        }
+        if self.update_check.is_some_and(|at| at <= now) {
+            self.update_check = None;
+            due.push(Due::UpdateCheck);
         }
         due
     }

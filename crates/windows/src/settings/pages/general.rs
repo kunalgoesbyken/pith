@@ -125,6 +125,13 @@ fn system_rows(model: &Model) -> Vec<Row> {
         Row::titled("Start with Windows")
             .caption("Open Pith in the tray when you sign in.")
             .control(toggle),
+        Row::titled("Check for updates weekly")
+            .caption("Asks GitHub once a week and shows a notice. Nothing is installed.")
+            .control(switch(
+                "Check for updates weekly",
+                model.config.check_updates,
+                Setting::CheckUpdates,
+            )),
     ]
 }
 
