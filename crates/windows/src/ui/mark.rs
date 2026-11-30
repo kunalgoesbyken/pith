@@ -1,81 +1,95 @@
-use pith_core::{Geometry, Look, Ring, RoundedRect};
-use windows::Win32::Foundation::{HINSTANCE, RECT};
-use windows::Win32::UI::WindowsAndMessaging::{HICON, LoadIconW};
-use windows::core::PCWSTR;
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+
+use pith_core::{Look, render_mark};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
+use windows::Win32::UI::HiDpi::GetSystemMetricsForDpi;
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateIcon, HICON, ICON_BIG, ICON_SMALL, SM_CXICON, SM_CXSMICON, SendMessageW, WM_SETICON,
+};
 
 use super::brand;
-use super::canvas::{Canvas, Text};
-use super::metrics::{Role, Scale, height, rect};
-use super::shape::Shape;
+use super::canvas::Canvas;
+use super::metrics::{BASE_DPI, width};
 use super::theme::Theme;
 
-const APP_ICON_ID: usize = 1;
-const WORDMARK: &str = "pith";
-const MARK_SIZE: i32 = 28;
-const MARK_GAP: i32 = 10;
+const PIXEL_BYTES: usize = 4;
+const MASK_ROW_ALIGN: usize = 16;
 
-fn pixels(value: f32) -> i32 {
-    value.round() as i32
+type IconKey = (u32, u32, u32);
+
+thread_local! {
+    static ICONS: RefCell<BTreeMap<IconKey, HICON>> = const { RefCell::new(BTreeMap::new()) };
 }
 
-fn block(origin: (i32, i32), part: RoundedRect) -> Shape {
-    Shape {
-        bounds: rect(
-            origin.0 + pixels(part.x),
-            origin.1 + pixels(part.y),
-            pixels(part.width),
-            pixels(part.height),
-        ),
-        radius: part.radius,
+fn bgra(rgba: &[u8]) -> Vec<u8> {
+    rgba.as_chunks::<PIXEL_BYTES>()
+        .0
+        .iter()
+        .flat_map(|[red, green, blue, alpha]| [*blue, *green, *red, *alpha])
+        .collect()
+}
+
+fn create_icon(size: u32, look: &Look) -> Option<HICON> {
+    let colors = bgra(&render_mark(size, look));
+    let row = (size as usize).div_ceil(MASK_ROW_ALIGN) * (MASK_ROW_ALIGN / 8);
+    let mask = vec![0u8; row * size as usize];
+    unsafe {
+        CreateIcon(
+            None,
+            size as i32,
+            size as i32,
+            1,
+            (PIXEL_BYTES * 8) as u8,
+            mask.as_ptr(),
+            colors.as_ptr(),
+        )
+    }
+    .ok()
+}
+
+pub fn window_icon(size: u32, look: Look) -> Option<HICON> {
+    let key = (size, look.left.0, look.right.0);
+    ICONS.with(|icons| {
+        let mut icons = icons.borrow_mut();
+        if let Some(icon) = icons.get(&key) {
+            return Some(*icon);
+        }
+        let icon = create_icon(size, &look)?;
+        icons.insert(key, icon);
+        Some(icon)
+    })
+}
+
+fn icon_size(
+    metric: windows::Win32::UI::WindowsAndMessaging::SYSTEM_METRICS_INDEX,
+    dpi: u32,
+) -> u32 {
+    unsafe { GetSystemMetricsForDpi(metric, dpi.max(BASE_DPI)) }.max(1) as u32
+}
+
+pub fn class_icon(theme: &Theme) -> HICON {
+    window_icon(icon_size(SM_CXICON, BASE_DPI), brand::app(theme)).unwrap_or_default()
+}
+
+pub fn set_window_icons(hwnd: HWND, theme: &Theme, dpi: u32) {
+    let look = brand::app(theme);
+    for (kind, metric) in [(ICON_SMALL, SM_CXSMICON), (ICON_BIG, SM_CXICON)] {
+        let Some(icon) = window_icon(icon_size(metric, dpi), look) else {
+            continue;
+        };
+        unsafe {
+            SendMessageW(
+                hwnd,
+                WM_SETICON,
+                Some(WPARAM(kind as usize)),
+                Some(LPARAM(icon.0 as isize)),
+            );
+        }
     }
 }
 
-fn circle(origin: (i32, i32), ring: Ring) -> Shape {
-    let outer = ring.radius + ring.width / 2.0;
-    let diameter = pixels(outer * 2.0);
-    Shape {
-        bounds: rect(
-            origin.0 + pixels(ring.x - outer),
-            origin.1 + pixels(ring.y - outer),
-            diameter,
-            diameter,
-        ),
-        radius: diameter as f32 / 2.0,
-    }
-}
-
-fn look(theme: &Theme) -> Look {
-    if theme.is_contrast() {
-        return Look::bare(theme.palette.accent.base, theme.palette.text);
-    }
-    brand::APP
-}
-
-fn paint_mark(canvas: &Canvas, origin: (i32, i32), size: i32, look: Look) {
-    let geometry = Geometry::tile(size as f32);
-    if let Some(plate) = look.plate {
-        canvas.fill_shape(block(origin, geometry.tile), plate);
-    }
-    let bowl = circle(origin, geometry.bowl);
-    canvas.stroke_shape(bowl, look.bowl, pixels(geometry.bowl.width));
-    canvas.fill_shape(block(origin, geometry.stem), look.stem);
-}
-
-pub fn paint_wordmark(canvas: &Canvas, scale: Scale, bounds: RECT, theme: &Theme) {
-    let size = scale.px(MARK_SIZE);
-    let origin = (bounds.left, bounds.top + (height(bounds) - size) / 2);
-    paint_mark(canvas, origin, size, look(theme));
-    let text = RECT {
-        left: origin.0 + size + scale.px(MARK_GAP),
-        ..bounds
-    };
-    canvas.text(
-        text,
-        WORDMARK,
-        Text::new(Role::Wordmark, theme.palette.text),
-    );
-}
-
-pub fn app_icon(instance: HINSTANCE) -> HICON {
-    unsafe { LoadIconW(Some(instance), PCWSTR(APP_ICON_ID as *const u16)) }.unwrap_or_default()
+pub fn paint_mark(canvas: &Canvas, bounds: RECT, theme: &Theme) {
+    let size = width(bounds) as u32;
+    canvas.pixels(bounds, &render_mark(size, &brand::app(theme)));
 }

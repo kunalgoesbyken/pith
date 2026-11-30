@@ -1,6 +1,7 @@
 pub const SIDEBAR_WIDTH: i32 = 208;
 pub const SIDEBAR_INSET: i32 = 8;
 pub const SIDEBAR_TOP: i32 = 16;
+pub const BRAND_MARK: i32 = 24;
 pub const BRAND_GAP: i32 = 16;
 pub const NAV_HEIGHT: i32 = 36;
 pub const NAV_GAP: i32 = 2;

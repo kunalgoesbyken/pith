@@ -68,10 +68,17 @@ pub fn relayout(window: HWND) {
     redraw(window);
 }
 
+fn refresh_icons(window: HWND) {
+    if let Some((theme, dpi)) = read(|model| (model.theme, model.scale.0)) {
+        ui::set_window_icons(window, &theme, dpi);
+    }
+}
+
 fn retheme(window: HWND) {
     let theme = Theme::detect();
     ui::apply_chrome(window, &theme);
     update(|model| model.theme = theme);
+    refresh_icons(window);
     relayout(window);
 }
 
@@ -247,6 +254,7 @@ fn command(window: HWND, wparam: WPARAM, lparam: LPARAM) {
 fn dpi_changed(window: HWND, wparam: WPARAM, lparam: LPARAM) {
     update(|model| model.scale = ui::dpi_scale(wparam));
     ui::follow_suggested_rect(window, lparam);
+    refresh_icons(window);
     relayout(window);
 }
 
@@ -321,7 +329,7 @@ unsafe extern "system" fn procedure(
 
 fn register(instance: HINSTANCE) {
     ui::register_class(&WNDCLASSW {
-        hIcon: ui::app_icon(instance),
+        hIcon: ui::class_icon(&Theme::detect()),
         hCursor: ui::arrow_cursor().unwrap_or_default(),
         ..ui::window_class(Some(procedure), instance, CLASS)
     });
@@ -391,6 +399,7 @@ pub fn create(
         (theme, scale),
         viewport,
     ));
+    refresh_icons(window);
     place(window, scale);
     relayout(window);
     unsafe {

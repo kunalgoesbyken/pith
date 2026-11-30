@@ -9,7 +9,7 @@ use super::model::Model;
 use crate::text::format::number;
 use crate::ui::{
     self, Align, Canvas, Corner, Look, Rgb, Role, STROKE, Text, height, key_labels, keycaps,
-    measure, paint_backdrop, paint_wordmark, rect,
+    measure, paint_backdrop, paint_mark, rect,
 };
 
 fn voice_color(model: &Model, voice: Voice) -> Rgb {
@@ -127,7 +127,7 @@ fn paint_sidebar(canvas: &Canvas, model: &Model, layout: &Layout) {
         );
         canvas.fill(edge, palette.card_stroke);
     }
-    paint_wordmark(canvas, model.scale, layout.brand, &model.theme);
+    paint_mark(canvas, layout.brand, &model.theme);
     let (bounds, version) = &layout.version;
     canvas.text(
         *bounds,

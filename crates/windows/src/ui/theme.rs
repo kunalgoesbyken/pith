@@ -220,14 +220,6 @@ impl Taskbar {
             Mode::Light | Mode::Dark => Self::Light,
         }
     }
-
-    pub fn glyph(self) -> (Rgb, Rgb) {
-        match self {
-            Self::Dark => (Scheme::DARK.accent, Scheme::DARK.text),
-            Self::Light => (Scheme::LIGHT.accent, Scheme::LIGHT.text),
-            Self::Contrast { text, .. } => (text, text),
-        }
-    }
 }
 
 impl Theme {

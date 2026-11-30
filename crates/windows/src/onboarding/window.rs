@@ -151,10 +151,17 @@ fn style_practice(window: HWND, model: &Model) {
     }
 }
 
+fn refresh_icons(window: HWND) {
+    if let Some((theme, dpi)) = read(|model| (model.theme, model.scale.0)) {
+        ui::set_window_icons(window, &theme, dpi);
+    }
+}
+
 fn retheme(window: HWND) {
     let theme = Theme::detect();
     ui::apply_chrome(window, &theme);
     update(|model| model.theme = theme);
+    refresh_icons(window);
     read(|model| style_practice(window, model));
     unsafe {
         let _ = RedrawWindow(Some(window), None, None, RDW_INVALIDATE | RDW_ALLCHILDREN);
@@ -163,6 +170,7 @@ fn retheme(window: HWND) {
 
 fn dpi_changed(window: HWND, wparam: WPARAM, lparam: LPARAM) {
     update(|model| model.scale = ui::dpi_scale(wparam));
+    refresh_icons(window);
     read(|model| style_practice(window, model));
     relayout(window);
     ui::follow_suggested_position(window, lparam);
@@ -227,7 +235,7 @@ unsafe extern "system" fn procedure(
 
 fn register(instance: HINSTANCE) -> windows::core::Result<()> {
     ui::register_class(&WNDCLASSW {
-        hIcon: ui::app_icon(instance),
+        hIcon: ui::class_icon(&Theme::detect()),
         hCursor: ui::arrow_cursor()?,
         ..ui::window_class(Some(procedure), instance, CLASS)
     });
@@ -283,6 +291,7 @@ pub fn create(promise: String, keymap: &Keymap) -> windows::core::Result<Control
         let layout = build(&model);
         let keys_name = keys_name(&model.hints, model.tab);
         model::install(model);
+        refresh_icons(window);
         let parent = Parent {
             hwnd: window,
             instance,

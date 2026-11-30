@@ -1,17 +1,23 @@
-use pith_core::{Look, PAUSED_GREY, Rgb, Scheme};
+use pith_core::{Look, PAUSED_GREY};
 
-use super::theme::Taskbar;
+use super::theme::{Mode, Taskbar, Theme};
 
-const TILE_INK: Rgb = Rgb(0x1C1814);
-const TILE_BOWL: Rgb = Rgb(0xA39A8E);
+pub const APP: Look = Look::ON_LIGHT;
 
-pub const APP: Look = Look::tile(TILE_INK, Scheme::DARK.accent, TILE_BOWL);
+pub fn app(theme: &Theme) -> Look {
+    match theme.mode {
+        Mode::Light => Look::ON_LIGHT,
+        Mode::Dark => Look::ON_DARK,
+        Mode::Contrast => Look::single(theme.palette.text),
+    }
+}
 
 pub fn tray(taskbar: Taskbar, active: bool) -> Look {
-    let (caret, trail) = taskbar.glyph();
-    match (active, taskbar) {
-        (true, _) => Look::bare(caret, trail),
-        (false, Taskbar::Contrast { dim, .. }) => Look::bare(dim, dim),
-        (false, _) => Look::bare(PAUSED_GREY, PAUSED_GREY),
+    match (taskbar, active) {
+        (Taskbar::Contrast { dim, .. }, false) => Look::single(dim),
+        (_, false) => Look::single(PAUSED_GREY),
+        (Taskbar::Dark, true) => Look::ON_DARK,
+        (Taskbar::Light, true) => Look::ON_LIGHT,
+        (Taskbar::Contrast { text, .. }, true) => Look::single(text),
     }
 }

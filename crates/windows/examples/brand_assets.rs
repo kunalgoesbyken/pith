@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use pith_core::{Geometry, Look, MARK_GRID, Rgb, render_mark};
+use pith_core::{CUT, Drawing, Look, Rgb, render_mark};
 use pith_windows::Taskbar;
 use pith_windows::brand;
 
@@ -11,9 +11,9 @@ use common::png;
 const ICO_PATHS: [&str; 1] = ["assets/pith.ico"];
 const SVG_PATHS: [&str; 1] = ["assets/icon.svg"];
 const SHOTS_DIR: &str = "target/brand-shots";
-const ICON_SIZES: [u32; 6] = [16, 20, 24, 32, 48, 256];
+const ICON_SIZES: [u32; 8] = [16, 20, 24, 32, 40, 48, 64, 256];
 const TRAY_SIZES: [u32; 5] = [16, 20, 24, 28, 32];
-const APP_SIZES: [u32; 6] = [16, 20, 24, 32, 48, 64];
+const APP_SIZES: [u32; 8] = [16, 20, 24, 32, 40, 48, 64, 256];
 const LIGHT: [u8; 4] = [0xF3, 0xF3, 0xF3, 0xFF];
 const DARK: [u8; 4] = [0x20, 0x20, 0x20, 0xFF];
 const MAGNIFIED: u32 = 128;
@@ -49,39 +49,36 @@ fn hex(color: Rgb) -> String {
     format!("#{:06X}", color.0)
 }
 
+fn path(polygon: &[(f32, f32); 4]) -> String {
+    let points: Vec<String> = polygon.iter().map(|(x, y)| format!("{x} {y}")).collect();
+    format!("M{}Z", points.join("L"))
+}
+
 fn svg(look: &Look) -> String {
-    let Geometry { tile, stem, bowl } = Geometry::tile(MARK_GRID);
-    let plate = look.plate.map_or(String::new(), |plate| {
-        format!(
-            r#"<rect class="plate" width="{}" height="{}" rx="{}" fill="{}"/>"#,
-            tile.width,
-            tile.height,
-            tile.radius,
-            hex(plate)
-        )
-    });
+    let Drawing {
+        grid,
+        disc,
+        left,
+        right,
+    } = CUT;
     format!(
         concat!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {grid} {grid}" width="{grid}" height="{grid}" role="img" aria-label="Pith">"#,
-            "{plate}",
-            r#"<circle class="bowl" cx="{}" cy="{}" r="{}" fill="none" stroke="{}" stroke-width="{}"/>"#,
-            r#"<rect class="stem" x="{}" y="{}" width="{}" height="{}" rx="{}" fill="{}"/>"#,
+            r#"<style>@media (prefers-color-scheme:dark){{.left{{fill:{dark}}}}}</style>"#,
+            r#"<clipPath id="cut"><circle cx="{cx}" cy="{cy}" r="{r}"/></clipPath>"#,
+            r#"<g clip-path="url(#cut)"><path class="left" d="{left}" fill="{left_fill}"/><path d="{right}" fill="{right_fill}"/></g>"#,
             "</svg>
 "
         ),
-        bowl.x,
-        bowl.y,
-        bowl.radius,
-        hex(look.bowl),
-        bowl.width,
-        stem.x,
-        stem.y,
-        stem.width,
-        stem.height,
-        stem.radius,
-        hex(look.stem),
-        grid = MARK_GRID,
-        plate = plate,
+        grid = grid,
+        cx = disc.x,
+        cy = disc.y,
+        r = disc.radius,
+        left = path(&left),
+        right = path(&right),
+        dark = hex(Look::ON_DARK.left),
+        left_fill = hex(look.left),
+        right_fill = hex(look.right),
     )
 }
 
@@ -148,8 +145,7 @@ fn main() {
     sheet("tray", &tray, &TRAY_SIZES);
     sheet(
         "app",
-        &[(LIGHT, brand::APP), (DARK, brand::APP)],
+        &[(LIGHT, Look::ON_LIGHT), (DARK, Look::ON_DARK)],
         &APP_SIZES,
     );
-    sheet("app-256", &[(LIGHT, brand::APP)], &[256]);
 }

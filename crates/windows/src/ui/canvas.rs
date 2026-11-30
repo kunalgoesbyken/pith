@@ -2,10 +2,11 @@ use std::cell::RefCell;
 
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Direct2D::Common::{
-    D2D_RECT_F, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT,
+    D2D_RECT_F, D2D_SIZE_U, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT,
 };
 use windows::Win32::Graphics::Direct2D::{
-    D2D1_ANTIALIAS_MODE_ALIASED, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_FACTORY_TYPE_SINGLE_THREADED,
+    D2D1_ANTIALIAS_MODE_ALIASED, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+    D2D1_BITMAP_PROPERTIES, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_FACTORY_TYPE_SINGLE_THREADED,
     D2D1_FEATURE_LEVEL_DEFAULT, D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT,
     D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE,
     D2D1CreateFactory, ID2D1DCRenderTarget, ID2D1Factory, ID2D1SolidColorBrush,
@@ -266,6 +267,49 @@ impl Canvas {
                 point(to.0, to.1),
                 self.paint_with(color),
                 thickness,
+                None,
+            );
+        }
+    }
+
+    pub fn pixels(&self, bounds: RECT, rgba: &[u8]) {
+        let side = width(bounds) as u32;
+        let premultiplied: Vec<u8> = rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|[red, green, blue, alpha]| {
+                let weigh =
+                    |channel: u8| ((u32::from(channel) * u32::from(*alpha) + 127) / 255) as u8;
+                [weigh(*blue), weigh(*green), weigh(*red), *alpha]
+            })
+            .collect();
+        let properties = D2D1_BITMAP_PROPERTIES {
+            pixelFormat: D2D1_PIXEL_FORMAT {
+                format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+            },
+            dpiX: BASE_DPI as f32,
+            dpiY: BASE_DPI as f32,
+        };
+        let target = &self.resources.target;
+        unsafe {
+            let Ok(bitmap) = target.CreateBitmap(
+                D2D_SIZE_U {
+                    width: side,
+                    height: side,
+                },
+                Some(premultiplied.as_ptr().cast()),
+                side * 4,
+                &properties,
+            ) else {
+                return;
+            };
+            target.DrawBitmap(
+                &bitmap,
+                Some(&float_rect(bounds)),
+                1.0,
+                D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
                 None,
             );
         }

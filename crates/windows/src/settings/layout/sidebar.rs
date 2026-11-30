@@ -1,7 +1,8 @@
 use windows::Win32::Foundation::RECT;
 
 use super::grid::{
-    BRAND_GAP, NAV_GAP, NAV_HEIGHT, SIDEBAR_BOTTOM, SIDEBAR_INSET, SIDEBAR_TOP, SIDEBAR_WIDTH,
+    BRAND_GAP, BRAND_MARK, NAV_GAP, NAV_HEIGHT, SIDEBAR_BOTTOM, SIDEBAR_INSET, SIDEBAR_TOP,
+    SIDEBAR_WIDTH,
 };
 use super::{NAV_ID, Placed};
 use crate::settings::layout::Item;
@@ -22,8 +23,7 @@ pub fn build(model: &Model) -> Sidebar {
     let inset = scale.px(SIDEBAR_INSET);
     let top = scale.px(SIDEBAR_TOP);
     let text_left = inset + scale.px(NAV_PAD);
-    let brand_height = scale.px(Role::Wordmark.line());
-    let brand = rect(text_left, top, width - text_left - inset, brand_height);
+    let brand = rect(text_left, top, scale.px(BRAND_MARK), scale.px(BRAND_MARK));
     let first = brand.bottom + scale.px(BRAND_GAP);
     let stride = scale.px(NAV_HEIGHT) + scale.px(NAV_GAP);
     let backdrop = model.theme.palette.sidebar;

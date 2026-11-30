@@ -27,7 +27,7 @@ pub use dialog::confirm_warning;
 pub use font::gdi_font;
 pub use hover::attach as track_hover;
 pub use keycap::{KEYCAP_HEIGHT, key_labels, keycaps, keycaps_width};
-pub use mark::{app_icon, paint_wordmark};
+pub use mark::{class_icon, paint_mark, set_window_icons};
 pub use metrics::{BASE_DPI, Role, STROKE, Scale, height, inset, rect, width};
 pub use opaque::make_opaque;
 pub use shape::Corner;

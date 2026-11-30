@@ -32,7 +32,9 @@ pub use render::color::{CHANNEL_MAX, Rgb, argb};
 pub use render::emphasis::Emphasis;
 pub use render::ink::{blend, ink, median_by_luminance, next_word_alpha};
 pub use render::layout::{Flow, is_rtl, layout, lines_that_fit, strong_span};
-pub use render::mark::{Geometry, Look, MARK_GRID, PAUSED_GREY, Ring, RoundedRect, render_mark};
+pub use render::mark::{
+    CREAM, CUT, CUT_16, CUT_24, Disc, Drawing, INK, Look, ORANGE, PAUSED_GREY, drawing, render_mark,
+};
 pub use render::placement::{Placement, place};
 pub use render::scale::{BASE_DPI, Scale};
 pub use render::scene::{
