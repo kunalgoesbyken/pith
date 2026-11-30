@@ -22,7 +22,6 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
-- Suggestions no longer stop in an app after two or three ignored ones. The confidence thresholds could be pushed to 0, which no guess can reach.
 - The window title no longer leaks into suggestions. Notepad names each tab after the first line of the document, so Pith could suggest "- Notepad". The title is now cut at the first " - " or " | " and left out when it repeats what you typed.
 - Pith no longer ends with exit code 2170. It releases its drawing resources before it exits.
 - The privacy lines in the README and on the site now match what Pith does.
