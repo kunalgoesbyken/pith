@@ -170,6 +170,7 @@ pub(crate) async fn read(
             language: None,
             placement: place(rect, element, works),
             style: style::read(&text, view.caret).await,
+            after_color: None,
             nearby,
         },
     ))))

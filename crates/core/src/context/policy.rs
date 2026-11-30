@@ -1,3 +1,4 @@
+use super::other::other_suggestion;
 use crate::{Config, FieldSnapshot, LINE_BREAKS, Suffix};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -7,6 +8,7 @@ pub enum SkipReason {
     Composing,
     BlockedApp,
     Selection,
+    OtherSuggestion,
     TextAfterCaret,
     TooShort,
     NotProse,
@@ -40,6 +42,9 @@ fn evaluate(field: &FieldSnapshot, config: &Config, forced: bool) -> Result<(), 
     }
     if field.has_selection {
         return Err(SkipReason::Selection);
+    }
+    if other_suggestion(field) {
+        return Err(SkipReason::OtherSuggestion);
     }
     if matches!(field.after.suffix(), Suffix::Text) {
         return Err(SkipReason::TextAfterCaret);
@@ -167,6 +172,14 @@ mod tests {
                 SkipReason::BlockedApp,
             ),
             (|f| f.after = " tail".into(), SkipReason::TextAfterCaret),
+            (
+                |f| {
+                    f.after = ".".into();
+                    f.style.color = Some(crate::Rgb::BLACK);
+                    f.after_color = Some(crate::Rgb(0xA6_A6A6));
+                },
+                SkipReason::OtherSuggestion,
+            ),
         ] {
             let mut f = field("Hi", "");
             change(&mut f);

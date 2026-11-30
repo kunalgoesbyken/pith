@@ -658,6 +658,7 @@ fn the_window_key_survives_a_title_that_repeats_the_typed_text() {
             language: None,
             placement: None,
             style: Default::default(),
+            after_color: None,
             nearby: Vec::new(),
         },
     );

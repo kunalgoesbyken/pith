@@ -24,6 +24,7 @@
   #email input { flex: 1; font: inherit; }
   #chat ul { list-style: none; margin: 0; padding: 12px 16px; }
   #chat li { padding: 4px 0; }
+  #ghost { color: #a6a6a6; }
 </style>
 </head>
 <body>
@@ -48,6 +49,38 @@
   if (layout) {
     document.body.classList.add("layout");
     document.getElementById(layout).style.display = "block";
+  }
+  const GHOSTS = { text: " and send it back by Friday.", mark: "." };
+  const ghost = params.get("ghost");
+  if (ghost) {
+    const suggestion = GHOSTS[ghost];
+    let dismissed = false;
+    const clear = () => document.getElementById("ghost")?.remove();
+    const offer = () => {
+      clear();
+      if (dismissed) return;
+      const span = document.createElement("span");
+      span.id = "ghost";
+      span.contentEditable = "false";
+      span.textContent = suggestion;
+      target.appendChild(span);
+    };
+    const keep = (span) => {
+      const text = document.createTextNode(suggestion);
+      span.replaceWith(text);
+      getSelection().collapse(text, text.length);
+    };
+    target.addEventListener("input", offer);
+    target.addEventListener("keydown", (event) => {
+      const span = document.getElementById("ghost");
+      if (event.key === "Escape") {
+        dismissed = true;
+        clear();
+      } else if (event.key === "Tab" && span) {
+        event.preventDefault();
+        keep(span);
+      }
+    });
   }
   target.style.display = "block";
   target.focus();

@@ -197,6 +197,8 @@ fn arguments(target: &Target, case: Case, profile: Option<&Profile>) -> Vec<Stri
     let page = target.fixtures.join(FIXTURE_PAGE);
     let layout = if case.variant.has_layout() {
         format!("&layout={}", case.variant)
+    } else if let Some(ghost) = case.variant.ghost() {
+        format!("&ghost={ghost}")
     } else {
         String::new()
     };

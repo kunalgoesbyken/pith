@@ -340,12 +340,28 @@ pub fn font(caret: &IUIAutomationTextRange, dpi: u32) -> TextStyle {
             .and_then(|v| f64::try_from(&v).ok())
             .filter(|points| *points > 0.0)
             .map(|points| (points * f64::from(dpi) / POINTS_PER_INCH) as f32);
-        let color = range
+        let color = foreground(&range);
+        TextStyle { family, px, color }
+    }
+}
+
+fn foreground(range: &IUIAutomationTextRange) -> Option<Rgb> {
+    unsafe {
+        range
             .GetAttributeValue(UIA_ForegroundColorAttributeId)
             .ok()
             .and_then(|v| i32::try_from(&v).ok())
-            .map(|color| Rgb::from_bgr(color as u32));
-        TextStyle { family, px, color }
+            .map(|color| Rgb::from_bgr(color as u32))
+    }
+}
+
+pub fn after_color(caret: &IUIAutomationTextRange) -> Option<Rgb> {
+    unsafe {
+        let range = caret.Clone().ok()?;
+        let moved = range
+            .MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, 1)
+            .ok()?;
+        if moved == 1 { foreground(&range) } else { None }
     }
 }
 

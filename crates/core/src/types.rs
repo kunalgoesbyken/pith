@@ -38,6 +38,8 @@ pub struct FieldSnapshot {
     pub placement: Option<Placement>,
     pub style: TextStyle,
     #[serde(skip)]
+    pub after_color: Option<Rgb>,
+    #[serde(skip)]
     pub nearby: Nearby,
 }
 

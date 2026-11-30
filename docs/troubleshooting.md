@@ -18,7 +18,7 @@ If none of these matches, press Copy diagnostics in Settings, Privacy & data (on
 
 ## Tab already does something else
 
-Pith keeps the suggestion with Tab. Several tools take Tab for their own suggestions, so you can end up with two ghosts, or the other tool wins. Turn theirs off:
+Pith keeps the suggestion with Tab. Several tools take Tab for their own suggestions, so you can end up with two ghosts, or the other tool wins. In Chrome and Edge on Windows Pith now stays quiet while Gmail Smart Compose or Outlook on the web shows grey text after the cursor, and the tray reads `Skipped: another tool is suggesting`. It cannot see a tool whose text is not in UI Automation, or any tool on Linux, Word or classic Outlook. Turn theirs off:
 
 - **Word:** File, Options, Advanced, Editing options, untick `Show text predictions while typing`.
 - **Outlook:** File, Options, Mail, Compose messages, untick `Show text predictions while typing`.

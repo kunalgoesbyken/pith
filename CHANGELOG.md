@@ -22,6 +22,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Tab keeps the next phrase instead of the whole suggestion: up to the next comma, semicolon, colon, full stop or similar mark in any script, never inside a word, a number such as `3.5`, a link or `e.g.`. The rest stays in grey for the next Tab. `tab_accepts = "all"`, or Tab keeps in Settings, General, brings back keeping everything. Shift+Tab, Ctrl+Right and Esc work as before.
 - Writing a reply: in an empty box, or one with under 12 characters, with a message to answer nearby, the force-trigger key writes a reply of up to three sentences, kept whole with Tab. It stops at a full stop and takes up to `reply_max_tokens` (80). Typing and the speed of normal suggestions are not touched.
 
+- Pith stays quiet while another tool shows its own grey text after the cursor, so you never see two ghosts and Tab is never fought over. This covers Gmail Smart Compose and Outlook on the web (new Outlook too) in Chrome and Edge. The tray reads `Skipped: another tool is suggesting`, and Pith suggests again as soon as the other text is gone. It compares the colour of the text after the cursor with the text before it, so it works on Windows only for now; on Linux, and for a tool whose text does not show up in UI Automation, turn the other tool off as before. The real-app matrix has two new Chrome and Edge rows with a copy of the Smart Compose structure.
+
 ### Changed
 
 - After you update, Tab keeps the next phrase instead of the whole suggestion. To keep everything as before, choose Everything under Tab keeps in Settings, General, or set `tab_accepts = "all"` in `config.toml`. Shift+Tab, Ctrl+Right and Esc are unchanged.

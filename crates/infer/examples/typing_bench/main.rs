@@ -216,6 +216,7 @@ fn request_for(
             language: None,
             placement: None,
             style: Default::default(),
+            after_color: None,
             nearby: query.cues.to_vec(),
         },
     );
@@ -277,6 +278,7 @@ fn reply_field(config: &Config, sample: &Sample, cues: Vec<RawCue>) -> FieldSnap
             language: None,
             placement: None,
             style: Default::default(),
+            after_color: None,
             nearby: cues,
         },
     )

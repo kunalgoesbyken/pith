@@ -2,20 +2,20 @@ use std::path::Path;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
-use pith_core::{Action, Config, FieldSnapshot, Placement, Rect};
+use pith_core::{Action, Config, FieldSnapshot, Placement, Rect, check};
 use pith_windows::Reader;
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
 };
 use windows::Win32::UI::Accessibility::{CUIAutomation8, IUIAutomation, UIA_TextPatternId};
-use windows::Win32::UI::Input::KeyboardAndMouse::VK_TAB;
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_TAB};
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
 
 use crate::common::{overlay_visible, screenshot, tail, window_rect};
 use crate::input::{POLL, focus_field, press, type_text, visible_titles, wait_for_window};
 use crate::launch::{Target, launch, marker};
-use crate::report::{Case, Row};
+use crate::report::{Case, Row, Variant};
 
 const TYPED: &str = "Hi Sarah, thanks for sending the revised contract. I reviewed the payment terms and they look good to";
 const FIELD_READY_WAIT: Duration = Duration::from_secs(20);
@@ -24,6 +24,8 @@ const SHOW_WAIT: Duration = Duration::from_secs(45);
 const READ_WAIT: Duration = Duration::from_secs(5);
 const SHOW_SETTLE: Duration = Duration::from_millis(1000);
 const ACCEPT_SETTLE: Duration = Duration::from_millis(3000);
+const QUIET_WAIT: Duration = Duration::from_secs(10);
+const CONTINUED: &str = " Let me know if that works for";
 const TAIL_CHARS: usize = 40;
 
 pub struct Rig {
@@ -78,19 +80,40 @@ impl Rig {
         seen
     }
 
-    fn wait_show(&self) -> Option<(Duration, String, Placement)> {
+    fn watch(&self, window: Duration) -> Vec<Action> {
+        let deadline = Instant::now() + window;
+        let mut seen = Vec::new();
+        while let Some(remaining) = deadline.checked_duration_since(Instant::now()) {
+            match self.actions.recv_timeout(remaining) {
+                Ok(action) => seen.push(action),
+                Err(_) => break,
+            }
+        }
+        seen
+    }
+
+    fn until_show(&self) -> (Vec<Action>, Option<Duration>) {
         let started = Instant::now();
+        let mut seen = Vec::new();
         while let Some(remaining) = SHOW_WAIT.checked_sub(started.elapsed()) {
             match self.actions.recv_timeout(remaining) {
                 Ok(action) => {
-                    if let Some((text, placement)) = shown(&action) {
-                        return Some((started.elapsed(), text, placement));
+                    let shows = shown(&action).is_some();
+                    seen.push(action);
+                    if shows {
+                        return (seen, Some(started.elapsed()));
                     }
                 }
-                Err(_) => return None,
+                Err(_) => break,
             }
         }
-        None
+        (seen, None)
+    }
+
+    fn wait_show(&self) -> Option<(Duration, String, Placement)> {
+        let (seen, latency) = self.until_show();
+        let (text, placement) = latest_show(&seen)?;
+        Some((latency?, text, placement))
     }
 }
 
@@ -165,7 +188,19 @@ fn focused_element() -> String {
                     .unwrap_or_default();
                 let control = element.CurrentControlType().map(|kind| kind.0).unwrap_or(0);
                 let text = element.GetCurrentPattern(UIA_TextPatternId).is_ok();
-                format!("focused `{class}` control {control} text pattern {text}")
+                let name = element
+                    .CurrentName()
+                    .map(|name| tail(&name.to_string(), TAIL_CHARS))
+                    .unwrap_or_default();
+                let rect = element.CurrentBoundingRectangle().ok();
+                let parent = automation
+                    .ControlViewWalker()
+                    .and_then(|walker| walker.GetParentElement(&element))
+                    .and_then(|parent| parent.CurrentControlType())
+                    .map(|kind| kind.0);
+                format!(
+                    "focused `{class}` named `{name}` control {control} text pattern {text} rect {rect:?} parent {parent:?}"
+                )
             }
         }
     }
@@ -199,22 +234,23 @@ fn nearby_cell(rig: &mut Rig) -> String {
     )
 }
 
-fn exercise(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row) {
+fn field_ready(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row) -> bool {
     focus_field(hwnd);
-    let window = window_rect(hwnd);
-    if rig.read_until(FIELD_READY_WAIT, |_| true).is_none() {
-        row.reads = "no".to_string();
-        row.fail(format!(
-            "no readable field after {} s: {}, {}",
-            FIELD_READY_WAIT.as_secs(),
-            focused_element(),
-            visible_titles()
-        ));
-        screenshot(whole_screen(), &out.join(format!("{shot}-unreadable.png")));
-        return;
+    if rig.read_until(FIELD_READY_WAIT, |_| true).is_some() {
+        return true;
     }
-    row.nearby = nearby_cell(rig);
-    rig.drain();
+    row.reads = "no".to_string();
+    row.fail(format!(
+        "no readable field after {} s: {}, {}",
+        FIELD_READY_WAIT.as_secs(),
+        focused_element(),
+        visible_titles()
+    ));
+    screenshot(whole_screen(), &out.join(format!("{shot}-unreadable.png")));
+    false
+}
+
+fn type_typed(rig: &mut Rig, row: &mut Row, window: RECT) -> String {
     type_text(TYPED);
     let typed = rig.read_until(TEXT_READ_WAIT, |snapshot| {
         snapshot.before.trim_end().ends_with(TYPED)
@@ -227,7 +263,101 @@ fn exercise(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row) {
         }
     }
     row.caret = caret_cell(typed.as_ref().and_then(|s| s.placement), window);
-    let before = typed.map(|s| s.before).unwrap_or_default();
+    typed.map(|s| s.before).unwrap_or_default()
+}
+
+fn tab_goes_to_page(rig: &mut Rig, before: &str, row: &mut Row) {
+    rig.drain();
+    press(VK_TAB);
+    let after_tab = rig.settle(ACCEPT_SETTLE);
+    let took = rig.read_until(TEXT_READ_WAIT, |snapshot| {
+        snapshot.before.len() > before.len()
+    });
+    if !inserted(&after_tab).is_empty() {
+        row.accept = "no, Pith inserted on Tab".to_string();
+        row.fail("Pith took Tab from the other tool");
+    } else if took.is_none() {
+        row.accept = "no, the page did not take Tab".to_string();
+        row.fail("Tab did not reach the page");
+    } else {
+        row.accept = "yes, the page took Tab and Pith inserted nothing".to_string();
+    }
+}
+
+fn exercise_other_tool(
+    rig: &mut Rig,
+    hwnd: HWND,
+    out: &Path,
+    shot: &str,
+    row: &mut Row,
+    takes_tab: bool,
+) {
+    let window = window_rect(hwnd);
+    if !field_ready(rig, hwnd, out, shot, row) {
+        return;
+    }
+    rig.drain();
+    let before = type_typed(rig, row, window);
+    let focus_then = focused_element();
+    let seen = rig.watch(QUIET_WAIT);
+    let visible = overlay_visible();
+    screenshot(whole_screen(), &out.join(format!("{shot}.png")));
+    let showed = latest_show(&seen);
+    let armed = seen.contains(&Action::ArmKeys);
+    if showed.is_none() && !visible && !armed {
+        row.ghost = format!(
+            "quiet for {} s, overlay not visible, Tab not armed",
+            QUIET_WAIT.as_secs()
+        );
+    } else {
+        let text = showed.map(|(text, _)| tail(&text, TAIL_CHARS));
+        row.ghost = format!("no, Pith showed {text:?}, overlay visible {visible}, armed {armed}");
+        row.fail("Pith suggested while another tool's grey text was showing");
+    }
+    if takes_tab {
+        tab_goes_to_page(rig, &before, row);
+    }
+    press(VK_ESCAPE);
+    rig.drain();
+    type_text(CONTINUED);
+    let (_, back) = rig.until_show();
+    match back {
+        Some(latency) => {
+            row.ghost = format!("{}, back after {} ms", row.ghost, latency.as_millis())
+        }
+        None => {
+            let last = rig.read();
+            screenshot(whole_screen(), &out.join(format!("{shot}-back.png")));
+            row.fail(format!(
+                "no suggestion {} s after the other tool was gone: {} (was {focus_then}), {}",
+                SHOW_WAIT.as_secs(),
+                focused_element(),
+                last.map_or("nothing read".to_string(), |snapshot| describe(
+                    &snapshot,
+                    &rig.config
+                ))
+            ));
+        }
+    }
+}
+
+fn describe(snapshot: &FieldSnapshot, config: &Config) -> String {
+    format!(
+        "before `{}` after `{}` verdict {:?}",
+        tail(&snapshot.before, TAIL_CHARS),
+        tail(snapshot.after.text(), TAIL_CHARS),
+        check(snapshot, config)
+    )
+}
+
+fn exercise(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row) {
+    let window = window_rect(hwnd);
+    if !field_ready(rig, hwnd, out, shot, row) {
+        return;
+    }
+    row.nearby = nearby_cell(rig);
+    rig.drain();
+    let before = type_typed(rig, row, window);
     let Some((latency, first, first_placement)) = rig.wait_show() else {
         row.ghost = format!("no, nothing in {} s", SHOW_WAIT.as_secs());
         row.fail("no ghost suggestion");
@@ -286,7 +416,12 @@ pub fn run_case(rig: &mut Rig, target: &Target, case: Case, out: &Path) -> Row {
     match wait_for_window(&title) {
         Some(hwnd) => {
             let shot = format!("{}-{}-{}", target.app, case.field, case.variant);
-            exercise(rig, hwnd, out, &shot, &mut row);
+            if case.variant.ghost().is_some() {
+                let takes_tab = matches!(case.variant, Variant::GhostMark);
+                exercise_other_tool(rig, hwnd, out, &shot, &mut row, takes_tab);
+            } else {
+                exercise(rig, hwnd, out, &shot, &mut row);
+            }
         }
         None => row.fail(format!("no window titled `{title}`: {}", visible_titles())),
     }

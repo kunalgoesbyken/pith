@@ -26,6 +26,22 @@ fn plain_cases() -> Vec<Case> {
         .collect()
 }
 
+fn layout_cases() -> Vec<Case> {
+    plain_cases()
+        .into_iter()
+        .chain([
+            Case {
+                field: Field::Editable,
+                variant: Variant::Email,
+            },
+            Case {
+                field: Field::Textarea,
+                variant: Variant::Chat,
+            },
+        ])
+        .collect()
+}
+
 impl App {
     pub fn from_arg(name: &str) -> Option<Self> {
         match name {
@@ -52,18 +68,15 @@ impl App {
                 field: Field::Textarea,
                 variant: Variant::Default,
             }],
-            App::Chrome | App::Edge | App::Electron => plain_cases()
+            App::Electron => layout_cases(),
+            App::Chrome | App::Edge => layout_cases()
                 .into_iter()
-                .chain([
-                    Case {
+                .chain(
+                    [Variant::GhostText, Variant::GhostMark].map(|variant| Case {
                         field: Field::Editable,
-                        variant: Variant::Email,
-                    },
-                    Case {
-                        field: Field::Textarea,
-                        variant: Variant::Chat,
-                    },
-                ])
+                        variant,
+                    }),
+                )
                 .collect(),
         }
     }
@@ -103,11 +116,21 @@ pub enum Variant {
     Default,
     Email,
     Chat,
+    GhostText,
+    GhostMark,
 }
 
 impl Variant {
     pub fn has_layout(self) -> bool {
         matches!(self, Variant::Email | Variant::Chat)
+    }
+
+    pub fn ghost(self) -> Option<&'static str> {
+        match self {
+            Variant::GhostText => Some("text"),
+            Variant::GhostMark => Some("mark"),
+            Variant::Default | Variant::Email | Variant::Chat => None,
+        }
     }
 }
 
@@ -117,6 +140,8 @@ impl fmt::Display for Variant {
             Variant::Default => "default",
             Variant::Email => "email",
             Variant::Chat => "chat",
+            Variant::GhostText => "ghost-text",
+            Variant::GhostMark => "ghost-mark",
         })
     }
 }

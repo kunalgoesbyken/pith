@@ -2,6 +2,7 @@ use super::nearby::{Nearby, RawCue};
 use super::title;
 use crate::config::Config;
 use crate::recent::is_private_title;
+use crate::render::color::Rgb;
 use crate::render::placement::Placement;
 use crate::text::suffix::After;
 use crate::types::{FieldSnapshot, TextStyle};
@@ -27,6 +28,7 @@ pub struct FieldParts {
     pub language: Option<String>,
     pub placement: Option<Placement>,
     pub style: TextStyle,
+    pub after_color: Option<Rgb>,
     pub nearby: Vec<RawCue>,
 }
 
@@ -79,6 +81,7 @@ impl FieldSnapshot {
             language: parts.language,
             placement: parts.placement,
             style: parts.style,
+            after_color: parts.after_color,
             nearby,
         }
     }
