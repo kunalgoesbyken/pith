@@ -79,6 +79,15 @@ impl App {
         }
     }
 
+    pub(super) fn suggest_now(&mut self) {
+        self.hotkey(Press {
+            action: KeyAction::Trigger,
+            chord: self.engine.config().force_trigger_key,
+            at: Instant::now(),
+            origin: (),
+        });
+    }
+
     fn hotkey(&mut self, press: Press) {
         if self.keyboard.queue.passes_through(&press, &self.engine) {
             self.pass_through(press);

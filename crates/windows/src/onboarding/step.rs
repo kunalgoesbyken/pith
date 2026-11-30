@@ -1,5 +1,6 @@
 const MEGABYTE: u64 = 1_000_000;
 const FULL_PERMILLE: u128 = 1000;
+const READY_DETAIL: &str = "Suggestions are ready to use.";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -20,13 +21,6 @@ pub enum Event {
     Failed(String),
     Done,
     Close,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Glyph {
-    Busy,
-    Ready,
-    Failed,
 }
 
 fn megabytes(bytes: u64) -> u64 {
@@ -71,11 +65,29 @@ impl Step {
         }
     }
 
-    pub fn glyph(&self) -> Glyph {
+    pub fn is_failed(&self) -> bool {
+        matches!(self, Step::Failed(_))
+    }
+
+    pub fn detail(&self) -> Option<String> {
         match self {
-            Step::Preparing | Step::Downloading { .. } | Step::Loading => Glyph::Busy,
-            Step::Practice | Step::Finished | Step::Closed => Glyph::Ready,
-            Step::Failed(_) => Glyph::Failed,
+            Step::Downloading { done, total } => Some(format!(
+                "{} MB of {} MB",
+                megabytes(*done),
+                megabytes(*total)
+            )),
+            Step::Practice | Step::Finished | Step::Closed => Some(READY_DETAIL.to_string()),
+            Step::Preparing | Step::Loading | Step::Failed(_) => None,
+        }
+    }
+
+    pub fn headline(&self) -> String {
+        match self {
+            Step::Preparing => "Starting Pith".to_string(),
+            Step::Downloading { .. } => "Downloading the model".to_string(),
+            Step::Loading => "Loading the model".to_string(),
+            Step::Practice | Step::Finished | Step::Closed => "Ready".to_string(),
+            Step::Failed(_) => self.status(),
         }
     }
 

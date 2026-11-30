@@ -1,166 +1,155 @@
 use windows::Win32::Foundation::RECT;
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 
-use super::layout::{CLASH_NOTE, DONE_LABEL, HINT, KEYS_NOTE, Layout, TITLE};
+use super::layout::{
+    CLASH_NOTE, DONE_LABEL, HINT, KEYS_NOTE, Layout, TITLE, TRAY_NOTE, TRY_LABEL, status_text,
+};
 use super::model::Model;
-use super::step::Glyph;
 use super::{DONE_ID, HINT_ID, KEYS_ID, PROGRESS_ID, STATUS_ID};
 use crate::ui::{
-    self, Align, Canvas, Corner, KEYCAP_HEIGHT, Look, Role, STROKE, Text, Tone, height, key_labels,
-    keycaps, paint_backdrop, rect, width,
+    self, Canvas, Corner, FOCUS_RING, Look, RADIUS_CONTROL, Role, STROKE, Text, Tone,
+    paint_backdrop, paint_key_columns, paint_mark, rect, width,
 };
 
-const KEY_CAPTION_GAP: i32 = 8;
-const RING: i32 = 2;
-const MARK: f32 = 0.22;
-
-fn glyph(canvas: &Canvas, model: &Model, bounds: RECT) {
-    let palette = &model.theme.palette;
-    let half = width(bounds) as f32 / 2.0;
-    let center = (
-        bounds.left as f32 + half,
-        bounds.top as f32 + height(bounds) as f32 / 2.0,
-    );
-    let disc = canvas.shape(bounds, Corner::Pill);
-    match model.step.glyph() {
-        Glyph::Busy => {
-            let ring = model.scale.px(RING);
-            canvas.stroke_shape(disc, palette.accent.base, ring);
-        }
-        Glyph::Ready => {
-            canvas.fill_shape(disc, palette.text);
-            let unit = half * 2.0 * MARK;
-            let tick = [
-                (center.0 - unit, center.1),
-                (center.0 - unit * 0.3, center.1 + unit * 0.7),
-                (center.0 + unit, center.1 - unit * 0.7),
-            ];
-            let thickness = model.scale.size(1.6);
-            canvas.line(tick[0], tick[1], thickness, palette.page);
-            canvas.line(tick[1], tick[2], thickness, palette.page);
-        }
-        Glyph::Failed => {
-            canvas.fill_shape(disc, palette.danger);
-            let mark = Text::new(Role::BodyStrong, palette.page).aligned(Align::Center);
-            canvas.text(bounds, "!", mark);
-        }
-    }
+fn rule(canvas: &Canvas, model: &Model, bounds: RECT) {
+    canvas.fill(bounds, model.theme.palette.divider);
 }
 
-pub fn paint_page(canvas: &Canvas, model: &Model, layout: &Layout) {
+fn paint_field(canvas: &Canvas, model: &Model, layout: &Layout, focused: bool) {
     let palette = &model.theme.palette;
     let scale = model.scale;
+    let shape = canvas.shape(layout.field, Corner::Control);
+    canvas.fill_shape(shape, palette.field);
+    canvas.stroke_shape(shape, palette.stroke_strong, scale.px(STROKE));
+    if !focused {
+        return;
+    }
+    let thickness = scale.px(FOCUS_RING);
+    let reach = scale.px(RADIUS_CONTROL);
+    let field = layout.field;
+    let underline = rect(
+        field.left + reach,
+        field.bottom - thickness,
+        width(field) - 2 * reach,
+        thickness,
+    );
+    canvas.fill(underline, palette.accent.base);
+}
+
+pub fn paint_page(canvas: &Canvas, model: &Model, layout: &Layout, focused: bool) {
+    let palette = &model.theme.palette;
+    let quiet = Text::new(Role::Caption, palette.text_secondary);
     canvas.clear(palette.page);
+    paint_mark(canvas, layout.mark, &model.theme);
     canvas.text(layout.title, TITLE, Text::new(Role::Title, palette.text));
     canvas.text(
         layout.promise,
         &model.promise,
         Text::new(Role::Body, palette.text_secondary).wrapping(),
     );
-    let card = |bounds| canvas.shape(bounds, Corner::Control);
-    canvas.card(card(layout.status_card), palette.page, palette.divider);
-    glyph(canvas, model, layout.glyph);
-    canvas.card(card(layout.keys_card), palette.page, palette.divider);
+    for bounds in [layout.rule_promise, layout.rule_status, layout.rule_keys] {
+        rule(canvas, model, bounds);
+    }
     if model.tab {
-        canvas.text(
-            layout.note,
-            KEYS_NOTE,
-            Text::new(Role::Caption, palette.text_secondary),
-        );
-        canvas.text(
-            layout.clash,
-            CLASH_NOTE,
-            Text::new(Role::Caption, palette.text_secondary).wrapping(),
-        );
+        canvas.text(layout.note, KEYS_NOTE, quiet);
+        canvas.text(layout.clash, CLASH_NOTE, quiet.wrapping());
     }
     if model.step.practice_enabled() {
-        canvas.card(card(layout.practice_card), palette.page, palette.divider);
-    }
-    canvas.fill(layout.footer, palette.page);
-    let divider = rect(
-        layout.footer.left,
-        layout.footer.top,
-        width(layout.footer),
-        scale.px(STROKE),
-    );
-    canvas.fill(divider, palette.divider);
-}
-
-fn paint_keys(canvas: &Canvas, model: &Model, bounds: RECT) {
-    let palette = &model.theme.palette;
-    let scale = model.scale;
-    let columns = model.hints.len().max(1) as i32;
-    let column = width(bounds) / columns;
-    let content = scale.px(KEYCAP_HEIGHT + KEY_CAPTION_GAP + Role::Caption.line());
-    let top = bounds.top + (height(bounds) - content) / 2;
-    for (index, hint) in model.hints.iter().enumerate() {
-        let left = bounds.left + index as i32 * column;
-        keycaps(
-            canvas,
-            (scale, palette),
-            (left, top),
-            key_labels(&hint.chord),
-        );
-        let caption_bounds = rect(
-            left,
-            top + scale.px(KEYCAP_HEIGHT + KEY_CAPTION_GAP),
-            column,
-            scale.px(Role::Caption.line()),
-        );
-        let caption = hint.caption(model.tried.contains(&hint.action));
         canvas.text(
-            caption_bounds,
-            caption,
-            Text::new(Role::Caption, palette.text_secondary),
+            layout.try_label,
+            TRY_LABEL,
+            Text::new(Role::BodyStrong, palette.text),
         );
+        paint_field(canvas, model, layout, focused);
     }
+    rule(canvas, model, layout.rule_footer);
+    canvas.text(
+        layout.tray_note,
+        TRAY_NOTE,
+        Text::new(Role::Caption, palette.text_tertiary),
+    );
 }
 
 fn paint_progress(canvas: &Canvas, model: &Model, bounds: RECT) {
     let palette = &model.theme.palette;
-    canvas.fill_shape(canvas.shape(bounds, Corner::Pill), palette.track);
+    canvas.fill_shape(canvas.shape(bounds, Corner::Bar), palette.track);
     let permille = model.step.permille().unwrap_or(0) as i32;
     let filled = RECT {
         right: bounds.left + width(bounds) * permille / 1000,
         ..bounds
     };
     if width(filled) > 0 {
-        canvas.fill_shape(canvas.shape(filled, Corner::Pill), palette.accent.base);
+        canvas.fill_shape(canvas.shape(filled, Corner::Bar), palette.accent.base);
     }
+}
+
+fn paint_status(canvas: &Canvas, model: &Model, local: RECT) {
+    let palette = &model.theme.palette;
+    let text = status_text(model, local);
+    let color = if model.step.is_failed() {
+        palette.danger
+    } else {
+        palette.text
+    };
+    let style = Text::new(Role::BodyStrong, color);
+    let style = if model.step.is_failed() {
+        style.wrapping()
+    } else {
+        style
+    };
+    canvas.text(text.headline, &model.step.headline(), style);
+    if let (Some(area), Some(detail)) = (text.detail, model.step.detail()) {
+        canvas.text(
+            area,
+            &detail,
+            Text::new(Role::Caption, palette.text_secondary),
+        );
+    }
+}
+
+fn paint_keys(canvas: &Canvas, model: &Model, bounds: RECT) {
+    let columns: Vec<(&str, &str)> = model
+        .hints
+        .iter()
+        .map(|hint| {
+            let tried = model.tried.contains(&hint.action);
+            (hint.chord.as_str(), hint.caption(tried))
+        })
+        .collect();
+    paint_key_columns(
+        canvas,
+        (model.scale, &model.theme.palette),
+        bounds,
+        columns.into_iter(),
+    );
 }
 
 pub fn draw_item(item: &DRAWITEMSTRUCT, model: &Model) {
     let palette = &model.theme.palette;
-    let card = model.card_surface();
+    let surface = model.surface();
     match item.CtlID as usize {
         DONE_ID => ui::draw(
             item,
-            &model.page_surface(),
+            &surface,
             Look::Button {
                 tone: Tone::Primary,
                 label: DONE_LABEL,
             },
         ),
-        STATUS_ID => paint_backdrop(item, &card, |canvas, local| {
-            let style = Text::new(Role::BodyStrong, palette.text);
-            let style = if model.step.glyph() == Glyph::Failed {
-                style.wrapping()
-            } else {
-                style
-            };
-            canvas.text(local, &model.step.status(), style);
+        STATUS_ID => paint_backdrop(item, &surface, |canvas, local| {
+            paint_status(canvas, model, local);
         }),
-        PROGRESS_ID => paint_backdrop(item, &card, |canvas, local| {
+        PROGRESS_ID => paint_backdrop(item, &surface, |canvas, local| {
             paint_progress(canvas, model, local)
         }),
-        HINT_ID => paint_backdrop(item, &card, |canvas, local| {
+        HINT_ID => paint_backdrop(item, &surface, |canvas, local| {
             canvas.text(
                 local,
                 HINT,
                 Text::new(Role::Caption, palette.text_secondary).wrapping(),
             );
         }),
-        KEYS_ID => paint_backdrop(item, &card, |canvas, local| {
+        KEYS_ID => paint_backdrop(item, &surface, |canvas, local| {
             paint_keys(canvas, model, local)
         }),
         _ => {}

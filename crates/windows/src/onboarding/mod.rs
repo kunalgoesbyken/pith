@@ -22,7 +22,7 @@ use crate::system::wide::wide;
 pub use step::{Event, Step};
 
 const PRACTICE_START: &str =
-    "Thank you for getting back to me so quickly. I have read the proposal and";
+    "Thank you for your time and consideration. I look forward to hearing from";
 const MARKER_CONTENT: &str = "done";
 
 const DONE_ID: usize = 1001;
@@ -82,6 +82,11 @@ impl Onboarding {
         self.controls
     }
 
+    #[doc(hidden)]
+    pub fn constrain_client(&self, logical_height: i32) {
+        window::constrain(self.controls.window, logical_height);
+    }
+
     pub fn step(&self) -> Step {
         model::read(|model| model.step.clone()).unwrap_or(Step::Closed)
     }
@@ -90,6 +95,10 @@ impl Onboarding {
         if let Some(opened_practice) = model::update(|model| model.advance(event)) {
             self.render(opened_practice);
         }
+    }
+
+    pub fn suggestion_wanted(&self) -> bool {
+        window::take_suggest() && self.step().practice_enabled()
     }
 
     pub fn tried(&self, action: KeyAction) {
@@ -246,23 +255,29 @@ mod tests {
                 hints: key_hints(&Config::default().keymap()),
                 tried: Vec::new(),
                 tab: true,
+                scroll: 0,
+                limit: i32::MAX,
+                room: 0,
             };
             let layout = build(&model);
             let stack = [
                 layout.title,
                 layout.promise,
-                layout.status_card,
-                layout.keys_card,
+                layout.status,
+                layout.keys,
                 layout.note,
-                layout.practice_card,
+                layout.try_label,
+                layout.hint,
+                layout.field,
                 layout.clash,
-                layout.footer,
+                layout.rule_footer,
+                layout.tray_note,
             ];
             for pair in stack.windows(2) {
                 assert!(pair[0].bottom <= pair[1].top, "{dpi}");
             }
-            assert_eq!(layout.client.bottom, layout.footer.bottom);
-            assert!(layout.practice.bottom <= layout.practice_card.bottom);
+            assert_eq!(layout.client.bottom, layout.tray_note.bottom);
+            assert!(layout.practice.bottom <= layout.field.bottom);
         }
     }
 }

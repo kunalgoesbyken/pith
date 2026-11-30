@@ -193,6 +193,9 @@ impl App {
             }
         }
         self.presenter.finish_onboarding(&self.prefs);
+        if self.presenter.practice_suggestion_wanted() {
+            self.suggest_now();
+        }
         self.tray_commands()
     }
 

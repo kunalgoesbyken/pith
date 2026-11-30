@@ -24,8 +24,6 @@ use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Gdi::HDC;
 use windows::core::{BOOL, PCWSTR, w};
 
-use windows_numerics::Vector2;
-
 use super::buffer::Buffer;
 use super::metrics::{BASE_DPI, Role, STROKE, Scale, Typeface, height, width};
 use super::shape::{Corner, Shape};
@@ -223,10 +221,6 @@ fn rounded(shape: Shape, inset: f32) -> D2D1_ROUNDED_RECT {
     }
 }
 
-fn point(x: f32, y: f32) -> Vector2 {
-    Vector2 { X: x, Y: y }
-}
-
 impl Canvas {
     pub fn clear(&self, color: Rgb) {
         let color = super::theme::d2d(color);
@@ -285,18 +279,6 @@ impl Canvas {
     pub fn card(&self, shape: Shape, fill: Rgb, stroke: Rgb) {
         self.fill_shape(shape, fill);
         self.stroke_shape(shape, stroke, self.scale.px(STROKE));
-    }
-
-    pub fn line(&self, from: (f32, f32), to: (f32, f32), thickness: f32, color: Rgb) {
-        unsafe {
-            self.resources.target.DrawLine(
-                point(from.0, from.1),
-                point(to.0, to.1),
-                self.paint_with(color),
-                thickness,
-                None,
-            );
-        }
     }
 
     pub fn pixels(&self, bounds: RECT, rgba: &[u8]) {

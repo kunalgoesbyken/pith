@@ -100,6 +100,12 @@ impl Presenter {
         }
     }
 
+    pub fn practice_suggestion_wanted(&self) -> bool {
+        self.onboarding
+            .as_ref()
+            .is_some_and(Onboarding::suggestion_wanted)
+    }
+
     pub fn finish_onboarding(&mut self, prefs: &Preferences) {
         let Some(onboarding) = &mut self.onboarding else {
             return;

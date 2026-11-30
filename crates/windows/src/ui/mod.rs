@@ -32,7 +32,8 @@ pub use keycap::{
 };
 pub use mark::{class_icon, paint_mark, set_window_icons};
 pub use metrics::{
-    BASE_DPI, Role, S1, S2, S3, S4, S5, S6, S7, STROKE, Scale, height, inset, rect, width,
+    BASE_DPI, FOCUS_RING, RADIUS_CONTROL, Role, S1, S2, S3, S4, S5, S6, S7, STROKE, Scale, height,
+    rect, width,
 };
 pub use opaque::make_opaque;
 pub use shape::Corner;

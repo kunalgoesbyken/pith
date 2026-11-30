@@ -12,6 +12,9 @@ pub struct Model {
     pub hints: Vec<KeyHint>,
     pub tried: Vec<KeyAction>,
     pub tab: bool,
+    pub scroll: i32,
+    pub limit: i32,
+    pub room: i32,
 }
 
 thread_local! {
@@ -51,7 +54,7 @@ impl Model {
         wanted
     }
 
-    pub fn card_surface(&self) -> Surface {
+    pub fn surface(&self) -> Surface {
         Surface {
             theme: self.theme,
             scale: self.scale,
@@ -59,10 +62,17 @@ impl Model {
         }
     }
 
-    pub fn page_surface(&self) -> Surface {
-        Surface {
-            backdrop: self.theme.palette.page,
-            ..self.card_surface()
-        }
+    pub fn scroll_by(&mut self, by: i32) -> bool {
+        let next = self.scroll.saturating_add(by).clamp(0, self.room);
+        let moved = next != self.scroll;
+        self.scroll = next;
+        moved
+    }
+
+    pub fn fit(&mut self, natural: i32, frame_extra: i32) -> i32 {
+        let shown = natural.min(self.limit.saturating_sub(frame_extra).max(0));
+        self.room = (natural - shown).max(0);
+        self.scroll_by(0);
+        shown
     }
 }
