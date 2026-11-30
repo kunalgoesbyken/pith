@@ -69,7 +69,7 @@ fn finishes_the_word(before: &str, completion: &str) -> bool {
     !partial.is_empty() && spaces_words(partial) && !completion.starts_with(char::is_whitespace)
 }
 
-const RAISE_PER_IGNORED: f32 = 0.1;
+const SHRINK_PER_IGNORED: f32 = 0.1;
 const MOST_IGNORED_COUNTED: u32 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,15 +78,22 @@ pub enum Gate {
     Auto { ignored_in_a_row: u32 },
 }
 
-fn confident_enough(completion: &Completion, before: &str, config: &Config, raise: f32) -> bool {
+fn confident_enough(
+    completion: &Completion,
+    before: &str,
+    config: &Config,
+    ignored_in_a_row: u32,
+) -> bool {
     let floor = if finishes_the_word(before, &completion.text) {
         config.min_word_end_logprob
     } else {
         config.min_first_word_logprob
     };
+    let keep = 1.0 - SHRINK_PER_IGNORED * ignored_in_a_row.min(MOST_IGNORED_COUNTED) as f32;
+    let floor = floor.max(floor * keep);
     completion
         .first_word_logprob
-        .is_none_or(|first| first >= floor + raise)
+        .is_none_or(|first| first >= floor)
 }
 
 pub fn suggestion(
@@ -99,8 +106,7 @@ pub fn suggestion(
     let unsure = match gate {
         Gate::Asked => false,
         Gate::Auto { ignored_in_a_row } => {
-            let raise = RAISE_PER_IGNORED * ignored_in_a_row.min(MOST_IGNORED_COUNTED) as f32;
-            !confident_enough(completion, before, config, raise)
+            !confident_enough(completion, before, config, ignored_in_a_row)
         }
     };
     if completion.stop == StopReason::Cancelled || unsure {
