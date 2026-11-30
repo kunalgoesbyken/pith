@@ -8,8 +8,8 @@ mod common;
 
 use common::png;
 
-const ICO_PATHS: [&str; 2] = ["assets/pith.ico", "site/public/favicon.ico"];
-const SVG_PATHS: [&str; 2] = ["assets/icon.svg", "site/public/favicon.svg"];
+const ICO_PATHS: [&str; 1] = ["assets/pith.ico"];
+const SVG_PATHS: [&str; 1] = ["assets/icon.svg"];
 const SHOTS_DIR: &str = "target/brand-shots";
 const ICON_SIZES: [u32; 6] = [16, 20, 24, 32, 48, 256];
 const TRAY_SIZES: [u32; 5] = [16, 20, 24, 28, 32];
