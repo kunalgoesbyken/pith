@@ -66,8 +66,12 @@ impl Memories {
     }
 
     fn resync(&mut self) {
-        let base = Memory::new(self.embedder());
-        self.memory = Arc::new(base.sync(self.items()));
+        self.memory = Arc::new(self.memory.sync(self.items()));
+    }
+
+    fn rebuild(&mut self) {
+        self.memory = Arc::new(Memory::new(self.embedder()));
+        self.resync();
     }
 
     pub fn view(&self) -> MemoryView {
@@ -218,6 +222,7 @@ impl App {
         self.memories.cancel.store(true, Ordering::SeqCst);
         self.memories.epoch += 1;
         self.memories.meaning = None;
+        self.memories.rebuild();
         self.memory_changed();
     }
 
@@ -236,6 +241,7 @@ impl App {
             MeaningEvent::Failed(reason) => Meaning::Failed(reason),
         });
         if ready {
+            self.memories.rebuild();
             self.memory_changed();
         } else {
             self.meaning_changed();

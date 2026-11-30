@@ -7,7 +7,7 @@ use crate::{Glimpse, Memory, Note};
 
 const SENTENCE: &str = "I will send the revised budget to Priya on Friday. ";
 const FLIGHT: &str = "My flight to Lisbon departs on Monday at a quarter to nine.";
-const ASK: &str = "Do you remember what time the Lisbon flight departs on";
+const ASK: &str = "Do you remember when my Lisbon flight departs on Monday at";
 
 fn enabled() -> Config {
     Config {

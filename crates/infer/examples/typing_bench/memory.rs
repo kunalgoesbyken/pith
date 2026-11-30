@@ -257,6 +257,15 @@ fn item((kind, app, title, text, days): &Entry) -> MemoryItem {
     }
 }
 
+pub fn found_in(prompt: &str) -> Vec<&'static str> {
+    RELEVANT
+        .iter()
+        .chain(DISTRACTORS.iter())
+        .map(|entry| entry.3)
+        .filter(|text| prompt.contains(text))
+        .collect()
+}
+
 fn filler(count: usize) -> Vec<MemoryItem> {
     let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
     let mut next = move || {
@@ -328,7 +337,9 @@ const INVOICE: &str = "Hi Marco, the invoice for the Orion project is 7,300 doll
 
 const LUNCH: &str = "Hey, are you free for lunch tomorrow? I was thinking about trying that new noodle place near the station, maybe around one o'clock if that works for you.";
 
-const UPDATE: &str = "Quick update for the team. The design review went well and we agreed to ship the new onboarding flow next week after one more round of testing with the support team.";
+const UPDATE: &str = "Quick note for everyone. The rehearsal went well and we agreed to open the doors an hour earlier, after one more round of cleaning in the main hall.";
+
+const NEAR: &str = "I asked the design team whether the weekly sync could move, but Priya says the calendar is full until the end of the month, so we should keep the usual slot.";
 
 const HINDI_NONE: &str =
     "आज दोपहर के खाने में क्या बनाना है, मुझे लगता है कि दाल चावल ठीक रहेगा और साथ में थोड़ा सलाद भी।";
@@ -397,9 +408,15 @@ pub fn samples() -> Vec<Sample> {
         ),
         sample(
             "memory-none-update",
-            "#design-team - Acme - Slack",
+            "#events - Acme - Slack",
             UPDATE,
-            "The design review",
+            "The rehearsal",
+        ),
+        sample(
+            "memory-none-near",
+            "#design-team - Acme - Slack",
+            NEAR,
+            "but Priya",
         ),
         sample(
             "memory-none-travel",

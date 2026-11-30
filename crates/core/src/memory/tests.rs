@@ -289,7 +289,7 @@ fn text_in_another_script_never_goes_through_the_english_model() {
 
 #[test]
 fn a_memory_that_shares_words_is_found_without_the_model() {
-    let before = "Do you remember what time the Lisbon flight departs on";
+    let before = "Do you remember when my Lisbon flight departs on Monday at";
     let without = memory_of(&[FLIGHT, CATERING], false);
     assert_eq!(picked(&without, &config(), before), [FLIGHT.to_string()]);
     let with = memory_of(&[FLIGHT, CATERING], true);
@@ -343,4 +343,13 @@ fn short_text_and_an_empty_memory_pick_nothing() {
 fn a_far_away_memory_stays_out_so_control_text_is_untouched() {
     let memory = memory_of(&[CATERING], true);
     assert!(picked(&memory, &config(), TRIP_QUERY).is_empty());
+}
+
+#[test]
+fn a_remembered_sentence_needs_four_shared_words_where_recent_work_needs_two() {
+    let memory = memory_of(&[FLIGHT, CATERING], false);
+    let three = "Which gate does the Lisbon flight departs from and who is going";
+    let four = "Which gate does the Lisbon flight departs from on Monday at";
+    assert!(picked(&memory, &config(), three).is_empty());
+    assert_eq!(picked(&memory, &config(), four), [FLIGHT.to_string()]);
 }

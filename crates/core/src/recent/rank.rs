@@ -22,6 +22,7 @@ const MAX_QUERY_TERMS: usize = 64;
 const QUERY_CHARS: usize = 300;
 const MIN_TERM_CHARS: usize = 4;
 const MIN_MATCHES: usize = 2;
+const MEMORY_MIN_MATCHES: usize = 4;
 const MIN_CORPUS: usize = 20;
 const COMMON_SHARE: f32 = 0.10;
 const RARE_SHARE: f32 = 0.05;
@@ -224,12 +225,17 @@ fn weigh(query: Vec<(String, f32)>, documents: &[(&Window, &Snippet)]) -> Vec<Te
         .collect()
 }
 
-fn matched_enough(snippet: &Snippet, terms: &[Term]) -> bool {
+fn matched_enough(window: &Window, snippet: &Snippet, terms: &[Term]) -> bool {
+    let needed = if window.noted.is_some() {
+        MEMORY_MIN_MATCHES
+    } else {
+        MIN_MATCHES
+    };
     let matched: Vec<&Term> = terms
         .iter()
         .filter(|term| snippet.tf.contains_key(&term.text))
         .collect();
-    matched.len() >= MIN_MATCHES && matched.iter().any(|term| term.carrier)
+    matched.len() >= needed && matched.iter().any(|term| term.carrier)
 }
 
 fn score_of(snippet: &Snippet, terms: &[Term], average: f32) -> f32 {
@@ -280,7 +286,7 @@ pub(super) fn select(
         .filter_map(|&(window, snippet)| {
             let score = score_of(snippet, &terms, average);
             let kept = score >= MIN_SCORE
-                && matched_enough(snippet, &terms)
+                && matched_enough(window, snippet, &terms)
                 && !vetoes.rejects(&snippet.text);
             kept.then(|| Candidate {
                 score: score * boost(window, field, config, clock),

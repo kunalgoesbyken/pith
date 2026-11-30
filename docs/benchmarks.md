@@ -108,6 +108,27 @@ Nothing on either curve doubles the word-start precision at a small cost: the be
 
 The replay is probably harsher than real typing at the word start: after it takes the right words of a suggestion, its next request is at the first word the model got wrong, so it asks the same question again. That is a guess about the replay, not a measured cause. The first-word accuracy of a 0.6B model at a word start is the limit.
 
+## Memory
+
+Memory (long-term, Windows) measured on the replay with `earlier=true`: 7 samples where a sentence you wrote or a window you saw earlier decides what comes next (a date, a price, a hotel, a name), 5 control samples where it must not matter (a lunch invite, an unrelated note, a near miss that shares words with a stored sentence, a travel plan, a Hindi note), and the 14 standard samples. The store holds 19 realistic items plus filler up to the 2,019 item cap. Qwen3-0.6B-Base Q4_K_M, 4 threads, nearby on, release build. Run: `typing_bench <model> 4 nearby=on warm=true earlier=true memory=off|words|meaning fill=2000`.
+
+| Group | Memory | Keystrokes saved | Suggestions shown | Wrong | Wrong first word | Latency p50 / p90 | Memory used in |
+|---|---|---|---|---|---|---|---|
+| Earlier text matters (7) | off | 34.2% | 186 | 29.6% | 44.6% | 64 / 101 ms | 0 of 362 prompts |
+| | words | 46.5% | 165 | 22.4% | 42.4% | 63 / 126 ms | 98 of 303 prompts |
+| | meaning | 45.0% | 165 | 29.1% | 49.1% | 64 / 118 ms | 188 of 299 prompts |
+| Controls (5) | off | 36.6% | 138 | 29.0% | 48.6% | 62 / 99 ms | 0 of 240 prompts |
+| | words | 36.6% | 138 | 29.0% | 48.6% | 62 / 101 ms | 0 of 240 prompts |
+| | meaning | 38.9% | 150 | 31.3% | 50.0% | 63 / 112 ms | 154 of 243 prompts |
+| 14 standard samples | off | 45.4% | 752 | 24.2% | 43.9% | 68 / 113 ms | 0 of 1,347 prompts |
+| | words | 45.0% | 755 | 24.6% | 44.8% | 65 / 108 ms | 99 of 1,351 prompts |
+
+- Memory with word matching (`words`, the default when Memory is on) saves 12 points more keystrokes where earlier text matters and leaves the 5 control samples exactly as they were: nothing was recalled in any of their 240 prompts. The 14 standard samples lose 0.4 points (45.4% to 45.0%) and 4 more suggestions are wrong out of 755: the stored sentences share names with three of them (`work-email` loses 3.3 points, `corrections` 0.9), and nothing else changed. This is the cost of matching words, and it is small.
+- Search by meaning (`meaning`, off by default) did not beat word matching: 45.0% against 46.5% where earlier text matters, and it recalls something in 154 of 243 control prompts, with more wrong suggestions (31.3% against 29.0%). Meaning search is therefore off until a replay shows a win. The example that did not work either way is `memory-synonym`, a note that means the same with different words: nothing was recalled, so 46.6% stays 46.6%.
+- A stored sentence has to share four words with what you are writing (Recent work needs two). With two, the retrieval probe (`probe=true`) recalled a stored sentence at every position of one standard sample (`bullets`) and at most positions of three others; with three, the replay recalled one in 10.8% of the standard prompts (146 of 1,347, 44.9% saved); with four, in 7.3% (99 of 1,351, 45.0% saved).
+- Hindi and mixed text use word matching only. In the Hindi sample 39.8% were saved against 29.6% with Memory off; in the Hinglish sample 36.5% against 9.4%. The Hindi control, where nothing should match, stays at 33.3%.
+- Speed, at the 2,000 item cap (2,019 items): finding the items takes 2.4 ms at p50 and 3.4 ms at p90 on the standard samples (0.9 and 1.3 ms on the shorter memory samples), including the 4 word rule and the BM25 score of every item. Indexing 2,019 items with the search model takes 9 ms; with words only, 6 ms. Typing latency did not move on the standard samples (p90 113 ms off, 108 ms on); on the memory samples p90 rose from 101 to 126 ms, the one time the prompt changes when an item is picked.
+
 ## Per model
 
 | `model` | File | Download | RAM loaded | Median / p90 per keystroke | Keystrokes saved | Wrong | Notes |

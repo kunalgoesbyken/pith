@@ -568,6 +568,7 @@ fn probe(options: &Options) {
     for case in cases(options) {
         let sample = &case.sample;
         let chars: Vec<char> = sample.text.chars().collect();
+        let cues = cues::raw(&sample.name, options.nearby);
         let mut recall = Recall::default();
         let mut memory = Stores {
             style: &case.memory,
@@ -576,7 +577,8 @@ fn probe(options: &Options) {
             about: (options.about, &options.profile),
             recall: &mut recall,
         };
-        let (mut picked, mut first, mut last) = (0, None, String::new());
+        let (mut picked, mut first) = (0, None);
+        let mut found: std::collections::BTreeMap<&str, usize> = Default::default();
         let steps = chars.len() - sample.start;
         for position in sample.start..chars.len() {
             let query = Query {
@@ -584,24 +586,27 @@ fn probe(options: &Options) {
                 title: title_of(sample, options),
                 before: chars[..position].iter().collect(),
                 after: sample.suffix,
-                cues: &[],
+                cues: &cues,
             };
             let (request, _, retrieval) = request_for(&options.config, &mut memory, query);
             if retrieval.picked > 0 {
                 picked += 1;
                 first.get_or_insert(position - sample.start);
-                last = request
-                    .prompt
-                    .lines()
-                    .rev()
-                    .nth(2)
-                    .unwrap_or_default()
-                    .to_string();
+                for text in memory::found_in(&request.prompt) {
+                    *found.entry(text).or_default() += 1;
+                }
             }
         }
         println!(
-            "probe {:<20} picked in {:>3} of {:>3} positions, first at +{:?}, {:?}",
-            sample.name, picked, steps, first, last
+            "probe {:<20} picked in {:>3} of {:>3} positions, first at +{:?}, items {:?}",
+            sample.name,
+            picked,
+            steps,
+            first,
+            found
+                .iter()
+                .map(|(text, count)| (text.chars().take(28).collect::<String>(), *count))
+                .collect::<Vec<_>>()
         );
     }
 }
