@@ -9,8 +9,8 @@ i5-9300H laptop, CPU only, 4 threads, `standard` model. Latency and accuracy com
 | Keystrokes saved if every right suggestion is accepted | 43% |
 | Shown suggestions whose first word is wrong | 44% |
 | RAM with the model loaded | ~600 MB |
-| RAM idle | ~30 MB before the first suggestion, ~50 MB after the model unloads |
-| Binary | one 7.4 MB exe, no webview, no installer, no runtime DLLs |
+| RAM idle | ~60 MB; the model unloads after 5 minutes idle |
+| Binary | one 8 MB exe, no webview, no installer, no runtime DLLs |
 
 Per sample (`standard`, offline replay; "saved" assumes every right suggestion is accepted, "wrong" is the share of shown suggestions whose first word is not the next word typed):
 
