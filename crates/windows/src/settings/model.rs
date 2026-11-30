@@ -1,4 +1,4 @@
-use pith_core::{Config, KeyAction, ModelPreset, available_cores};
+use pith_core::{Config, KeyAction, ModelPreset, Tidied, available_cores};
 
 use super::layout::{Class, Layout};
 use super::page::Page;
@@ -21,6 +21,7 @@ pub struct Model {
     pub recording: Option<(KeyAction, usize)>,
     pub notice: Option<String>,
     pub style_page: usize,
+    pub review: Option<Tidied>,
     pub preview: Option<u8>,
     pub rival: Option<Rival>,
     pub layout: Layout,
@@ -31,6 +32,7 @@ pub struct Model {
 pub struct Live {
     pub page: Page,
     pub controls: Vec<(i32, Class)>,
+    pub texts: Vec<(i32, String)>,
 }
 
 thread_local! {
@@ -74,6 +76,7 @@ impl Model {
             recording: None,
             notice: None,
             style_page: 0,
+            review: None,
             preview: None,
             rival: None,
             layout: Layout::default(),
@@ -102,6 +105,7 @@ impl Model {
         self.recording = None;
         self.notice = None;
         self.style_page = 0;
+        self.review = None;
         moved
     }
 
@@ -129,6 +133,7 @@ impl Model {
         match event {
             UiEvent::Apply(setting) => setting.apply(&mut self.config),
             UiEvent::StartWithWindows(on) => self.overview.start_with_windows = *on,
+            UiEvent::SaveAbout(text) => self.overview.about.lines = Tidied::typed(text).lines,
             _ => {}
         }
     }

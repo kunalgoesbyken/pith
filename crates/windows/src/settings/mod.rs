@@ -41,6 +41,12 @@ pub struct StyleLine {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AboutView {
+    pub lines: Vec<String>,
+    pub noticed: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Overview {
     pub status: String,
     pub stats: StatsView,
@@ -48,6 +54,7 @@ pub struct Overview {
     pub app: Option<ForegroundApp>,
     pub start_with_windows: bool,
     pub style: Vec<StyleLine>,
+    pub about: AboutView,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,6 +69,11 @@ pub enum UiEvent {
     ResetStats,
     ForgetSentence { app: String, text: String },
     ForgetStyle,
+    SaveAbout(String),
+    AddAbout(Vec<String>),
+    ForgetAbout,
+    KeepNoticed(String),
+    DropNoticed(String),
     OpenTypingSettings,
     Closed,
 }

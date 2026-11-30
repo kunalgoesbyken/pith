@@ -273,3 +273,88 @@ fn every_control_fits_inside_the_pane_without_overlapping() {
         }
     }
 }
+
+fn typed_in(window: &SettingsWindow, name: &str, text: &str) {
+    let text: Vec<u16> = text.encode_utf16().chain(Some(0)).collect();
+    unsafe {
+        let _ = SetWindowTextW(control(window, name), windows::core::PCWSTR(text.as_ptr()));
+    }
+}
+
+fn typed_text(window: &SettingsWindow, name: &str) -> String {
+    ui::field::text(control(window, name))
+}
+
+#[test]
+fn the_about_page_saves_typed_facts_and_reviews_pasted_memories_before_adding() {
+    let _ui = ui::one_window_at_a_time();
+    let window = open(&Config::default());
+    window.show_page(Page::About);
+    take_events();
+    typed_in(
+        &window,
+        "Your facts",
+        "I live in Bengaluru\r\n\r\ni live in bengaluru\r\nMy manager is Priya",
+    );
+    typed_in(
+        &window,
+        "Pasted memories",
+        "```\r\n[2025-03-01] - Lives in Mumbai\r\n- Likes tea\r\n```",
+    );
+    click(&window, "Review");
+    assert_eq!(
+        typed_text(&window, "Your facts"),
+        "I live in Bengaluru\r\n\r\ni live in bengaluru\r\nMy manager is Priya"
+    );
+    assert_eq!(
+        read(|model| model.review.clone().map(|review| review.lines)).flatten(),
+        Some(vec!["Lives in Mumbai".to_string(), "Likes tea".to_string()])
+    );
+    assert_eq!(take_events(), []);
+    click(&window, "Skip Likes tea");
+    click(&window, "Add 1 line");
+    assert_eq!(
+        take_events(),
+        [UiEvent::AddAbout(vec!["Lives in Mumbai".to_string()])]
+    );
+    assert_eq!(typed_text(&window, "Pasted memories"), "");
+    click(&window, "Save");
+    assert_eq!(
+        take_events(),
+        [UiEvent::SaveAbout(
+            "I live in Bengaluru\nMy manager is Priya".to_string()
+        )]
+    );
+}
+
+#[test]
+fn a_refresh_does_not_overwrite_what_is_being_typed_but_new_saved_facts_replace_it() {
+    let _ui = ui::one_window_at_a_time();
+    let window = open(&Config::default());
+    window.show_page(Page::About);
+    typed_in(&window, "Your facts", "half typed");
+    let config = Config::default();
+    let noticed = Overview {
+        about: AboutView {
+            lines: Vec::new(),
+            noticed: vec!["Sign-off: Best, Kunal".to_string()],
+        },
+        ..Overview::default()
+    };
+    window.refresh(&config, &noticed);
+    assert_eq!(typed_text(&window, "Your facts"), "half typed");
+    click(&window, "Keep Best, Kunal");
+    assert_eq!(
+        take_events().last(),
+        Some(&UiEvent::KeepNoticed("Sign-off: Best, Kunal".to_string()))
+    );
+    let saved = Overview {
+        about: AboutView {
+            lines: vec!["Sign-off: Best, Kunal".to_string()],
+            noticed: Vec::new(),
+        },
+        ..Overview::default()
+    };
+    window.refresh(&config, &saved);
+    assert_eq!(typed_text(&window, "Your facts"), "Sign-off: Best, Kunal");
+}

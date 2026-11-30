@@ -2,7 +2,20 @@ use pith_core::HISTORY_DAYS;
 
 use super::super::action::Action;
 use super::super::page::Page;
+use super::FIELD_ID;
 use crate::ui::{ChipState, Seam, Tone};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Field {
+    Facts,
+    Paste,
+}
+
+impl Field {
+    pub fn id(self) -> i32 {
+        FIELD_ID + self as i32
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Face {
@@ -11,6 +24,7 @@ pub enum Face {
     Button(Tone),
     Nav { first: bool, icon: char },
     Chip(ChipState),
+    Field { field: Field, text: String },
     Slider { value: i32, low: i32, high: i32 },
     Tile(String),
     Strip([u64; HISTORY_DAYS]),
@@ -23,6 +37,7 @@ pub enum Class {
     Push,
     Slider,
     Label,
+    Edit,
 }
 
 impl Face {
@@ -35,6 +50,7 @@ impl Face {
             Self::Nav { first, .. } => Class::Radio { first: *first },
             Self::Button(_) | Self::Chip(_) => Class::Push,
             Self::Slider { .. } => Class::Slider,
+            Self::Field { .. } => Class::Edit,
             Self::Tile(_) | Self::Strip(_) => Class::Label,
         }
     }
@@ -75,6 +91,14 @@ impl Item {
 
     pub fn chip(name: &str, label: &str, state: ChipState, action: Action) -> Self {
         Self::new(Face::Chip(state), label, name, action)
+    }
+
+    pub fn field(name: &str, field: Field, text: &str) -> Self {
+        let face = Face::Field {
+            field,
+            text: text.to_string(),
+        };
+        Self::new(face, "", name, Action::None)
     }
 
     pub fn slider(name: &str, (value, low, high): (i32, i32, i32), action: Action) -> Self {

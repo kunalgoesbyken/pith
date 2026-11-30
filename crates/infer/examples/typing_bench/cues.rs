@@ -132,6 +132,11 @@ fn own(sample: &str) -> Vec<RawCue> {
             text("12 members"),
             message("Any update on the landing page assets?"),
         ],
+        name if name.starts_with("about-") => vec![
+            label("Message Body"),
+            value("To", "Priya Nair"),
+            message("Can you send me a short update on this?"),
+        ],
         "recall-none" => vec![
             label("Message Body"),
             value("To", "Sam Rivera"),

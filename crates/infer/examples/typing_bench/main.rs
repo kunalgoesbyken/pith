@@ -1,3 +1,4 @@
+mod about;
 mod cues;
 mod personas;
 mod recall;
@@ -7,11 +8,12 @@ mod samples;
 use std::path::PathBuf;
 use std::time::Instant;
 
+use about::Mode as About;
 use cues::Mode;
 use personas::Style;
 use pith_core::{
     After, AppCatalog, Completer, Completion, CompletionRequest, Config, FieldParts, FieldSnapshot,
-    Nearby, Primer, RawCue, Recall, Recent, StyleMemory, Surrounding, TabAccepts, build,
+    Nearby, Primer, Profile, RawCue, Recall, Recent, StyleMemory, Surrounding, TabAccepts, build,
     build_reply, estimate_tokens, reply_suggestion,
 };
 use pith_infer::{LlamaModelHandle, LlamaSession};
@@ -42,6 +44,9 @@ struct Options {
     nearby: Mode,
     corpus: Corpus,
     recall_samples: bool,
+    about: About,
+    about_samples: bool,
+    profile: Profile,
     recent: Recent,
     style: Style,
     eval: Style,
@@ -81,6 +86,9 @@ fn options() -> Options {
         nearby: Mode::Off,
         corpus: Corpus::Off,
         recall_samples: false,
+        about: About::Off,
+        about_samples: false,
+        profile: Profile::default(),
         recent: Recent::default(),
         style: Style::Off,
         eval: Style::Off,
@@ -115,6 +123,8 @@ fn options() -> Options {
             "nearby_tokens" => config.nearby_tokens = parse(key, value),
             "recent" => options.corpus = parse(key, value),
             "recall" => options.recall_samples = parse(key, value),
+            "about" => options.about = parse(key, value),
+            "facts" => options.about_samples = parse(key, value),
             "style" => options.style = parse(key, value),
             "eval" => options.eval = parse(key, value),
             "sweep" => options.sweep = parse(key, value),
@@ -133,6 +143,10 @@ fn options() -> Options {
     options.config.nearby_context = options.nearby != Mode::Off;
     options.config.style_memory = options.style != Style::Off;
     options.config.recent_work = options.corpus != Corpus::Off;
+    options.config.about_you = options.about != About::Off;
+    if options.about != About::Off {
+        options.profile = about::profile();
+    }
     options.recent = recall::store(options.corpus, &options.config);
     options
 }
@@ -148,6 +162,7 @@ struct Query<'a> {
 struct Memory<'a> {
     style: &'a StyleMemory,
     recent: &'a Recent,
+    about: (About, &'a Profile),
     recall: &'a mut Recall,
 }
 
@@ -177,9 +192,14 @@ fn request_for(
     );
     let primer = Primer::select(memory.style, &field, config);
     let started = Instant::now();
-    let recalled = memory
-        .recall
-        .pick(memory.recent, &field, config, Instant::now());
+    let recalled = match memory.about {
+        (About::Always, profile) => profile.everything(),
+        (_, profile) => {
+            memory
+                .recall
+                .pick((memory.recent, profile), &field, config, Instant::now())
+        }
+    };
     let retrieval = Retrieval {
         micros: started.elapsed().as_secs_f64() * 1e6,
         picked: recalled.lines().count(),
@@ -283,6 +303,7 @@ fn replay(
     let mut memory = Memory {
         style,
         recent: &options.recent,
+        about: (options.about, &options.profile),
         recall: &mut recall,
     };
     let chars: Vec<char> = sample.text.chars().collect();
@@ -445,6 +466,8 @@ enum Group {
     HeldOut,
     LeaveOneOut,
     Recall,
+    Facts,
+    Misses,
 }
 
 struct Case {
@@ -468,6 +491,13 @@ fn cases(options: &Options) -> Vec<Case> {
             sample,
             memory: memory.clone(),
             group: Group::Recall,
+        }));
+    }
+    if options.about_samples {
+        cases.extend(about::samples().into_iter().map(|sample| Case {
+            memory: memory.clone(),
+            group: about::group(&sample.name),
+            sample,
         }));
     }
     let Some(persona) = options.eval.persona() else {
@@ -501,7 +531,7 @@ fn main() {
         .session(options.threads, options.config.context_tokens)
         .expect("session");
     println!(
-        "model {} threads {} load {:.0} ms\nconfig: tab {:?} min_first {} min_word_end {} min_context {} min_continue {} max_words {} max_tokens {} context_chars {} context_tokens {} nearby {:?} nearby_tokens {} recent {:?} style {:?} eval {:?}\n",
+        "model {} threads {} load {:.0} ms\nconfig: tab {:?} min_first {} min_word_end {} min_context {} min_continue {} max_words {} max_tokens {} context_chars {} context_tokens {} nearby {:?} nearby_tokens {} recent {:?} about {:?} style {:?} eval {:?}\n",
         options.model.file_name().unwrap().to_string_lossy(),
         options.threads,
         started.elapsed().as_secs_f64() * 1e3,
@@ -517,6 +547,7 @@ fn main() {
         options.nearby,
         options.config.nearby_tokens,
         options.corpus,
+        options.about,
         options.style,
         options.eval,
     );
@@ -529,6 +560,8 @@ fn main() {
     let mut held = Stats::default();
     let mut left_out = Stats::default();
     let mut recalled = Stats::default();
+    let mut facts = Stats::default();
+    let mut misses = Stats::default();
     let mut overall = Stats::default();
     let mut rows = Vec::new();
     let mut records = Vec::new();
@@ -548,6 +581,8 @@ fn main() {
             (Group::HeldOut, _) => &mut held,
             (Group::LeaveOneOut, _) => &mut left_out,
             (Group::Recall, _) => &mut recalled,
+            (Group::Facts, _) => &mut facts,
+            (Group::Misses, _) => &mut misses,
         };
         group.merge(&stats);
         overall.merge(&stats);
@@ -563,13 +598,20 @@ fn main() {
     print_row("HELD-OUT", &held);
     print_row("LEAVE-ONE-OUT", &left_out);
     print_row("RECALL", &recalled);
+    print_row("ABOUT-FACTS", &facts);
+    print_row("ABOUT-MISSES", &misses);
     print_stops("ALL", &overall);
     print_positions("TOTAL", &total);
     print_positions("ALL", &overall);
     print_estimator("ALL", &overall);
     print_recall("TOTAL", &total);
     print_recall("RECALL", &recalled);
-    for (name, stats) in rows.iter().filter(|(name, _)| name.starts_with("recall-")) {
+    print_recall("ABOUT-FACTS", &facts);
+    print_recall("ABOUT-MISSES", &misses);
+    for (name, stats) in rows
+        .iter()
+        .filter(|(name, _)| name.starts_with("recall-") || name.starts_with("about-"))
+    {
         print_recall(name, stats);
     }
     for (name, stats) in &rows {

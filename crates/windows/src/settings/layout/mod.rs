@@ -13,7 +13,7 @@ use crate::ui::{Rgb, Scale, rect};
 
 pub use builder::{SEPARATOR, Sheet, Start};
 pub use grid::{DEFAULT_CLIENT, MIN_CLIENT};
-pub use item::{Class, Face, Item};
+pub use item::{Class, Face, Field, Item};
 pub use row::{PlacedRow, PlacedSample, Row, Sample, Voice};
 
 use grid::{
@@ -22,6 +22,7 @@ use grid::{
 pub use panel::{strip_rects, tile_rects};
 
 pub const NAV_ID: i32 = 100;
+pub const FIELD_ID: i32 = 160;
 pub const PAGE_ID: i32 = 200;
 
 #[derive(Clone, Debug)]
@@ -38,6 +39,7 @@ pub enum Block {
     Heading(RECT, String),
     Lead(RECT, String),
     Note(RECT, String, Voice),
+    Card(RECT),
     Rule(RECT),
     List(Vec<PlacedRow>),
     Keys(RECT, Vec<(Vec<String>, String)>),

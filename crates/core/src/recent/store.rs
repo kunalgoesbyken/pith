@@ -1,16 +1,17 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
+use super::WINDOW;
 use super::glimpse::{Glimpse, MAX_TITLE_CHARS, admits, snippets};
 use super::rank::terms;
-use super::{Recalled, WINDOW};
 use crate::Config;
 use crate::context::title;
 
 const MAX_WINDOWS: usize = 16;
 const MAX_TEXT_BYTES: usize = 64 * 1024;
 
-pub(super) struct Snippet {
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Snippet {
     pub(super) text: String,
     pub(super) tf: HashMap<String, u16>,
     pub(super) len: usize,
@@ -29,14 +30,29 @@ impl Snippet {
     }
 }
 
-pub(super) struct Window {
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Window {
     pub(super) app: String,
     pub(super) title: String,
     pub(super) snippets: Vec<Snippet>,
-    pub(super) at: Instant,
+    pub(super) at: Option<Instant>,
 }
 
 impl Window {
+    pub(crate) fn standing(app: &str, lines: &[String]) -> Self {
+        Self {
+            app: app.to_string(),
+            title: String::new(),
+            snippets: lines.iter().cloned().map(Snippet::new).collect(),
+            at: None,
+        }
+    }
+
+    fn is_live(&self, now: Instant) -> bool {
+        self.at
+            .is_none_or(|at| now.saturating_duration_since(at) <= WINDOW)
+    }
+
     fn bytes(&self) -> usize {
         self.title.len() + self.snippets.iter().map(|s| s.text.len()).sum::<usize>()
     }
@@ -67,13 +83,12 @@ impl Recent {
     pub(super) fn live(&self, now: Instant) -> impl Iterator<Item = &Window> {
         self.windows
             .iter()
-            .filter(move |window| now.saturating_duration_since(window.at) <= WINDOW)
+            .filter(move |window| window.is_live(now))
     }
 
     pub fn expire(&mut self, now: Instant) -> bool {
         let before = self.windows.len();
-        self.windows
-            .retain(|window| now.saturating_duration_since(window.at) <= WINDOW);
+        self.windows.retain(|window| window.is_live(now));
         self.windows.len() != before
     }
 
@@ -115,14 +130,10 @@ impl Recent {
             app: glimpse.app,
             title,
             snippets,
-            at: glimpse.at,
+            at: Some(glimpse.at),
         });
         while self.windows.len() > MAX_WINDOWS || self.bytes() > MAX_TEXT_BYTES {
             self.windows.remove(0);
         }
-    }
-
-    pub fn select(&self, field: &crate::FieldSnapshot, config: &Config, now: Instant) -> Recalled {
-        super::rank::select(self, field, config, now)
     }
 }

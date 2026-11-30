@@ -10,7 +10,7 @@ use super::stats::Records;
 use super::{App, Options, Start};
 use crate::field::foreground::Foreground;
 use crate::onboarding::{Event as OnboardingEvent, Onboarding, Outcome};
-use crate::settings::{Overview, SettingsWindow, StyleLine};
+use crate::settings::{AboutView, Overview, SettingsWindow, StyleLine};
 use crate::system::appearance::Appearance;
 use crate::system::registry;
 use crate::system::rival;
@@ -28,6 +28,7 @@ pub struct Presenter {
     update: Update,
     appearance: Appearance,
     style: Vec<StyleLine>,
+    about: AboutView,
 }
 
 impl Presenter {
@@ -55,7 +56,12 @@ impl Presenter {
             update: Update::default(),
             appearance,
             style: Vec::new(),
+            about: AboutView::default(),
         }
+    }
+
+    pub fn set_about(&mut self, about: AboutView) {
+        self.about = about;
     }
 
     pub fn set_style(&mut self, style: Vec<StyleLine>) {
@@ -191,6 +197,7 @@ impl Presenter {
             app: view.foreground,
             start_with_windows: registry::start_with_windows(),
             style: self.style.clone(),
+            about: self.about.clone(),
         }
     }
 
@@ -245,6 +252,14 @@ impl Presenter {
             w!(
                 "Delete the downloaded model and the local data of Pith from this PC, then close Pith? Your settings are kept. The model downloads again the next time Pith starts."
             ),
+        )
+    }
+
+    pub fn confirm_forget_about(&self) -> bool {
+        confirm_warning(
+            self.settings_owner(),
+            w!("Forget what Pith knows about me"),
+            w!("Forget every fact in About you? This cannot be undone."),
         )
     }
 

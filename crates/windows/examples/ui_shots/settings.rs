@@ -1,15 +1,35 @@
 use pith_core::{Access, Config, Counts, ForegroundApp, ModelPreset, Pause, Setting};
-use pith_windows::{Overview, Page, Rival, SettingsWindow, StatsView};
+use pith_windows::{AboutView, Overview, Page, Rival, SettingsWindow, StatsView};
 
 use crate::capture::{capture, park, resize};
 
 pub(crate) const FULL_PAGE: (i32, i32) = (880, 1000);
 const SMALL_LAPTOP_CLIENT: (i32, i32) = (800, 392);
-const PAGE_NAMES: [&str; 6] = ["home", "general", "shortcuts", "apps", "model", "privacy"];
+const PAGE_NAMES: [&str; 7] = [
+    "home",
+    "general",
+    "shortcuts",
+    "apps",
+    "model",
+    "about",
+    "privacy",
+];
 
 pub(crate) fn sample_overview() -> Overview {
     Overview {
         style: Vec::new(),
+        about: AboutView {
+            lines: [
+                "My name is Kunal Roy Choudhury",
+                "I work at Harbor Studio as a product designer",
+                "My manager is Priya Nair",
+                "I live in Bengaluru",
+                "Sign-off: Thanks, Kunal",
+            ]
+            .map(String::from)
+            .to_vec(),
+            noticed: vec!["Sign-off: Best, Kunal".to_string()],
+        },
         status: "Ready".into(),
         stats: StatsView {
             today: Counts {
@@ -96,7 +116,14 @@ pub(crate) fn variants(theme: &str, fallback: [u8; 3]) {
         ..Config::default()
     };
     let cases = [
-        ("home-new", Page::Home, Config::default(), quiet, None),
+        (
+            "home-new",
+            Page::Home,
+            Config::default(),
+            quiet.clone(),
+            None,
+        ),
+        ("about-new", Page::About, Config::default(), quiet, None),
         ("home-paused", Page::Home, Config::default(), paused, None),
         (
             "home-rival",

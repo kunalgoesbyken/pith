@@ -4,6 +4,7 @@ mod canvas;
 mod chrome;
 mod control;
 mod dialog;
+pub mod field;
 mod font;
 mod hover;
 mod keycap;

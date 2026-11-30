@@ -102,6 +102,10 @@ fn paint_block(canvas: &Canvas, model: &Model, block: &Block) {
             canvas.text(*bounds, text, style);
         }
         Block::Rule(bounds) => canvas.fill(*bounds, palette.divider),
+        Block::Card(bounds) => {
+            let shape = canvas.shape(*bounds, Corner::Control);
+            canvas.card(shape, palette.field, palette.stroke);
+        }
         Block::List(rows) => {
             for row in rows {
                 paint_row(canvas, model, row);
@@ -219,7 +223,7 @@ fn look(placed: &Placed) -> Option<Look<'_>> {
         Face::Slider { value, low, high } => Some(Look::Slider {
             fraction: (value - low) as f32 / (high - low).max(1) as f32,
         }),
-        Face::Tile(_) | Face::Strip(_) => None,
+        Face::Tile(_) | Face::Strip(_) | Face::Field { .. } => None,
     }
 }
 

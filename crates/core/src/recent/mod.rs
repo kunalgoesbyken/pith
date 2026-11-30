@@ -10,6 +10,7 @@ use std::time::Duration;
 pub use glimpse::{Glimpse, admits as may_recall};
 pub use recall::{Recall, Recalled};
 pub use store::Recent;
+pub(crate) use store::Window;
 
 pub const WINDOW: Duration = Duration::from_secs(45 * 60);
 pub const RECALL_TOKENS: usize = 96;

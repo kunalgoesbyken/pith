@@ -1,3 +1,4 @@
+mod about;
 mod commands;
 mod diagnostics;
 mod effects;
@@ -33,6 +34,7 @@ use crate::system::erase::erase;
 use crate::system::power;
 use crate::ui::release_resources;
 
+use about::About;
 use effects::Effects;
 pub use inbox::{Inbound, Inbox};
 use keyboard::Keyboard;
@@ -85,6 +87,7 @@ struct App {
     data_dir: Option<PathBuf>,
     erasing: Option<PathBuf>,
     style: Style,
+    about: About,
     inbox: Inbox,
     inbound: Receiver<Inbound>,
     updates: UpdateWatch,
@@ -126,6 +129,7 @@ impl App {
             worker,
             speller,
             style: Style::open(options.data_dir.as_deref()),
+            about: About::open(options.data_dir.as_deref()),
             updates: UpdateWatch::open(options.data_dir.as_deref()),
             data_dir: options.data_dir,
             erasing: None,
@@ -141,6 +145,7 @@ impl App {
         app.glance.set_config(&app.prefs.effective());
         app.forget_blocked_style();
         app.style_changed();
+        app.about_changed();
         Ok(app)
     }
 

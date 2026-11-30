@@ -3,7 +3,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::{Action, Engine, Phase};
 use crate::context::field::FieldKey;
 use crate::text::continue_window;
-use crate::{FieldSnapshot, SkipReason, TriggerMode, check};
+use crate::{FieldSnapshot, SignOff, SkipReason, TriggerMode, check};
 
 fn is_grapheme_boundary(text: &str, index: usize) -> bool {
     index == text.len() || text.grapheme_indices(true).any(|(start, _)| start == index)
@@ -12,6 +12,8 @@ fn is_grapheme_boundary(text: &str, index: usize) -> bool {
 impl Engine {
     pub(super) fn on_field_lost(&mut self, out: &mut Vec<Action>) {
         self.harvest.clear();
+        let offer = self.notice.lost();
+        self.offer_sign_off(offer, out);
         if let Some(replacing) = &mut self.replacing {
             replacing.aborted = true;
         }
@@ -48,6 +50,8 @@ impl Engine {
         if let Some(sample) = self.harvest.observe(&field, &self.config) {
             out.push(Action::Learn(sample));
         }
+        let offer = self.notice.observe(&field, &self.config);
+        self.offer_sign_off(offer, out);
         let finished = self.finished_word(&field);
         let suggestable = field.placement.is_some() && check(&field, &self.config).is_ok();
         let released = self
@@ -103,6 +107,12 @@ impl Engine {
         self.field = Some(field);
         if !self.start_check(finished, out) {
             self.schedule(out);
+        }
+    }
+
+    fn offer_sign_off(&self, offer: Option<SignOff>, out: &mut Vec<Action>) {
+        if let Some(sign_off) = offer.filter(|sign_off| !self.about.has_sign_off(sign_off)) {
+            out.push(Action::Noticed(sign_off));
         }
     }
 

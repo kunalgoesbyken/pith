@@ -5,6 +5,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use super::recall::{Pick, Recalled, Source};
 use super::store::{Recent, Snippet, Window};
+use crate::Profile;
 use crate::context::nearby::{plain, repeats};
 use crate::style::spaces_words;
 use crate::text::{open_sentence, split_partial, tail_chars};
@@ -80,11 +81,23 @@ fn share(documents: &[(&Window, &Snippet)], term: &str) -> f32 {
     containing(documents, term) as f32 / corpus_size(documents) as f32
 }
 
-pub(super) fn distinctive(snippet: &Snippet, documents: &[(&Window, &Snippet)]) -> HashSet<String> {
+fn carries(window: &Window, term: &str) -> bool {
+    if window.at.is_none() {
+        eligible(term)
+    } else {
+        has_substance(term)
+    }
+}
+
+pub(super) fn distinctive(
+    window: &Window,
+    snippet: &Snippet,
+    documents: &[(&Window, &Snippet)],
+) -> HashSet<String> {
     snippet
         .tf
         .keys()
-        .filter(|term| has_substance(term) && share(documents, term) <= COMMON_SHARE)
+        .filter(|term| carries(window, term) && share(documents, term) <= COMMON_SHARE)
         .cloned()
         .collect()
 }
@@ -204,13 +217,19 @@ fn score_of(snippet: &Snippet, terms: &[Term], average: f32) -> f32 {
 }
 
 pub(super) fn select(
-    recent: &Recent,
+    (recent, about): (&Recent, &Profile),
     field: &FieldSnapshot,
     config: &Config,
     now: Instant,
 ) -> Recalled {
+    let recent = config
+        .uses_recent()
+        .then(|| recent.live(now))
+        .into_iter()
+        .flatten();
+    let standing = config.uses_about().then(|| about.window()).into_iter();
     let documents: Vec<(&Window, &Snippet)> = recent
-        .live(now)
+        .chain(standing)
         .filter(|window| !is_own(config, window, field))
         .flat_map(|window| window.snippets.iter().map(move |snippet| (window, snippet)))
         .collect();
@@ -248,7 +267,7 @@ pub(super) fn select(
         .take(MAX_PICKS)
         .map(|candidate| Pick {
             text: candidate.snippet.text.clone(),
-            distinctive: distinctive(candidate.snippet, &documents),
+            distinctive: distinctive(candidate.window, candidate.snippet, &documents),
             source: Source {
                 app: candidate.window.app.clone(),
                 title: candidate.window.title.clone(),

@@ -3,12 +3,12 @@ use std::time::Instant;
 
 use unicode_segmentation::UnicodeSegmentation;
 
-use super::rank::terms;
+use super::rank::{select, terms};
 use super::{Recent, WINDOW};
 use crate::context::budget::fit_lines;
 use crate::context::field::FieldKey;
 use crate::text::{open_sentence, tail_chars};
-use crate::{Config, FieldSnapshot, app_name};
+use crate::{ABOUT_SOURCE, Config, FieldSnapshot, Profile, SignOff, app_name};
 
 const TITLE_GRAPHEMES: usize = 40;
 const LENT_CHARS: usize = 600;
@@ -41,7 +41,7 @@ pub(super) struct Pick {
     pub(super) text: String,
     pub(super) distinctive: HashSet<String>,
     pub(super) source: Source,
-    pub(super) at: Instant,
+    pub(super) at: Option<Instant>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -50,6 +50,25 @@ pub struct Recalled(Vec<Pick>);
 impl Recalled {
     pub(super) fn new(picks: Vec<Pick>) -> Self {
         Self(picks)
+    }
+
+    pub(crate) fn standing(profile: &Profile) -> Self {
+        let source = Source {
+            app: ABOUT_SOURCE.to_string(),
+            title: String::new(),
+        };
+        Self(
+            profile
+                .lines()
+                .iter()
+                .map(|line| Pick {
+                    text: line.clone(),
+                    distinctive: HashSet::new(),
+                    source: source.clone(),
+                    at: None,
+                })
+                .collect(),
+        )
     }
 
     pub fn is_empty(&self) -> bool {
@@ -65,9 +84,10 @@ impl Recalled {
     }
 
     fn stale(&self, now: Instant) -> bool {
-        self.0
-            .iter()
-            .any(|pick| now.saturating_duration_since(pick.at) > WINDOW)
+        self.0.iter().any(|pick| {
+            pick.at
+                .is_some_and(|at| now.saturating_duration_since(at) > WINDOW)
+        })
     }
 
     pub fn source_of(&self, shown: &str, before: &str) -> Option<String> {
@@ -80,6 +100,18 @@ impl Recalled {
             .iter()
             .find(|pick| fresh.iter().any(|word| pick.distinctive.contains(word)))
             .map(|pick| pick.source.label())
+    }
+}
+
+fn sign_off_pick(sign_off: &SignOff) -> Pick {
+    Pick {
+        text: sign_off.example(),
+        distinctive: terms(&sign_off.name).into_iter().collect(),
+        source: Source {
+            app: ABOUT_SOURCE.to_string(),
+            title: String::new(),
+        },
+        at: None,
     }
 }
 
@@ -103,16 +135,36 @@ impl Recall {
         held.recalled.source_of(shown, &field.before)
     }
 
+    fn hold(&mut self, field: &FieldSnapshot, open: usize, recalled: Recalled) -> Recalled {
+        self.0 = Some(Held {
+            key: FieldKey::of(field),
+            title: field.window_key.clone(),
+            open,
+            recalled: recalled.clone(),
+        });
+        recalled
+    }
+
     pub fn pick(
         &mut self,
-        recent: &Recent,
+        memory: (&Recent, &Profile),
         field: &FieldSnapshot,
         config: &Config,
         now: Instant,
     ) -> Recalled {
-        if !config.uses_recent() || field.is_password || config.is_blocked(&field.app) {
+        let wanted = config.uses_recent() || config.uses_about();
+        if !wanted || field.is_password || config.is_blocked(&field.app) {
             self.clear();
             return Recalled::default();
+        }
+        if config.uses_about()
+            && let Some(sign_off) = memory.1.sign_off_for(&field.before)
+        {
+            return self.hold(
+                field,
+                usize::MAX,
+                Recalled::new(vec![sign_off_pick(&sign_off)]),
+            );
         }
         let open = open_sentence(&field.before).len();
         if let Some(held) = &mut self.0
@@ -125,13 +177,7 @@ impl Recall {
             held.open = open;
             return held.recalled.clone();
         }
-        let recalled = recent.select(field, config, now);
-        self.0 = Some(Held {
-            key: FieldKey::of(field),
-            title: field.window_key.clone(),
-            open,
-            recalled: recalled.clone(),
-        });
-        recalled
+        let recalled = select(memory, field, config, now);
+        self.hold(field, open, recalled)
     }
 }

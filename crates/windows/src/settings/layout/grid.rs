@@ -41,6 +41,8 @@ pub const STAT_HEIGHT: i32 = 52;
 pub const PLOT_HEIGHT: i32 = S7 + S4;
 pub const STRIP_GAP: i32 = S2;
 pub const KEYS_PAD: i32 = S4;
+pub const FIELD_PAD: i32 = S3;
+pub const FIELD_GAP: i32 = S3;
 
 pub const THUMB_INSET: i32 = S1;
 pub const THUMB_WIDTH: i32 = S1;

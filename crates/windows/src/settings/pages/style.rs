@@ -17,7 +17,7 @@ const LEARN: &str = "Remembers sentences where you used a suggestion, so suggest
 
 const CARRY: &str = "Sentences carry over between conversations in the same app. Turning this off stops learning and stops using what was learned. It stays here until you remove it.";
 
-fn clipped(text: &str) -> String {
+pub(super) fn clipped(text: &str) -> String {
     let head: String = text.graphemes(true).take(TITLE_GRAPHEMES).collect();
     if head.len() == text.len() {
         head

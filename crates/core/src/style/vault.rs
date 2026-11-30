@@ -1,7 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use super::memory::{Sample, StyleMemory};
-use crate::config::stored::{aside_path, set_aside, write_private};
+use crate::config::stored::{aside_path, remove_if_present, set_aside, write_private};
 use crate::{AppCatalog, Config};
 
 pub trait Vault: Send {
@@ -32,13 +32,6 @@ fn unseal(vault: &dyn Vault, bytes: &[u8], apps: &AppCatalog) -> Result<StyleMem
     let plain = vault.open(bytes)?;
     let source = std::str::from_utf8(&plain).map_err(|error| error.to_string())?;
     StyleMemory::parse(source, apps)
-}
-
-fn remove_if_present(path: &Path) -> Result<(), String> {
-    match std::fs::remove_file(path) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
-        _ => Ok(()),
-    }
 }
 
 impl StyleStore {

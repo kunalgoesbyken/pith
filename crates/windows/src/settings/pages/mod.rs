@@ -1,3 +1,4 @@
+mod about;
 mod apps;
 mod backend;
 mod general;
@@ -7,6 +8,8 @@ mod shortcuts;
 mod style;
 
 use pith_core::{Backend, Setting};
+
+pub use about::dropped_note;
 
 use super::action::Action;
 use super::layout::{Item, Sheet, Voice};
@@ -23,6 +26,7 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
         Page::Shortcuts => shortcuts::build(model, sheet),
         Page::Apps => apps::build(model, sheet),
         Page::Model => backend::build(model, sheet),
+        Page::About => about::build(model, sheet),
         Page::Privacy => privacy::build(model, sheet),
     }
 }

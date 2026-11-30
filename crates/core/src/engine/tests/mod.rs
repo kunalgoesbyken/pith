@@ -1,3 +1,4 @@
+mod about;
 mod accept;
 mod auto_pause;
 mod recent;

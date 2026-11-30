@@ -80,6 +80,17 @@ When you turn on Use what I worked on recently in Settings, Privacy (Windows onl
 - Matching is by words, not meaning. A snippet needs at least two shared words of four letters or more (or numbers, or two-character pairs in Chinese and Japanese), one of them rare in what Pith has seen and six letters or longer (or a number), so a snippet about "lunch" will not help a sentence about "dinner", and common words like "that" and "with" never count. With `remote_url` set it is off.
 - Linux does not read other windows yet.
 
+## About you
+
+When you turn on Use what Pith knows about me in Settings, About you (Windows only for now), Pith can use a short list of facts that you own: your name, your role and company, the people you write to, or a line like `I live in Bengaluru`. Nothing is used until you turn it on.
+
+- Type the facts in Settings, one per line, up to 40 lines of 160 characters. Empty and repeated lines are dropped.
+- Or ask ChatGPT or Claude to list every memory they have stored about you, paste the answer into Bring in what ChatGPT or Claude know, press Review and skip any line you do not want. Pith removes code fences, bullets, numbers and `[date] -` from each line. Nothing is saved before you press Add.
+- A fact goes into the prompt only when it matches what you are writing, with the same word matching as Recent work (at least two shared words, one of them rare, so `My manager is Priya` helps when you write both manager and Priya), and the suggestion shows `from About you` when it used one. If nothing matches, the prompt is the same as without it.
+- Sign-off: save a line like `Sign-off: Thanks, Kunal`. When you type a closing line such as `Thanks,` after some text, the name comes next. A closing needs the comma, is on its own line and follows text.
+- Pith noticed: with the switch on, if you end three messages with the same closing and name, Settings shows `You sign off with "Best, Kunal"` with Keep and Not now, and a tray notice tells you. Pith only looks at what you type, never at what you read, and saves nothing unless you press Keep.
+- The facts are encrypted with your Windows account in `about.bin`, never sent, never in the log. Forget all removes them. With `remote_url` set they are not used. Linux has no About you screen yet.
+
 ## Your style
 
 When you turn on Learn my writing style in Settings, Privacy & data, Pith remembers the finished sentences in which you kept a suggestion with Tab, so later suggestions sound more like you. Nothing is learned until you do.

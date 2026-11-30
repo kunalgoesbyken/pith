@@ -11,6 +11,7 @@ use super::layout::{Class, Face, PAGE_ID, Placed};
 use super::model::{Live, read, update};
 use super::{recorder, slider};
 use crate::system::wide::wide;
+use crate::ui::field;
 use crate::ui::{Parent, height, width};
 
 const CHECKED: usize = 1;
@@ -21,6 +22,7 @@ pub struct Spec {
     id: i32,
     bounds: RECT,
     name: String,
+    text: String,
     checked: bool,
     enabled: bool,
     face: Face,
@@ -36,6 +38,10 @@ impl Spec {
             name: match face.class() {
                 Class::Slider | Class::Label => item.name.clone(),
                 _ => item.name.replace('&', "&&"),
+            },
+            text: match &face {
+                Face::Field { text, .. } => text.replace('\n', "\r"),
+                _ => String::new(),
             },
             checked: item.checked,
             enabled: item.enabled,
@@ -74,6 +80,13 @@ fn create(parent: &Parent, spec: &Spec) -> windows::core::Result<HWND> {
             spec.bounds,
         ),
         Class::Label => parent.label(spec.id, &spec.name, spec.bounds),
+        Class::Edit => {
+            let edit = field::create(parent, spec.id, spec.bounds)?;
+            if let Some((theme, scale)) = read(|model| (model.theme, model.scale)) {
+                field::style(edit, &theme, scale);
+            }
+            Ok(edit)
+        }
     }
 }
 
@@ -84,7 +97,7 @@ fn set_text(control: HWND, text: &str) {
     }
 }
 
-fn sync(control: HWND, spec: &Spec) {
+fn sync(control: HWND, spec: &Spec, applied: bool) {
     unsafe {
         let _ = SetWindowPos(
             control,
@@ -97,7 +110,14 @@ fn sync(control: HWND, spec: &Spec) {
         );
         let _ = EnableWindow(control, spec.enabled);
     }
-    set_text(control, &spec.name);
+    match (spec.face.class(), &spec.face) {
+        (Class::Edit, _) => {
+            if !applied {
+                set_text(control, &spec.text);
+            }
+        }
+        _ => set_text(control, &spec.name),
+    }
     match (spec.face.class(), &spec.face) {
         (Class::Check | Class::Radio { .. }, _) => {
             let state = if spec.checked { CHECKED } else { UNCHECKED };
@@ -141,9 +161,15 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) {
         .iter()
         .map(|spec| (spec.id, spec.face.class()))
         .collect();
+    let texts: Vec<(i32, String)> = specs
+        .iter()
+        .filter(|spec| spec.face.class() == Class::Edit)
+        .map(|spec| (spec.id, spec.text.clone()))
+        .collect();
     let live = Live {
         page,
         controls: signature.clone(),
+        texts,
     };
     let previous = update(|model| std::mem::replace(&mut model.live, live)).unwrap_or_default();
     let rebuilt = previous.controls != signature;
@@ -156,7 +182,7 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) {
         for (id, _) in previous
             .controls
             .iter()
-            .filter(|(id, _)| is_page_control(*id))
+            .filter(|(id, _)| is_page_control(*id) || !signature.iter().any(|(kept, _)| kept == id))
         {
             unsafe {
                 let _ = DestroyWindow(item(window, *id));
@@ -171,7 +197,8 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) {
         }
     }
     for spec in specs {
-        sync(item(window, spec.id), spec);
+        let applied = previous.texts.contains(&(spec.id, spec.text.clone()));
+        sync(item(window, spec.id), spec, applied);
     }
     let first_page = specs.iter().find(|spec| is_page_control(spec.id));
     let target = focused.map(|id| {

@@ -1,9 +1,10 @@
 use std::time::{Duration, Instant};
 
 use super::glimpse::MAX_WINDOW_CHARS;
+use super::rank::select;
 use super::{Glimpse, Recall, Recalled, Recent, WINDOW};
 use crate::apps::TESTED;
-use crate::{Config, FieldSnapshot, Primer, build};
+use crate::{Config, FieldSnapshot, Primer, Profile, build};
 
 const CALENDAR: &str = "Offsite kickoff on Thursday 14 March at 3 pm in Room B with the whole team.\nDentist appointment on Friday morning at nine.\nQuarterly budget review moved to next Tuesday afternoon.";
 const QUOTE: &str = "Harbor Catering quote for the offsite: the total is $4,200 for thirty people including drinks.\nDelivery is included in the price.";
@@ -70,9 +71,17 @@ fn field(before: &str) -> FieldSnapshot {
     }
 }
 
+fn select_recent(
+    recent: &Recent,
+    field: &FieldSnapshot,
+    config: &Config,
+    now: Instant,
+) -> Recalled {
+    select((recent, &Profile::default()), field, config, now)
+}
+
 fn picked(recent: &Recent, before: &str, now: Instant) -> Vec<String> {
-    recent
-        .select(&field(before), &config(), now)
+    select_recent(recent, &field(before), &config(), now)
         .lines()
         .map(str::to_string)
         .collect()
@@ -182,14 +191,14 @@ fn a_window_stays_within_its_snippet_and_character_caps() {
         .map(|n| format!("Meeting number {n} starts at noon in the main hall\n"))
         .collect();
     seen(&mut recent, &config, "chrome", "Numbers", &numbered, now);
-    let found = recent
-        .select(
-            &field("Is meeting number 42 at noon in the main hall and"),
-            &config,
-            now,
-        )
-        .lines()
-        .count();
+    let found = select_recent(
+        &recent,
+        &field("Is meeting number 42 at noon in the main hall and"),
+        &config,
+        now,
+    )
+    .lines()
+    .count();
     assert!(found <= 2);
     assert!(recent.bytes() <= 8000);
 }
@@ -400,21 +409,21 @@ fn the_pick_stays_put_while_typing_and_changes_with_the_sentence() {
     let config = config();
     let mut recall = Recall::default();
     let first = recall.pick(
-        &recent,
+        (&recent, &Profile::default()),
         &field("Hi Priya. Can we confirm the offsite kickoff on"),
         &config,
         now,
     );
     assert!(!first.is_empty());
     let typed = recall.pick(
-        &recent,
+        (&recent, &Profile::default()),
         &field("Hi Priya. Can we confirm the offsite kickoff on Thursday and the catering"),
         &config,
         now,
     );
     assert_eq!(first, typed);
     let next = recall.pick(
-        &recent,
+        (&recent, &Profile::default()),
         &field(
             "Hi Priya. Can we confirm the offsite kickoff on Thursday? Is the catering total price",
         ),
@@ -426,9 +435,13 @@ fn the_pick_stays_put_while_typing_and_changes_with_the_sentence() {
         field_id: 2,
         ..field("Is the catering total price")
     };
-    assert!(!recall.pick(&recent, &moved, &config, now).is_empty());
+    assert!(
+        !recall
+            .pick((&recent, &Profile::default()), &moved, &config, now)
+            .is_empty()
+    );
     let late = recall.pick(
-        &recent,
+        (&recent, &Profile::default()),
         &moved,
         &config,
         now + WINDOW + Duration::from_secs(1),
@@ -438,12 +451,20 @@ fn the_pick_stays_put_while_typing_and_changes_with_the_sentence() {
         app: "Code".into(),
         ..moved.clone()
     };
-    assert!(recall.pick(&recent, &blocked, &config, now).is_empty());
+    assert!(
+        recall
+            .pick((&recent, &Profile::default()), &blocked, &config, now)
+            .is_empty()
+    );
     let password = FieldSnapshot {
         is_password: true,
         ..moved
     };
-    assert!(recall.pick(&recent, &password, &config, now).is_empty());
+    assert!(
+        recall
+            .pick((&recent, &Profile::default()), &password, &config, now)
+            .is_empty()
+    );
 }
 
 #[test]
@@ -451,7 +472,7 @@ fn names_the_source_only_when_the_text_uses_a_new_detail() {
     let now = Instant::now();
     let recent = corpus(now);
     let before = "Hi Priya, can we confirm the offsite kickoff on";
-    let recalled = recent.select(&field(before), &config(), now);
+    let recalled = select_recent(&recent, &field(before), &config(), now);
     assert_eq!(
         recalled.source_of("Thursday at 3 pm", before),
         Some("from chrome: Calendar".to_string())
@@ -470,7 +491,7 @@ fn memory_goes_between_the_nearby_text_and_the_typed_text() {
     let before = "Hi Priya, can we confirm the offsite kickoff on";
     let mut snapshot = field(before);
     snapshot.window_title = "Draft".into();
-    let recalled = recent.select(&snapshot, &config, now);
+    let recalled = select_recent(&recent, &snapshot, &config, now);
     let request = build(&snapshot, &config, &Primer::default(), &recalled);
     assert!(request.prompt.starts_with(
         "Draft
@@ -579,7 +600,7 @@ fn the_source_label_needs_a_distinctive_shared_word() {
     let now = Instant::now();
     let recent = corpus(now);
     let before = "Hi Priya, can we confirm the offsite kickoff on";
-    let recalled = recent.select(&field(before), &config(), now);
+    let recalled = select_recent(&recent, &field(before), &config(), now);
     assert_eq!(recalled.source_of("with team", before), None);
     assert_eq!(recalled.source_of("Room B", before), None);
     assert!(recalled.source_of("Thursday", before).is_some());
@@ -618,9 +639,9 @@ fn the_window_key_survives_a_title_that_repeats_the_typed_text() {
             nearby: Vec::new(),
         },
     );
-    assert!(recent.select(&snapshot, &config, now).is_empty());
+    assert!(select_recent(&recent, &snapshot, &config, now).is_empty());
     let mut recall = Recall::default();
-    let first = recall.pick(&recent, &snapshot, &config, now);
+    let first = recall.pick((&recent, &Profile::default()), &snapshot, &config, now);
     assert!(first.is_empty());
 }
 

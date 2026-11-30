@@ -1,11 +1,12 @@
 use windows::Win32::Foundation::RECT;
 
 use super::grid::{
-    BANNER_HEIGHT, CAPTION_MAX, CARET_WIDTH, CONTROL_GAP, HEADING_GAP, ITEM_GAP, KEYS_PAD,
-    MIN_TEXT_WIDTH, NOTE_GAP, PLOT_HEIGHT, ROW_MIN, ROW_MIN_CAPTION, ROW_PAD_Y, SAMPLE_HEIGHT,
-    SECTION_GAP, STAT_HEIGHT, STAT_PAD_X, STAT_PAD_Y, STRIP_GAP, TITLE_GAP, VALUE_WIDTH,
+    BANNER_HEIGHT, CAPTION_MAX, CARET_WIDTH, CONTROL_GAP, FIELD_GAP, FIELD_PAD, HEADING_GAP,
+    ITEM_GAP, KEYS_PAD, MIN_TEXT_WIDTH, NOTE_GAP, PLOT_HEIGHT, ROW_MIN, ROW_MIN_CAPTION, ROW_PAD_Y,
+    SAMPLE_HEIGHT, SECTION_GAP, STAT_HEIGHT, STAT_PAD_X, STAT_PAD_Y, STRIP_GAP, TITLE_GAP,
+    VALUE_WIDTH,
 };
-use super::item::{Face, Item};
+use super::item::{Face, Field, Item};
 use super::row::{KeyGroup, PlacedRow, PlacedSample, Row, Sample, Voice};
 use super::{Block, Placed};
 use crate::ui::{
@@ -177,6 +178,28 @@ impl Sheet {
             .push(Block::Note(bounds, text.to_string(), voice));
     }
 
+    pub fn field(&mut self, (field, name): (Field, &str), text: &str, rows: i32) {
+        self.lead = self.px(FIELD_GAP);
+        self.open();
+        let pad = self.px(FIELD_PAD);
+        let inner = rows * self.px(Role::Body.line());
+        let card = rect(self.left, self.y, self.span, inner + 2 * pad);
+        self.y = card.bottom;
+        self.blocks.push(Block::Card(card));
+        self.controls.push(Placed {
+            id: field.id(),
+            bounds: rect(
+                card.left + pad,
+                card.top + pad,
+                width(card) - 2 * pad,
+                inner,
+            ),
+            item: Item::field(name, field, text),
+            backdrop: self.backdrop,
+        });
+        self.lead = self.px(FIELD_GAP);
+    }
+
     pub fn lead_text(&mut self, text: &str) {
         self.open();
         let bounds = rect(
@@ -223,7 +246,7 @@ impl Sheet {
                 self.px(BUTTON_HEIGHT) + margins,
             ),
             Face::Slider { .. } => (self.px(SLIDER_WIDTH) + margins, self.px(BUTTON_HEIGHT)),
-            Face::Nav { .. } | Face::Tile(_) | Face::Strip(_) => (0, 0),
+            Face::Nav { .. } | Face::Tile(_) | Face::Strip(_) | Face::Field { .. } => (0, 0),
         }
     }
 

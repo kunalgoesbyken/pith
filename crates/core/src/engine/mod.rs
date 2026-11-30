@@ -16,11 +16,12 @@ use std::cell::RefCell;
 use std::sync::Arc;
 use std::time::Instant;
 
+use crate::about::Notice;
 use crate::context::field::FieldKey;
 use crate::session::stats::Counts;
 use crate::style::Harvest;
 use crate::text::typo::{Declined, Finished};
-use crate::{Config, FieldSnapshot, Recall, Recent, StyleMemory};
+use crate::{Config, FieldSnapshot, Profile, Recall, Recent, StyleMemory};
 use accept::Span;
 use correction::Offer;
 use dismissal::Dismissal;
@@ -57,6 +58,8 @@ pub struct Engine {
     style: Arc<StyleMemory>,
     harvest: Harvest,
     recent: Recent,
+    about: Arc<Profile>,
+    notice: Notice,
     recall: RefCell<Recall>,
 }
 
@@ -80,6 +83,8 @@ impl Engine {
             style: Arc::default(),
             harvest: Harvest::default(),
             recent: Recent::default(),
+            about: Arc::default(),
+            notice: Notice::default(),
             recall: RefCell::default(),
         }
     }
@@ -160,6 +165,10 @@ impl Engine {
             Event::Trigger => self.on_trigger(&mut out),
             Event::Resume(app) => self.on_resume(&app, &mut out),
             Event::Style(memory) => self.style = memory,
+            Event::About(profile) => {
+                self.about = profile;
+                self.recall.get_mut().clear();
+            }
             Event::Seen(glimpse) => {
                 self.recent.see(glimpse, &self.config);
                 self.recall.get_mut().clear();
@@ -169,6 +178,7 @@ impl Engine {
                 self.config = config;
                 self.apply_recent_policy();
                 self.harvest.clear();
+                self.notice.clear();
                 self.reset(&mut out);
                 self.schedule(&mut out);
             }

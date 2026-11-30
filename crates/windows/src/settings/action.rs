@@ -12,4 +12,9 @@ pub enum Action {
     Record(KeyAction, usize),
     ChooseApp,
     StylePage(usize),
+    SaveAbout,
+    ReviewImport,
+    SkipImport(usize),
+    CancelImport,
+    AddImport,
 }

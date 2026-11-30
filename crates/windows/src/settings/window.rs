@@ -1,4 +1,4 @@
-use pith_core::{KeyAction, Setting};
+use pith_core::{KeyAction, Profile, Setting, Tidied};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, EndPaint, HDC, MapWindowPoints, PAINTSTRUCT, RDW_ALLCHILDREN, RDW_INVALIDATE,
@@ -11,15 +11,18 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
 use super::action::Action;
-use super::controls::{is_page_control, plan, reconcile};
-use super::layout::{self, DEFAULT_CLIENT, MIN_CLIENT, NAV_ID};
+use super::controls::{plan, reconcile};
+use super::layout::{self, DEFAULT_CLIENT, FIELD_ID, Field, MIN_CLIENT, NAV_ID, PAGE_ID};
 use super::model::{self, Model, read, update};
 use super::page::Page;
+use super::pages::dropped_note;
 use super::recorder::{Recorded, interpret};
 use super::slider::{self, TBM_GETPOS};
 use super::view::{draw_item, paint_page};
 use super::{Overview, UiEvent, emit, picker};
 use crate::control::messages::{WM_RECORDED, WM_RELAYOUT};
+use crate::system::wide::wide;
+use crate::ui::field;
 use crate::ui::{self, BASE_DPI, Scale, Theme, height, rect, width};
 
 pub const WINDOW: WINDOW_STYLE =
@@ -76,6 +79,7 @@ fn retheme(window: HWND) {
     update(|model| model.theme = theme);
     refresh_icons(window);
     relayout(window);
+    restyle_fields(window);
 }
 
 fn paint_client(window: HWND, hdc: HDC) {
@@ -147,6 +151,11 @@ fn click(window: HWND, id: i32) {
         Action::Apply(setting) => apply(window, setting),
         Action::Emit(event) => dispatch(window, event),
         Action::Record(binding, slot) => begin_recording(window, binding, slot),
+        Action::SaveAbout => save_about(window),
+        Action::ReviewImport => review_import(window),
+        Action::SkipImport(index) => skip_import(window, index),
+        Action::CancelImport => finish_import(window, false),
+        Action::AddImport => finish_import(window, true),
         Action::ChooseApp => {
             let config = read(|model| model.config.clone());
             if let Some(setting) = config.and_then(|config| picker::choose_app(window, id, &config))
@@ -154,6 +163,65 @@ fn click(window: HWND, id: i32) {
                 apply(window, setting);
             }
         }
+    }
+}
+
+fn field_control(window: HWND, field: Field) -> HWND {
+    unsafe { GetDlgItem(Some(window), field.id()) }.unwrap_or_default()
+}
+
+fn set_field_text(window: HWND, field: Field, text: &str) {
+    let text = wide(&text.replace('\n', "\r"));
+    unsafe {
+        let _ = SetWindowTextW(field_control(window, field), PCWSTR(text.as_ptr()));
+    }
+}
+
+fn restyle_fields(window: HWND) {
+    let Some((theme, scale)) = read(|model| (model.theme, model.scale)) else {
+        return;
+    };
+    for field in [Field::Facts, Field::Paste] {
+        field::style(field_control(window, field), &theme, scale);
+    }
+}
+
+fn save_about(window: HWND) {
+    let (profile, tidied) = Profile::typed(&field::text(field_control(window, Field::Facts)));
+    set_field_text(window, Field::Facts, &profile.text());
+    update(|model| model.notice = dropped_note(&tidied));
+    dispatch(window, UiEvent::SaveAbout(profile.text()));
+}
+
+fn review_import(window: HWND) {
+    let text = field::text(field_control(window, Field::Paste));
+    let Some(existing) = read(|model| model.overview.about.lines.clone()) else {
+        return;
+    };
+    let review = Tidied::imported(&text, &existing);
+    update(|model| model.review = Some(review));
+    relayout(window);
+}
+
+fn skip_import(window: HWND, index: usize) {
+    update(|model| {
+        if let Some(review) = &mut model.review
+            && index < review.lines.len()
+        {
+            review.lines.remove(index);
+        }
+    });
+    relayout(window);
+}
+
+fn finish_import(window: HWND, keep: bool) {
+    let review = update(|model| model.review.take()).flatten();
+    set_field_text(window, Field::Paste, "");
+    match review {
+        Some(review) if keep && !review.lines.is_empty() => {
+            dispatch(window, UiEvent::AddAbout(review.lines));
+        }
+        _ => relayout(window),
     }
 }
 
@@ -195,7 +263,7 @@ fn recorder_lost_focus(window: HWND) {
 }
 
 fn reveal(window: HWND, control: HWND) {
-    if !is_page_control(unsafe { GetDlgCtrlID(control) }) {
+    if unsafe { GetDlgCtrlID(control) } < FIELD_ID {
         return;
     }
     let mut bounds = RECT::default();
@@ -239,6 +307,7 @@ fn command(window: HWND, wparam: WPARAM, lparam: LPARAM) {
             let _ = DestroyWindow(window);
         },
         BN_CLICKED => click(window, id),
+        EN_SETFOCUS if (FIELD_ID..PAGE_ID).contains(&id) => reveal(window, control),
         BN_SETFOCUS => reveal(window, control),
         BN_KILLFOCUS => recorder_lost_focus(window),
         slider::MOVED => slide(window, control, false),
@@ -252,6 +321,7 @@ fn dpi_changed(window: HWND, wparam: WPARAM, lparam: LPARAM) {
     ui::follow_suggested_rect(window, lparam);
     refresh_icons(window);
     relayout(window);
+    restyle_fields(window);
 }
 
 fn resized(window: HWND, lparam: LPARAM) {
