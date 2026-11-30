@@ -236,6 +236,8 @@ pub struct Keymap {
     pub accept_all: Vec<Chord>,
     pub accept_word: Vec<Chord>,
     pub trigger: Option<Chord>,
+    pub toggle: Option<Chord>,
+    pub tab_through: Option<Chord>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -267,6 +269,8 @@ pub struct Config {
     pub accept_race_ms: u64,
     pub force_trigger: bool,
     pub force_trigger_key: Chord,
+    pub toggle_key: Option<Chord>,
+    pub tab_through_key: Option<Chord>,
     pub blocked_apps: Vec<String>,
     pub allowed_apps: Vec<String>,
     #[serde(skip)]
@@ -320,6 +324,8 @@ impl Default for Config {
                 shift: true,
                 ..Chord::plain(Key::Space)
             },
+            toggle_key: None,
+            tab_through_key: None,
             blocked_apps: Vec::new(),
             allowed_apps: Vec::new(),
             apps: &AppCatalog::EMPTY,
@@ -374,6 +380,8 @@ impl Config {
             accept_all: self.accept_keys.clone(),
             accept_word: self.accept_word_keys.clone(),
             trigger: self.force_trigger.then_some(self.force_trigger_key),
+            toggle: self.toggle_key,
+            tab_through: self.tab_through_key,
         }
     }
 
@@ -382,12 +390,20 @@ impl Config {
             return Err("Suggest now needs a key while Pith only suggests when you ask.".into());
         }
         let keymap = self.keymap();
+        if let Some(chord) = keymap.toggle {
+            chord.ensure_global()?;
+        }
+        if let Some(chord) = keymap.tab_through {
+            chord.ensure_tab_through()?;
+        }
         let mut taken = vec![Chord::ESCAPE];
         for chord in keymap
             .accept_all
             .iter()
             .chain(&keymap.accept_word)
             .chain(&keymap.trigger)
+            .chain(&keymap.toggle)
+            .chain(&keymap.tab_through)
         {
             if taken.contains(chord) {
                 return Err(format!(

@@ -80,6 +80,34 @@ pub(crate) fn auto_pause_on_ignore(rig: &mut Rig) {
     );
 }
 
+pub(crate) fn toggle_hotkey(rig: &mut Rig) {
+    let field = rig.a;
+    let Some(_) = rig.suggestion_for(field, &PROSE, 1) else {
+        return rig.check("toggle setup", false, "no suggestion".into());
+    };
+    rig.key(KeyAction::Toggle);
+    let seen = rig.settle(Duration::from_millis(500));
+    rig.check(
+        "the toggle key turns Pith off and hides the ghost",
+        seen.iter().any(is_hide) && !overlay_visible(),
+        format!("{seen:?}"),
+    );
+    rig.type_slowly(field.edit, " and so", 30);
+    let seen = rig.settle(Duration::from_millis(1200));
+    rig.check(
+        "with Pith off, typing asks the model for nothing",
+        !seen.iter().any(is_request) && !seen.iter().any(is_show),
+        format!("{seen:?}"),
+    );
+    rig.key(KeyAction::Toggle);
+    let seen = rig.settle(Duration::from_millis(1500));
+    rig.check(
+        "the toggle key turns Pith back on and the model is asked again",
+        seen.iter().any(is_request),
+        format!("{seen:?}"),
+    );
+}
+
 pub(crate) fn pause_and_resume(rig: &mut Rig) {
     let field = rig.a;
     let Some(_) = rig.suggestion_for(field, &PROSE, 1) else {

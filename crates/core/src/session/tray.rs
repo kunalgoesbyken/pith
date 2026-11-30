@@ -1,4 +1,4 @@
-use crate::{Access, Pause, PauseSpan, Setting};
+use crate::{APP_PAUSE_MINUTES, Access, Pause, PauseSpan, Setting};
 
 const MENU_TEXT_CHARS: usize = 100;
 
@@ -10,6 +10,7 @@ pub enum TrayCommand {
     Pause(PauseSpan),
     Resume,
     ChangeApp,
+    PauseApp,
     Open,
     Quit,
     ResumeApp(String),
@@ -20,6 +21,13 @@ pub struct ForegroundApp {
     pub name: String,
     pub access: Access,
     pub switch: Option<Setting>,
+    pub paused_until: Option<String>,
+}
+
+impl ForegroundApp {
+    pub fn can_pause(&self) -> bool {
+        self.paused_until.is_some() || matches!(self.access, Access::On | Access::OptedIn)
+    }
 }
 
 #[derive(Clone, Default, PartialEq, Eq)]
@@ -37,6 +45,7 @@ impl TrayView {
                 name,
                 access: Access::Off,
                 switch: Some(_),
+                ..
             }) => format!("Turn on in {name}"),
             Some(ForegroundApp {
                 name,
@@ -51,6 +60,26 @@ impl TrayView {
             Some(ForegroundApp { name, .. }) => format!("Turn off in {name}"),
             None => "Turn off in this app".to_string(),
         }
+    }
+
+    pub fn timed_label(&self) -> String {
+        match &self.foreground {
+            Some(ForegroundApp {
+                name,
+                paused_until: Some(until),
+                ..
+            }) => format!("Off in {name} until {until} \u{2014} resume"),
+            Some(ForegroundApp { name, .. }) => {
+                format!("Turn off in {name} for {APP_PAUSE_MINUTES} min")
+            }
+            None => format!("Turn off in this app for {APP_PAUSE_MINUTES} min"),
+        }
+    }
+
+    pub fn can_pause_app(&self) -> bool {
+        self.foreground
+            .as_ref()
+            .is_some_and(ForegroundApp::can_pause)
     }
 
     pub fn can_change_app(&self) -> bool {
@@ -98,6 +127,7 @@ mod tests {
                 name: "Slack".into(),
                 access,
                 switch: (access != Access::Off).then(|| Setting::Block("Slack".into())),
+                paused_until: None,
             });
             assert_eq!(view.app_label(), label);
             assert_eq!(view.can_change_app(), armed);

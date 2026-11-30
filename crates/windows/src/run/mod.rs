@@ -123,6 +123,7 @@ impl App {
             inbound,
         };
         app.keyboard.set_trigger(config.enabled);
+        app.keyboard.set_toggle(true);
         if app.prefs.paused() {
             app.sync();
         }

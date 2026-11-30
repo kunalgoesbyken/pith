@@ -1,6 +1,8 @@
 # Using Pith
 
-The tray shows what Pith is doing (Ready, Paused until 14:35, Skipped: password field, Loading model). It pauses Pith for 15 minutes, an hour or until you resume, and turns it off in the app you were just using. Check for updates in the same menu asks GitHub once for the latest release and shows the result there; the release page opens in your browser only when you click it. In a code editor, which Pith skips by default, the same item reads Allow Pith in that app.
+The tray shows what Pith is doing (Ready, Paused until 14:35, Skipped: password field, Loading model). It pauses Pith for 15 minutes, an hour or until you resume, turns it off in the app you were just using, and turns it off there for 15 minutes only (Turn off in this app for 15 min; the same item then reads Off in this app until 14:35 and resumes when you click it). Check for updates in the same menu asks GitHub once for the latest release and shows the result there; the release page opens in your browser only when you click it. In a code editor, which Pith skips by default, the same item reads Allow Pith in that app.
+
+Two keys are yours to set, in Settings, Shortcuts or in `config.toml`. Turn Pith on or off works in every app and shows a notice with the new state. Send a real Tab, while a suggestion is showing, types a normal Tab into the app instead of keeping the suggestion; it uses Ctrl and Shift only. Both are empty until you pick a key, so nothing is taken from other apps by default.
 
 Settings changes apply at once:
 

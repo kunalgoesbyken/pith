@@ -62,6 +62,7 @@ pub struct Tray {
     pauses: Vec<(MenuItem, PauseSpan)>,
     resume: MenuItem,
     app: MenuItem,
+    app_timed: MenuItem,
     update: MenuItem,
     open: MenuItem,
     quit: MenuItem,
@@ -92,6 +93,7 @@ impl Tray {
             .collect();
         let resume = MenuItem::new(RESUME_LABEL, false, None);
         let app = MenuItem::new(TrayView::default().app_label(), false, None);
+        let app_timed = MenuItem::new(TrayView::default().timed_label(), false, None);
         let update = MenuItem::new(Update::default().label(), true, None);
         let open = MenuItem::new("Open Pith", true, None);
         let quit = MenuItem::new(QUIT_LABEL, true, None);
@@ -105,6 +107,7 @@ impl Tray {
         menu.append(&resume).ok()?;
         menu.append(&PredefinedMenuItem::separator()).ok()?;
         menu.append(&app).ok()?;
+        menu.append(&app_timed).ok()?;
         menu.append(&update).ok()?;
         menu.append(&PredefinedMenuItem::separator()).ok()?;
         menu.append(&quit).ok()?;
@@ -124,6 +127,7 @@ impl Tray {
             pauses,
             resume,
             app,
+            app_timed,
             update,
             open,
             quit,
@@ -173,6 +177,8 @@ impl Tray {
         if before.is_none_or(|old| old.view.foreground != view.foreground) {
             self.app.set_text(menu_text(&view.app_label()));
             self.app.set_enabled(view.can_change_app());
+            self.app_timed.set_text(menu_text(&view.timed_label()));
+            self.app_timed.set_enabled(view.can_pause_app());
         }
         if before.is_none_or(|old| old.update != face.update) {
             self.update.set_text(menu_text(&face.update.label()));
@@ -240,6 +246,8 @@ impl Tray {
             Some(TrayCommand::Resume)
         } else if id == self.app.id() {
             Some(TrayCommand::ChangeApp)
+        } else if id == self.app_timed.id() {
+            Some(TrayCommand::PauseApp)
         } else if id == self.open.id() {
             Some(TrayCommand::Open)
         } else if id == self.quit.id() {

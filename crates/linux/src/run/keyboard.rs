@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use pith_core::{Binding, Keymap, Keys, PressQueue};
+use pith_core::{Binding, Chord, KeyAction, Keymap, Keys, PressQueue, log};
 
 use super::App;
 use crate::shared::Held;
@@ -24,8 +24,10 @@ pub(super) struct Keyboard {
 
 impl Keyboard {
     pub(super) fn new(keymap: &Keymap, grabs: Grabs, held: Held) -> Self {
+        let mut keys = Keys::new(keymap, grabs.clone());
+        keys.set_toggle(true);
         Self {
-            keys: Keys::new(keymap, grabs.clone()),
+            keys,
             grabs,
             held,
             queue: PressQueue::default(),
@@ -37,6 +39,7 @@ impl Keyboard {
     pub(super) fn stop(&mut self) {
         self.keys.disarm();
         self.keys.set_trigger(false);
+        self.keys.set_toggle(false);
     }
 
     pub(super) fn serves(&self, served: Option<u64>) -> bool {
@@ -93,6 +96,19 @@ impl App {
             self.keyboard.release(Verdict::Replay, stroke.time);
             return;
         };
+        match action {
+            KeyAction::Toggle => {
+                self.keyboard.release(Verdict::Consume, stroke.time);
+                self.toggle();
+                return;
+            }
+            KeyAction::TabThrough => {
+                self.keyboard.release(Verdict::Consume, stroke.time);
+                self.tab_through(chord);
+                return;
+            }
+            _ => {}
+        }
         let press = Press {
             action,
             chord,
@@ -111,10 +127,14 @@ impl App {
     pub(super) fn release_keys(&mut self) {
         self.timers.clear_key_deadline();
         for press in self.keyboard.queue.take() {
-            if press.handled_by(&self.engine) {
+            if let Some(event) = press
+                .action
+                .event()
+                .filter(|_| press.handled_by(&self.engine))
+            {
                 self.keyboard.hold(press.origin);
                 self.timers.start_key_poll(KEY_POLL);
-                self.dispatch(press.action.event());
+                self.dispatch(event);
                 if self.effects.inserting(HOLD_LIMIT) {
                     self.timers.start_key_deadline(HOLD_LIMIT);
                 } else {
@@ -129,6 +149,16 @@ impl App {
     pub(super) fn poll_key(&mut self) {
         if self.keyboard.still_down() {
             self.timers.start_key_poll(KEY_POLL);
+        }
+    }
+
+    fn tab_through(&mut self, chord: Chord) {
+        self.keyboard.keys.disarm();
+        if let Err(error) = self.keyboard.grabs.send_tab_instead(&chord) {
+            log(&format!("tab not sent: {error}"));
+        }
+        if self.engine.is_visible() {
+            self.keyboard.keys.arm();
         }
     }
 

@@ -1,5 +1,7 @@
 use std::path::{Path, PathBuf};
 
+use std::time::SystemTime;
+
 use crate::{
     Config, ForegroundApp, Model, ModelPreset, Pause, Pauses, Setting, SkipReason, Status, log,
 };
@@ -53,7 +55,10 @@ impl Preferences {
     }
 
     pub fn effective(&self) -> Config {
+        let mut blocked_apps = self.saved.blocked_apps.clone();
+        blocked_apps.extend(self.pauses.paused_apps().map(str::to_string));
         Config {
+            blocked_apps,
             enabled: self.enabled(),
             typo_fix: self.saved.typo_fix && self.spelling,
             ..self.saved.clone()
@@ -81,7 +86,29 @@ impl Preferences {
             name: name.to_string(),
             access: self.saved.access(name),
             switch: self.saved.switch_app(name),
+            paused_until: self.pauses.app_until(&self.saved, name).map(str::to_string),
         }
+    }
+
+    pub fn toggle(&mut self) -> &'static str {
+        let turn_on = !self.enabled();
+        if turn_on {
+            self.pauses.resume();
+        }
+        self.apply(&Setting::Enabled(turn_on));
+        match (self.enabled(), self.pauses.shown(&self.saved)) {
+            (true, _) => "Pith is on",
+            (false, Some(Pause::BatterySaver)) => "Pith is on, paused while battery saver is on",
+            (false, _) => "Pith is off",
+        }
+    }
+
+    pub fn toggle_app_pause(&mut self, app: &str, clock: (u32, u32), now: SystemTime) -> bool {
+        let current = self.foreground_app(app);
+        if current.paused_until.is_some() {
+            return self.pauses.resume_app(&self.saved, app);
+        }
+        current.can_pause() && self.pauses.start_app(&self.saved, app, clock, now)
     }
 
     pub fn apply(&mut self, setting: &Setting) {

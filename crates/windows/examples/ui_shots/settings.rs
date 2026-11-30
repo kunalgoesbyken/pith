@@ -35,6 +35,7 @@ pub(crate) fn sample_overview() -> Overview {
             name: "Slack".into(),
             access: Access::On,
             switch: Some(Setting::Block("Slack".into())),
+            paused_until: None,
         }),
         start_with_windows: true,
     }

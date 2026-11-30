@@ -88,6 +88,12 @@ impl Presenter {
         }
     }
 
+    pub fn notify(&self, text: &str) {
+        if let Some(tray) = &self.tray {
+            tray.balloon("Pith", text);
+        }
+    }
+
     pub fn onboard_tried(&self, action: KeyAction) {
         if let Some(onboarding) = &self.onboarding {
             onboarding.tried(action);

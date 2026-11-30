@@ -48,6 +48,23 @@ impl App {
         self.refresh();
     }
 
+    pub(super) fn toggle(&mut self) {
+        let notice = self.prefs.toggle();
+        self.sync();
+        self.presenter.notify(notice);
+    }
+
+    pub(super) fn toggle_app_pause(&mut self) {
+        let Some(app) = self.presenter.standing.app().map(str::to_string) else {
+            return;
+        };
+        let now = local_time();
+        let clock = (u32::from(now.wHour), u32::from(now.wMinute));
+        if self.prefs.toggle_app_pause(&app, clock, SystemTime::now()) {
+            self.sync();
+        }
+    }
+
     pub(super) fn pause(&mut self, span: PauseSpan) {
         let now = local_time();
         let clock = (u32::from(now.wHour), u32::from(now.wMinute));

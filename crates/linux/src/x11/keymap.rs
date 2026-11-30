@@ -22,6 +22,7 @@ pub(crate) struct Keyboard {
     per_keycode: usize,
     keysyms: Vec<u32>,
     lock_masks: Vec<u16>,
+    modifier_keycodes: Vec<u8>,
     alt: Option<u16>,
     super_key: Option<u16>,
 }
@@ -67,15 +68,16 @@ impl Keyboard {
             .connection
             .get_keyboard_mapping(first, last - first + 1)?
             .reply()?;
+        let modifiers = display.connection.get_modifier_mapping()?.reply()?;
         let mut keyboard = Self {
             first,
             per_keycode: usize::from(mapping.keysyms_per_keycode),
             keysyms: mapping.keysyms,
             lock_masks: vec![u16::from(ModMask::LOCK)],
+            modifier_keycodes: modifiers.keycodes.clone(),
             alt: None,
             super_key: None,
         };
-        let modifiers = display.connection.get_modifier_mapping()?.reply()?;
         let extra: Vec<u16> = [KEYSYM_NUM_LOCK, KEYSYM_SCROLL_LOCK]
             .into_iter()
             .filter_map(|keysym| modifier_mask(&modifiers.keycodes, &keyboard, &[keysym]))
@@ -133,6 +135,17 @@ impl Keyboard {
         .into_iter()
         .flatten()
         .fold(0, |all, bit| all | bit)
+    }
+
+    pub(crate) fn modifier_keycodes(&self, mask: u16) -> Vec<u8> {
+        let per_modifier = self.modifier_keycodes.len() / MODIFIER_SLOTS;
+        (0..MODIFIER_SLOTS)
+            .filter(|slot| mask & (1 << slot) != 0)
+            .flat_map(|slot| {
+                self.modifier_keycodes[slot * per_modifier..(slot + 1) * per_modifier].to_vec()
+            })
+            .filter(|keycode| *keycode != 0)
+            .collect()
     }
 
     pub(crate) fn lock_variants(&self) -> Vec<u16> {

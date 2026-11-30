@@ -125,6 +125,30 @@ pub fn replay(chord: &Chord) {
     send_chord(&to_press, VIRTUAL_KEY(virtual_key(chord.key)));
 }
 
+fn held_sides(chord: &Chord) -> Vec<VIRTUAL_KEY> {
+    [
+        (chord.ctrl, [VK_LCONTROL, VK_RCONTROL]),
+        (chord.shift, [VK_LSHIFT, VK_RSHIFT]),
+    ]
+    .into_iter()
+    .filter(|(held, _)| *held)
+    .flat_map(|(_, sides)| sides)
+    .filter(|vk| is_down(*vk))
+    .collect()
+}
+
+pub fn send_tab_instead(chord: &Chord) {
+    let mut inputs: Vec<INPUT> = held_sides(chord)
+        .into_iter()
+        .map(|vk| key(vk, true))
+        .collect();
+    inputs.push(key(VK_TAB, false));
+    inputs.push(key(VK_TAB, true));
+    unsafe {
+        SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+    }
+}
+
 pub fn wait_for_modifiers_released(limit: Duration) -> bool {
     let started = Instant::now();
     loop {

@@ -1,15 +1,19 @@
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
-use pith_core::{Chord, Registrar, log};
-use x11rb::connection::Connection;
+use pith_core::{Chord, Key, Registrar, log};
+use x11rb::connection::{Connection, RequestConnection};
 use x11rb::protocol::xkb::{BoolCtrl, ConnectionExt as _, ID, PerClientFlag};
-use x11rb::protocol::xproto::{Allow, ConnectionExt, GrabMode, ModMask};
+use x11rb::protocol::xproto::{
+    Allow, ConnectionExt, GrabMode, KEY_PRESS_EVENT, KEY_RELEASE_EVENT, ModMask,
+};
+use x11rb::protocol::xtest::{ConnectionExt as _, X11_EXTENSION_NAME as XTEST};
 
 use super::display::{Display, DisplayError};
 use super::keymap::Keyboard;
 
 const XKB_MAJOR: u16 = 1;
 const XKB_MINOR: u16 = 0;
+const NO_TIME: u32 = 0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
@@ -95,6 +99,30 @@ impl Grabs {
             Verdict::Replay => connection.allow_events(Allow::REPLAY_KEYBOARD, time),
         };
         let _ = connection.flush();
+    }
+
+    pub fn send_tab_instead(&self, chord: &Chord) -> Result<(), DisplayError> {
+        let connection = &self.display.connection;
+        connection
+            .extension_information(XTEST)?
+            .ok_or(DisplayError::Missing("XTEST"))?;
+        let (tab, lifted) = {
+            let keyboard = self.keyboard.read().unwrap_or_else(PoisonError::into_inner);
+            let tab = keyboard
+                .keycode(Key::Tab)
+                .ok_or(DisplayError::Missing("a Tab key"))?;
+            let mask = keyboard.chord_mask(chord).unwrap_or_default();
+            (tab, keyboard.modifier_keycodes(mask))
+        };
+        let releases = lifted
+            .into_iter()
+            .filter(|keycode| self.is_down(*keycode))
+            .map(|keycode| (KEY_RELEASE_EVENT, keycode));
+        for (event, keycode) in releases.chain([(KEY_PRESS_EVENT, tab), (KEY_RELEASE_EVENT, tab)]) {
+            connection.xtest_fake_input(event, keycode, NO_TIME, self.display.root, 0, 0, 0)?;
+        }
+        connection.flush()?;
+        Ok(())
     }
 
     pub fn remap(&self) {

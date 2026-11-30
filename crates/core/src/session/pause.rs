@@ -1,10 +1,11 @@
 use std::time::{Duration, SystemTime};
 
-use crate::Config;
+use crate::{Config, app_name};
 
 const MINUTES_PER_DAY: u32 = 24 * 60;
 const MINUTES_PER_HOUR: u32 = 60;
 const SECONDS_PER_MINUTE: u64 = 60;
+pub const APP_PAUSE_MINUTES: u32 = 15;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PauseSpan {
@@ -72,9 +73,16 @@ struct UserPause {
     ends: Option<SystemTime>,
 }
 
+struct AppPause {
+    app: String,
+    shown: String,
+    ends: SystemTime,
+}
+
 #[derive(Default)]
 pub struct Pauses {
     user: Option<UserPause>,
+    apps: Vec<AppPause>,
     battery_saver: bool,
     model_released: bool,
 }
@@ -97,13 +105,54 @@ impl Pauses {
         self.user.take().is_some()
     }
 
+    pub fn start_app(
+        &mut self,
+        config: &Config,
+        app: &str,
+        clock: (u32, u32),
+        now: SystemTime,
+    ) -> bool {
+        let Some(ends) = now.checked_add(Duration::from_secs(
+            u64::from(APP_PAUSE_MINUTES) * SECONDS_PER_MINUTE,
+        )) else {
+            return false;
+        };
+        self.resume_app(config, app);
+        self.apps.push(AppPause {
+            app: app_name(app).to_string(),
+            shown: clock_after(clock.0, clock.1, APP_PAUSE_MINUTES),
+            ends,
+        });
+        true
+    }
+
+    pub fn resume_app(&mut self, config: &Config, app: &str) -> bool {
+        let before = self.apps.len();
+        self.apps
+            .retain(|pause| !config.apps.same_app(&pause.app, app));
+        self.apps.len() != before
+    }
+
+    pub fn app_until(&self, config: &Config, app: &str) -> Option<&str> {
+        self.apps
+            .iter()
+            .find(|pause| config.apps.same_app(&pause.app, app))
+            .map(|pause| pause.shown.as_str())
+    }
+
+    pub fn paused_apps(&self) -> impl Iterator<Item = &str> {
+        self.apps.iter().map(|pause| pause.app.as_str())
+    }
+
     pub fn expire(&mut self, now: SystemTime) -> bool {
+        let before = self.apps.len();
+        self.apps.retain(|pause| now < pause.ends);
         let due = self
             .user
             .as_ref()
             .and_then(|pause| pause.ends)
             .is_some_and(|ends| now >= ends);
-        due && self.resume()
+        (due && self.resume()) || self.apps.len() != before
     }
 
     pub fn set_battery_saver(&mut self, on: bool) -> bool {
@@ -117,7 +166,7 @@ impl Pauses {
     }
 
     pub fn runs_out(&self) -> bool {
-        self.user.as_ref().is_some_and(|pause| pause.ends.is_some())
+        self.user.as_ref().is_some_and(|pause| pause.ends.is_some()) || !self.apps.is_empty()
     }
 
     fn by_power(&self, config: &Config) -> bool {

@@ -1,18 +1,26 @@
 use crate::{Chord, Config, KeyAction};
 
 impl KeyAction {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 6] = [
         Self::AcceptAll,
         Self::AcceptWord,
         Self::Trigger,
+        Self::Toggle,
+        Self::TabThrough,
         Self::Dismiss,
     ];
-    pub const REBINDABLE: [Self; 3] = [Self::AcceptAll, Self::AcceptWord, Self::Trigger];
+    pub const REBINDABLE: [Self; 5] = [
+        Self::AcceptAll,
+        Self::AcceptWord,
+        Self::Trigger,
+        Self::Toggle,
+        Self::TabThrough,
+    ];
 
     pub const fn slots(self) -> usize {
         match self {
             Self::AcceptAll | Self::AcceptWord => 2,
-            Self::Trigger | Self::Dismiss => 1,
+            Self::Trigger | Self::Dismiss | Self::Toggle | Self::TabThrough => 1,
         }
     }
 }
@@ -27,7 +35,12 @@ pub(crate) fn ensure_bindable(action: KeyAction, chord: Option<Chord>) -> Result
     if chord.win {
         return Err("Windows keys are reserved by Windows. Pick another key.".into());
     }
-    chord.ensure_safe(&chord.to_string())
+    chord.ensure_safe(&chord.to_string())?;
+    match action {
+        KeyAction::Toggle => chord.ensure_global(),
+        KeyAction::TabThrough => chord.ensure_tab_through(),
+        _ => Ok(()),
+    }
 }
 
 fn replace_at(chords: &mut Vec<Chord>, slot: usize, chord: Option<Chord>) {
@@ -51,6 +64,8 @@ impl Config {
                 .force_trigger
                 .then_some(self.force_trigger_key)
                 .filter(|_| slot == 0),
+            KeyAction::Toggle => self.toggle_key.filter(|_| slot == 0),
+            KeyAction::TabThrough => self.tab_through_key.filter(|_| slot == 0),
         }
     }
 
@@ -63,6 +78,8 @@ impl Config {
                 self.force_trigger = true;
             }
             (KeyAction::Trigger, None) => self.force_trigger = false,
+            (KeyAction::Toggle, chord) => self.toggle_key = chord,
+            (KeyAction::TabThrough, chord) => self.tab_through_key = chord,
             (KeyAction::Dismiss, _) => {}
         }
     }
@@ -74,6 +91,8 @@ impl Config {
             accept_word_keys: defaults.accept_word_keys,
             force_trigger: defaults.force_trigger,
             force_trigger_key: defaults.force_trigger_key,
+            toggle_key: defaults.toggle_key,
+            tab_through_key: defaults.tab_through_key,
             ..self.clone()
         }
     }

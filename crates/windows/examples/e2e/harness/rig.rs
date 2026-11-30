@@ -233,6 +233,14 @@ fn hotkey_id(keymap: &Keymap, action: KeyAction) -> i32 {
         KeyAction::AcceptWord => accept_all,
         KeyAction::Dismiss => accept_all + accept_word,
         KeyAction::Trigger => accept_all + accept_word + 1,
+        KeyAction::Toggle => accept_all + accept_word + 1 + usize::from(keymap.trigger.is_some()),
+        KeyAction::TabThrough => {
+            accept_all
+                + accept_word
+                + 1
+                + usize::from(keymap.trigger.is_some())
+                + usize::from(keymap.toggle.is_some())
+        }
     };
     before as i32 + 1
 }

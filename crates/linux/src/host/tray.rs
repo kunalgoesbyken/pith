@@ -172,6 +172,11 @@ impl ksni::Tray for Menu {
             view.can_change_app(),
             TrayCommand::ChangeApp,
         ));
+        items.push(command(
+            label(&view.timed_label()),
+            view.can_pause_app(),
+            TrayCommand::PauseApp,
+        ));
         items.extend(self.start_at_login());
         items.push(MenuItem::Separator);
         items.push(command(QUIT_LABEL.to_string(), true, TrayCommand::Quit));

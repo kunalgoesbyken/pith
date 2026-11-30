@@ -13,6 +13,11 @@ pub(super) fn describe(binding: KeyAction) -> (&'static str, &'static str) {
         KeyAction::AcceptAll => ("Keep the suggestion", "Keeps the whole suggestion."),
         KeyAction::AcceptWord => ("Keep one word", "Keeps only the next word."),
         KeyAction::Trigger => ("Suggest now", "Asks for a suggestion on demand."),
+        KeyAction::Toggle => ("Turn Pith on or off", "Works in every app."),
+        KeyAction::TabThrough => (
+            "Send a real Tab",
+            "While a suggestion shows, types a normal Tab instead.",
+        ),
         KeyAction::Dismiss => ("Hide the suggestion", "Always Esc."),
     }
 }

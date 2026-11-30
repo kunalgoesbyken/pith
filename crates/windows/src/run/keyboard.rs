@@ -1,10 +1,10 @@
 use std::time::Instant;
 
-use pith_core::{Keymap, PressQueue};
+use pith_core::{Chord, KeyAction, Keymap, PressQueue};
 use windows::Win32::Foundation::HWND;
 
 use super::{App, TIMER_REARM};
-use crate::input::keys::{Binding, Hotkeys, Keys, replay};
+use crate::input::keys::{Binding, Hotkeys, Keys, replay, send_tab_instead};
 
 const REARM_MS: u32 = 60;
 
@@ -41,6 +41,12 @@ impl Keyboard {
         }
     }
 
+    pub fn set_toggle(&mut self, on: bool) {
+        if self.global {
+            self.keys.set_toggle(on);
+        }
+    }
+
     pub fn rebind(&mut self, keymap: &Keymap) {
         self.keys.rebind(keymap);
     }
@@ -48,6 +54,7 @@ impl Keyboard {
     pub fn stop(&mut self) {
         self.keys.disarm();
         self.keys.set_trigger(false);
+        self.keys.set_toggle(false);
     }
 
     pub fn serves(&self, served: Option<u64>) -> bool {
@@ -60,12 +67,16 @@ impl App {
         let Some(Binding { action, chord }) = self.keyboard.keys.binding(id) else {
             return;
         };
-        self.hotkey(Press {
-            action,
-            chord,
-            at: Instant::now(),
-            origin: (),
-        });
+        match action {
+            KeyAction::Toggle => self.toggle(),
+            KeyAction::TabThrough => self.tab_through(chord),
+            _ => self.hotkey(Press {
+                action,
+                chord,
+                at: Instant::now(),
+                origin: (),
+            }),
+        }
     }
 
     fn hotkey(&mut self, press: Press) {
@@ -79,9 +90,13 @@ impl App {
 
     pub(super) fn release_keys(&mut self) {
         for press in self.keyboard.queue.take() {
-            if press.handled_by(&self.engine) {
+            if let Some(event) = press
+                .action
+                .event()
+                .filter(|_| press.handled_by(&self.engine))
+            {
                 self.presenter.onboard_tried(press.action);
-                self.dispatch(press.action.event());
+                self.dispatch(event);
             } else {
                 self.pass_through(press);
             }
@@ -89,11 +104,19 @@ impl App {
     }
 
     fn pass_through(&mut self, press: Press) {
+        self.sent(|| replay(&press.chord));
+    }
+
+    fn tab_through(&mut self, chord: Chord) {
+        self.sent(|| send_tab_instead(&chord));
+    }
+
+    fn sent(&mut self, send: impl FnOnce()) {
         if !self.keyboard.global {
             return;
         }
         self.keyboard.disarm();
-        replay(&press.chord);
+        send();
         if self.engine.is_visible() {
             self.set_timer(TIMER_REARM, REARM_MS);
         }

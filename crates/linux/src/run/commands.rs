@@ -26,6 +26,7 @@ impl App {
             TrayCommand::Resume => self.resume(),
             TrayCommand::ResumeApp(app) => self.dispatch(Event::Resume(app)),
             TrayCommand::ChangeApp => self.change_foreground_app(),
+            TrayCommand::PauseApp => self.toggle_app_pause(),
             TrayCommand::Open => self.open_settings(),
             TrayCommand::Quit => return Flow::Stop,
         }
@@ -78,6 +79,23 @@ impl App {
         };
         self.prefs.pauses.start(span, clock, SystemTime::now());
         self.sync();
+    }
+
+    pub(super) fn toggle(&mut self) {
+        let notice = self.prefs.toggle();
+        self.sync();
+        notify(notice.to_string());
+    }
+
+    fn toggle_app_pause(&mut self) {
+        let (Some(app), Some(clock)) =
+            (self.shell.standing.app().map(str::to_string), local_clock())
+        else {
+            return;
+        };
+        if self.prefs.toggle_app_pause(&app, clock, SystemTime::now()) {
+            self.sync();
+        }
     }
 
     fn resume(&mut self) {

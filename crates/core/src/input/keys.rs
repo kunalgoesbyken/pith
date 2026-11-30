@@ -11,16 +11,23 @@ pub enum KeyAction {
     AcceptWord,
     Dismiss,
     Trigger,
+    Toggle,
+    TabThrough,
 }
 
 impl KeyAction {
-    pub fn event(self) -> Event {
+    pub fn event(self) -> Option<Event> {
         match self {
-            KeyAction::AcceptAll => Event::AcceptAll,
-            KeyAction::AcceptWord => Event::AcceptWord,
-            KeyAction::Dismiss => Event::Dismiss,
-            KeyAction::Trigger => Event::Trigger,
+            KeyAction::AcceptAll => Some(Event::AcceptAll),
+            KeyAction::AcceptWord => Some(Event::AcceptWord),
+            KeyAction::Dismiss => Some(Event::Dismiss),
+            KeyAction::Trigger => Some(Event::Trigger),
+            KeyAction::Toggle | KeyAction::TabThrough => None,
         }
+    }
+
+    pub fn acts_alone(self) -> bool {
+        matches!(self, KeyAction::Toggle | KeyAction::TabThrough)
     }
 }
 
@@ -37,10 +44,17 @@ fn bindings(keymap: &Keymap) -> Vec<Binding> {
         .iter()
         .map(|c| (KeyAction::AcceptWord, *c));
     let trigger = keymap.trigger.iter().map(|c| (KeyAction::Trigger, *c));
+    let toggle = keymap.toggle.iter().map(|c| (KeyAction::Toggle, *c));
+    let tab_through = keymap
+        .tab_through
+        .iter()
+        .map(|c| (KeyAction::TabThrough, *c));
     accept_all
         .chain(accept_word)
         .chain([(KeyAction::Dismiss, Chord::ESCAPE)])
         .chain(trigger)
+        .chain(toggle)
+        .chain(tab_through)
         .map(|(action, chord)| Binding { action, chord })
         .collect()
 }
@@ -50,11 +64,18 @@ pub trait Registrar {
     fn unregister(&self, id: i32);
 }
 
-fn is_wanted(binding: &Binding, armed: bool, trigger_on: bool) -> bool {
-    if binding.action == KeyAction::Trigger {
-        trigger_on
-    } else {
-        armed
+#[derive(Clone, Copy, Default)]
+struct Live {
+    armed: bool,
+    trigger: bool,
+    toggle: bool,
+}
+
+fn is_wanted(binding: &Binding, live: Live) -> bool {
+    match binding.action {
+        KeyAction::Trigger => live.trigger,
+        KeyAction::Toggle => live.toggle,
+        _ => live.armed,
     }
 }
 
@@ -80,8 +101,7 @@ fn hotkey_id(index: usize) -> i32 {
 pub struct Keys<R: Registrar> {
     registrar: R,
     slots: Vec<Slot>,
-    armed: bool,
-    trigger_on: bool,
+    live: Live,
 }
 
 impl<R: Registrar> Keys<R> {
@@ -89,8 +109,7 @@ impl<R: Registrar> Keys<R> {
         Self {
             registrar,
             slots: slots(keymap),
-            armed: false,
-            trigger_on: false,
+            live: Live::default(),
         }
     }
 
@@ -102,7 +121,7 @@ impl<R: Registrar> Keys<R> {
 
     fn reconcile(&mut self) {
         for (index, slot) in self.slots.iter_mut().enumerate() {
-            let wanted = is_wanted(&slot.binding, self.armed, self.trigger_on);
+            let wanted = is_wanted(&slot.binding, self.live);
             if wanted == slot.registered {
                 continue;
             }
@@ -124,17 +143,22 @@ impl<R: Registrar> Keys<R> {
     }
 
     pub fn arm(&mut self) {
-        self.armed = true;
+        self.live.armed = true;
         self.reconcile();
     }
 
     pub fn disarm(&mut self) {
-        self.armed = false;
+        self.live.armed = false;
         self.reconcile();
     }
 
     pub fn set_trigger(&mut self, on: bool) {
-        self.trigger_on = on;
+        self.live.trigger = on;
+        self.reconcile();
+    }
+
+    pub fn set_toggle(&mut self, on: bool) {
+        self.live.toggle = on;
         self.reconcile();
     }
 
@@ -145,13 +169,11 @@ impl<R: Registrar> Keys<R> {
         if unchanged {
             return;
         }
-        let (armed, trigger_on) = (self.armed, self.trigger_on);
-        self.armed = false;
-        self.trigger_on = false;
+        let live = self.live;
+        self.live = Live::default();
         self.reconcile();
         self.slots = slots(keymap);
-        self.armed = armed;
-        self.trigger_on = trigger_on;
+        self.live = live;
         self.reconcile();
     }
 }
@@ -167,7 +189,7 @@ pub struct Press<T> {
 impl<T> Press<T> {
     pub fn handled_by(&self, engine: &Engine) -> bool {
         match self.action {
-            KeyAction::Trigger => true,
+            KeyAction::Trigger | KeyAction::Toggle | KeyAction::TabThrough => true,
             KeyAction::Dismiss => engine.is_visible(),
             KeyAction::AcceptAll | KeyAction::AcceptWord => {
                 engine.can_accept(self.at, self.chord.key == Key::Right)

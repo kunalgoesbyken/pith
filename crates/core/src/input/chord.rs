@@ -74,6 +74,26 @@ impl Chord {
         self.spell(&self.key.label())
     }
 
+    pub fn ensure_global(&self) -> Result<(), String> {
+        if self.ctrl || self.alt || matches!(self.key, Key::Function(_)) {
+            return Ok(());
+        }
+        Err(format!(
+            "{} works in every app, so it needs Ctrl or Alt, or a function key.",
+            self.label()
+        ))
+    }
+
+    pub fn ensure_tab_through(&self) -> Result<(), String> {
+        if self.alt || self.win {
+            return Err(format!(
+                "{} cannot use Alt or Win, because lifting them before the Tab would open a menu.",
+                self.label()
+            ));
+        }
+        Ok(())
+    }
+
     pub fn ensure_safe(&self, source: &str) -> Result<(), String> {
         let types_text = matches!(self.key, Key::Char(_) | Key::Space);
         let command = self.ctrl || self.alt || self.win;
