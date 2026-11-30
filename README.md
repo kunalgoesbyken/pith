@@ -73,6 +73,7 @@ Experimental, X11 only: run `pith --allow-accessibility`. It will not start on W
 - [How it works](docs/architecture.md): internals, building, tests and the roadmap
 - [Verify your download](docs/verify.md): checksums, build attestations, and how to check that Pith makes no network calls
 - [Code signing policy](docs/code-signing.md): where signing stands
+- [Troubleshooting](docs/troubleshooting.md): why a suggestion is not showing
 - [Uninstall](docs/uninstall.md): everything Pith writes, and how to remove it
 - [Changelog](CHANGELOG.md)
 - [Security policy](SECURITY.md) and [Code of conduct](CODE_OF_CONDUCT.md)

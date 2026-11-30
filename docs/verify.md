@@ -35,7 +35,7 @@ Pith does not need the internet to suggest. It makes exactly these network calls
 | Update check | Only when you click Check for updates in the Windows tray. It sends no text and no identifier, only a `pith/<version>` user agent, and it installs nothing. | `api.github.com`, the list of releases of this repository |
 | Your own server | Only if you set `remote_url`. The text before the caret goes to that server, and the tray and Settings say so. | The server you chose |
 
-After the model is on disk, and if you never click Check for updates and never set `remote_url`, Pith makes no network calls at all. The Linux build has no update check. The full list of what Pith keeps is in [docs/privacy.md](privacy.md), and the code for these calls is in `crates/infer/src/models.rs`, `crates/infer/src/update.rs` and `crates/infer/src/remote.rs`.
+After the model is on disk, and if you never click Check for updates, leave the weekly check off (the default) and never set `remote_url`, Pith makes no network calls at all. On Linux the weekly check is the only update check; there is no tray item for it. The full list of what Pith keeps is in [docs/privacy.md](privacy.md), and the code for these calls is in `crates/infer/src/models.rs`, `crates/infer/src/update.rs` and `crates/infer/src/remote.rs`.
 
 You do not have to take our word for it. These steps use tools your system already has.
 

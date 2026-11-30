@@ -38,6 +38,6 @@ Which app is behind a window comes from the process that owns it. Programs run b
 
 Known gaps:
 
-- No settings window yet (Phase 2); no battery-saver pause, no rival-tool detection and no update notice on Linux.
+- No settings window yet (Phase 2); no battery-saver pause, and no rival-tool detection on Linux.
 - GTK 4 does not report the caret position, so there is no placement in GTK 4 fields.
 - The inline ghost wraps against the monitor, not the field.
