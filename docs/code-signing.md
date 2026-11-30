@@ -2,7 +2,7 @@
 
 ## Where things stand
 
-**Pith's releases are not code-signed yet.** `pith.exe` has no signing certificate, which is why Windows may show "Windows protected your PC". An application to the [SignPath Foundation](https://signpath.org/) for its free code signing for open-source projects is pending. It may be turned down for a project this young. If it is, I will say so here and apply again later.
+**Pith's releases are not code-signed yet.** `pith.exe` has no signing certificate, which is why Windows may show "Windows protected your PC". I am applying to the [SignPath Foundation](https://signpath.org/) for its free code signing for open-source projects. It may be turned down for a project this young. If it is, I will say so here and apply again later.
 
 Until a release is signed, check it with the build attestation and the checksum, as [docs/verify.md](verify.md) describes. That tells you which commit of this repository built the file.
 

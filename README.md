@@ -16,7 +16,7 @@ Website: [pith-smoky.vercel.app](https://pith-smoky.vercel.app)
 
 ## Install
 
-Download `pith.exe` from [Releases](https://github.com/kunalgoesbyken/pith/releases) and run it. On first start it downloads a model and shows a tray icon. The exe is not code-signed yet, so Windows may ask you to confirm. [Verify the download](docs/verify.md) first if you like; a [signing application](docs/code-signing.md) is pending. To remove Pith, see [docs/uninstall.md](docs/uninstall.md).
+Download `pith.exe` from [Releases](https://github.com/kunalgoesbyken/pith/releases) and run it. On first start it downloads a model and shows a tray icon. The exe is not code-signed yet, so Windows may ask you to confirm. [Verify the download](docs/verify.md) first if you like; see the [code-signing plan](docs/code-signing.md). To remove Pith, see [docs/uninstall.md](docs/uninstall.md).
 
 Pith needs a CPU with AVX2 (most PCs since 2015).
 
@@ -54,7 +54,7 @@ Checked on 30 November 2026. Prices and limits change, so check the links.
 
 What the others do better:
 
-- **macOS.** Cotypist runs on Mac. Pith does not, and a Mac version is only planned.
+- **macOS.** Cotypist runs on Mac. Pith does not.
 - **More languages.** Lightkey says it works in more than 80 languages. Pith has three models and publishes what it measured in nine languages in [docs/benchmarks.md](docs/benchmarks.md); Hindi, Japanese and Chinese are its weakest.
 - **Longer predictions.** Lightkey predicts up to 18 words ahead. Pith suggests up to 6 words by default and 10 with Length set to Long.
 - **More controls on the paid Cotypist plans.** Custom instructions, suggestions in the middle of a line, a list of alternatives and clipboard awareness. Pith has none of these, and only suggests before closing punctuation, not before other text.
