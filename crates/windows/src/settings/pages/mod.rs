@@ -9,7 +9,7 @@ mod style;
 
 use pith_core::{Backend, Setting};
 
-pub use about::{dropped_note, refused_note};
+pub use about::refused_note;
 
 use super::action::Action;
 use super::layout::{Item, Sheet, Voice};
