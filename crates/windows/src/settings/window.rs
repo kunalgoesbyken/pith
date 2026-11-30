@@ -6,7 +6,7 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
@@ -304,12 +304,17 @@ fn scroll(window: HWND, wheel: i32) {
     }
 }
 
+fn typing_in_field() -> bool {
+    let id = unsafe { GetDlgCtrlID(GetFocus()) };
+    (FIELD_ID..PAGE_ID).contains(&id)
+}
+
 fn command(window: HWND, wparam: WPARAM, lparam: LPARAM) {
     let id = (wparam.0 & 0xFFFF) as i32;
     let code = ((wparam.0 >> 16) & 0xFFFF) as u32;
     let control = HWND(lparam.0 as _);
     match code {
-        _ if id == IDCANCEL.0 && lparam.0 == 0 => unsafe {
+        _ if id == IDCANCEL.0 && lparam.0 == 0 && !typing_in_field() => unsafe {
             let _ = DestroyWindow(window);
         },
         BN_CLICKED => click(window, id),
