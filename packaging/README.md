@@ -1,0 +1,54 @@
+# Packaging
+
+Everything here is free to run and nothing publishes by itself. The release workflow (`.github/workflows/release.yml`) fills the templates with the release version and checksums and uploads the results as workflow artifacts, which you review and submit.
+
+| Directory | What it is | Filled in by | Artifact |
+| --- | --- | --- | --- |
+| `winget/` | winget manifests, `KunalRoyChoudhury.Pith` | `build` job | `winget` |
+| `scoop/pith.json` | Scoop manifest | `build` job | `scoop` |
+| `aur/PKGBUILD` | AUR `pith-bin` | `aur` job | `aur` |
+| `linux/pith.desktop` | desktop entry for the AppImage, the deb, the AUR package and the tarball | not templated | none |
+
+Placeholders are `{{version}}`, `{{sha256}}` and, for winget, `{{date}}`.
+
+The AppImage (`pith-<version>-x86_64.AppImage`) and the deb (`pith_<version>_amd64.deb`) are built by `.github/workflows/linux-package.yml` from the same binary as the tarball. Both go into `SHA256SUMS`, get a build provenance attestation and are attached to the GitHub release.
+
+## winget
+
+Check the release file with Defender and VirusTotal first; winget runs its own scans.
+
+One-time, by hand:
+
+1. Fork `microsoft/winget-pkgs` under your account.
+2. Download the `winget` artifact of the release run. Put its three files in `manifests/k/KunalRoyChoudhury/Pith/<version>/` of the fork.
+3. Run `winget validate --manifest <dir>` and `winget install --manifest <dir>` on a Windows machine.
+4. Open the pull request and wait for it to merge.
+
+After the first version is merged, later releases can be automated with `.github/workflows/winget.yml` (WinGet Releaser). It needs a base version in winget-pkgs to work from, which is why the manual step comes first:
+
+1. Create a classic personal access token with the `public_repo` and `workflow` scopes and save it as the repository secret `WINGET_TOKEN`.
+2. Keep the `winget-pkgs` fork under the same account as the repository.
+3. Set the repository variable `WINGET_PKGS_SEEDED` to `true`. Until it is set the job is skipped.
+4. For each release, run the **WinGet** workflow by hand with the release tag. A release made with the default workflow token does not trigger other workflows, so there is no automatic trigger on purpose.
+
+## Scoop
+
+The repository is its own bucket. Scoop reads manifests from a `bucket/` directory at the repository root when one exists, so `bucket/pith.json` is the live manifest:
+
+```powershell
+scoop bucket add pith https://github.com/kunalgoesbyken/pith
+scoop install pith
+```
+
+`bucket/pith.json` carries `checkver` and `autoupdate` (GitHub releases, hash read from the release `SHA256SUMS`). It is not updated automatically, because `master` is protected. After each release, copy `scoop/pith.json` from the `scoop` artifact over `bucket/pith.json` and merge it with a pull request. Running Scoop's `checkver.ps1 -App pith -Dir bucket -Update` in a Scoop checkout gives the same result from the published release.
+
+## AUR
+
+`aur/PKGBUILD` builds `pith-bin` from the release tarball and checks its sha256. The release carries the desktop file and the icon inside the tarball, so there is one source and one checksum. Nothing is published automatically.
+
+To publish by hand, with an AUR account and an SSH key:
+
+1. `git clone ssh://aur@aur.archlinux.org/pith-bin.git`
+2. Copy the `PKGBUILD` from the `aur` artifact into it.
+3. On Arch, run `makepkg --printsrcinfo > .SRCINFO` and `makepkg -si` to test the install.
+4. Commit `PKGBUILD` and `.SRCINFO`, then push.

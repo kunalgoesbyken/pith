@@ -1,0 +1,22 @@
+pkgname=pith-bin
+pkgver='{{version}}'
+pkgrel=1
+pkgdesc='Local autocomplete for every text box, on X11'
+arch=('x86_64')
+url='https://github.com/kunalgoesbyken/pith'
+license=('GPL-3.0-only')
+depends=('glibc' 'gcc-libs' 'at-spi2-core')
+optdepends=('xdg-utils: open the settings file from the tray'
+            'gnome-shell-extension-appindicator: tray icon on GNOME')
+provides=('pith')
+conflicts=('pith')
+source=("pith-linux-x86_64-$pkgver.tar.gz::$url/releases/download/v$pkgver/pith-linux-x86_64.tar.gz")
+sha256sums=('{{sha256}}')
+
+package() {
+  cd "$srcdir/pith-linux-x86_64"
+  install -Dm755 pith "$pkgdir/usr/bin/pith"
+  install -Dm644 pith.desktop "$pkgdir/usr/share/applications/pith.desktop"
+  install -Dm644 pith.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/pith.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

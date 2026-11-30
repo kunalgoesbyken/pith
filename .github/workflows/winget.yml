@@ -1,0 +1,25 @@
+name: WinGet
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to submit to winget-pkgs, for example v0.1.1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    if: vars.WINGET_PKGS_SEEDED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
+        with:
+          identifier: KunalRoyChoudhury.Pith
+          installers-regex: '\.exe$'
+          release-tag: ${{ inputs.tag }}
+          token: ${{ secrets.WINGET_TOKEN }}

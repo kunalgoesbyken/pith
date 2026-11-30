@@ -13,6 +13,8 @@ env:
   LIBCLANG_PATH: C:\Program Files\LLVM\bin
   DIST: dist
   WINGET_TEMPLATES: packaging/winget
+  SCOOP_TEMPLATE: packaging/scoop/pith.json
+  AUR_TEMPLATE: packaging/aur/PKGBUILD
 
 jobs:
   build:
@@ -66,13 +68,57 @@ jobs:
         with:
           name: pith
           path: ${{ env.DIST }}
+      - name: Fill the Scoop manifest
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          $sha256 = (Get-FileHash "$env:DIST/pith-$env:VERSION-x64-portable.zip" -Algorithm SHA256).Hash.ToLower()
+          New-Item -ItemType Directory scoop | Out-Null
+          $filled = (Get-Content $env:SCOOP_TEMPLATE -Raw).Replace("{{version}}", $env:VERSION).Replace("{{sha256}}", $sha256)
+          Out-File -Encoding utf8NoBOM -InputObject $filled -NoNewline scoop/pith.json
+          Get-Content scoop/pith.json -Raw | ConvertFrom-Json | Out-Null
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: winget
           path: winget
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: scoop
+          path: scoop
 
   linux:
     uses: ./.github/workflows/linux-package.yml
+
+  aur:
+    needs: [build, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: pith-linux
+          path: ${{ env.DIST }}
+      - name: Fill the PKGBUILD
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          sha256=$(sha256sum "$DIST/pith-linux-x86_64.tar.gz" | cut -d ' ' -f 1)
+          mkdir aur
+          sed -e "s/{{version}}/$VERSION/g" -e "s/{{sha256}}/$sha256/g" "$AUR_TEMPLATE" > aur/PKGBUILD
+          cat aur/PKGBUILD
+      - name: Check the PKGBUILD
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          bash -n aur/PKGBUILD
+          bash -c 'set -eu; source aur/PKGBUILD; [ "$pkgname" = pith-bin ]; [ "$pkgver" = "$VERSION" ]; [[ "$pkgver" != *-* ]]; [ "${#source[@]}" -eq "${#sha256sums[@]}" ]; [[ "${sha256sums[0]}" =~ ^[0-9a-f]{64}$ ]]; [ "$(type -t package)" = function ]'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aur
+          path: aur
 
   attest:
     needs: [build, linux]
@@ -90,21 +136,27 @@ jobs:
         with:
           name: pith-linux
           path: ${{ env.DIST }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: pith-linux-packages
+          path: ${{ env.DIST }}
       - name: Sum every release file
-        run: cd "$DIST" && sha256sum pith.exe *.zip *.tar.gz | tee SHA256SUMS
+        run: cd "$DIST" && sha256sum pith.exe *.zip *.tar.gz *.AppImage *.deb | tee SHA256SUMS
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: |
             ${{ env.DIST }}/pith.exe
             ${{ env.DIST }}/*.zip
             ${{ env.DIST }}/*.tar.gz
+            ${{ env.DIST }}/*.AppImage
+            ${{ env.DIST }}/*.deb
             ${{ env.DIST }}/SHA256SUMS
       - name: Verify the attestations
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          for file in "$DIST/pith.exe" "$DIST"/*.zip "$DIST"/*.tar.gz "$DIST/SHA256SUMS"; do
+          for file in "$DIST/pith.exe" "$DIST"/*.zip "$DIST"/*.tar.gz "$DIST"/*.AppImage "$DIST"/*.deb "$DIST/SHA256SUMS"; do
             gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-ref "refs/tags/v$VERSION"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -127,8 +179,11 @@ jobs:
           name: pith-linux
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
+          name: pith-linux-packages
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
           name: sums
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" pith.exe pith-*-portable.zip pith-linux-x86_64.tar.gz SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "Pith $TAG" --generate-notes
+        run: gh release create "$TAG" pith.exe pith-*-portable.zip pith-linux-x86_64.tar.gz pith-*-x86_64.AppImage pith_*_amd64.deb SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "Pith $TAG" --generate-notes

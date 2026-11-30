@@ -2,6 +2,19 @@
 
 Run `pith --allow-accessibility` in an X11 session. It refuses to start in a Wayland session. Desktop accessibility must be on; the flag switches it on for the session and `SIGINT` or `SIGTERM` (Ctrl+C, a kill, a logout) restores it. A process that is killed hard leaves it on.
 
+> **X11 only.** Pith refuses to start in a Wayland session, and a growing number of current desktops no longer ship an X11 session. Run `echo $XDG_SESSION_TYPE` first; it must print `x11`. If it prints `wayland`, none of the packages below will work until you log in to an X11 session.
+
+## Install
+
+Every file is on the GitHub release, listed in `SHA256SUMS`, and each one has a build provenance attestation. Check one with `sha256sum -c --ignore-missing SHA256SUMS`. All of them are built on Ubuntu 22.04, so they run on glibc 2.35 and newer. Start Pith with `pith --allow-accessibility`; the app menu entry that the deb and the AUR package add does this for you.
+
+- **AppImage**, `pith-<version>-x86_64.AppImage`: `chmod +x pith-*-x86_64.AppImage`, then `./pith-*-x86_64.AppImage --allow-accessibility`. An AppImage mounts itself with FUSE. The runtime inside it is linked statically, so `libfuse2` is normally not needed, but the system still needs the FUSE kernel module and a `fusermount` helper. If it stops with a FUSE error, install `libfuse2` (`libfuse2t64` on Ubuntu 24.04 and newer), or run it without FUSE: `./pith-*-x86_64.AppImage --appimage-extract-and-run --allow-accessibility`. Start at login from the tray records the AppImage's temporary mount path, which is gone after a reboot, so use the deb, the AUR package or the tarball if you want Pith to start with the session.
+- **deb**, `pith_<version>_amd64.deb`, for Debian, Ubuntu and derivatives: `sudo apt install ./pith_<version>_amd64.deb`. It depends on `at-spi2-core` and the libraries the binary links, puts `pith` in `/usr/bin` and adds a Pith entry (with an icon) to the app menu.
+- **AUR**, `pith-bin`, for Arch and derivatives: the `PKGBUILD` is in `packaging/aur/` and installs the release tarball after checking its sha256. It is not on the AUR yet; until it is, download the rendered `PKGBUILD` from a release run and build it with `makepkg -si`.
+- **Tarball**, `pith-linux-x86_64.tar.gz`: unpack and run `pith --allow-accessibility`.
+
+## Behaviour
+
 - **Reads text** through AT-SPI from the focused field only. The accessibility bus delivers focus, caret and selection events from every app, but they carry object references and no text; Pith never asks any other field for its text.
 - **Captures the accept keys and Esc** with an X key grab only while a suggestion is shown, plus the force-suggestion chord while a field Pith may read is focused. A key it does not act on is handed back to the app unchanged; if Pith does not answer within 150 ms the key goes to the app.
 - **Draws** the suggestion in an override-redirect window that never takes the focus or the mouse. With a compositing manager it is inline at the caret, in the field's font and colour at reduced opacity. Without one it is a pill below the caret.
@@ -13,7 +26,6 @@ Run `pith --allow-accessibility` in an X11 session. It refuses to start in a Way
 - **Settings** has no window yet. Open settings opens `config.toml` with `xdg-open` (it is created with the defaults first if it is missing). Edits to the file apply the next time Pith starts; pausing and the per-app switch from the tray apply at once and are saved.
 - **Start at login** writes or removes `~/.config/autostart/pith.desktop` (under `$XDG_CONFIG_HOME`), with the path of the running binary and `--allow-accessibility` if you started with it. While the file exists Pith checks it at each start. If the program in its `Exec=` line has moved, Pith swaps in the new path and keeps your arguments, your edits and every other line. A file it cannot read is never overwritten, and an entry the desktop has disabled (`Hidden=true` or `X-GNOME-Autostart-enabled=false`) stays off.
 - **Notices** go through `org.freedesktop.Notifications`: first run, a model that fails to load, and the status when there is no tray.
-- **Install** from the release: `pith-linux-x86_64.tar.gz`, built on Ubuntu 22.04 so it runs on glibc 2.35 and newer. `sha256sum -c --ignore-missing SHA256SUMS`, unpack, run `pith --allow-accessibility`.
 - **Build** with `cargo build --release -p pith`. CI runs the end-to-end suite on Xvfb with GTK 3 and Firefox.
 
 Which app is behind a window comes from the process that owns it. Programs run by an interpreter or a sandbox are named as follows, and Pith reads nothing from a window it cannot name:

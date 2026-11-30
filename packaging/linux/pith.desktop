@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Pith
+GenericName=Autocomplete
+Comment=Local autocomplete for every text box
+Exec=pith --allow-accessibility
+Icon=pith
+Terminal=false
+Categories=Utility;TextTools;
+Keywords=autocomplete;ai;typing;writing;

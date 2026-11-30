@@ -135,6 +135,6 @@ jobs:
         run: |
           tar -xzf "$NAME.tar.gz"
           ls -l "$NAME"
-          ! ldd "$NAME/pith" | grep "not found"
+          if ldd "$NAME/pith" | grep -q "not found"; then exit 1; fi
       - name: Tray, notices, single instance and autostart on the packaged binary
         run: sh crates/linux/e2e/session.sh crates/linux/e2e/tray.py --ci-runner --pith "$NAME/pith"
