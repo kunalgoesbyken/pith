@@ -27,6 +27,10 @@ impl TypedRun {
         self.key.matches(field)
     }
 
+    pub(crate) fn grew(&self, field: &FieldSnapshot) -> bool {
+        field.before.len() > self.last.len() && field.before.starts_with(self.last.as_str())
+    }
+
     pub(crate) fn follow(&mut self, field: &FieldSnapshot, keep_chars: usize) -> bool {
         if let Some(delta) = field.before.strip_prefix(self.last.as_str()) {
             if delta.chars().count() > TYPED_STEP_CHARS {

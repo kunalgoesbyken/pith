@@ -198,6 +198,7 @@ impl App {
         self.expire_pause();
         self.engine.forget_stale(Instant::now());
         self.save_memory(false);
+        self.refresh_memory_ages();
         self.weekly_update_check();
         self.presenter.poll(&self.prefs);
         if self.engine.config().enabled {

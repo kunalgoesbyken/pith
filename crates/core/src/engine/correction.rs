@@ -112,6 +112,7 @@ impl Engine {
             });
             self.replacing = Some(Replacing::of(id, correction, field));
         }
+        self.writer.accepted();
         self.withdraw(out);
         self.generation += 1;
     }

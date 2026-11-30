@@ -288,3 +288,46 @@ fn a_memory_with_a_model_but_the_meaning_switch_off_uses_words_only() {
     let unrelated = "Quick update for the team, the design review went well and we";
     assert!(!request_prompt(&mut engine, unrelated).1.contains(FLIGHT));
 }
+
+#[test]
+fn a_short_accepted_suggestion_never_counts_as_written() {
+    let mut engine = Engine::new(enabled());
+    let start = "I will send the budget to ";
+    let mut notes = type_in(
+        &mut engine,
+        snapshot(1, ""),
+        "",
+        "I will send the budget to",
+    );
+    suggest_field(&mut engine, snapshot(1, start), "Priya");
+    notes.extend(remembered(&engine.handle(Event::Accept)));
+    let landed = format!("{start}Priya");
+    engine.handle(Event::Field(Some(snapshot(1, &landed))));
+    notes.extend(type_in(
+        &mut engine,
+        snapshot(1, ""),
+        &landed,
+        " on Friday. ",
+    ));
+    assert!(notes.is_empty(), "{notes:?}");
+    let next = type_in(
+        &mut engine,
+        snapshot(1, ""),
+        &format!("{landed} on Friday. "),
+        SENTENCE,
+    );
+    assert_eq!(texts(&next), [SENTENCE.trim()]);
+}
+
+#[test]
+fn window_lines_with_emails_ids_or_codes_are_not_kept_but_clean_ones_are() {
+    let page = "Write to priya.nair@example.com about the invoice before Friday. \
+        Your Aadhaar number is 1234 5678 9012 and it is linked to this account. \
+        Enter the code 482913 on the next screen to finish signing in today. \
+        The offsite kickoff is on Thursday 14 March at 3 pm in Room B.";
+    let mut engine = Engine::new(enabled());
+    let out = engine.handle(glimpse("chrome", "Calendar - Google Chrome", page));
+    let notes = remembered(&out);
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(notes[0].text.contains("offsite kickoff"));
+}

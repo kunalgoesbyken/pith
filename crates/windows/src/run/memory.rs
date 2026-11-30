@@ -12,6 +12,7 @@ use crate::system::vault::DpapiVault;
 
 const MEMORY_FILE: &str = "memory.bin";
 const SAVE_EVERY: Duration = Duration::from_secs(120);
+const AGES_EVERY: Duration = Duration::from_secs(30);
 const NOT_SAVED: &str = "Memory could not be saved.";
 
 pub enum Meaning {
@@ -28,6 +29,7 @@ pub struct Memories {
     epoch: u64,
     cancel: Arc<AtomicBool>,
     saved_at: Instant,
+    viewed_at: Instant,
 }
 
 fn now_secs() -> u64 {
@@ -51,6 +53,7 @@ impl Memories {
             epoch: 0,
             cancel: Arc::default(),
             saved_at: Instant::now(),
+            viewed_at: Instant::now(),
         }
     }
 
@@ -67,6 +70,15 @@ impl Memories {
 
     fn resync(&mut self) {
         self.memory = Arc::new(self.memory.sync(self.items()));
+    }
+
+    pub fn edit(
+        &mut self,
+        change: impl FnOnce(&mut MemoryStore) -> Result<bool, String>,
+    ) -> Option<String> {
+        let failure = self.store.as_mut().and_then(|store| change(store).err());
+        self.resync();
+        failure
     }
 
     fn rebuild(&mut self) {
@@ -132,7 +144,7 @@ impl App {
     }
 
     pub(super) fn forget_memory(&mut self, text: &str) {
-        self.edit_memory(|store| store.forget(text));
+        self.edit_memory(|store| store.forget(text, now_secs()));
     }
 
     pub(super) fn forget_excluded_memory(&mut self) {
@@ -152,23 +164,29 @@ impl App {
     }
 
     fn edit_memory(&mut self, change: impl FnOnce(&mut MemoryStore) -> Result<bool, String>) {
-        let Some(store) = self.memories.store.as_mut() else {
-            return;
-        };
-        match change(store) {
-            Ok(true) => self.memory_changed(),
-            Ok(false) => {}
-            Err(error) => {
-                log(&format!("memory not saved: {error}"));
-                self.presenter.notify(NOT_SAVED);
-            }
+        if let Some(error) = self.memories.edit(change) {
+            log(&format!("memory not saved: {error}"));
+            self.presenter.notify(NOT_SAVED);
         }
+        self.publish_memory();
     }
 
     pub(super) fn memory_changed(&mut self) {
         self.memories.resync();
+        self.publish_memory();
+    }
+
+    fn publish_memory(&mut self) {
+        self.memories.viewed_at = Instant::now();
         self.presenter.set_memory(self.memories.view());
         self.dispatch(Event::Memory(Arc::clone(&self.memories.memory)));
+    }
+
+    pub(super) fn refresh_memory_ages(&mut self) {
+        if self.memories.viewed_at.elapsed() >= AGES_EVERY {
+            self.memories.viewed_at = Instant::now();
+            self.presenter.set_memory(self.memories.view());
+        }
     }
 
     pub(super) fn save_memory(&mut self, force: bool) {
@@ -251,5 +269,38 @@ impl App {
     fn meaning_changed(&mut self) {
         self.presenter.set_memory(self.memories.view());
         self.refresh();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pith_core::{MemoryKind, MemoryStore};
+
+    fn note(text: &str) -> Note {
+        Note {
+            kind: MemoryKind::Wrote,
+            text: text.into(),
+            app: "outlook".into(),
+            title: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_delete_that_cannot_be_saved_still_stops_the_text_being_used() {
+        let dir = std::env::temp_dir().join(format!("pith-memories-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut memories = Memories::open(Some(&dir));
+        let text = "I will send the revised budget to Priya on Friday.";
+        let store: &mut MemoryStore = memories.store.as_mut().unwrap();
+        store.add(vec![note(text)], now_secs());
+        memories.resync();
+        assert_eq!(memories.memory.len(), 1);
+        std::fs::create_dir_all(dir.join("memory.bin.tmp")).unwrap();
+        let failure = memories.edit(|store| store.forget(text, now_secs()));
+        assert!(failure.is_some());
+        assert_eq!(memories.memory.len(), 0);
+        assert!(memories.store.as_ref().unwrap().items().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

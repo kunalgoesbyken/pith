@@ -28,15 +28,17 @@ fn is_secret_shaped(word: &str) -> bool {
         || (word.chars().count() >= MIXED_WORD_CHARS && digits > 0 && letters > 0)
 }
 
+pub(crate) fn is_personal(text: &str) -> bool {
+    text.contains('@') || text.contains("://") || text.unicode_words().any(is_secret_shaped)
+}
+
 impl Sentence {
     pub fn learnable(text: &str) -> Option<Self> {
         let text = plain(text);
         let length = text.graphemes(true).count();
         let sound = (MIN_GRAPHEMES..=MAX_GRAPHEMES).contains(&length)
             && is_prose(&text)
-            && !text.contains('@')
-            && !text.contains("://")
-            && !text.unicode_words().any(is_secret_shaped);
+            && !is_personal(&text);
         sound.then_some(Self(text))
     }
 

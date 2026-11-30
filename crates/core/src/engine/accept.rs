@@ -89,6 +89,7 @@ impl Engine {
         }
         self.counts.record_accept(&accepted, span == Span::Word);
         out.push(Action::Insert(accepted.clone()));
+        self.writer.accepted();
         if let Some(field) = &mut self.field {
             field.before.push_str(&accepted);
         }

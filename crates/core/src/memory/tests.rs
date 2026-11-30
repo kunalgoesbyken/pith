@@ -216,8 +216,8 @@ fn forgetting_one_item_blocked_apps_and_everything_write_at_once() {
         ],
         NOW,
     );
-    assert!(store.forget(&FLIGHT.to_uppercase()).unwrap());
-    assert!(!store.forget("never saved").unwrap());
+    assert!(store.forget(&FLIGHT.to_uppercase(), NOW).unwrap());
+    assert!(!store.forget("never saved", NOW).unwrap());
     assert_eq!(open(&path, NOW).items().len(), 2);
     let blocked = Config {
         blocked_apps: vec!["bank".into()],
@@ -352,4 +352,24 @@ fn a_remembered_sentence_needs_four_shared_words_where_recent_work_needs_two() {
     let four = "Which gate does the Lisbon flight departs from on Monday at";
     assert!(picked(&memory, &config(), three).is_empty());
     assert_eq!(picked(&memory, &config(), four), [FLIGHT.to_string()]);
+}
+
+#[test]
+fn a_deleted_seen_note_does_not_come_back_but_a_retyped_sentence_does() {
+    let dir = directory("gone");
+    let path = dir.join("m.bin");
+    let seen = || note(Kind::Saw, FLIGHT, "chrome", "Flights");
+    let mut store = open(&path, NOW);
+    assert!(store.add(vec![seen()], NOW));
+    assert!(store.forget(FLIGHT, NOW).unwrap());
+    assert!(!store.add(vec![seen()], NOW + 1));
+    assert!(store.items().is_empty());
+    let mut reopened = open(&path, NOW + 2);
+    assert!(!reopened.add(vec![seen()], NOW + 2));
+    assert!(reopened.add(vec![wrote(FLIGHT)], NOW + 3));
+    let later = NOW + RETENTION.as_secs() + 1;
+    let mut expired = open(&path, later);
+    assert!(expired.add(vec![seen()], later));
+    expired.erase().unwrap();
+    assert!(expired.add(vec![seen()], later));
 }

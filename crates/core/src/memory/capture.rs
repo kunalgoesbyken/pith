@@ -4,7 +4,7 @@ use super::{Kind, NOTES_PER_LOOK, Note};
 use crate::context::title;
 use crate::context::typed::TypedRun;
 use crate::recent::{Glimpse, MAX_TITLE_CHARS, is_guarded, looks_secret, snippets};
-use crate::style::Sentence;
+use crate::style::{Sentence, is_personal};
 use crate::text::{is_finished, open_sentence};
 use crate::{Config, FieldSnapshot, app_name};
 
@@ -14,6 +14,7 @@ const KEEP_CHARS: usize = 320;
 pub(crate) struct Writer {
     run: Option<TypedRun>,
     aligned: bool,
+    inserted: bool,
 }
 
 fn may_write(field: &FieldSnapshot, config: &Config) -> bool {
@@ -25,9 +26,13 @@ fn may_write(field: &FieldSnapshot, config: &Config) -> bool {
         && !config.is_blocked(&field.app)
 }
 
+fn keepable(text: &str) -> bool {
+    !is_personal(text) && !looks_secret(text)
+}
+
 fn note(text: &str, field: &FieldSnapshot) -> Option<Note> {
     let sentence =
-        Sentence::learnable(text.trim()).filter(|sentence| !looks_secret(sentence.as_str()))?;
+        Sentence::learnable(text.trim()).filter(|sentence| keepable(sentence.as_str()))?;
     Some(Note {
         kind: Kind::Wrote,
         text: sentence.as_str().to_string(),
@@ -39,6 +44,11 @@ fn note(text: &str, field: &FieldSnapshot) -> Option<Note> {
 impl Writer {
     pub(crate) fn clear(&mut self) {
         self.run = None;
+        self.inserted = false;
+    }
+
+    pub(crate) fn accepted(&mut self) {
+        self.inserted = self.run.is_some();
     }
 
     pub(crate) fn observe(&mut self, field: &FieldSnapshot, config: &Config) -> Vec<Note> {
@@ -54,6 +64,11 @@ impl Writer {
             let sent = self.aligned.then(|| note(&run.typed, field)).flatten();
             self.begin(field);
             return sent.into_iter().collect();
+        }
+        if self.inserted && run.grew(field) {
+            self.inserted = false;
+            self.begin(field);
+            return Vec::new();
         }
         if !run.follow(field, KEEP_CHARS) {
             self.begin(field);
@@ -105,6 +120,7 @@ pub(crate) fn seen(glimpse: &Glimpse, config: &Config) -> Vec<Note> {
     let title = title::clean(&raw, "");
     snippets(&glimpse.text)
         .into_iter()
+        .filter(|snippet| keepable(snippet))
         .take(NOTES_PER_LOOK)
         .map(|text| Note {
             kind: Kind::Saw,

@@ -9,56 +9,81 @@ use crate::log::log;
 use crate::style::Vault;
 
 const VERSION: u32 = 1;
+const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
 #[derive(Serialize, Deserialize)]
 struct Document {
     version: u32,
     #[serde(default)]
     item: Vec<Item>,
+    #[serde(default)]
+    gone: Vec<Gone>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct Gone {
+    key: String,
+    at: u64,
+}
+
+fn fingerprint(key: &str) -> String {
+    let hash = key.bytes().fold(FNV_OFFSET, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(FNV_PRIME)
+    });
+    format!("{hash:016x}")
 }
 
 pub struct MemoryStore {
     path: PathBuf,
     vault: Box<dyn Vault>,
     items: Vec<Item>,
+    gone: Vec<Gone>,
     dirty: bool,
 }
 
-fn parse(source: &str) -> Result<Vec<Item>, String> {
+fn parse(source: &str) -> Result<Document, String> {
     let document: Document = toml_edit::de::from_str(source).map_err(|error| error.to_string())?;
     if document.version != VERSION {
         return Err(format!("unknown memory version {}", document.version));
     }
-    Ok(document.item)
+    Ok(document)
 }
 
-fn unseal(vault: &dyn Vault, bytes: &[u8]) -> Result<Vec<Item>, String> {
+fn unseal(vault: &dyn Vault, bytes: &[u8]) -> Result<Document, String> {
     let plain = vault.open(bytes)?;
     parse(std::str::from_utf8(&plain).map_err(|error| error.to_string())?)
 }
 
-fn render(items: &[Item]) -> Result<String, String> {
+fn render(items: &[Item], gone: &[Gone]) -> Result<String, String> {
     let document = Document {
         version: VERSION,
         item: items.to_vec(),
+        gone: gone.to_vec(),
     };
     toml_edit::ser::to_string_pretty(&document).map_err(|error| error.to_string())
 }
 
 impl MemoryStore {
     pub fn open(path: PathBuf, vault: Box<dyn Vault>, now: u64) -> Result<Self, String> {
-        let items = match std::fs::read(&path) {
+        let empty = || Document {
+            version: VERSION,
+            item: Vec::new(),
+            gone: Vec::new(),
+        };
+        let document = match std::fs::read(&path) {
             Ok(bytes) => unseal(vault.as_ref(), &bytes).or_else(|_| {
                 set_aside(&path)?;
-                Ok::<_, String>(Vec::new())
+                Ok::<_, String>(empty())
             })?,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => empty(),
             Err(error) => return Err(error.to_string()),
         };
         let mut store = Self {
             path,
             vault,
-            items,
+            items: document.item,
+            gone: document.gone,
             dirty: false,
         };
         store.trim(now);
@@ -85,8 +110,15 @@ impl MemoryStore {
         changed
     }
 
-    pub fn forget(&mut self, text: &str) -> Result<bool, String> {
+    pub fn forget(&mut self, text: &str, now: u64) -> Result<bool, String> {
         let key = Item::key_of(text);
+        let print = fingerprint(&key);
+        self.gone.retain(|gone| gone.key != print);
+        self.gone.push(Gone {
+            key: print,
+            at: now,
+        });
+        self.dirty = true;
         self.change(|items| items.retain(|item| item.key() != key))
     }
 
@@ -100,6 +132,7 @@ impl MemoryStore {
         let kept = remove_if_present(&aside_path(&self.path));
         let erased = remove_if_present(&self.path).and(kept);
         self.items.clear();
+        self.gone.clear();
         self.dirty = false;
         erased
     }
@@ -108,7 +141,9 @@ impl MemoryStore {
         if !self.dirty {
             return Ok(());
         }
-        let sealed = self.vault.seal(render(&self.items)?.as_bytes())?;
+        let sealed = self
+            .vault
+            .seal(render(&self.items, &self.gone)?.as_bytes())?;
         write_private(&self.path, &sealed).map_err(|error| error.to_string())?;
         self.dirty = false;
         Ok(())
@@ -126,7 +161,9 @@ impl MemoryStore {
     fn insert(&mut self, item: Item) -> bool {
         let key = item.key();
         let known = self.items.iter().position(|kept| kept.key() == key);
-        if known.is_some() && item.kind == Kind::Saw {
+        let print = fingerprint(&key);
+        let deleted = self.gone.iter().any(|gone| gone.key == print);
+        if item.kind == Kind::Saw && (known.is_some() || deleted) {
             return false;
         }
         if let Some(index) = known {
@@ -162,6 +199,9 @@ impl MemoryStore {
         let before = self.items.len();
         self.items.retain(|item| item.at >= oldest);
         let expired = before - self.items.len();
+        self.gone.retain(|gone| gone.at >= oldest);
+        let surplus = self.gone.len().saturating_sub(MAX_ITEMS);
+        self.gone.drain(..surplus);
         let mut bytes: usize = self.items.iter().map(Item::bytes).sum();
         let mut over = 0;
         while !self.items.is_empty() && (self.items.len() > MAX_ITEMS || bytes > MAX_BYTES) {
