@@ -1,4 +1,5 @@
 pub(crate) mod caret;
+pub(crate) mod chromium;
 pub(crate) mod events;
 pub(crate) mod foreground;
 pub(crate) mod language;

@@ -21,6 +21,7 @@ use crate::field::caret::{
     caret_range, caret_rect, collapse_selection, composing, font, has_selection, runtime_id,
     select_before_caret, text_around,
 };
+use crate::field::chromium::Awake;
 use crate::field::language::input_language;
 use crate::field::nearby;
 use crate::system::instance::is_elevated;
@@ -132,6 +133,7 @@ fn serve(
     let own_pid = std::process::id();
     let mut last: Option<FieldSnapshot> = None;
     let mut nearby = NearbyCache::default();
+    let mut awake = Awake::default();
     let mut first = true;
     let mut errors = 0;
     while let Ok(request) = rx.recv() {
@@ -149,7 +151,14 @@ fn serve(
             .map(|shared| shared.clone())
             .unwrap_or_default();
         let outcome = if current.enabled {
-            read(&automation, source, &current, own_pid, &mut nearby)
+            read(
+                &automation,
+                source,
+                &current,
+                own_pid,
+                &mut nearby,
+                &mut awake,
+            )
         } else {
             Ok(None)
         };
@@ -232,6 +241,7 @@ fn read(
     config: &Config,
     own_pid: u32,
     nearby: &mut NearbyCache,
+    awake: &mut Awake,
 ) -> Result<Option<FieldSnapshot>> {
     unsafe {
         let Target {
@@ -257,10 +267,13 @@ fn read(
             .CurrentIsPassword()
             .map(|b| b.as_bool())
             .unwrap_or(true);
+        let redacted = is_redacted(config, app.as_deref(), is_password);
+        if !redacted {
+            awake.ensure(root, owner);
+        }
         let Ok(caret) = caret_range(&element) else {
             return Ok(None);
         };
-        let redacted = is_redacted(config, app.as_deref(), is_password);
         let surrounding = if redacted {
             None
         } else {
