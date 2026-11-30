@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use pith_core::{Event, PauseSpan, TrayCommand, log};
+use pith_core::{CheckOrigin, Event, PauseSpan, TrayCommand, log};
 use pith_infer::{UpdateCheck, check_for_update};
 
 use super::handle::Flow;
@@ -89,13 +89,17 @@ impl App {
         if self.prefs.saved().check_updates && self.updates.due(SystemTime::now()) {
             self.updates.begin();
             let inbox = self.inbox.clone();
-            std::thread::spawn(move || inbox.post(Inbound::Update(check_for_update())));
+            std::thread::spawn(move || {
+                inbox.post(Inbound::Update(check_for_update(), CheckOrigin::Weekly))
+            });
         }
     }
 
-    pub(super) fn update_done(&mut self, result: UpdateCheck) {
+    pub(super) fn update_done(&mut self, result: UpdateCheck, origin: CheckOrigin) {
         log(&format!("update check: {result:?}"));
-        let announce = self.updates.finished(SystemTime::now(), result.outcome());
+        let announce = self
+            .updates
+            .finished(SystemTime::now(), result.outcome(), origin);
         if let UpdateCheck::Available(release) = result
             && announce
             && self.prefs.saved().check_updates

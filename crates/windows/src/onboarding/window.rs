@@ -15,7 +15,7 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::layout::{DONE_LABEL, HINT, Layout, build, key_hints, keys_name};
+use super::layout::{DONE_LABEL, HINT, Layout, build, key_hints, keys_name, uses_tab};
 use super::model::{self, Model, read, update};
 use super::step::{Event, Step};
 use super::view::{draw_item, paint_page};
@@ -278,9 +278,10 @@ pub fn create(promise: String, keymap: &Keymap) -> windows::core::Result<Control
             promise,
             hints: key_hints(keymap),
             tried: Vec::new(),
+            tab: uses_tab(keymap),
         };
         let layout = build(&model);
-        let keys_name = keys_name(&model.hints);
+        let keys_name = keys_name(&model.hints, model.tab);
         model::install(model);
         let parent = Parent {
             hwnd: window,

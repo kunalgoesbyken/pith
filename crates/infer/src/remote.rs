@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use pith_core::{Completer, Completion, CompletionRequest, StopReason, average_logprob};
+use pith_core::{
+    Completer, Completion, CompletionRequest, StopReason, average_logprob, hide_remote,
+};
 use serde::Deserialize;
 
 pub struct RemoteCompleter {
@@ -60,10 +62,10 @@ impl Completer for RemoteCompleter {
             .agent
             .post(&format!("{}/v1/completions", self.url))
             .send_json(&body)
-            .map_err(|e| e.to_string())?
+            .map_err(|e| hide_remote(&e.to_string(), &self.url))?
             .body_mut()
             .read_json()
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| hide_remote(&e.to_string(), &self.url))?;
         if cancelled() {
             return Ok(Completion::cancelled(0));
         }

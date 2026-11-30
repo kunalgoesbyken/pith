@@ -39,6 +39,10 @@ impl Standing {
         prefs.status_line(&self.model, self.skip, self.notice.as_deref())
     }
 
+    pub fn status_summary(&self, prefs: &Preferences) -> String {
+        prefs.status_summary(&self.model, self.skip, self.notice.as_deref())
+    }
+
     pub fn tray_view(&self, prefs: &Preferences) -> TrayView {
         TrayView {
             status: self.status_line(prefs),

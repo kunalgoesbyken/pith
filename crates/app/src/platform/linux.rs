@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use pith_core::{Diagnostics, init_log, log};
+use pith_core::{Config, Diagnostics, init_log, log};
 use pith_linux::{
     APPS, Autostart, Consent, Inbound, Inbox, Options, Start, hardware, on_wayland, os_name, run,
     single_instance,
@@ -16,6 +16,7 @@ const ALLOW_ACCESSIBILITY: &str = "--allow-accessibility";
 const OPEN_SETTINGS: &str = "--settings";
 const DIAGNOSTICS: &str = "--diagnostics";
 const HOME_VARIABLE: &str = "HOME";
+const NOT_CHECKED: &str = "not checked (run from the command line)";
 const FLAGS: &[Extra] = &[
     Extra {
         name: ALLOW_ACCESSIBILITY,
@@ -45,13 +46,15 @@ fn autostart(cli: &Cli) -> Option<Autostart> {
     Some(autostart)
 }
 
-fn diagnostics(cli: &Cli) -> Result<(), String> {
+fn diagnostics() -> Result<(), String> {
     let dirs = directories()?;
     let paths = Paths::of(&dirs);
-    let (config, notice) = load_config(&paths.config, cli, &APPS)?;
-    let status = match notice {
-        Some(error) => format!("not running, settings error: {error}"),
-        None => "not running".to_string(),
+    let (config, status) = match Config::peek(&paths.config, &APPS) {
+        Ok(config) => (config, NOT_CHECKED.to_string()),
+        Err(_) => (
+            Config::with_apps(&APPS),
+            format!("{NOT_CHECKED}; config.toml has an error, defaults shown"),
+        ),
     };
     let private: Vec<PathBuf> = std::env::var_os(HOME_VARIABLE)
         .map(PathBuf::from)
@@ -75,7 +78,7 @@ fn start() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
     let cli = Cli::parse(&args, &[FLAGS, hooks::FLAGS])?;
     if cli.has(DIAGNOSTICS) {
-        return diagnostics(&cli);
+        return diagnostics();
     }
     if on_wayland() {
         return Err(WAYLAND_MESSAGE.to_string());

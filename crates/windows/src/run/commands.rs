@@ -1,4 +1,4 @@
-use pith_core::{Event, TrayCommand, log};
+use pith_core::{CheckOrigin, Event, TrayCommand, log};
 use pith_infer::UpdateCheck;
 
 use super::App;
@@ -91,7 +91,7 @@ impl App {
         match self.presenter.update() {
             Update::Done(UpdateCheck::Available(release)) => open_target(&release.url),
             Update::Checking => {}
-            Update::Idle | Update::Done(_) => self.start_update_check(),
+            Update::Idle | Update::Done(_) => self.start_update_check(CheckOrigin::Manual),
         }
     }
 

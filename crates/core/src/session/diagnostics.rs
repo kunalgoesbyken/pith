@@ -2,15 +2,14 @@ use std::path::{Path, PathBuf};
 
 use toml_edit::{DocumentMut, value};
 
-use crate::{Backend, Config, ModelPreset, log_tail};
+use crate::{Backend, Config, ModelPreset, hide_paths, hide_remote, log_tail};
 
 const LOG_LINES: usize = 50;
 const MAX_LINE_CHARS: usize = 200;
 const HIDDEN: &str = "(hidden)";
 const MASKED: char = '\u{2026}';
-const BACKSLASH: char = '\\';
-const DOUBLED: &str = "\\\\";
-const QUOTES: [char; 2] = ['"', '`'];
+const QUOTES: [char; 3] = ['"', '\'', '`'];
+const ESCAPE: char = '\\';
 
 pub struct Diagnostics<'a> {
     pub os: &'a str,
@@ -21,20 +20,14 @@ pub struct Diagnostics<'a> {
     pub private: &'a [PathBuf],
 }
 
-fn forms(path: &Path) -> [String; 3] {
-    let plain = path.to_string_lossy().into_owned();
-    [
-        plain.replace(BACKSLASH, "/"),
-        plain.replace(BACKSLASH, DOUBLED),
-        plain,
-    ]
-}
-
 fn mask_quoted(text: &str) -> String {
     let mut masked = String::with_capacity(text.len());
     let mut open = None;
+    let mut escaped = false;
     for character in text.chars() {
         match open {
+            Some(_) if escaped => escaped = false,
+            Some(_) if character == ESCAPE => escaped = true,
             Some(quote) if character == quote => {
                 masked.push(character);
                 open = None;
@@ -61,17 +54,12 @@ fn clipped(line: &str) -> String {
 }
 
 impl Diagnostics<'_> {
-    fn hide_paths(&self, text: &str) -> String {
-        let mut hidden: Vec<String> = self
-            .private
-            .iter()
-            .flat_map(|path| forms(path))
-            .filter(|form| !form.is_empty())
-            .collect();
-        hidden.sort_by_key(|form| std::cmp::Reverse(form.len()));
-        hidden
-            .iter()
-            .fold(text.to_string(), |text, form| text.replace(form, HIDDEN))
+    fn hide(&self, text: &str) -> String {
+        let text = hide_paths(text, self.private);
+        match self.config.remote_url.as_deref() {
+            Some(url) => hide_remote(&text, url),
+            None => text,
+        }
     }
 
     fn model(&self) -> String {
@@ -98,7 +86,7 @@ impl Diagnostics<'_> {
         if let Some(name) = self.config.model_path.as_deref().and_then(Path::file_name) {
             document["model_path"] = value(name.to_string_lossy().into_owned());
         }
-        self.hide_paths(&document.to_string())
+        self.hide(&document.to_string())
     }
 
     fn log_lines(&self) -> Vec<String> {
@@ -109,7 +97,7 @@ impl Diagnostics<'_> {
         lines
             .iter()
             .map(|line| line.chars().filter(|c| !c.is_control()).collect::<String>())
-            .map(|line| clipped(&mask_quoted(&self.hide_paths(&line))))
+            .map(|line| clipped(&mask_quoted(&self.hide(&line))))
             .collect()
     }
 
@@ -123,9 +111,9 @@ impl Diagnostics<'_> {
         format!(
             "Pith {}\nSystem: {}\nModel: {}\nStatus: {}\n\nNo text you typed is included.\n\nSettings:\n{}\nLast {} log lines:\n{}\n",
             env!("CARGO_PKG_VERSION"),
-            self.hide_paths(self.os),
-            self.model(),
-            self.hide_paths(&mask_quoted(self.status)),
+            self.hide(self.os),
+            self.hide(&self.model()),
+            self.hide(&mask_quoted(self.status)),
             self.settings(),
             LOG_LINES,
             log

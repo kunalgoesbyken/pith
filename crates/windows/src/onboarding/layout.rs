@@ -1,4 +1,4 @@
-use pith_core::{Chord, KeyAction, Keymap};
+use pith_core::{Chord, Key, KeyAction, Keymap};
 use windows::Win32::Foundation::RECT;
 
 use super::model::Model;
@@ -46,12 +46,25 @@ pub fn key_hints(keymap: &Keymap) -> Vec<KeyHint> {
     .collect()
 }
 
-pub fn keys_name(hints: &[KeyHint]) -> String {
+pub fn uses_tab(keymap: &Keymap) -> bool {
+    keymap
+        .accept_all
+        .iter()
+        .chain(&keymap.accept_word)
+        .any(|chord| chord.key == Key::Tab)
+}
+
+pub fn keys_name(hints: &[KeyHint], tab: bool) -> String {
     let sentences: Vec<String> = hints
         .iter()
         .map(|hint| format!("{} {}.", hint.chord, hint.caption(false)))
         .collect();
-    format!("{} {KEYS_NOTE}", sentences.join(" "))
+    let sentences = sentences.join(" ");
+    if tab {
+        format!("{sentences} {KEYS_NOTE}")
+    } else {
+        sentences
+    }
 }
 
 const WIDTH: i32 = 560;
@@ -137,8 +150,16 @@ pub fn build(model: &Model) -> Layout {
 
     let keys_card = rect(left, y, inner, px(KEYS_HEIGHT));
     let keys = inset(keys_card, px(KEYS_INSET));
-    y = keys_card.bottom + px(NOTE_GAP);
-    let note = rect(left, y, inner, px(Role::Caption.line()));
+    let note = if model.tab {
+        rect(
+            left,
+            keys_card.bottom + px(NOTE_GAP),
+            inner,
+            px(Role::Caption.line()),
+        )
+    } else {
+        rect(left, keys_card.bottom, inner, 0)
+    };
     y = note.bottom + px(GAP);
 
     let pad = px(PAD);
@@ -157,14 +178,22 @@ pub fn build(model: &Model) -> Layout {
         px(EDIT_HEIGHT),
     );
     let practice_card = rect(left, y, inner, practice.bottom + pad - y);
-    y = practice_card.bottom + px(NOTE_GAP);
-    let (_, clash_height) = measure(
-        scale,
-        CLASH_NOTE,
-        Text::new(Role::Caption, model.theme.palette.text_secondary).wrapping(),
-        inner,
-    );
-    let clash = rect(left, y, inner, clash_height);
+    let clash = if model.tab {
+        let (_, clash_height) = measure(
+            scale,
+            CLASH_NOTE,
+            Text::new(Role::Caption, model.theme.palette.text_secondary).wrapping(),
+            inner,
+        );
+        rect(
+            left,
+            practice_card.bottom + px(NOTE_GAP),
+            inner,
+            clash_height,
+        )
+    } else {
+        rect(left, practice_card.bottom, inner, 0)
+    };
     y = clash.bottom + px(GAP);
 
     let footer = rect(0, y, px(WIDTH), px(FOOTER));

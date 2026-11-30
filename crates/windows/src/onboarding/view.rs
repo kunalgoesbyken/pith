@@ -61,16 +61,18 @@ pub fn paint_page(canvas: &Canvas, model: &Model, layout: &Layout) {
     canvas.card(card(layout.status_card), palette.card, palette.card_stroke);
     glyph(canvas, model, layout.glyph);
     canvas.card(card(layout.keys_card), palette.card, palette.card_stroke);
-    canvas.text(
-        layout.note,
-        KEYS_NOTE,
-        Text::new(Role::Caption, palette.text_secondary),
-    );
-    canvas.text(
-        layout.clash,
-        CLASH_NOTE,
-        Text::new(Role::Caption, palette.text_secondary).wrapping(),
-    );
+    if model.tab {
+        canvas.text(
+            layout.note,
+            KEYS_NOTE,
+            Text::new(Role::Caption, palette.text_secondary),
+        );
+        canvas.text(
+            layout.clash,
+            CLASH_NOTE,
+            Text::new(Role::Caption, palette.text_secondary).wrapping(),
+        );
+    }
     if model.step.practice_enabled() {
         canvas.card(
             card(layout.practice_card),

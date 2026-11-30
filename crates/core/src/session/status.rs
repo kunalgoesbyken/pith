@@ -33,16 +33,26 @@ pub fn skip_label(reason: SkipReason) -> &'static str {
 
 impl Status {
     pub fn line(&self) -> String {
+        self.describe(true)
+    }
+
+    pub fn summary(&self) -> String {
+        self.describe(false)
+    }
+
+    fn describe(&self, detail: bool) -> String {
         match (&self.pause, &self.model) {
             (Some(Pause::Until(clock)), _) => format!("Paused until {clock}"),
             (Some(Pause::UntilResumed), _) => "Paused until you resume".to_string(),
             (Some(Pause::BatterySaver), _) => "Paused while battery saver is on".to_string(),
             (None, _) if !self.enabled => "Turned off".to_string(),
-            (None, Model::Failed(error)) => format!("Error: {error}"),
+            (None, Model::Failed(error)) if detail => format!("Error: {error}"),
+            (None, Model::Failed(_)) => "Error: the model could not start".to_string(),
             (None, Model::Downloading { percent }) => format!("Downloading model {percent}%"),
             (None, Model::Loading) => "Loading model".to_string(),
             (None, Model::Ready) => match (&self.notice, self.skip) {
-                (Some(notice), _) => format!("Settings ignored: {notice}"),
+                (Some(notice), _) if detail => format!("Settings ignored: {notice}"),
+                (Some(_), _) => "Settings ignored: config.toml has an error".to_string(),
                 (None, Some(reason)) => format!("Skipped: {}", skip_label(reason)),
                 (None, None) => "Ready".to_string(),
             },

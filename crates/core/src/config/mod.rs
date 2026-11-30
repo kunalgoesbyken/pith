@@ -373,6 +373,13 @@ impl Config {
         }
     }
 
+    pub fn peek(path: &Path, apps: &'static AppCatalog) -> Result<Self, String> {
+        match read(path)? {
+            Some(source) => Self::from_toml(&source, apps),
+            None => Ok(Self::with_apps(apps)),
+        }
+    }
+
     pub fn to_toml(&self) -> String {
         toml_edit::ser::to_string_pretty(self).unwrap_or_default()
     }

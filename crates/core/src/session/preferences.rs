@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-
 use std::time::SystemTime;
 
 use crate::{
@@ -65,12 +64,7 @@ impl Preferences {
         }
     }
 
-    pub fn status_line(
-        &self,
-        model: &Model,
-        skip: Option<SkipReason>,
-        notice: Option<&str>,
-    ) -> String {
+    fn status(&self, model: &Model, skip: Option<SkipReason>, notice: Option<&str>) -> Status {
         Status {
             model: model.clone(),
             pause: self.shown_pause(),
@@ -78,7 +72,24 @@ impl Preferences {
             skip,
             notice: notice.map(str::to_string),
         }
-        .line()
+    }
+
+    pub fn status_line(
+        &self,
+        model: &Model,
+        skip: Option<SkipReason>,
+        notice: Option<&str>,
+    ) -> String {
+        self.status(model, skip, notice).line()
+    }
+
+    pub fn status_summary(
+        &self,
+        model: &Model,
+        skip: Option<SkipReason>,
+        notice: Option<&str>,
+    ) -> String {
+        self.status(model, skip, notice).summary()
     }
 
     pub fn foreground_app(&self, name: &str) -> ForegroundApp {
@@ -91,15 +102,15 @@ impl Preferences {
     }
 
     pub fn toggle(&mut self) -> &'static str {
-        let turn_on = !self.enabled();
+        let turn_on = !self.saved.enabled || self.pauses.by_user();
         if turn_on {
             self.pauses.resume();
         }
         self.apply(&Setting::Enabled(turn_on));
-        match (self.enabled(), self.pauses.shown(&self.saved)) {
-            (true, _) => "Pith is on",
-            (false, Some(Pause::BatterySaver)) => "Pith is on, paused while battery saver is on",
-            (false, _) => "Pith is off",
+        match (turn_on, self.enabled()) {
+            (_, true) => "Pith is on",
+            (true, false) => "Pith is on, paused while battery saver is on",
+            (false, false) => "Pith is off",
         }
     }
 

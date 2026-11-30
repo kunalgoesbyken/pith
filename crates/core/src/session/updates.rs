@@ -17,6 +17,12 @@ pub enum CheckResult<'a> {
     Failed,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CheckOrigin {
+    Weekly,
+    Manual,
+}
+
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Record {
@@ -53,10 +59,6 @@ impl UpdateWatch {
         }
     }
 
-    pub fn is_running(&self) -> bool {
-        self.running
-    }
-
     pub fn due(&self, now: SystemTime) -> bool {
         let waiting = self.retry_at.is_some_and(|at| now < at);
         let fresh = self
@@ -72,8 +74,10 @@ impl UpdateWatch {
         self.running = true;
     }
 
-    pub fn finished(&mut self, now: SystemTime, result: CheckResult) -> bool {
-        self.running = false;
+    pub fn finished(&mut self, now: SystemTime, result: CheckResult, origin: CheckOrigin) -> bool {
+        if origin == CheckOrigin::Weekly {
+            self.running = false;
+        }
         let version = match result {
             CheckResult::Failed => {
                 self.retry_at = now.checked_add(RETRY_AFTER);

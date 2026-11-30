@@ -12,6 +12,7 @@ pub struct Model {
     pub promise: String,
     pub hints: Vec<KeyHint>,
     pub tried: Vec<KeyAction>,
+    pub tab: bool,
 }
 
 thread_local! {

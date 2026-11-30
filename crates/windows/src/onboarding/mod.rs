@@ -245,6 +245,7 @@ mod tests {
                 promise: Reach::ThisPc.promise(),
                 hints: key_hints(&Config::default().keymap()),
                 tried: Vec::new(),
+                tab: true,
             };
             let layout = build(&model);
             let stack = [

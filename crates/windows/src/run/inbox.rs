@@ -1,9 +1,8 @@
 use std::sync::mpsc::{Receiver, Sender, channel};
-
 use std::time::SystemTime;
 
 use pith_core::{
-    Completion, Event, FieldSnapshot, Model, SelectOutcome, Spelling, TrayCommand, log,
+    CheckOrigin, Completion, Event, FieldSnapshot, Model, SelectOutcome, Spelling, TrayCommand, log,
 };
 use pith_infer::{Stage, UpdateCheck, check_for_update};
 use windows::Win32::Foundation::HWND;
@@ -22,7 +21,7 @@ pub enum Inbound {
     Ready(Result<String, String>),
     Preparing(Stage),
     Command(TrayCommand),
-    Update(UpdateCheck),
+    Update(UpdateCheck, CheckOrigin),
     Ui(UiEvent),
 }
 
@@ -70,34 +69,35 @@ impl App {
                 Inbound::Ready(status) => self.model_ready(status),
                 Inbound::Preparing(stage) => self.model_preparing(stage),
                 Inbound::Command(command) => quit |= self.command(command),
-                Inbound::Update(result) => self.update_done(result),
+                Inbound::Update(result, origin) => self.update_done(result, origin),
                 Inbound::Ui(event) => quit |= self.ui_event(event),
             }
         }
         quit
     }
 
-    pub(super) fn start_update_check(&mut self) {
+    pub(super) fn start_update_check(&mut self, origin: CheckOrigin) {
         self.presenter.set_update(Update::Checking);
         self.refresh();
         let inbox = self.inbox.clone();
-        std::thread::spawn(move || inbox.post(Inbound::Update(check_for_update())));
+        std::thread::spawn(move || inbox.post(Inbound::Update(check_for_update(), origin)));
     }
 
     pub(super) fn weekly_update_check(&mut self) {
         if self.prefs.saved().check_updates && self.updates.due(SystemTime::now()) {
             self.updates.begin();
-            self.start_update_check();
+            self.start_update_check(CheckOrigin::Weekly);
         }
     }
 
-    fn update_done(&mut self, result: UpdateCheck) {
+    fn update_done(&mut self, result: UpdateCheck, origin: CheckOrigin) {
         log(&format!("update check: {result:?}"));
-        let automatic = self.updates.is_running();
-        let announce = self.updates.finished(SystemTime::now(), result.outcome());
+        let announce = self
+            .updates
+            .finished(SystemTime::now(), result.outcome(), origin);
         if let UpdateCheck::Available(release) = &result
             && announce
-            && automatic
+            && origin == CheckOrigin::Weekly
             && self.prefs.saved().check_updates
         {
             self.presenter.notify(&format!(

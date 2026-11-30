@@ -10,7 +10,7 @@ const HOME_VARIABLE: &str = "USERPROFILE";
 
 impl App {
     pub(super) fn copy_diagnostics(&mut self) {
-        let status = self.presenter.standing.status_line(&self.prefs);
+        let status = self.presenter.standing.status_summary(&self.prefs);
         let private: Vec<PathBuf> = std::env::var_os(HOME_VARIABLE)
             .map(PathBuf::from)
             .into_iter()

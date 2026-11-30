@@ -98,12 +98,12 @@ impl App {
         };
         match action {
             KeyAction::Toggle => {
-                self.keyboard.release(Verdict::Consume, stroke.time);
+                self.consume_once(stroke);
                 self.toggle();
                 return;
             }
             KeyAction::TabThrough => {
-                self.keyboard.release(Verdict::Consume, stroke.time);
+                self.consume_once(stroke);
                 self.tab_through(chord);
                 return;
             }
@@ -122,6 +122,12 @@ impl App {
         let read = self.keyboard.queue.push(press);
         self.timers.start_key_deadline(KEY_DEADLINE);
         self.reader.request(read);
+    }
+
+    fn consume_once(&mut self, stroke: Stroke) {
+        self.keyboard.hold(stroke);
+        self.keyboard.let_go();
+        self.timers.start_key_poll(KEY_POLL);
     }
 
     pub(super) fn release_keys(&mut self) {
