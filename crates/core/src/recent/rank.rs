@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::time::Instant;
 
 use unicode_segmentation::UnicodeSegmentation;
@@ -19,19 +20,73 @@ const MAX_QUERY_TERMS: usize = 64;
 const QUERY_CHARS: usize = 300;
 const MIN_TERM_CHARS: usize = 4;
 const MIN_MATCHES: usize = 2;
-const MIN_CORPUS: usize = 8;
+const MIN_CORPUS: usize = 20;
+const COMMON_SHARE: f32 = 0.10;
+const RARE_SHARE: f32 = 0.05;
 const MIN_NUMBER_CHARS: usize = 2;
-const MIN_UNSPACED_MATCHES: usize = 3;
+const MIN_CARRIER_CHARS: usize = 6;
 
-pub(super) fn terms(text: &str) -> impl Iterator<Item = String> + '_ {
-    text.unicode_words().map(str::to_lowercase)
+fn is_lone_ideograph(word: &str) -> bool {
+    word.chars().count() == 1 && !spaces_words(word)
+}
+
+pub(super) fn terms(text: &str) -> Vec<String> {
+    let mut terms = Vec::new();
+    let mut previous: Option<(usize, String)> = None;
+    for (start, word) in text.unicode_word_indices() {
+        let lowered = word.to_lowercase();
+        if is_lone_ideograph(&lowered) {
+            if let Some((end, before)) = &previous
+                && *end == start
+            {
+                terms.push(format!("{before}{lowered}"));
+            }
+            previous = Some((start + word.len(), lowered));
+        } else {
+            previous = None;
+            terms.push(lowered);
+        }
+    }
+    terms
+}
+
+fn has_digit(term: &str) -> bool {
+    term.chars().any(char::is_numeric)
 }
 
 pub(super) fn eligible(term: &str) -> bool {
     let length = term.chars().count();
     length >= MIN_TERM_CHARS
-        || (length >= MIN_NUMBER_CHARS && term.chars().any(char::is_numeric))
+        || (length >= MIN_NUMBER_CHARS && has_digit(term))
         || !spaces_words(term)
+}
+
+fn has_substance(term: &str) -> bool {
+    term.chars().count() >= MIN_CARRIER_CHARS || has_digit(term) || !spaces_words(term)
+}
+
+fn containing(documents: &[(&Window, &Snippet)], term: &str) -> usize {
+    documents
+        .iter()
+        .filter(|(_, snippet)| snippet.tf.contains_key(term))
+        .count()
+}
+
+fn corpus_size(documents: &[(&Window, &Snippet)]) -> usize {
+    documents.len().max(MIN_CORPUS)
+}
+
+fn share(documents: &[(&Window, &Snippet)], term: &str) -> f32 {
+    containing(documents, term) as f32 / corpus_size(documents) as f32
+}
+
+pub(super) fn distinctive(snippet: &Snippet, documents: &[(&Window, &Snippet)]) -> HashSet<String> {
+    snippet
+        .tf
+        .keys()
+        .filter(|term| has_substance(term) && share(documents, term) <= COMMON_SHARE)
+        .cloned()
+        .collect()
 }
 
 fn query_of(field: &FieldSnapshot) -> Vec<(String, f32)> {
@@ -45,7 +100,7 @@ fn query_of(field: &FieldSnapshot) -> Vec<(String, f32)> {
     let lines = field.nearby.lines().map(|line| (line, 1.0));
     let mut query: Vec<(String, f32)> = Vec::new();
     for (text, weight) in sources.into_iter().chain(lines) {
-        for term in terms(text).filter(|term| eligible(term)) {
+        for term in terms(text).into_iter().filter(|term| eligible(term)) {
             if query.len() >= MAX_QUERY_TERMS {
                 return query;
             }
@@ -69,7 +124,7 @@ fn saturate(frequency: u16, length: usize, average: f32) -> f32 {
 }
 
 fn is_own(config: &Config, window: &Window, field: &FieldSnapshot) -> bool {
-    config.apps.same_app(&window.app, &field.app) && window.title == field.window_title
+    config.apps.same_app(&window.app, &field.app) && window.title == field.window_key
 }
 
 struct Vetoes {
@@ -109,38 +164,32 @@ struct Term {
     text: String,
     weight: f32,
     idf: f32,
+    carrier: bool,
 }
 
 fn weigh(query: Vec<(String, f32)>, documents: &[(&Window, &Snippet)]) -> Vec<Term> {
-    let total = documents.len().max(MIN_CORPUS);
+    let total = corpus_size(documents);
     query
         .into_iter()
-        .map(|(text, weight)| {
-            let containing = documents
-                .iter()
-                .filter(|(_, snippet)| snippet.tf.contains_key(&text))
-                .count();
-            Term {
-                idf: idf(total, containing),
+        .filter_map(|(text, weight)| {
+            let found = containing(documents, &text);
+            let share = found as f32 / total as f32;
+            (found > 0 && share <= COMMON_SHARE).then(|| Term {
+                idf: idf(total, found),
+                carrier: share <= RARE_SHARE && has_substance(&text),
                 text,
                 weight,
-            }
+            })
         })
         .collect()
 }
 
 fn matched_enough(snippet: &Snippet, terms: &[Term]) -> bool {
-    let matched: Vec<&str> = terms
+    let matched: Vec<&Term> = terms
         .iter()
         .filter(|term| snippet.tf.contains_key(&term.text))
-        .map(|term| term.text.as_str())
         .collect();
-    let needed = if matched.iter().all(|term| !spaces_words(term)) {
-        MIN_UNSPACED_MATCHES
-    } else {
-        MIN_MATCHES
-    };
-    matched.len() >= needed
+    matched.len() >= MIN_MATCHES && matched.iter().any(|term| term.carrier)
 }
 
 fn score_of(snippet: &Snippet, terms: &[Term], average: f32) -> f32 {
@@ -174,8 +223,8 @@ pub(super) fn select(
     let terms = weigh(query, &documents);
     let vetoes = Vetoes::of(field);
     let mut scored: Vec<Candidate> = documents
-        .into_iter()
-        .filter_map(|(window, snippet)| {
+        .iter()
+        .filter_map(|&(window, snippet)| {
             let score = score_of(snippet, &terms, average);
             let kept = score >= MIN_SCORE
                 && matched_enough(snippet, &terms)
@@ -199,6 +248,7 @@ pub(super) fn select(
         .take(MAX_PICKS)
         .map(|candidate| Pick {
             text: candidate.snippet.text.clone(),
+            distinctive: distinctive(candidate.snippet, &documents),
             source: Source {
                 app: candidate.window.app.clone(),
                 title: candidate.window.title.clone(),

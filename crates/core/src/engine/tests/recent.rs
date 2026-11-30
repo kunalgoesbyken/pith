@@ -53,7 +53,7 @@ fn a_recent_window_reaches_the_prompt_and_the_shown_suggestion_names_it() {
 }
 
 #[test]
-fn nothing_is_used_when_off_blocked_wiped_or_paused() {
+fn nothing_is_kept_when_off_blocked_wiped_paused_or_remote() {
     let mut off = Engine::new(Config {
         recent_work: false,
         ..enabled()

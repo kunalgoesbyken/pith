@@ -21,6 +21,12 @@ use crate::ui;
 const REVEAL_ATTEMPTS: u32 = 50;
 const REVEAL_RETRY: Duration = Duration::from_millis(100);
 const CONTROL_CLASS: PCWSTR = w!("PithControl");
+const SESSION_ENDS: [u32; 4] = [
+    WTS_SESSION_LOCK,
+    WTS_CONSOLE_DISCONNECT,
+    WTS_REMOTE_DISCONNECT,
+    WTS_SESSION_LOGOFF,
+];
 
 fn reveal_message() -> u32 {
     static MESSAGE: OnceLock<u32> = OnceLock::new();
@@ -93,7 +99,7 @@ unsafe extern "system" fn control_procedure(
         WM_TIMER => Some(Signal::Timer(wparam.0)),
         WM_HOTKEY => Some(Signal::Hotkey(wparam.0 as i32)),
         WM_POWERBROADCAST if wparam.0 as u32 == PBT_POWERSETTINGCHANGE => Some(Signal::Power),
-        WM_WTSSESSION_CHANGE if wparam.0 as u32 == WTS_SESSION_LOCK => Some(Signal::Locked),
+        WM_WTSSESSION_CHANGE if SESSION_ENDS.contains(&(wparam.0 as u32)) => Some(Signal::Locked),
         _ if is_appearance_change(message, wparam, lparam) => Some(Signal::Appearance),
         _ => None,
     };

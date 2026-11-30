@@ -1,6 +1,6 @@
 use super::memory::StyleMemory;
 use super::sentence::script_of;
-use crate::context::budget::estimate_tokens;
+use crate::context::budget::fit_lines;
 use crate::{Config, FieldSnapshot, tail_chars};
 
 pub const EXAMPLES: usize = 3;
@@ -33,18 +33,7 @@ impl Primer {
     }
 
     pub fn fit(&self, tokens: usize) -> Vec<&str> {
-        let mut left = tokens;
-        let mut kept: Vec<&str> = Vec::new();
-        for line in self.0.iter().rev() {
-            let cost = estimate_tokens(line) + 1;
-            if cost > left {
-                break;
-            }
-            left -= cost;
-            kept.push(line);
-        }
-        kept.reverse();
-        kept
+        fit_lines(self.0.iter().rev().map(String::as_str), tokens)
     }
 
     pub fn lines(&self) -> &[String] {

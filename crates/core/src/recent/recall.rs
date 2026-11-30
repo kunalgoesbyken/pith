@@ -3,9 +3,9 @@ use std::time::Instant;
 
 use unicode_segmentation::UnicodeSegmentation;
 
-use super::rank::{eligible, terms};
+use super::rank::terms;
 use super::{Recent, WINDOW};
-use crate::context::budget::estimate_tokens;
+use crate::context::budget::fit_lines;
 use crate::context::field::FieldKey;
 use crate::text::{open_sentence, tail_chars};
 use crate::{Config, FieldSnapshot, app_name};
@@ -39,6 +39,7 @@ impl Source {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Pick {
     pub(super) text: String,
+    pub(super) distinctive: HashSet<String>,
     pub(super) source: Source,
     pub(super) at: Instant,
 }
@@ -60,18 +61,7 @@ impl Recalled {
     }
 
     pub fn fit(&self, tokens: usize) -> Vec<&str> {
-        let mut left = tokens;
-        let mut kept: Vec<&str> = Vec::new();
-        for pick in &self.0 {
-            let cost = estimate_tokens(&pick.text) + 1;
-            if cost > left {
-                break;
-            }
-            left -= cost;
-            kept.push(&pick.text);
-        }
-        kept.reverse();
-        kept
+        fit_lines(self.0.iter().map(|pick| pick.text.as_str()), tokens)
     }
 
     fn stale(&self, now: Instant) -> bool {
@@ -81,16 +71,14 @@ impl Recalled {
     }
 
     pub fn source_of(&self, shown: &str, before: &str) -> Option<String> {
-        let typed: HashSet<String> = terms(tail_chars(before, LENT_CHARS)).collect();
+        let typed: HashSet<String> = terms(tail_chars(before, LENT_CHARS)).into_iter().collect();
         let fresh: Vec<String> = terms(shown)
-            .filter(|word| eligible(word) && !typed.contains(word))
+            .into_iter()
+            .filter(|word| !typed.contains(word))
             .collect();
         self.0
             .iter()
-            .find(|pick| {
-                let words: HashSet<String> = terms(&pick.text).collect();
-                fresh.iter().any(|word| words.contains(word))
-            })
+            .find(|pick| fresh.iter().any(|word| pick.distinctive.contains(word)))
             .map(|pick| pick.source.label())
     }
 }
@@ -129,7 +117,7 @@ impl Recall {
         let open = open_sentence(&field.before).len();
         if let Some(held) = &mut self.0
             && held.key.matches(field)
-            && held.title == field.window_title
+            && held.title == field.window_key
             && open >= held.open
             && !held.recalled.is_empty()
             && !held.recalled.stale(now)
@@ -140,7 +128,7 @@ impl Recall {
         let recalled = recent.select(field, config, now);
         self.0 = Some(Held {
             key: FieldKey::of(field),
-            title: field.window_title.clone(),
+            title: field.window_key.clone(),
             open,
             recalled: recalled.clone(),
         });

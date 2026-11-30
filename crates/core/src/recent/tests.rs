@@ -64,6 +64,7 @@ fn field(before: &str) -> FieldSnapshot {
         field_id: 1,
         app: "notepad".into(),
         window_title: "Draft".into(),
+        window_key: "Draft".into(),
         before: before.into(),
         ..Default::default()
     }
@@ -319,6 +320,15 @@ fn the_same_window_is_replaced_and_duplicate_text_is_kept_once() {
         "\u{200b}\u{200d}",
         now,
     );
+    assert!(recent.is_empty());
+    seen(
+        &mut recent,
+        &config,
+        "chrome",
+        "Calendar - Google Chrome",
+        QUOTE,
+        now,
+    );
     assert_eq!(recent.windows(), 1);
     seen(
         &mut recent,
@@ -484,4 +494,175 @@ Hi Priya, can we confirm the offsite kickoff"
     };
     let squeezed = build(&snapshot, &tight, &Primer::default(), &recalled);
     assert_eq!(squeezed.prompt, plain.prompt);
+}
+
+fn many(count: usize, make: impl Fn(usize) -> String) -> String {
+    (0..count).map(make).collect::<Vec<_>>().join("\n")
+}
+
+#[test]
+fn shared_common_words_alone_recall_nothing() {
+    let now = Instant::now();
+    let config = config();
+    let rows = [
+        (
+            "Note one says that the plan goes with option one before the review.\nNote two says that the budget goes with option two before the audit.",
+            "I told them that it was fine with what they wanted",
+        ),
+        (
+            "They would like to talk about their plans with everyone this week.\nWe would like to hear about their reasons with some care.",
+            "Would they talk about their plans with us",
+        ),
+    ];
+    for (text, before) in rows {
+        let mut recent = Recent::default();
+        seen(&mut recent, &config, "chrome", "Notes", text, now);
+        assert_eq!(
+            picked(&recent, before, now),
+            Vec::<String>::new(),
+            "{before}"
+        );
+    }
+    let mut recent = Recent::default();
+    let crowd = many(40, |n| {
+        format!("Entry {n} says that the plan goes with option {n} before review {n}.")
+    });
+    seen(&mut recent, &config, "chrome", "Crowd", &crowd, now);
+    assert!(
+        picked(
+            &recent,
+            "I said that it goes with what they asked before review",
+            now
+        )
+        .is_empty()
+    );
+}
+
+#[test]
+fn shared_chinese_particles_alone_recall_nothing() {
+    let now = Instant::now();
+    let config = config();
+    let mut recent = Recent::default();
+    let text =
+        "这个计划的目的是在下周完成预算的审核工作。\n我们的目标是在月底前把全部的报告交给经理。";
+    seen(&mut recent, &config, "chrome", "笔记", text, now);
+    assert!(picked(&recent, "他说的话是在开会的时候讲的", now).is_empty());
+    assert!(!picked(&recent, "请问预算的审核工作是在下周完成吗", now).is_empty());
+}
+
+#[test]
+fn a_rare_long_word_must_carry_the_match() {
+    let now = Instant::now();
+    let config = config();
+    let mut recent = Recent::default();
+    seen(
+        &mut recent,
+        &config,
+        "chrome",
+        "Chat",
+        "Priya asked about Dana earlier today in the lobby.\nThe invoice reminder for the offsite catering is due Friday.",
+        now,
+    );
+    assert!(picked(&recent, "Priya asked about Dana", now).is_empty());
+    assert!(
+        !picked(
+            &recent,
+            "Did the invoice reminder for the offsite catering",
+            now
+        )
+        .is_empty()
+    );
+}
+
+#[test]
+fn the_source_label_needs_a_distinctive_shared_word() {
+    let now = Instant::now();
+    let recent = corpus(now);
+    let before = "Hi Priya, can we confirm the offsite kickoff on";
+    let recalled = recent.select(&field(before), &config(), now);
+    assert_eq!(recalled.source_of("with team", before), None);
+    assert_eq!(recalled.source_of("Room B", before), None);
+    assert!(recalled.source_of("Thursday", before).is_some());
+}
+
+#[test]
+fn the_window_key_survives_a_title_that_repeats_the_typed_text() {
+    let now = Instant::now();
+    let config = config();
+    let mut recent = Recent::default();
+    seen(
+        &mut recent,
+        &config,
+        "notepad",
+        "Offsite kickoff - Notepad",
+        CALENDAR,
+        now,
+    );
+    let before = "Offsite kickoff\nCan we confirm the offsite kickoff on Thursday";
+    let snapshot = FieldSnapshot::from_parts(
+        &config,
+        crate::FieldParts {
+            field_id: 1,
+            app: Some("notepad".into()),
+            window_title: "Offsite kickoff - Notepad".into(),
+            surrounding: Some(crate::Surrounding {
+                before: before.into(),
+                after: String::new(),
+            }),
+            has_selection: false,
+            is_password: false,
+            composing: false,
+            language: None,
+            placement: None,
+            style: Default::default(),
+            nearby: Vec::new(),
+        },
+    );
+    assert!(recent.select(&snapshot, &config, now).is_empty());
+    let mut recall = Recall::default();
+    let first = recall.pick(&recent, &snapshot, &config, now);
+    assert!(first.is_empty());
+}
+
+#[test]
+fn a_capture_that_comes_back_empty_replaces_the_old_text() {
+    let now = Instant::now();
+    let config = config();
+    let mut recent = Recent::default();
+    seen(
+        &mut recent,
+        &config,
+        "chrome",
+        "Calendar - Google Chrome",
+        CALENDAR,
+        now,
+    );
+    seen(
+        &mut recent,
+        &config,
+        "chrome",
+        "Calendar - Google Chrome",
+        "",
+        now,
+    );
+    assert!(recent.is_empty());
+}
+
+#[test]
+fn guarded_windows_are_refused_before_any_text_is_read() {
+    let config = config();
+    assert!(super::may_recall(
+        &config,
+        "chrome",
+        "Calendar - Google Chrome"
+    ));
+    for title in [
+        "Mail (Incognito)",
+        "Sign in",
+        "Bank - InPrivate",
+        "Mozilla Firefox Private Browsing",
+    ] {
+        assert!(!super::may_recall(&config, "chrome", title), "{title}");
+    }
+    assert!(!super::may_recall(&config, "1Password", "Vault"));
 }

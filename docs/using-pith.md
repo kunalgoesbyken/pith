@@ -59,7 +59,7 @@ When you turn on Use what I worked on recently in Settings, Privacy (Windows onl
 - When a suggestion uses a detail from one of them (a word or number you had not typed), a small label under the suggestion says where it came from, for example `from chrome: Calendar`. A suggestion that does not use one has no label.
 - The text stays in memory. It is never saved, never in the log or the diagnostics, and never sent anywhere. It is forgotten after 45 minutes, and when you turn the switch off, pause Pith, lock Windows, turn Pith off in an app or quit. At most 16 windows and 64 KiB are kept.
 - It never reads password boxes, windows that contain one, password managers, terminals, code editors you have not allowed, apps you turned Pith off in, or windows whose title says private, incognito, sign in or log in. Private windows are recognised by their title in English, so if you use a browser in another language, turn the switch off while you use private windows.
-- Matching is by words, not meaning: it needs at least two shared words of four letters or more (or numbers), so a snippet about "lunch" will not help a sentence about "dinner". With `remote_url` set it is off.
+- Matching is by words, not meaning. A snippet needs at least two shared words of four letters or more (or numbers, or two-character pairs in Chinese and Japanese), one of them rare in what Pith has seen and six letters or longer (or a number), so a snippet about "lunch" will not help a sentence about "dinner", and common words like "that" and "with" never count. With `remote_url` set it is off.
 - Linux does not read other windows yet.
 
 ## Your style

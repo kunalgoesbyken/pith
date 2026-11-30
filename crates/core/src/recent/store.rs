@@ -8,7 +8,7 @@ use crate::Config;
 use crate::context::title;
 
 const MAX_WINDOWS: usize = 16;
-const MAX_BYTES: usize = 64 * 1024;
+const MAX_TEXT_BYTES: usize = 64 * 1024;
 
 pub(super) struct Snippet {
     pub(super) text: String,
@@ -107,17 +107,17 @@ impl Recent {
             .filter(|snippet| !known.contains(&snippet.to_lowercase()))
             .map(Snippet::new)
             .collect();
+        self.windows.retain(|window| !same(window));
         if snippets.is_empty() {
             return;
         }
-        self.windows.retain(|window| !same(window));
         self.windows.push(Window {
             app: glimpse.app,
             title,
             snippets,
             at: glimpse.at,
         });
-        while self.windows.len() > MAX_WINDOWS || self.bytes() > MAX_BYTES {
+        while self.windows.len() > MAX_WINDOWS || self.bytes() > MAX_TEXT_BYTES {
             self.windows.remove(0);
         }
     }

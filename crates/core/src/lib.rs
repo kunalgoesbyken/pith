@@ -28,7 +28,7 @@ pub use engine::{Action, Engine, Event, SelectOutcome};
 pub use input::chord::{Chord, Key};
 pub use input::keys::{Binding, KeyAction, Keys, Press, PressQueue, Registrar};
 pub use log::{current_log, init_log, log, log_completion, log_tail};
-pub use recent::{Glimpse, RAW_CHARS, RECALL_TOKENS, Recall, Recalled, Recent, WINDOW};
+pub use recent::{Glimpse, RAW_CHARS, RECALL_TOKENS, Recall, Recalled, Recent, WINDOW, may_recall};
 pub use redact::{hide_paths, hide_remote};
 pub use render::color::{CHANNEL_MAX, Rgb, argb};
 pub use render::emphasis::Emphasis;

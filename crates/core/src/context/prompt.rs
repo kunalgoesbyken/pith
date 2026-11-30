@@ -33,14 +33,16 @@ fn cues<'a>(field: &'a FieldSnapshot, config: &Config, used_tokens: usize) -> Ve
     field.nearby.fit(allowed)
 }
 
-fn examples(primer: &Primer, config: &Config, used_tokens: usize) -> String {
-    let allowed = room(config, used_tokens).min(STYLE_TOKENS);
-    primer.fit(allowed).join("\n")
-}
-
-fn recollections(recalled: &Recalled, config: &Config, used_tokens: usize) -> String {
-    let allowed = room(config, used_tokens).min(RECALL_TOKENS);
-    recalled.fit(allowed).join("\n")
+fn block<'a>(
+    config: &Config,
+    used_tokens: usize,
+    cap: usize,
+    fit: impl FnOnce(usize) -> Vec<&'a str>,
+) -> String {
+    fit(room(config, used_tokens).min(cap)).join(
+        "
+",
+    )
 }
 
 pub fn build(
@@ -55,9 +57,13 @@ pub fn build(
     let used_tokens = estimate_tokens(title) + estimate_tokens(head);
     let preface = preface(title, cues(field, config, used_tokens));
     let used_tokens = estimate_tokens(&preface) + estimate_tokens(head);
-    let examples = examples(primer, config, used_tokens);
+    let examples = block(config, used_tokens, STYLE_TOKENS, |tokens| {
+        primer.fit(tokens)
+    });
     let used_tokens = used_tokens + estimate_tokens(&examples);
-    let recollections = recollections(recalled, config, used_tokens);
+    let recollections = block(config, used_tokens, RECALL_TOKENS, |tokens| {
+        recalled.fit(tokens)
+    });
     let lead = [examples, preface, recollections]
         .into_iter()
         .filter(|block| !block.is_empty())

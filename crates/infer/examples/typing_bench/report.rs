@@ -134,6 +134,7 @@ pub struct Stats {
     undercounts: usize,
     tightest: Option<f64>,
     retrieve: Vec<f64>,
+    retrieve_empty: Vec<f64>,
     prompt_tokens: Vec<f64>,
     recalled: usize,
 }
@@ -145,6 +146,9 @@ impl Stats {
         self.tokens.push(record.completion.tokens as f64);
         self.prompts += 1;
         self.retrieve.push(record.prompt.retrieval.micros);
+        if record.prompt.retrieval.picked == 0 {
+            self.retrieve_empty.push(record.prompt.retrieval.micros);
+        }
         self.prompt_tokens.push(record.prompt.tokens as f64);
         self.recalled += usize::from(record.prompt.retrieval.picked > 0);
         self.undercounts += usize::from(record.prompt.estimate < record.prompt.tokens);
@@ -227,6 +231,7 @@ impl Stats {
         self.copied += other.copied;
         self.prompts += other.prompts;
         self.retrieve.extend(&other.retrieve);
+        self.retrieve_empty.extend(&other.retrieve_empty);
         self.prompt_tokens.extend(&other.prompt_tokens);
         self.recalled += other.recalled;
         self.undercounts += other.undercounts;
@@ -293,11 +298,14 @@ pub fn print_row(name: &str, stats: &Stats) {
 
 pub fn print_recall(name: &str, stats: &Stats) {
     println!(
-        "recall {name}: recalled in {} of {} prompts, retrieval p50 {:.0} us p90 {:.0} us, prompt tokens p50 {:.0} p90 {:.0}",
+        "recall {name}: recalled in {} of {} prompts, retrieval p50 {:.0} us p90 {:.0} us (nothing recalled: p50 {:.0} us p90 {:.0} us over {}), prompt tokens p50 {:.0} p90 {:.0}",
         stats.recalled,
         stats.prompts,
         percentile(&stats.retrieve, 0.5),
         percentile(&stats.retrieve, 0.9),
+        percentile(&stats.retrieve_empty, 0.5),
+        percentile(&stats.retrieve_empty, 0.9),
+        stats.retrieve_empty.len(),
         percentile(&stats.prompt_tokens, 0.5),
         percentile(&stats.prompt_tokens, 0.9),
     );

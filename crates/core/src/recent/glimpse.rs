@@ -16,8 +16,9 @@ const MAX_DIGIT_RUN: usize = 12;
 const LETTERS_PER_SYMBOL: usize = 3;
 const OPAQUE_WORD_CHARS: usize = 40;
 const OPAQUE_MIXED_CHARS: usize = 24;
-const GUARDED_TITLES: [&str; 14] = [
+const GUARDED_TITLES: &[&str] = &[
     "incognito",
+    "(guest)",
     "inprivate",
     "private browsing",
     "private window",
@@ -32,7 +33,7 @@ const GUARDED_TITLES: [&str; 14] = [
     "verification code",
     "two-factor",
 ];
-const SECRET_CUES: [&str; 6] = [
+const SECRET_CUES: &[&str] = &[
     "password",
     "passcode",
     "secret",
@@ -49,7 +50,7 @@ pub struct Glimpse {
     pub at: Instant,
 }
 
-pub(super) fn admits(config: &Config, app: &str, title: &str) -> bool {
+pub fn admits(config: &Config, app: &str, title: &str) -> bool {
     let lowered = title.to_lowercase();
     config.uses_recent()
         && !config.is_blocked(app)

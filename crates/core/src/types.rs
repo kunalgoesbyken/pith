@@ -25,6 +25,8 @@ pub struct FieldSnapshot {
     pub field_id: u64,
     pub app: String,
     pub window_title: String,
+    #[serde(skip)]
+    pub window_key: String,
     pub before: String,
     pub after: After,
     pub has_selection: bool,

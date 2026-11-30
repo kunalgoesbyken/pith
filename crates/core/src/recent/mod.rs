@@ -7,7 +7,7 @@ mod tests;
 
 use std::time::Duration;
 
-pub use glimpse::Glimpse;
+pub use glimpse::{Glimpse, admits as may_recall};
 pub use recall::{Recall, Recalled};
 pub use store::Recent;
 

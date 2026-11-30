@@ -20,6 +20,21 @@ pub fn estimate_tokens(text: &str) -> usize {
     spelled.div_ceil(CHARS_PER_TOKEN) + (total - spelled) + wide.div_ceil(2)
 }
 
+pub fn fit_lines<'a>(lines: impl Iterator<Item = &'a str>, tokens: usize) -> Vec<&'a str> {
+    let mut left = tokens;
+    let mut kept: Vec<&str> = Vec::new();
+    for line in lines {
+        let cost = estimate_tokens(line) + 1;
+        if cost > left {
+            break;
+        }
+        left -= cost;
+        kept.push(line);
+    }
+    kept.reverse();
+    kept
+}
+
 pub fn clip_head(text: &str, tokens: usize) -> &str {
     let mut end = 0;
     for (start, segment) in text.split_word_bound_indices() {

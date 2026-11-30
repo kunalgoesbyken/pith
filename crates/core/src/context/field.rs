@@ -53,6 +53,11 @@ impl FieldSnapshot {
         } else {
             title::clean(&parts.window_title, &before)
         };
+        let window_key = if redacted {
+            String::new()
+        } else {
+            title::clean(&parts.window_title, "")
+        };
         let nearby = if redacted || !config.uses_nearby() {
             Nearby::default()
         } else {
@@ -62,6 +67,7 @@ impl FieldSnapshot {
             field_id: parts.field_id,
             app: parts.app.unwrap_or_default(),
             window_title,
+            window_key,
             before,
             after: After::new(normalize(surrounding.after)),
             has_selection: parts.has_selection,

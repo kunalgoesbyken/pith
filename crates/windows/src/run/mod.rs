@@ -259,7 +259,10 @@ pub fn run(
         Box::new(move |snapshot, served| snapshots.post(Inbound::Snapshot(snapshot, served))),
     );
     let seen = inbox.clone();
-    let glance = Glance::spawn(Box::new(move |glimpse| seen.post(Inbound::Seen(glimpse))));
+    let glance = Glance::spawn(
+        options.source,
+        Box::new(move |glimpse| seen.post(Inbound::Seen(glimpse))),
+    );
     let _hooks = Hooks::install(reader.sender());
     let _power_watch = power::watch(control);
     unsafe {
