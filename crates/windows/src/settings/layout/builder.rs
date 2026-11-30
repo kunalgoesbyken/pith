@@ -10,7 +10,7 @@ use super::item::{Face, Field, Item};
 use super::row::{KeyGroup, PlacedRow, PlacedSample, Row, Sample, Voice};
 use super::{Block, Placed};
 use crate::ui::{
-    BUTTON_HEIGHT, FOCUS_MARGIN, KEYCAP_HEIGHT, Rgb, Role, SLIDER_WIDTH, STROKE, Scale,
+    BUTTON_HEIGHT, FOCUS_MARGIN, KEYCAP_HEIGHT, QUIET_PAD, Rgb, Role, SLIDER_WIDTH, STROKE, Scale,
     TOGGLE_HEIGHT, Text, button_width, chip_width, height, key_columns_height, key_labels,
     keycaps_width, measure, rect, segment_width, toggle_width, width,
 };
@@ -124,11 +124,19 @@ impl Sheet {
 
     pub fn banner(&mut self, text: &str, detail: &str, switch: Item) {
         let top = self.y;
-        self.title(text);
-        let bounds = self.line(Role::Body);
-        self.blocks.push(Block::Lead(bounds, detail.to_string()));
-        let block = rect(self.left, top, self.span, self.px(BANNER_HEIGHT));
         let (switch_width, switch_height) = self.item_size(&switch, 0);
+        let text_span = self.span - switch_width + self.px(FOCUS_MARGIN) - self.px(CONTROL_GAP);
+        self.title(text);
+        let bounds = rect(
+            self.left,
+            self.y,
+            text_span,
+            wrapped_height(self.scale, detail, text_span, Role::Body),
+        );
+        self.y = bounds.bottom;
+        self.blocks.push(Block::Lead(bounds, detail.to_string()));
+        let block_height = (self.y - top).max(self.px(BANNER_HEIGHT));
+        let block = rect(self.left, top, self.span, block_height);
         let right = block.right + self.px(FOCUS_MARGIN);
         let at = rect(
             right - switch_width,
@@ -155,7 +163,7 @@ impl Sheet {
         self.y = bounds.bottom;
         self.blocks.push(Block::Heading(bounds, text.to_string()));
         let at = rect(
-            bounds.right + self.px(FOCUS_MARGIN) - action_width,
+            bounds.right + self.px(FOCUS_MARGIN) + self.px(QUIET_PAD) - action_width,
             bounds.top,
             action_width,
             action_height,
@@ -179,7 +187,7 @@ impl Sheet {
     }
 
     pub fn field(&mut self, (field, name): (Field, &str), text: &str, rows: i32) {
-        self.lead = self.px(FIELD_GAP);
+        self.lead = 0;
         self.open();
         let pad = self.px(FIELD_PAD);
         let inner = rows * self.px(Role::Body.line());

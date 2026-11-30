@@ -3,6 +3,8 @@ use pith_core::{DOWNLOADING_TITLE, RETRY_LABEL, Transfer};
 const READY_DETAIL: &str = "Suggestions are ready to use.";
 const CHECKING_HEADLINE: &str = "Checking the download";
 const DONE_LABEL: &str = "Done";
+const RETRY_HINT: &str =
+    "Press Retry. If it keeps failing, check your internet and free disk space.";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -67,7 +69,8 @@ impl Step {
         match self {
             Step::Downloading(transfer) => Some(transfer.describe()),
             Step::Practice | Step::Finished | Step::Closed => Some(READY_DETAIL.to_string()),
-            Step::Preparing | Step::Loading | Step::Failed(_) => None,
+            Step::Failed(_) => Some(RETRY_HINT.to_string()),
+            Step::Preparing | Step::Loading => None,
         }
     }
 

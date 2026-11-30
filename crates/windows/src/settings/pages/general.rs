@@ -71,16 +71,16 @@ fn suggestion_rows(model: &Model) -> Vec<Row> {
                 Setting::Enabled,
             )),
         Row::titled("When to suggest")
-            .caption("Only when I ask waits for your suggest shortcut.")
+            .caption("Only when I ask uses your Suggest now shortcut.")
             .segments(triggers),
         Row::titled("How often")
             .caption("More shows suggestions sooner.")
             .segments(frequency),
         Row::titled("Suggestion length")
-            .caption("Shorter or longer suggestions.")
+            .caption("How many words each suggestion can have.")
             .segments(length),
         Row::titled("Tab keeps")
-            .caption("A phrase stops at a comma or full stop. Press Tab again for the next one.")
+            .caption("A phrase ends at a comma or full stop.")
             .segments(tab),
     ]
 }
@@ -108,6 +108,10 @@ fn writing_rows(model: &Model) -> Vec<Row> {
     ]
 }
 
+fn percent(opacity: u8) -> String {
+    format!("{}%", number(u64::from(opacity)))
+}
+
 fn ghost_rows(model: &Model) -> Vec<Row> {
     let opacity = model.opacity();
     vec![
@@ -122,7 +126,7 @@ fn ghost_rows(model: &Model) -> Vec<Row> {
                 ),
                 Action::None,
             ))
-            .value(&number(u64::from(opacity))),
+            .value(&percent(opacity)),
         Row::sample(Sample {
             typed: "Thanks for the update. I will send the files".to_string(),
             ghost: " over by Friday afternoon.".to_string(),

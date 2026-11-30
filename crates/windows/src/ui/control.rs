@@ -25,6 +25,8 @@ pub const TOGGLE_HEIGHT: i32 = 20;
 pub const BUTTON_HEIGHT: i32 = 32;
 pub const SLIDER_WIDTH: i32 = 200;
 pub const FOCUS_MARGIN: i32 = FOCUS_RING + FOCUS_GAP;
+pub const QUIET_PAD: i32 = S2;
+const BUTTON_PAD: i32 = S4;
 const BUTTON_MIN: i32 = 72;
 const SEGMENT_MIN: i32 = 72;
 const DANGER_OUTLINE_ALPHA: u32 = 115;
@@ -277,8 +279,8 @@ pub fn toggle_width(scale: Scale) -> i32 {
 pub fn button_width(scale: Scale, label: &str, tone: Tone) -> i32 {
     let style = Text::new(Role::Body, Rgb::BLACK);
     let pad = match tone {
-        Tone::Quiet => S2,
-        _ => S4,
+        Tone::Quiet => QUIET_PAD,
+        _ => BUTTON_PAD,
     };
     let wanted = measure(scale, label, style, 0).0 + 2 * scale.px(pad);
     match tone {

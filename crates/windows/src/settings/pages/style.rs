@@ -13,9 +13,9 @@ use crate::ui::Tone;
 const ROWS_PER_PAGE: usize = 6;
 const TITLE_GRAPHEMES: usize = 56;
 
-const LEARN: &str = "Remembers sentences where you used a suggestion, so suggestions sound more like you. Encrypted on this PC, never sent, and only used in the app they came from. Never learned from password boxes, blocked apps or while Pith is paused.";
+const LEARN: &str = "Remembers sentences where you kept a suggestion, so new ones sound like you. Encrypted on this PC, never sent, and only used in the app they came from. Skips password boxes, blocked apps and paused time.";
 
-const CARRY: &str = "Sentences carry over between conversations in the same app. Turning this off stops learning and stops using what was learned. It stays here until you remove it.";
+const CARRY: &str = "Sentences carry over between chats in the same app. Turning this off stops learning and using them. They stay here until you remove them.";
 
 pub(super) fn clipped(text: &str) -> String {
     let head: String = text.graphemes(true).take(TITLE_GRAPHEMES).collect();

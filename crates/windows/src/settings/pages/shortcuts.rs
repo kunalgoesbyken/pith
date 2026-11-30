@@ -4,6 +4,7 @@ use super::super::action::Action;
 use super::super::layout::{Item, Row, Sheet, Voice};
 use super::super::model::Model;
 use super::notice;
+use crate::onboarding::KEYS_NOTE;
 use crate::ui::{ChipState, Tone};
 
 const RECORDING_HINT: &str = "Press the new keys. Esc cancels, Backspace removes.";
@@ -21,7 +22,7 @@ pub(super) fn describe(binding: KeyAction) -> (&'static str, &'static str) {
             "Send a real Tab",
             "While a suggestion shows, types a normal Tab instead.",
         ),
-        KeyAction::Dismiss => ("Hide the suggestion", "Always Esc."),
+        KeyAction::Dismiss => ("Hide the suggestion", "This key cannot be changed."),
     }
 }
 
@@ -68,11 +69,10 @@ fn tab_note(model: &Model) -> Option<String> {
         .config
         .accept_keys
         .contains(&tab)
-        .then(|| "With no suggestion showing, Tab works as a normal Tab.".to_string())
+        .then(|| KEYS_NOTE.to_string())
 }
 
 pub fn build(model: &Model, sheet: &mut Sheet) {
-    sheet.heading("Keys");
     let mut rows: Vec<Row> = KeyAction::REBINDABLE
         .into_iter()
         .map(|binding| binding_row(model, binding))

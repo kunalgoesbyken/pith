@@ -8,7 +8,7 @@ use crate::ui::{Scale, Theme};
 const WORK_REACH: i32 = 4096;
 
 pub struct Sample<'a> {
-    pub text: &'a str,
+    pub label: Label,
     pub placement: Placement,
     pub style: &'a TextStyle,
     pub dpi: u32,
@@ -26,9 +26,9 @@ pub struct Picture {
 }
 
 pub fn preview(sample: &Sample) -> Option<Picture> {
-    let labels = [Label::cut(sample.text)];
+    let labels = std::slice::from_ref(&sample.label);
     let request = Request {
-        labels: &labels,
+        labels,
         placement: sample.placement,
         text: sample.style,
         theme: Theme::detect(),

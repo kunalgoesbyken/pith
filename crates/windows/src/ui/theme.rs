@@ -98,7 +98,7 @@ impl Palette {
             wash: Rgb(0xF0EDE7),
             selected: Rgb(0xE0DBD2),
             track: Rgb(0xEEEBE5),
-            bar: Rgb(0xAFABA6),
+            bar: Rgb(0x938E86),
             accent: Accent::ink(scheme.text, scheme.page),
             danger: Rgb(0xB42318),
         }
@@ -120,7 +120,7 @@ impl Palette {
             wash: Rgb(0x2F2C28),
             selected: Rgb(0x2C2A26),
             track: Rgb(0x312E2A),
-            bar: Rgb(0x6C6862),
+            bar: Rgb(0x77736C),
             accent: Accent::ink(scheme.text, scheme.page),
             danger: Rgb(0xF4877B),
         }

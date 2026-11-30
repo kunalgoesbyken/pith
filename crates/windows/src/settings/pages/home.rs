@@ -27,7 +27,7 @@ fn headline(model: &Model) -> &'static str {
 
 fn detail(model: &Model) -> String {
     format!(
-        "{} \u{b7} {}",
+        "{}. {}",
         model.overview.status,
         backend_name(&model.config.backend(model.recommended))
     )
@@ -164,7 +164,7 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
     activity(model, sheet);
     let change =
         Item::button("Change", Tone::Quiet, Action::Go(Page::Shortcuts)).named("Change shortcuts");
-    sheet.heading_action("Keys", change);
+    sheet.heading_action("Shortcuts", change);
     sheet.keys(key_columns(model));
     sheet.note(&model.config.reach().footer(), Voice::Quiet);
 }

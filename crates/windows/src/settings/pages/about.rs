@@ -9,9 +9,9 @@ use super::style::clipped;
 use super::{notice, switch};
 use crate::ui::Tone;
 
-const USE: &str = "Pith uses the facts below when they match what you are writing, and says so under the suggestion (from About you). Off until you turn it on. Encrypted with your Windows account on this PC, never sent anywhere, never in the log.";
+const USE: &str = "Uses your facts when they fit what you are writing, and says so under the suggestion. Encrypted with your Windows account, stays on this PC and never goes in the log.";
 
-const FACTS: &str = "One fact per line: your name, your role and company, people you write to, or a line like I live in Bengaluru. To finish your sign-off, add a line like Sign-off: Thanks, Kunal.";
+const FACTS: &str = "One fact per line, like your name, your role, people you write to, or I live in Bengaluru. Add Sign-off: Thanks, Kunal to finish your sign-offs.";
 
 const PASTE: &str = "Ask ChatGPT or Claude: List every memory you have stored about me. Paste the answer here. You see every line before anything is saved.";
 

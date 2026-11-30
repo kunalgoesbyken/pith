@@ -21,7 +21,7 @@ mod window;
 pub use canvas::{Align, Canvas, Text, measure, paint, release_resources};
 pub use chrome::{apply as apply_chrome, frame_size, set_caption_active};
 pub use control::{
-    BUTTON_HEIGHT, ChipState, FOCUS_MARGIN, Look, Parent, SLIDER_WIDTH, Seam, Surface,
+    BUTTON_HEIGHT, ChipState, FOCUS_MARGIN, Look, Parent, QUIET_PAD, SLIDER_WIDTH, Seam, Surface,
     TOGGLE_HEIGHT, Tone, button_width, draw, expand, paint_backdrop, segment_width, toggle_width,
 };
 pub use dialog::confirm_warning;

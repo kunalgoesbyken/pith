@@ -2,7 +2,9 @@ use pith_core::Config;
 use pith_windows::Page;
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::*;
-use windows::Win32::UI::Controls::{DRAWITEMSTRUCT, ODA_DRAWENTIRE, ODS_FLAGS, ODT_BUTTON};
+use windows::Win32::UI::Controls::{
+    DRAWITEMSTRUCT, ODA_DRAWENTIRE, ODS_FLAGS, ODT_BUTTON, WM_MOUSELEAVE,
+};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::capture::{park, pump, resize, save};
@@ -86,7 +88,13 @@ pub(crate) fn states(name: &str, card: [u8; 3]) {
         (Page::Model, "Use: Large model", false),
         (Page::Home, "General", false),
     ];
-    const STATES: [u32; 4] = [0, 0x10, 0x1, 0x4];
+    const STATES: [(u32, bool); 5] = [
+        (0, false),
+        (0, true),
+        (0x10, false),
+        (0x1, false),
+        (0x4, false),
+    ];
     const CELL: (i32, i32) = (260, 52);
     let config = Config {
         blocked_apps: vec!["Slack".into()],
@@ -115,10 +123,13 @@ pub(crate) fn states(name: &str, card: [u8; 3]) {
                 pump();
                 control = find_control(window.hwnd(), control_name);
             }
-            for (column, state) in STATES.iter().enumerate() {
+            for (column, (state, hover)) in STATES.iter().enumerate() {
                 let at = (column as i32 * CELL.0, row as i32 * CELL.1);
+                let message = if *hover { WM_MOUSEMOVE } else { WM_MOUSELEAVE };
+                SendMessageW(control, message, None, None);
                 draw_state(window.hwnd(), control, *state, dc, at);
             }
+            SendMessageW(control, WM_MOUSELEAVE, None, None);
         }
         let _ = GdiFlush();
         for pixel in pixels.as_chunks_mut::<4>().0 {

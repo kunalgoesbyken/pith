@@ -44,7 +44,7 @@ fn main() {
     })];
     let ready = [OnboardingEvent::Ready];
     let failed = [OnboardingEvent::Failed(
-        "the model could not be downloaded. Check your connection and start Pith again.".into(),
+        "the model could not be downloaded.".into(),
     )];
     for (theme, dark, scheme) in THEMES {
         let fallback = bytes(scheme.page);

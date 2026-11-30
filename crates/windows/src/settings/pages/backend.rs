@@ -12,7 +12,7 @@ use crate::ui::Tone;
 
 const BYTES_PER_MB: u64 = 1_000_000;
 const IN_USE: &str = "\u{2713} In use";
-const RECOMMENDED: &str = " \u{b7} Recommended for this PC";
+const RECOMMENDED: &str = ". Recommended for this PC.";
 
 fn preset_row(model: &Model, preset: ModelPreset) -> Row {
     let in_use = model.config.preset(model.recommended) == preset;
@@ -83,7 +83,7 @@ fn performance_rows(model: &Model) -> Vec<Row> {
     );
     vec![
         Row::titled("Free memory when idle")
-            .caption("Unloads the model after a quiet spell.")
+            .caption("Unloads the model after you stop typing for this long.")
             .segments(idle),
         Row::titled("Pause on battery saver")
             .caption("Stops suggesting while Windows battery saver is on.")
@@ -99,7 +99,6 @@ fn performance_rows(model: &Model) -> Vec<Row> {
 }
 
 pub fn build(model: &Model, sheet: &mut Sheet) {
-    sheet.heading("Model");
     match model.config.backend(model.recommended) {
         Backend::Preset(_) => {
             let rows = ModelPreset::ALL

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use pith_core::{Placement, Rect, Rgb, TextStyle, is_rtl};
+use pith_core::{Label, Placement, Rect, Rgb, TextStyle, is_rtl};
 use pith_windows::{Picture, Sample, preview};
 
 use crate::capture::OUT_DIR;
@@ -99,8 +99,15 @@ fn overlay_row(surface: &Surface, dpi: u32, dark: bool, backdrop: [u8; 3]) -> (i
     } else {
         caret
     });
+    let label = match surface {
+        Surface::Source(_) => Label {
+            text: text.to_string(),
+            strong: 0..0,
+        },
+        _ => Label::cut(text),
+    };
     let picture = preview(&Sample {
-        text,
+        label,
         placement,
         style: &style,
         dpi,

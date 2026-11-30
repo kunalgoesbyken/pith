@@ -19,6 +19,7 @@ use windows::core::PCWSTR;
 use crate::field::reader;
 use crate::system::wide::wide;
 
+pub(crate) use layout::KEYS_NOTE;
 pub use step::{Event, Step};
 
 const PRACTICE_START: &str =

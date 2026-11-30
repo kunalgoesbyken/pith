@@ -9,11 +9,11 @@ use crate::ui::Tone;
 
 const OPEN: (&str, Tone) = ("Open", Tone::Standard);
 
-const READS: &str = "Pith reads the text around your caret in the field you are typing in, to write a suggestion. It skips password fields and terminals, and keeps counts, never your text.";
+const READS: &str = "Reads the text around your caret to write a suggestion. Skips password fields and terminals. Keeps counts, never your text.";
 
-const RECENT: &str = "Remembers text from the windows you looked at in the last 45 minutes, so a suggestion can use a date or a detail from them, and says where it came from. Kept in memory only, never saved, and forgotten when you pause, lock your PC or quit. Never password boxes, sign-in pages, private windows or blocked apps.";
+const RECENT: &str = "Uses text from windows you looked at in the last 45 minutes, and says where it came from. Kept in memory only and cleared when you pause, lock or quit. Skips password boxes, sign-in pages, private windows and blocked apps.";
 
-const NEARBY: &str = "Reads the subject, labels and last message beside the box you type in. Never password boxes. Stays on this PC.";
+const NEARBY: &str = "Reads the subject, labels and last message near the box you type in. Never password boxes. Stays on this PC.";
 
 pub(super) fn event_row(
     title: &str,
@@ -27,7 +27,6 @@ pub(super) fn event_row(
 }
 
 pub fn build(model: &Model, sheet: &mut Sheet) {
-    sheet.heading("Privacy");
     sheet.list(vec![
         Row::titled("Where your text goes").caption(&model.config.reach().footer()),
         Row::titled("What Pith reads").caption(READS),
