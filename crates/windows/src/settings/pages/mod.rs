@@ -14,6 +14,9 @@ use super::model::Model;
 use super::page::Page;
 
 pub fn build(model: &Model, sheet: &mut Sheet) {
+    if model.page != Page::Home {
+        sheet.title(model.page.label());
+    }
     match model.page {
         Page::Home => home::build(model, sheet),
         Page::General => general::build(model, sheet),

@@ -75,13 +75,13 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
         .map(|binding| binding_row(model, binding))
         .collect();
     rows.push(escape_row());
-    sheet.card(rows);
+    sheet.list(rows);
     notice(model, sheet);
     if let Some(note) = tab_note(model) {
         sheet.note(&note, Voice::Quiet);
     }
     sheet.heading("Defaults");
-    sheet.card(vec![
+    sheet.list(vec![
         Row::titled("Reset shortcuts")
             .caption("Go back to the keys Pith came with.")
             .control(Item::button(

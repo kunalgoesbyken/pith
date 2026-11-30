@@ -79,7 +79,7 @@ fn learned_rows(model: &Model) -> Vec<Row> {
 
 pub fn build(model: &Model, sheet: &mut Sheet) {
     sheet.heading("Your style");
-    sheet.card(vec![
+    sheet.list(vec![
         Row::titled("Learn my writing style")
             .caption(LEARN)
             .control(switch(
@@ -89,6 +89,6 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
             )),
     ]);
     sheet.heading("What Pith learned");
-    sheet.card(learned_rows(model));
+    sheet.list(learned_rows(model));
     sheet.note(CARRY, Voice::Quiet);
 }

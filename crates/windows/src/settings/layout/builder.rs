@@ -1,17 +1,17 @@
 use windows::Win32::Foundation::RECT;
 
 use super::grid::{
-    BADGE_HEIGHT, BADGE_PAD, CARET_WIDTH, CONTROL_GAP, ITEM_GAP, MIN_TEXT_WIDTH, PANEL_INSET,
-    ROW_MIN, ROW_MIN_CAPTION, ROW_PAD_X, ROW_PAD_Y, SAMPLE_HEIGHT, SECTION_BOTTOM, SECTION_TOP,
-    STRIP_HEIGHT, TILE_GAP, TILE_HEIGHT, VALUE_WIDTH,
+    BANNER_HEIGHT, CAPTION_MAX, CARET_WIDTH, CONTROL_GAP, HEADING_GAP, ITEM_GAP, KEYS_PAD,
+    MIN_TEXT_WIDTH, NOTE_GAP, PLOT_HEIGHT, ROW_MIN, ROW_MIN_CAPTION, ROW_PAD_Y, SAMPLE_HEIGHT,
+    SECTION_GAP, STAT_HEIGHT, STAT_PAD_X, STAT_PAD_Y, STRIP_GAP, TITLE_GAP, VALUE_WIDTH,
 };
 use super::item::{Face, Item};
 use super::row::{KeyGroup, PlacedRow, PlacedSample, Row, Sample, Voice};
 use super::{Block, Placed};
 use crate::ui::{
     BUTTON_HEIGHT, FOCUS_MARGIN, KEYCAP_HEIGHT, Rgb, Role, SLIDER_WIDTH, STROKE, Scale,
-    TOGGLE_HEIGHT, Text, button_width, chip_width, height, inset, key_labels, keycaps_width,
-    measure, rect, segment_width, toggle_width, width,
+    TOGGLE_HEIGHT, Text, button_width, chip_width, height, key_columns_height, key_labels,
+    keycaps_width, measure, rect, segment_width, toggle_width, width,
 };
 
 pub const SEPARATOR: &str = "or";
@@ -22,6 +22,7 @@ pub struct Sheet {
     left: i32,
     span: i32,
     y: i32,
+    lead: i32,
     next_id: i32,
     blocks: Vec<Block>,
     controls: Vec<Placed>,
@@ -43,6 +44,7 @@ struct RowMetrics {
     gap: i32,
     all_chips: bool,
     right_width: i32,
+    trailing: i32,
     text_span: i32,
     title_line: i32,
     caption_height: i32,
@@ -53,22 +55,26 @@ struct RowMetrics {
 struct RowText {
     title: Option<(RECT, String)>,
     caption: Option<(RECT, String, Voice)>,
-    badge: Option<(RECT, String)>,
 }
 
 struct RowControls {
     keys: Vec<KeyGroup>,
     separators: Vec<RECT>,
     value: Option<(RECT, String)>,
+    status: Option<(RECT, String)>,
 }
 
-fn wrapped_height(scale: Scale, text: &str, span: i32) -> i32 {
-    let style = Text::new(Role::Caption, Rgb::BLACK).wrapping();
+fn wrapped_height(scale: Scale, text: &str, span: i32, role: Role) -> i32 {
+    let style = Text::new(role, Rgb::BLACK).wrapping();
     measure(scale, text, style, span).1
 }
 
 fn text_width(scale: Scale, role: Role, text: &str) -> i32 {
     measure(scale, text, Text::new(role, Rgb::BLACK), 0).0
+}
+
+fn has_margin(item: &Item) -> bool {
+    !matches!(item.face, Face::Segment(_))
 }
 
 impl Sheet {
@@ -79,6 +85,7 @@ impl Sheet {
             left: column.0,
             span: column.1,
             y: start.top,
+            lead: 0,
             next_id: start.first_id,
             blocks: Vec::new(),
             controls: Vec::new(),
@@ -97,29 +104,95 @@ impl Sheet {
         self.scale.px(logical)
     }
 
-    pub fn heading(&mut self, text: &str) {
-        self.y += self.px(SECTION_TOP);
-        let bounds = rect(
-            self.left,
-            self.y,
-            self.span,
-            self.px(Role::BodyStrong.line()),
+    fn open(&mut self) {
+        self.y += self.lead;
+        self.lead = self.px(SECTION_GAP);
+    }
+
+    fn line(&mut self, role: Role) -> RECT {
+        let bounds = rect(self.left, self.y, self.span, self.px(role.line()));
+        self.y = bounds.bottom;
+        bounds
+    }
+
+    pub fn title(&mut self, text: &str) {
+        let bounds = self.line(Role::Title);
+        self.blocks.push(Block::Title(bounds, text.to_string()));
+        self.lead = self.px(TITLE_GAP);
+    }
+
+    pub fn banner(&mut self, text: &str, detail: &str, switch: Item) {
+        let top = self.y;
+        self.title(text);
+        let bounds = self.line(Role::Body);
+        self.blocks.push(Block::Lead(bounds, detail.to_string()));
+        let block = rect(self.left, top, self.span, self.px(BANNER_HEIGHT));
+        let (switch_width, switch_height) = self.item_size(&switch, 0);
+        let right = block.right + self.px(FOCUS_MARGIN);
+        let at = rect(
+            right - switch_width,
+            block.top + (height(block) - switch_height) / 2,
+            switch_width,
+            switch_height,
         );
-        self.y = bounds.bottom + self.px(SECTION_BOTTOM);
+        self.place(switch, at);
+        self.lead = self.px(TITLE_GAP);
+    }
+
+    pub fn heading(&mut self, text: &str) {
+        self.open();
+        let bounds = self.line(Role::BodyStrong);
+        self.y += self.px(HEADING_GAP);
         self.blocks.push(Block::Heading(bounds, text.to_string()));
+        self.lead = 0;
+    }
+
+    pub fn heading_action(&mut self, text: &str, action: Item) {
+        self.open();
+        let (action_width, action_height) = self.item_size(&action, 0);
+        let bounds = rect(self.left, self.y, self.span, action_height);
+        self.y = bounds.bottom;
+        self.blocks.push(Block::Heading(bounds, text.to_string()));
+        let at = rect(
+            bounds.right + self.px(FOCUS_MARGIN) - action_width,
+            bounds.top,
+            action_width,
+            action_height,
+        );
+        self.place(action, at);
+        self.lead = 0;
     }
 
     pub fn note(&mut self, text: &str, voice: Voice) {
-        self.y += self.px(SECTION_TOP);
+        self.y += self.px(NOTE_GAP);
         let bounds = rect(
             self.left,
             self.y,
             self.span,
-            wrapped_height(self.scale, text, self.span),
+            wrapped_height(self.scale, text, self.span, Role::Caption),
         );
         self.y = bounds.bottom;
+        self.lead = self.px(SECTION_GAP);
         self.blocks
             .push(Block::Note(bounds, text.to_string(), voice));
+    }
+
+    pub fn lead_text(&mut self, text: &str) {
+        self.open();
+        let bounds = rect(
+            self.left,
+            self.y,
+            self.span,
+            wrapped_height(self.scale, text, self.span, Role::Body),
+        );
+        self.y = bounds.bottom;
+        self.blocks.push(Block::Lead(bounds, text.to_string()));
+    }
+
+    fn rule(&mut self) {
+        let bounds = rect(self.left, self.y, self.span, self.px(STROKE));
+        self.y = bounds.bottom;
+        self.blocks.push(Block::Rule(bounds));
     }
 
     fn place(&mut self, item: Item, bounds: RECT) {
@@ -147,7 +220,7 @@ impl Sheet {
             ),
             Face::Chip(_) => (
                 chip_width(scale, &item.label) + margins,
-                self.px(KEYCAP_HEIGHT) + margins,
+                self.px(BUTTON_HEIGHT) + margins,
             ),
             Face::Slider { .. } => (self.px(SLIDER_WIDTH) + margins, self.px(BUTTON_HEIGHT)),
             Face::Nav { .. } | Face::Tile(_) | Face::Strip(_) => (0, 0),
@@ -166,18 +239,13 @@ impl Sheet {
         caps + self.separator_width() * chords.len().saturating_sub(1) as i32
     }
 
-    pub fn card(&mut self, rows: Vec<Row>) {
-        let top = self.y;
-        let placed: Vec<PlacedRow> = rows
-            .into_iter()
-            .enumerate()
-            .map(|(index, row)| self.row(row, index > 0))
-            .collect();
-        let bounds = rect(self.left, top, self.span, self.y - top);
-        self.blocks.push(Block::Card(bounds, placed));
+    pub fn list(&mut self, rows: Vec<Row>) {
+        self.open();
+        let placed: Vec<PlacedRow> = rows.into_iter().map(|row| self.row(row)).collect();
+        self.blocks.push(Block::List(placed));
     }
 
-    fn row(&mut self, mut row: Row, divided: bool) -> PlacedRow {
+    fn row(&mut self, mut row: Row) -> PlacedRow {
         let metrics = self.measure_row(&row);
         let bounds = rect(self.left, self.y, self.span, metrics.height);
         self.y = bounds.bottom;
@@ -188,13 +256,13 @@ impl Sheet {
             .map(|sample| self.place_sample(sample, bounds));
         let controls = self.place_controls(row, bounds, &metrics);
         PlacedRow {
-            divider: divided.then(|| self.divider(bounds)),
+            divider: rect(bounds.left, bounds.top, width(bounds), self.px(STROKE)),
             title: text.title,
             caption: text.caption,
-            badge: text.badge,
             keys: controls.keys,
             separators: controls.separators,
             value: controls.value,
+            status: controls.status,
             sample,
         }
     }
@@ -211,29 +279,42 @@ impl Sheet {
                 .items
                 .iter()
                 .all(|item| matches!(item.face, Face::Chip(_)));
-        let gap = match (row.joined, all_chips) {
+        let margins = row
+            .items
+            .first()
+            .filter(|item| has_margin(item))
+            .map_or(0, |_| 2 * self.px(FOCUS_MARGIN));
+        let visual_gap = match (row.joined, all_chips) {
             (true, _) => 0,
             (false, true) => self.separator_width(),
             (false, false) => self.px(ITEM_GAP),
         };
+        let gap = (visual_gap - margins).max(0);
         let items_width = sizes.iter().map(|size| size.0).sum::<i32>()
             + gap * sizes.len().saturating_sub(1) as i32;
         let value_width = row
             .value
             .as_ref()
             .map_or(0, |_| self.px(VALUE_WIDTH) + self.px(ITEM_GAP));
-        let right_width = items_width + value_width + self.keys_width(&row.keys);
+        let status_width = row
+            .status
+            .as_ref()
+            .map_or(0, |text| text_width(self.scale, Role::Caption, text));
+        let right_width = items_width + value_width + status_width + self.keys_width(&row.keys);
+        let trailing = match (row.value.is_some(), row.items.last()) {
+            (false, Some(item)) if has_margin(item) => self.px(FOCUS_MARGIN),
+            _ => 0,
+        };
         let reserved = if right_width > 0 {
-            right_width + self.px(CONTROL_GAP)
+            right_width - trailing + self.px(CONTROL_GAP)
         } else {
             0
         };
-        let pad = self.px(ROW_PAD_X);
-        let text_span = (self.span - 2 * pad - reserved).max(self.px(MIN_TEXT_WIDTH));
-        let caption_height = row
-            .caption
-            .as_ref()
-            .map_or(0, |(text, _)| wrapped_height(self.scale, text, text_span));
+        let text_span = (self.span - reserved).max(self.px(MIN_TEXT_WIDTH));
+        let caption_span = text_span.min(self.px(CAPTION_MAX));
+        let caption_height = row.caption.as_ref().map_or(0, |(text, _)| {
+            wrapped_height(self.scale, text, caption_span, Role::Caption)
+        });
         let title_line = if row.title.is_empty() {
             0
         } else {
@@ -250,6 +331,7 @@ impl Sheet {
             gap,
             all_chips,
             right_width,
+            trailing,
             text_span,
             title_line,
             caption_height,
@@ -258,66 +340,36 @@ impl Sheet {
         }
     }
 
-    fn divider(&self, bounds: RECT) -> RECT {
-        let pad = self.px(ROW_PAD_X);
-        rect(
-            bounds.left + pad,
-            bounds.top,
-            width(bounds) - pad,
-            self.px(STROKE),
-        )
-    }
-
     fn place_text(&self, row: &Row, bounds: RECT, metrics: &RowMetrics) -> RowText {
         let text_top = bounds.top + (metrics.height - metrics.text_height) / 2;
-        let text_left = bounds.left + self.px(ROW_PAD_X);
         let title_line = metrics.title_line;
         let title = (title_line > 0).then(|| {
-            let area = rect(text_left, text_top, metrics.text_span, title_line);
+            let area = rect(bounds.left, text_top, metrics.text_span, title_line);
             (area, row.title.clone())
         });
         let caption = row.caption.as_ref().map(|(text, voice)| {
             let area = rect(
-                text_left,
+                bounds.left,
                 text_top + title_line,
-                metrics.text_span,
+                metrics.text_span.min(self.px(CAPTION_MAX)),
                 metrics.caption_height,
             );
             (area, text.clone(), *voice)
         });
-        let badge = row.badge.as_ref().map(|badge| {
-            let width = text_width(self.scale, Role::Caption, badge) + 2 * self.px(BADGE_PAD);
-            let room = (metrics.text_span - width - self.px(ITEM_GAP)).max(0);
-            let shown = text_width(self.scale, Role::Body, &row.title).min(room);
-            let height = self.px(BADGE_HEIGHT);
-            let left = text_left + shown + self.px(ITEM_GAP);
-            let top = text_top + (title_line - height) / 2;
-            (rect(left, top, width, height), badge.clone())
-        });
-        RowText {
-            title,
-            caption,
-            badge,
-        }
+        RowText { title, caption }
     }
 
     fn place_sample(&self, sample: Sample, bounds: RECT) -> PlacedSample {
-        let pad = self.px(ROW_PAD_X);
-        let area = RECT {
-            left: bounds.left + pad,
-            right: bounds.right - pad,
-            ..bounds
-        };
         let line = self.px(Role::Body.line());
         let typed = text_width(self.scale, Role::Body, &sample.typed);
         let caret = rect(
-            area.left + typed,
-            area.top + (height(area) - line) / 2,
+            bounds.left + typed,
+            bounds.top + (height(bounds) - line) / 2,
             self.px(CARET_WIDTH),
             line,
         );
         PlacedSample {
-            area,
+            area: bounds,
             caret,
             sample,
         }
@@ -325,7 +377,7 @@ impl Sheet {
 
     fn place_controls(&mut self, row: Row, bounds: RECT, metrics: &RowMetrics) -> RowControls {
         let row_height = height(bounds);
-        let mut x = bounds.right - self.px(ROW_PAD_X) - metrics.right_width;
+        let mut x = bounds.right + metrics.trailing - metrics.right_width;
         let (keys, mut separators) = self.place_keys(&row.keys, &mut x, bounds);
         let line = self.px(Role::Caption.line());
         let gap = metrics.gap;
@@ -345,10 +397,20 @@ impl Sheet {
             let area = rect(x + self.px(ITEM_GAP) - gap, top, self.px(VALUE_WIDTH), line);
             (area, text)
         });
+        let status = row.status.map(|text| {
+            let area = rect(
+                x,
+                bounds.top + (row_height - line) / 2,
+                text_width(self.scale, Role::Caption, &text),
+                line,
+            );
+            (area, text)
+        });
         RowControls {
             keys,
             separators,
             value,
+            status,
         }
     }
 
@@ -373,29 +435,44 @@ impl Sheet {
         (groups, separators)
     }
 
-    pub fn tiles(&mut self, tiles: Vec<Item>) {
-        let gap = self.px(TILE_GAP);
+    pub fn stats(&mut self, tiles: Vec<Item>) {
+        self.open();
+        self.rule();
+        self.y += self.px(STAT_PAD_Y);
         let count = tiles.len().max(1) as i32;
-        let each = (self.span - gap * (count - 1)) / count;
-        let pad = self.px(PANEL_INSET);
-        let tile_height = self.px(TILE_HEIGHT);
+        let each = self.span / count;
+        let pad = self.px(STAT_PAD_X);
+        let tile_height = self.px(STAT_HEIGHT);
         for (index, tile) in tiles.into_iter().enumerate() {
-            let bounds = rect(
-                self.left + index as i32 * (each + gap),
-                self.y,
-                each,
-                tile_height,
-            );
-            self.blocks.push(Block::Tile(bounds));
-            self.place(tile, inset(bounds, pad));
+            let column = self.left + index as i32 * each;
+            let inner = if index == 0 { 0 } else { pad };
+            if index > 0 {
+                let divider = rect(column, self.y, self.px(STROKE), tile_height);
+                self.blocks.push(Block::Rule(divider));
+            }
+            let at = rect(column + inner, self.y, each - inner - pad, tile_height);
+            self.place(tile, at);
         }
-        self.y += tile_height;
+        self.y += tile_height + self.px(STAT_PAD_Y);
+        self.rule();
     }
 
     pub fn strip(&mut self, strip: Item) {
-        let bounds = rect(self.left, self.y, self.span, self.px(STRIP_HEIGHT));
-        self.blocks.push(Block::Panel(bounds));
-        self.place(strip, inset(bounds, self.px(PANEL_INSET)));
+        self.open();
+        let line = self.px(Role::Caption.line());
+        let gap = self.px(STRIP_GAP);
+        let total = 2 * line + 2 * gap + self.px(PLOT_HEIGHT);
+        let bounds = rect(self.left, self.y, self.span, total);
+        self.place(strip, bounds);
         self.y = bounds.bottom;
+    }
+
+    pub fn keys(&mut self, columns: Vec<(String, String)>) {
+        self.rule();
+        self.y += self.px(KEYS_PAD);
+        let bounds = rect(self.left, self.y, self.span, key_columns_height(self.scale));
+        self.y = bounds.bottom;
+        self.lead = self.px(SECTION_GAP);
+        self.blocks.push(Block::Keys(bounds, columns));
     }
 }

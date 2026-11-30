@@ -137,12 +137,12 @@ fn system_rows(model: &Model) -> Vec<Row> {
 
 pub fn build(model: &Model, sheet: &mut Sheet) {
     sheet.heading("Suggestions");
-    sheet.card(suggestion_rows(model));
+    sheet.list(suggestion_rows(model));
     notice(model, sheet);
     sheet.heading("Writing");
-    sheet.card(writing_rows(model));
+    sheet.list(writing_rows(model));
     sheet.heading("Ghost text");
-    sheet.card(ghost_rows(model));
+    sheet.list(ghost_rows(model));
     sheet.heading("System");
-    sheet.card(system_rows(model));
+    sheet.list(system_rows(model));
 }

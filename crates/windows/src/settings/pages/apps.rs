@@ -5,7 +5,7 @@ use super::super::layout::{Item, Row, Sheet, Voice};
 use super::super::model::Model;
 use crate::ui::Tone;
 
-const OFF_BY_DEFAULT: &str = "Off by default";
+const ALLOWED_CAPTION: &str = "You turned Pith on in this editor \u{b7} Off by default";
 
 fn rule_row(name: &str, verb: &str, caption: &str, setting: Setting) -> Row {
     let button = Item::button(
@@ -24,7 +24,7 @@ fn blocked_row(name: &str) -> Row {
 
 fn allowed_row(name: &str) -> Row {
     let setting = Setting::Disallow(name.to_string());
-    rule_row(name, "off", "You turned Pith on in this editor.", setting).badge(OFF_BY_DEFAULT)
+    rule_row(name, "off", ALLOWED_CAPTION, setting)
 }
 
 fn rule_rows(model: &Model) -> Vec<Row> {
@@ -46,7 +46,7 @@ fn rule_rows(model: &Model) -> Vec<Row> {
 
 pub fn build(model: &Model, sheet: &mut Sheet) {
     sheet.heading("Add an app");
-    sheet.card(vec![
+    sheet.list(vec![
         Row::titled("Choose an app")
             .caption("Pick from the apps open right now.")
             .control(Item::button(
@@ -56,7 +56,7 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
             )),
     ]);
     sheet.heading("Apps with their own setting");
-    sheet.card(rule_rows(model));
+    sheet.list(rule_rows(model));
     sheet.note(
         "Code editors start turned off so Pith does not compete with their own suggestions. Pick one above to turn it on.",
         Voice::Quiet,

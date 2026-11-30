@@ -19,11 +19,11 @@ pub struct Sample {
 pub struct Row {
     pub title: String,
     pub caption: Option<(String, Voice)>,
-    pub badge: Option<String>,
     pub keys: Vec<String>,
     pub items: Vec<Item>,
     pub joined: bool,
     pub value: Option<String>,
+    pub status: Option<String>,
     pub sample: Option<Sample>,
 }
 
@@ -42,13 +42,6 @@ impl Row {
     pub fn voiced(self, text: &str, voice: Voice) -> Self {
         Self {
             caption: Some((text.to_string(), voice)),
-            ..self
-        }
-    }
-
-    pub fn badge(self, text: &str) -> Self {
-        Self {
-            badge: Some(text.to_string()),
             ..self
         }
     }
@@ -86,6 +79,13 @@ impl Row {
         }
     }
 
+    pub fn status(self, text: &str) -> Self {
+        Self {
+            status: Some(text.to_string()),
+            ..self
+        }
+    }
+
     pub fn sample(sample: Sample) -> Self {
         Self {
             sample: Some(sample),
@@ -109,12 +109,12 @@ pub struct PlacedSample {
 
 #[derive(Clone, Debug)]
 pub struct PlacedRow {
-    pub divider: Option<RECT>,
+    pub divider: RECT,
     pub title: Option<(RECT, String)>,
     pub caption: Option<(RECT, String, Voice)>,
-    pub badge: Option<(RECT, String)>,
     pub keys: Vec<KeyGroup>,
     pub separators: Vec<RECT>,
     pub value: Option<(RECT, String)>,
+    pub status: Option<(RECT, String)>,
     pub sample: Option<PlacedSample>,
 }

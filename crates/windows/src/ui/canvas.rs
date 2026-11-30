@@ -6,10 +6,11 @@ use windows::Win32::Graphics::Direct2D::Common::{
 };
 use windows::Win32::Graphics::Direct2D::{
     D2D1_ANTIALIAS_MODE_ALIASED, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
-    D2D1_BITMAP_PROPERTIES, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_FACTORY_TYPE_SINGLE_THREADED,
-    D2D1_FEATURE_LEVEL_DEFAULT, D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT,
-    D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE,
-    D2D1CreateFactory, ID2D1DCRenderTarget, ID2D1Factory, ID2D1SolidColorBrush,
+    D2D1_BITMAP_PROPERTIES, D2D1_DASH_STYLE_DASH, D2D1_DRAW_TEXT_OPTIONS_CLIP,
+    D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_FEATURE_LEVEL_DEFAULT, D2D1_RENDER_TARGET_PROPERTIES,
+    D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT,
+    D2D1_STROKE_STYLE_PROPERTIES, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE, D2D1CreateFactory,
+    ID2D1DCRenderTarget, ID2D1Factory, ID2D1SolidColorBrush, ID2D1StrokeStyle,
 };
 use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
@@ -22,6 +23,7 @@ use windows::Win32::Graphics::DirectWrite::{
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Gdi::HDC;
 use windows::core::{BOOL, PCWSTR, w};
+
 use windows_numerics::Vector2;
 
 use super::buffer::Buffer;
@@ -36,11 +38,13 @@ const TRANSPARENT: D2D1_COLOR_F = D2D1_COLOR_F {
     a: 0.0,
 };
 const UNBOUNDED: f32 = 1.0e6;
+const DASH_MITER_LIMIT: f32 = 10.0;
 
 #[derive(Clone)]
 struct Resources {
     dwrite: IDWriteFactory,
     target: ID2D1DCRenderTarget,
+    dash: ID2D1StrokeStyle,
     families: [PCWSTR; Typeface::ALL.len()],
 }
 
@@ -100,6 +104,14 @@ fn create_resources() -> windows::core::Result<Resources> {
             minLevel: D2D1_FEATURE_LEVEL_DEFAULT,
         };
         let target = d2d.CreateDCRenderTarget(&properties)?;
+        let dash = d2d.CreateStrokeStyle(
+            &D2D1_STROKE_STYLE_PROPERTIES {
+                dashStyle: D2D1_DASH_STYLE_DASH,
+                miterLimit: DASH_MITER_LIMIT,
+                ..Default::default()
+            },
+            None,
+        )?;
         target.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         let families = Typeface::ALL.map(|typeface| {
             let options = candidates(typeface);
@@ -112,6 +124,7 @@ fn create_resources() -> windows::core::Result<Resources> {
         Ok(Resources {
             dwrite,
             target,
+            dash,
             families,
         })
     }
@@ -253,6 +266,18 @@ impl Canvas {
                 self.paint_with(color),
                 thickness as f32,
                 None,
+            );
+        }
+    }
+
+    pub fn dash_shape(&self, shape: Shape, color: Rgb, thickness: i32) {
+        let half = thickness as f32 / 2.0;
+        unsafe {
+            self.resources.target.DrawRoundedRectangle(
+                &rounded(shape, half),
+                self.paint_with(color),
+                thickness as f32,
+                Some(&self.resources.dash),
             );
         }
     }

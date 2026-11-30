@@ -26,7 +26,7 @@ pub(super) fn event_row(
 
 pub fn build(model: &Model, sheet: &mut Sheet) {
     sheet.heading("Privacy");
-    sheet.card(vec![
+    sheet.list(vec![
         Row::titled("Where your text goes").caption(&model.config.reach().footer()),
         Row::titled("What Pith reads").caption(READS),
         Row::titled("Use nearby text")
@@ -39,7 +39,7 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
     ]);
     super::style::build(model, sheet);
     sheet.heading("Your data");
-    sheet.card(vec![
+    sheet.list(vec![
         event_row(
             "Open data folder",
             "The model and log live on this PC.",

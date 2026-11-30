@@ -11,28 +11,28 @@ use crate::text::format::number;
 use crate::ui::Tone;
 
 const BYTES_PER_MB: u64 = 1_000_000;
+const IN_USE: &str = "\u{2713} In use";
+const RECOMMENDED: &str = " \u{b7} Recommended for this PC";
 
 fn preset_row(model: &Model, preset: ModelPreset) -> Row {
     let in_use = model.config.preset(model.recommended) == preset;
     let size = (pith_infer::preset(preset).bytes + BYTES_PER_MB / 2) / BYTES_PER_MB;
-    let caption = format!(
+    let mut caption = format!(
         "{} MB download, about {} MB of memory",
         number(size),
         number(preset.loaded_mib())
     );
-    let label = if in_use { "In use" } else { "Use" };
-    let name = format!("{label}: {} model", preset.label());
-    let button = Item::button(label, Tone::Standard, Action::Apply(Setting::Model(preset)))
-        .named(&name)
-        .enabled(!in_use);
-    let row = Row::titled(preset.label())
-        .caption(&caption)
-        .control(button);
     if preset == model.recommended {
-        row.badge("Recommended for this PC")
-    } else {
-        row
+        caption.push_str(RECOMMENDED);
     }
+    let row = Row::titled(preset.label()).caption(&caption);
+    if in_use {
+        return row.status(IN_USE);
+    }
+    let name = format!("Use: {} model", preset.label());
+    let button =
+        Item::button("Use", Tone::Standard, Action::Apply(Setting::Model(preset))).named(&name);
+    row.control(button)
 }
 
 fn external_row(config: &Config, backend: &Backend) -> Row {
@@ -106,10 +106,10 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
                 .into_iter()
                 .map(|preset| preset_row(model, preset))
                 .collect();
-            sheet.card(rows);
+            sheet.list(rows);
         }
-        external => sheet.card(vec![external_row(&model.config, &external)]),
+        external => sheet.list(vec![external_row(&model.config, &external)]),
     }
     sheet.heading("Performance");
-    sheet.card(performance_rows(model));
+    sheet.list(performance_rows(model));
 }

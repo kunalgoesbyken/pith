@@ -1,8 +1,8 @@
 use pith_core::{KeyAction, Setting};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, EndPaint, GetMonitorInfoW, HDC, MONITOR_DEFAULTTONEAREST, MONITORINFO,
-    MapWindowPoints, MonitorFromWindow, PAINTSTRUCT, RDW_ALLCHILDREN, RDW_INVALIDATE, RedrawWindow,
+    BeginPaint, EndPaint, HDC, MapWindowPoints, PAINTSTRUCT, RDW_ALLCHILDREN, RDW_INVALIDATE,
+    RedrawWindow,
 };
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -32,17 +32,6 @@ const REVEAL_MARGIN: i32 = 16;
 const SCREEN_SHARE_PERCENT: i32 = 90;
 const UNUSABLE_KEY: &str = "That key can not be used for a shortcut.";
 
-fn work_area(window: HWND) -> Option<RECT> {
-    let mut info = MONITORINFO {
-        cbSize: size_of::<MONITORINFO>() as u32,
-        ..Default::default()
-    };
-    let monitor = unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) };
-    unsafe { GetMonitorInfoW(monitor, &mut info) }
-        .as_bool()
-        .then_some(info.rcWork)
-}
-
 fn frame_for(scale: Scale, logical: (i32, i32)) -> (i32, i32) {
     let content = rect(0, 0, scale.px(logical.0), scale.px(logical.1));
     ui::frame_size(content, WINDOW, scale.0)
@@ -71,6 +60,13 @@ pub fn relayout(window: HWND) {
 fn refresh_icons(window: HWND) {
     if let Some((theme, dpi)) = read(|model| (model.theme, model.scale.0)) {
         ui::set_window_icons(window, &theme, dpi);
+    }
+}
+
+fn activated(window: HWND, wparam: WPARAM) {
+    let active = wparam.0 & 0xFFFF != WA_INACTIVE as usize;
+    if let Some(theme) = read(|model| model.theme) {
+        ui::set_caption_active(window, &theme, active);
     }
 }
 
@@ -272,7 +268,8 @@ fn limit_size(window: HWND, lparam: LPARAM) {
         return;
     };
     let (wanted_width, wanted_height) = frame_for(scale, MIN_CLIENT);
-    let room = work_area(window).map_or((i32::MAX, i32::MAX), |work| (width(work), height(work)));
+    let room =
+        ui::work_area(window).map_or((i32::MAX, i32::MAX), |work| (width(work), height(work)));
     let info = unsafe { &mut *(lparam.0 as *mut MINMAXINFO) };
     info.ptMinTrackSize = POINT {
         x: wanted_width.min(room.0),
@@ -317,6 +314,10 @@ unsafe extern "system" fn procedure(
         WM_SIZE if wparam.0 as u32 != SIZE_MINIMIZED => resized(window, lparam),
         WM_GETMINMAXINFO => limit_size(window, lparam),
         WM_DPICHANGED => dpi_changed(window, wparam, lparam),
+        WM_ACTIVATE => {
+            activated(window, wparam);
+            return unsafe { DefWindowProcW(window, message, wparam, lparam) };
+        }
         WM_CLOSE => unsafe {
             let _ = DestroyWindow(window);
         },
@@ -337,7 +338,7 @@ fn register(instance: HINSTANCE) {
 
 fn place(window: HWND, scale: Scale) {
     let (frame_width, frame_height) = frame_for(scale, DEFAULT_CLIENT);
-    let (frame_width, frame_height, left, top) = match work_area(window) {
+    let (frame_width, frame_height, left, top) = match ui::work_area(window) {
         Some(work) => {
             let shown = (
                 frame_width.min(width(work) * SCREEN_SHARE_PERCENT / 100),

@@ -1,6 +1,6 @@
 use pith_core::{
-    Access, Counts, ForegroundApp, HISTORY_DAYS, KeyAction, Pause, PauseSpan, RESUME_LABEL,
-    Setting, TrayCommand, duration,
+    Access, Counts, ForegroundApp, HISTORY_DAYS, Pause, PauseSpan, RESUME_LABEL, Setting,
+    TrayCommand, duration,
 };
 
 use super::super::action::Action;
@@ -8,11 +8,10 @@ use super::super::layout::{Item, Row, Sheet, Voice};
 use super::super::model::Model;
 use super::super::page::Page;
 use super::super::{StatsView, UiEvent};
-use super::shortcuts::describe;
 use super::{backend_name, switch};
 use crate::system::rival::Rival;
 use crate::text::format::number;
-use crate::ui::Tone;
+use crate::ui::{Tone, key_hints};
 
 fn command(command: TrayCommand) -> Action {
     Action::Emit(UiEvent::Command(command))
@@ -26,17 +25,12 @@ fn headline(model: &Model) -> &'static str {
     }
 }
 
-fn status_row(model: &Model) -> Row {
-    let config = &model.config;
-    let detail = format!(
+fn detail(model: &Model) -> String {
+    format!(
         "{} \u{b7} {}",
         model.overview.status,
-        backend_name(&config.backend(model.recommended))
-    );
-    let toggle = switch("Suggest as I type", config.enabled, Setting::Enabled);
-    Row::titled(headline(model))
-        .caption(&detail)
-        .control(toggle)
+        backend_name(&model.config.backend(model.recommended))
+    )
 }
 
 fn pause_row(model: &Model) -> Row {
@@ -113,28 +107,14 @@ fn rival_row(rival: &Rival) -> Row {
     }
 }
 
-fn chords(model: &Model, binding: KeyAction) -> Vec<String> {
-    (0..binding.slots())
-        .filter_map(|slot| model.config.chord(binding, slot))
-        .map(|chord| chord.label())
-        .collect()
-}
-
-fn key_rows(model: &Model) -> Vec<Row> {
-    let mut rows: Vec<Row> = KeyAction::ALL
+fn key_columns(model: &Model) -> Vec<(String, String)> {
+    key_hints(&model.config.keymap())
         .into_iter()
-        .filter_map(|action| {
-            let keys = chords(model, action);
-            (!keys.is_empty()).then(|| Row::titled(describe(action).0).keys(keys))
+        .map(|hint| {
+            let caption = hint.caption(false).to_string();
+            (hint.chord, caption)
         })
-        .collect();
-    rows.push(
-        Row::titled("Use other keys").control(
-            Item::button("Change", Tone::Standard, Action::Go(Page::Shortcuts))
-                .named("Change shortcuts"),
-        ),
-    );
-    rows
+        .collect()
 }
 
 fn tiles(model: &Model, counts: &Counts) -> Vec<Item> {
@@ -157,12 +137,12 @@ fn activity(model: &Model, sheet: &mut Sheet) {
     let StatsView { today, total, days } = &model.overview.stats;
     sheet.heading("Today");
     if today.shown == 0 && total.shown == 0 {
-        sheet.card(vec![Row::titled("Nothing yet").caption(
-            "Click in any text box, type a sentence and pause for a second.",
-        )]);
+        sheet.lead_text(
+            "Nothing yet. Click in any text box, type a sentence and pause for a second.",
+        );
         return;
     }
-    sheet.tiles(tiles(model, today));
+    sheet.stats(tiles(model, today));
     let span = number(HISTORY_DAYS as u64);
     sheet.heading(&format!("Last {span} days"));
     let caption = format!("Words added per day, {} in total", number(total.words));
@@ -174,14 +154,17 @@ fn activity(model: &Model, sheet: &mut Sheet) {
 }
 
 pub fn build(model: &Model, sheet: &mut Sheet) {
-    sheet.heading("Status");
-    sheet.card(vec![status_row(model), pause_row(model), app_row(model)]);
+    let switch = switch("Suggest as I type", model.config.enabled, Setting::Enabled);
+    sheet.banner(headline(model), &detail(model), switch);
+    sheet.list(vec![pause_row(model), app_row(model)]);
     if let Some(rival) = &model.rival {
         sheet.heading("Heads up");
-        sheet.card(vec![rival_row(rival)]);
+        sheet.list(vec![rival_row(rival)]);
     }
-    sheet.heading("Keys");
-    sheet.card(key_rows(model));
     activity(model, sheet);
+    let change =
+        Item::button("Change", Tone::Quiet, Action::Go(Page::Shortcuts)).named("Change shortcuts");
+    sheet.heading_action("Keys", change);
+    sheet.keys(key_columns(model));
     sheet.note(&model.config.reach().footer(), Voice::Quiet);
 }

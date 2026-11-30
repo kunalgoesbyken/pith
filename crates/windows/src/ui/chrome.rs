@@ -26,6 +26,18 @@ fn set_attribute<T>(
     }
 }
 
+fn caption_text(theme: &Theme, active: bool) -> u32 {
+    match (theme.is_contrast(), active) {
+        (true, _) => DWMWA_COLOR_DEFAULT,
+        (false, true) => colorref(theme.palette.text).0,
+        (false, false) => colorref(theme.palette.text_tertiary).0,
+    }
+}
+
+pub fn set_caption_active(hwnd: HWND, theme: &Theme, active: bool) {
+    let _ = set_attribute(hwnd, DWMWA_TEXT_COLOR, &caption_text(theme, active));
+}
+
 pub fn apply(hwnd: HWND, theme: &Theme) {
     let dark = i32::from(theme.is_dark());
     let _ = set_attribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark);
@@ -34,16 +46,13 @@ pub fn apply(hwnd: HWND, theme: &Theme) {
         DWMWA_WINDOW_CORNER_PREFERENCE,
         &DWMWCP_ROUND,
     );
-    let (caption, text) = if theme.is_contrast() {
-        (DWMWA_COLOR_DEFAULT, DWMWA_COLOR_DEFAULT)
+    let caption = if theme.is_contrast() {
+        DWMWA_COLOR_DEFAULT
     } else {
-        (
-            colorref(theme.palette.page).0,
-            colorref(theme.palette.text).0,
-        )
+        colorref(theme.palette.base).0
     };
     let _ = set_attribute(hwnd, DWMWA_CAPTION_COLOR, &caption);
-    let _ = set_attribute(hwnd, DWMWA_TEXT_COLOR, &text);
+    set_caption_active(hwnd, theme, true);
 }
 
 pub fn frame_size(client: RECT, style: WINDOW_STYLE, dpi: u32) -> (i32, i32) {

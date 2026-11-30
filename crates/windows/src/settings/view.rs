@@ -9,7 +9,7 @@ use super::model::Model;
 use crate::text::format::number;
 use crate::ui::{
     self, Align, Canvas, Corner, Look, Rgb, Role, STROKE, Text, height, key_labels, keycaps,
-    measure, paint_backdrop, paint_mark, rect,
+    measure, paint_backdrop, paint_key_columns, paint_mark, rect,
 };
 
 fn voice_color(model: &Model, voice: Voice) -> Rgb {
@@ -48,21 +48,13 @@ fn paint_sample(canvas: &Canvas, model: &Model, placed: &PlacedSample) {
 fn paint_row(canvas: &Canvas, model: &Model, row: &PlacedRow) {
     let palette = &model.theme.palette;
     let scale = model.scale;
-    if let Some(line) = row.divider {
-        canvas.fill(line, palette.divider);
-    }
+    canvas.fill(row.divider, palette.divider);
     if let Some((bounds, title)) = &row.title {
         canvas.text(*bounds, title, Text::new(Role::Body, palette.text));
     }
     if let Some((bounds, caption, voice)) = &row.caption {
         let style = Text::new(Role::Caption, voice_color(model, *voice)).wrapping();
         canvas.text(*bounds, caption, style);
-    }
-    if let Some((bounds, badge)) = &row.badge {
-        let pill = canvas.shape(*bounds, Corner::Pill);
-        canvas.card(pill, palette.track, palette.stroke);
-        let style = Text::new(Role::Caption, palette.text_secondary).aligned(Align::Center);
-        canvas.text(*bounds, badge, style);
     }
     for group in &row.keys {
         keycaps(
@@ -80,6 +72,13 @@ fn paint_row(canvas: &Canvas, model: &Model, row: &PlacedRow) {
         let style = Text::new(Role::Caption, palette.text).aligned(Align::End);
         canvas.text(*bounds, value, style);
     }
+    if let Some((bounds, text)) = &row.status {
+        canvas.text(
+            *bounds,
+            text,
+            Text::new(Role::Caption, palette.text_secondary),
+        );
+    }
     if let Some(sample) = &row.sample {
         paint_sample(canvas, model, sample);
     }
@@ -88,27 +87,31 @@ fn paint_row(canvas: &Canvas, model: &Model, row: &PlacedRow) {
 fn paint_block(canvas: &Canvas, model: &Model, block: &Block) {
     let palette = &model.theme.palette;
     match block {
+        Block::Title(bounds, text) => {
+            canvas.text(*bounds, text, Text::new(Role::Title, palette.text));
+        }
         Block::Heading(bounds, text) => {
             canvas.text(*bounds, text, Text::new(Role::BodyStrong, palette.text));
+        }
+        Block::Lead(bounds, text) => {
+            let style = Text::new(Role::Body, palette.text_secondary).wrapping();
+            canvas.text(*bounds, text, style);
         }
         Block::Note(bounds, text, voice) => {
             let style = Text::new(Role::Caption, voice_color(model, *voice)).wrapping();
             canvas.text(*bounds, text, style);
         }
-        Block::Panel(bounds) => {
-            let shape = canvas.shape(*bounds, Corner::Control);
-            canvas.card(shape, palette.page, palette.divider);
-        }
-        Block::Tile(bounds) => {
-            let shape = canvas.shape(*bounds, Corner::Control);
-            canvas.card(shape, palette.page, palette.divider);
-        }
-        Block::Card(bounds, rows) => {
-            let shape = canvas.shape(*bounds, Corner::Control);
-            canvas.card(shape, palette.page, palette.divider);
+        Block::Rule(bounds) => canvas.fill(*bounds, palette.divider),
+        Block::List(rows) => {
             for row in rows {
                 paint_row(canvas, model, row);
             }
+        }
+        Block::Keys(bounds, columns) => {
+            let columns = columns
+                .iter()
+                .map(|(chord, caption)| (chord.as_str(), caption.as_str()));
+            paint_key_columns(canvas, (model.scale, palette), *bounds, columns);
         }
     }
 }
@@ -127,20 +130,25 @@ fn paint_sidebar(canvas: &Canvas, model: &Model, layout: &Layout) {
         canvas.fill(edge, palette.divider);
     }
     paint_mark(canvas, layout.brand, &model.theme);
+    canvas.fill(layout.group_rule, palette.divider);
+    let (label, text) = &layout.group;
+    canvas.text(
+        *label,
+        text,
+        Text::new(Role::Caption, palette.text_secondary),
+    );
     let (bounds, version) = &layout.version;
     canvas.text(
         *bounds,
         version,
-        Text::new(Role::Caption, palette.text_secondary),
+        Text::new(Role::Caption, palette.text_tertiary),
     );
 }
 
 pub fn paint_page(canvas: &Canvas, model: &Model) {
     let palette = &model.theme.palette;
     let layout = &model.layout;
-    canvas.clear(model.theme.palette.page);
-    let (bounds, title) = &layout.title;
-    canvas.text(*bounds, title, Text::new(Role::Title, palette.text));
+    canvas.clear(palette.page);
     for block in &layout.blocks {
         paint_block(canvas, model, block);
     }
@@ -171,18 +179,18 @@ fn paint_strip(
     let palette = &model.theme.palette;
     let scale = model.scale;
     let rects = strip_rects(scale, local, days);
-    let quiet = Text::new(Role::Caption, palette.text_secondary);
-    canvas.text(rects.caption, caption, quiet);
+    canvas.text(
+        rects.caption,
+        caption,
+        Text::new(Role::Caption, palette.text_secondary),
+    );
+    let axis = Text::new(Role::Caption, palette.text_tertiary);
     let oldest = format!("{} days ago", number(HISTORY_DAYS as u64));
-    canvas.text(rects.axis, &oldest, quiet);
-    canvas.text(rects.axis, "Today", quiet.aligned(Align::End));
-    for (index, (bar, words)) in rects.bars.iter().zip(days).enumerate() {
+    canvas.text(rects.axis, &oldest, axis);
+    canvas.text(rects.axis, "Today", axis.aligned(Align::End));
+    for (index, bar) in rects.bars.iter().enumerate() {
         let today = index + 1 == days.len();
-        let color = match (today, *words) {
-            (true, _) => palette.accent.base,
-            (false, 0) => palette.divider,
-            (false, _) => palette.track,
-        };
+        let color = if today { palette.text } else { palette.bar };
         canvas.fill_shape(canvas.shape(*bar, Corner::Bar), color);
     }
 }

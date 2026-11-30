@@ -234,8 +234,8 @@ pub fn draw_chip(
     } else {
         (palette.stroke, palette.text_secondary)
     };
-    canvas.stroke_shape(shape, edge, scale.px(STROKE));
     if recording {
+        canvas.stroke_shape(shape, edge, scale.px(STROKE));
         let rule = scale.px(RECORDING_RULE);
         let reach = scale.px(RADIUS_CONTROL);
         let underline = rect(
@@ -245,6 +245,8 @@ pub fn draw_chip(
             rule,
         );
         canvas.fill(underline, palette.accent.base);
+    } else {
+        canvas.dash_shape(shape, edge, scale.px(STROKE));
     }
     canvas.text(
         body,

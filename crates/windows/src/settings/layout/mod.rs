@@ -9,14 +9,16 @@ use windows::Win32::Foundation::RECT;
 
 use super::model::Model;
 use super::pages;
-use crate::ui::{Rgb, Role, Scale, rect};
+use crate::ui::{Rgb, Scale, rect};
 
 pub use builder::{SEPARATOR, Sheet, Start};
 pub use grid::{DEFAULT_CLIENT, MIN_CLIENT};
 pub use item::{Class, Face, Item};
 pub use row::{PlacedRow, PlacedSample, Row, Sample, Voice};
 
-use grid::{COLUMN_MAX, MIN_THUMB, PANE_BOTTOM, PANE_PAD, SIDEBAR_WIDTH, THUMB_INSET, THUMB_WIDTH};
+use grid::{
+    COLUMN_MAX, MIN_THUMB, PANE_BOTTOM, PANE_PAD, PANE_TOP, SIDEBAR_WIDTH, THUMB_INSET, THUMB_WIDTH,
+};
 pub use panel::{strip_rects, tile_rects};
 
 pub const NAV_ID: i32 = 100;
@@ -32,19 +34,22 @@ pub struct Placed {
 
 #[derive(Clone, Debug)]
 pub enum Block {
+    Title(RECT, String),
     Heading(RECT, String),
+    Lead(RECT, String),
     Note(RECT, String, Voice),
-    Panel(RECT),
-    Tile(RECT),
-    Card(RECT, Vec<PlacedRow>),
+    Rule(RECT),
+    List(Vec<PlacedRow>),
+    Keys(RECT, Vec<(String, String)>),
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct Layout {
     pub sidebar: RECT,
     pub brand: RECT,
+    pub group: (RECT, String),
+    pub group_rule: RECT,
     pub version: (RECT, String),
-    pub title: (RECT, String),
     pub blocks: Vec<Block>,
     pub controls: Vec<Placed>,
     pub content_height: i32,
@@ -87,18 +92,12 @@ pub fn build(model: &Model) -> Layout {
     let viewport = model.viewport;
     let palette = &model.theme.palette;
     let (left, span) = pane_size(scale, viewport.0);
-    let title_bounds = rect(
-        left,
-        scale.px(PANE_PAD) - model.scroll,
-        span,
-        scale.px(Role::Title.line()),
-    );
     let mut sheet = Sheet::new(
         scale,
         palette.page,
         (left, span),
         Start {
-            top: title_bounds.bottom,
+            top: scale.px(PANE_TOP) - model.scroll,
             first_id: PAGE_ID,
         },
     );
@@ -110,8 +109,9 @@ pub fn build(model: &Model) -> Layout {
     Layout {
         sidebar: side.bounds,
         brand: side.brand,
+        group: side.group,
+        group_rule: side.rule,
         version: side.version,
-        title: (title_bounds, model.page.label().to_string()),
         blocks: built.blocks,
         controls,
         content_height,
