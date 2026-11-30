@@ -48,7 +48,10 @@ impl App {
                 field: Field::Native,
                 variant: Variant::Default,
             }],
-            App::ElectronLegacy => plain_cases(),
+            App::ElectronLegacy => vec![Case {
+                field: Field::Textarea,
+                variant: Variant::Default,
+            }],
             App::Chrome | App::Edge | App::Electron => plain_cases()
                 .into_iter()
                 .chain([
