@@ -7,6 +7,13 @@ interface Props {
 }
 
 const { typed, ghost, lang, blink = false } = Astro.props;
+const split = typed.lastIndexOf(' ') + 1;
+const head = typed.slice(0, split);
+const tail = typed.slice(split);
 ---
 
-<span class="suggestion" lang={lang}>{typed}<span class:list={['caret', { 'caret--blink': blink }]} aria-hidden="true"></span><span class="suggestion__ghost">{ghost}</span></span>
+<span class="suggestion" lang={lang}>{head}<span class="suggestion__tail">{tail}<span class:list={['caret', { 'caret--blink': blink }]} aria-hidden="true"></span></span><span class="suggestion__ghost">{ghost}</span></span>
+
+<style>
+  .suggestion__tail { white-space: nowrap; }
+</style>

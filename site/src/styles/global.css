@@ -1,14 +1,15 @@
 /* Hallmark · theme: custom (by request: Wispr Flow's warm language, not its look) · idea: "the page types itself, every section ends in the grey Pith would suggest" · vibe: "warm cream, quiet serif, live grey suggestions" · genre: editorial · job: try
  * paper: warm cream 97.3/85 · accent: Pith caret orange, hue 44 · faces: Newsreader over Hanken Grotesk · hero: centred head whose last words are ghost grey, the practice field typing on its own below · nav: floating pill · footer: links over the legal line · imagery: ui_shots renders of the restyled app · signature: the practice field typing, pausing and keeping its own grey suggestion
- * axes: light/roman-serif/warm · posture: restrained colour, lively motion by request · scroll: hero eases back under a cocoa band, sticky how-it-works stage, stacked sample cards · v2.0.0 */
+ * axes: light/roman-serif/warm · posture: restrained colour, lively motion by request · scroll: hero eases back under a cocoa band, sticky how-it-works stage, sample cards in a two-column grid · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V5 · weakest: P, a product page that leans on one live demo */
 /* Hallmark · waive 38iii · .hero__word--ghost appears once, in the hero, and the idea line names it as the signature · the grey words are Pith's own ghost text, the product itself */
 /* Hallmark · waive 12 · overshoot only on press, hover lift and toggle states, never on reveals · the user asked for Wispr Flow's springy micro-motion */
 /* Hallmark · waive 26b · no control on the page can be disabled and there is no form · every control here is a link, a tab or a disclosure that is always available */
 /* Hallmark · waive 44c · head, sentence and both actions end at 540px; only the practice field crosses the fold · the field is the signature and belongs to the first screen */
-/* Hallmark · dismissed F8 · the user asked for Wispr-style scroll motion: the hero eases back, the how-it-works stage sticks, the sample cards stack */
+/* Hallmark · dismissed F8 · the user asked for Wispr-style scroll motion: the hero eases back, the how-it-works stage sticks */
 /* Hallmark · dismissed 28a · the LCP is the hero head, set in text; both images sit far below the fold */
 /* Hallmark · dismissed 58 · the h1 is seven words; the linter counted the Astro expression */
+/* Hallmark · dismissed 58 · the hero subline is two short sentences, free and open source plus runs on the CPU with no account · the user asked for both facts in the hero */
 /* Hallmark · dismissed 46a · every percentage and size is the README and docs/benchmarks.md, measured by typing_bench in this repo */
 @import url("./tokens.css");
 @import url("./base.css");

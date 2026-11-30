@@ -3,8 +3,8 @@ import { links } from '../content/links';
 
 const specs = [
   { title: '8 GB of RAM, no GPU', body: 'Any CPU with AVX2, most PCs since 2015.' },
-  { figure: '7.4 MB', body: 'One exe. No installer, no webview.' },
-  { figure: '30 MB', body: 'Memory while idle, before the model loads.' },
+  { figure: '8 MB', body: 'One exe. No installer, no webview.' },
+  { figure: 'About 60 MB', body: 'When idle. The model unloads after 5 minutes.' },
   { title: 'No keyboard hook', body: 'On Windows, Pith never sees your keystrokes.' },
 ];
 
@@ -63,7 +63,7 @@ const privacy = [
   .spec:last-child { border-bottom: 1px solid var(--color-dark-rule); }
   .spec dt { font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1.15; letter-spacing: -0.02em; }
   .spec .spec__figure { font-size: var(--text-display-s); line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-  .spec dd { max-width: 34ch; margin: 0; color: var(--color-on-dark-muted); }
+  .spec dd { max-width: 40ch; margin: 0; color: var(--color-on-dark-muted); text-wrap: pretty; }
   .privacy { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-2xl); margin-top: var(--section-gap); }
   .privacy__head { display: grid; align-content: start; gap: var(--space-lg); }
   .rows { margin: 0; }

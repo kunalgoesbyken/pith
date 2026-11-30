@@ -53,10 +53,10 @@ const steps = [
 </script>
 
 <style>
-  .how { padding-block: var(--section-gap); background: var(--color-paper); }
+  .how { padding-block: var(--section-gap) var(--space-2xl); background: var(--color-paper); }
   .how__grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--space-3xl); }
   .how__stage-wrap { position: relative; }
-  .how__stage { position: sticky; top: calc(50vh - 9rem); margin: 0; padding-top: var(--space-lg); border-top: 1px solid var(--color-rule-2); }
+  .how__stage { position: sticky; top: 9rem; margin: 0; padding-top: var(--space-lg); border-top: 1px solid var(--color-rule-2); }
   .how__app { color: var(--color-muted); font-size: var(--text-sm); font-weight: 500; }
   .how__text { margin-block: var(--space-md) var(--space-xl); font-size: var(--text-xl); line-height: 1.5; }
   .how__text :global(.suggestion__ghost) { transition: color var(--dur-long) var(--ease-out), opacity var(--dur-long) var(--ease-out); }
@@ -64,8 +64,8 @@ const steps = [
   [data-step="1"] :global(.suggestion__ghost) { opacity: 0; }
   [data-step="3"] :global(.suggestion__ghost) { color: var(--color-ink); }
   [data-step="3"] .how__tab { transform: translateY(2px); border-bottom-width: 1px; border-color: var(--color-ink-2); background: var(--color-paper-3); }
-  .how__title { margin-bottom: var(--space-2xl); font-size: var(--text-section); }
-  .how__list { display: grid; gap: var(--space-3xl); margin: 0; padding: 0 0 20vh; list-style: none; }
+  .how__title { margin-bottom: var(--space-xl); font-size: var(--text-section); }
+  .how__list { display: grid; gap: var(--space-2xl); margin: 0; padding: 0; list-style: none; }
   .how__step { display: grid; gap: var(--space-sm); padding-left: var(--space-lg); border-left: 2px solid var(--color-rule); transition: border-color var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out); }
   .how__step h3 { font-size: var(--text-title); }
   .how__step p { color: var(--color-ink-2); }
@@ -80,7 +80,7 @@ const steps = [
     .how__grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
     .how__stage-wrap { order: 1; }
     .how__stage { position: static; }
-    .how__list { padding-bottom: 0; gap: var(--space-xl); }
+    .how__list { gap: var(--space-xl); }
     .js .how__step { opacity: 1; }
   }
 </style>

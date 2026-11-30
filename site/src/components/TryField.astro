@@ -13,9 +13,9 @@ const [first] = samples;
     <span data-typed>{first.typed}</span><span class="caret caret--blink" aria-hidden="true"></span><span class="try__ghost" data-ghost>{first.ghost}</span>
   </div>
   <figcaption class="try__keys" id="try-keys">
-    <button class="try__act" type="button" data-act="all"><kbd class="key" data-key="all">Tab</kbd><span>keeps it</span></button>
-    <button class="try__act" type="button" data-act="word"><kbd class="key" data-key="word">Ctrl</kbd><kbd class="key" data-key="word">→</kbd><span>keeps one word</span></button>
-    <button class="try__act" type="button" data-act="hide"><kbd class="key" data-key="hide">Esc</kbd><span>hides it</span></button>
+    <button class="try__act" type="button" data-act="all"><span class="try__combo"><kbd class="key" data-key="all">Tab</kbd></span><span>keeps it</span></button>
+    <button class="try__act" type="button" data-act="word"><span class="try__combo"><kbd class="key" data-key="word">Ctrl</kbd><kbd class="key" data-key="word">→</kbd></span><span>keeps one word</span></button>
+    <button class="try__act" type="button" data-act="hide"><span class="try__combo"><kbd class="key" data-key="hide">Esc</kbd></span><span>hides it</span></button>
   </figcaption>
 </figure>
 
@@ -220,7 +220,13 @@ const [first] = samples;
   .try__act:hover { background: var(--color-paper-2); color: var(--color-ink); }
   .try__act:active .key { transform: translateY(2px); border-bottom-width: 1px; }
   .try__act:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-  @media (max-width: 40rem) { .try__field { padding: var(--space-md) var(--space-lg); } }
+  .try__combo { display: inline-flex; gap: var(--space-xs); }
+  @media (max-width: 40rem) {
+    .try__field { padding: var(--space-md) var(--space-lg); }
+    .try__keys { display: grid; justify-items: start; gap: var(--space-2xs); }
+    .try__act { min-height: 44px; gap: var(--space-md); }
+    .try__combo { min-width: 5.5rem; }
+  }
   @media (prefers-reduced-motion: no-preference) {
     .try__ghost.is-new { animation: ghost-in var(--dur-long) var(--ease-out); }
   }

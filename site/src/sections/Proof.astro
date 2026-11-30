@@ -4,8 +4,9 @@ const clips = [
     id: 'gmail',
     app: 'Gmail in Chrome',
     note: 'Writing a reply. Typing sped up between suggestions. The grey words and Tab are at real speed.',
-    width: 1200,
-    height: 600,
+    width: 1168,
+    height: 552,
+    native: 584,
   },
   {
     id: 'notepad',
@@ -13,6 +14,7 @@ const clips = [
     note: 'A note to a team. Typing sped up between suggestions. The grey words and Tab are at real speed.',
     width: 880,
     height: 206,
+    native: 880,
   },
 ];
 ---
@@ -26,7 +28,7 @@ const clips = [
     <div class="proof__grid">
       {clips.map((clip) => (
         <figure class="proof__clip">
-          <div class="proof__frame">
+          <div class="proof__frame" data-proof-frame={`proof-${clip.id}`} style={`--native:${clip.native}`}>
             <video class="proof__video" data-proof-video width={clip.width} height={clip.height} muted loop playsinline controls preload="metadata" poster={`/demo/pith-${clip.id}-poster.webp`} aria-describedby={`proof-${clip.id}`}>
               <source src={`/demo/pith-${clip.id}.webm`} type="video/webm" />
               <source src={`/demo/pith-${clip.id}.mp4`} type="video/mp4" />
@@ -35,6 +37,7 @@ const clips = [
           <figcaption id={`proof-${clip.id}`}>
             <p class="proof__app">{clip.app}</p>
             <p class="proof__note">{clip.note}</p>
+            <p class="proof__pan">Swipe the recording sideways to read the whole line.</p>
           </figcaption>
         </figure>
       ))}
@@ -50,6 +53,23 @@ const clips = [
   const videos = [...document.querySelectorAll<HTMLVideoElement>('[data-proof-video]')];
   const toggle = document.querySelector<HTMLButtonElement>('[data-proof-toggle]');
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const panWatcher = new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      const frame = target as HTMLElement;
+      const pans = frame.scrollWidth > frame.clientWidth;
+      if (pans) {
+        frame.setAttribute('tabindex', '0');
+        frame.setAttribute('role', 'group');
+        frame.setAttribute('aria-labelledby', frame.dataset.proofFrame ?? '');
+      } else {
+        frame.removeAttribute('tabindex');
+        frame.removeAttribute('role');
+        frame.removeAttribute('aria-labelledby');
+      }
+    }
+  });
+  document.querySelectorAll<HTMLElement>('[data-proof-frame]').forEach((frame) => panWatcher.observe(frame));
 
   if (videos.length && toggle) {
     const visible = new Set<HTMLVideoElement>();
@@ -95,7 +115,9 @@ const clips = [
   .proof__grid { display: grid; gap: var(--space-2xl); }
   .proof__clip { display: grid; grid-template-columns: minmax(0, 880px) minmax(0, 1fr); align-items: start; gap: var(--space-md) var(--gap-columns); margin: 0; }
   .proof__frame { overflow: hidden; border: 1px solid var(--color-rule-2); border-radius: var(--radius-key); background: var(--color-paper-2); }
+  .proof__frame:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
   .proof__video { width: 100%; height: auto; }
+  .proof__pan { display: none; margin-top: var(--space-2xs); color: var(--color-muted); font-size: var(--text-sm); }
   .proof__app { font-weight: 600; }
   .proof__note { margin-top: var(--space-2xs); color: var(--color-muted); font-size: var(--text-sm); }
   .proof__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md) var(--space-lg); margin-top: var(--space-2xl); padding-top: var(--space-lg); border-top: 1px solid var(--color-rule); }
@@ -107,5 +129,10 @@ const clips = [
   .proof__toggle:active { background: var(--color-paper-3); }
   @media (max-width: 60rem) {
     .proof__clip { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 40rem) {
+    .proof__frame { overflow-x: auto; overscroll-behavior-x: contain; }
+    .proof__video { min-width: calc(var(--native) * 0.85px); }
+    .proof__pan { display: block; }
   }
 </style>
