@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use pith_core::{Config, Reach};
+use pith_core::{Config, Reach, Transfer};
 use pith_windows::{Onboarding, OnboardingEvent, OnboardingStep, Outcome};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
@@ -36,17 +36,24 @@ fn onboarding_flow(marker: PathBuf) -> usize {
             && !unsafe { IsWindowEnabled(controls.done).as_bool() },
         window_title(controls.status),
     );
-    window.event(OnboardingEvent::Progress(150, 400));
+    window.event(OnboardingEvent::Progress(Transfer::new(150, 400)));
     let position = window.step().permille();
     report.check(
         "onboarding shows download progress",
         shown(controls.progress)
             && position == Some(375)
-            && window_title(controls.status).contains(" / ")
+            && window_title(controls.status).starts_with("Downloading the model: ")
             && window_title(controls.status).ends_with("MB"),
         format!("{} at {position:?}", window_title(controls.status)),
     );
-    window.event(OnboardingEvent::Progress(400, 400));
+    window.event(OnboardingEvent::Progress(Transfer::new(400, 400)));
+    report.check(
+        "onboarding checks the finished download before loading",
+        window_title(controls.status).starts_with("Checking the download")
+            && shown(controls.progress),
+        window_title(controls.status),
+    );
+    window.event(OnboardingEvent::Loading);
     report.check(
         "onboarding reports loading",
         window.step() == OnboardingStep::Loading
@@ -119,9 +126,22 @@ fn onboarding_failure() -> usize {
             && unsafe { IsWindowEnabled(controls.done).as_bool() },
         window_title(controls.status),
     );
+    report.check(
+        "the failed window offers Retry",
+        window_title(controls.done) == "Retry",
+        window_title(controls.done),
+    );
     unsafe {
         SendMessageW(controls.done, BM_CLICK, None, None);
     }
+    report.check(
+        "Retry asks the app to try again and starts over",
+        window.poll() == Outcome::Retry
+            && window.step() == OnboardingStep::Preparing
+            && window_title(controls.done) == "Done",
+        format!("{:?}", window.step()),
+    );
+    window.event(OnboardingEvent::Close);
     report.check(
         "closing after failure leaves no marker",
         window.poll() == Outcome::Closed && !marker.exists(),

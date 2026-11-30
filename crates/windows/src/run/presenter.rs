@@ -1,4 +1,6 @@
-use pith_core::{Config, Counts, KeyAction, Preferences, Standing, TrayView, log};
+use pith_core::{
+    Config, Counts, KeyAction, MODEL_READY_NOTICE, Preferences, Standing, TrayView, log,
+};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{IsDialogMessageW, MSG};
 use windows::core::w;
@@ -88,6 +90,12 @@ impl Presenter {
         }
     }
 
+    pub fn announce_model_ready(&self) {
+        if self.onboarding.is_none() {
+            self.notify(MODEL_READY_NOTICE);
+        }
+    }
+
     pub fn notify(&self, text: &str) {
         if let Some(tray) = &self.tray {
             tray.balloon("Pith", text);
@@ -106,18 +114,21 @@ impl Presenter {
             .is_some_and(Onboarding::suggestion_wanted)
     }
 
-    pub fn finish_onboarding(&mut self, prefs: &Preferences) {
+    pub fn finish_onboarding(&mut self, prefs: &Preferences) -> bool {
         let Some(onboarding) = &mut self.onboarding else {
-            return;
+            return false;
         };
-        if onboarding.poll() == Outcome::Pending {
-            return;
+        match onboarding.poll() {
+            Outcome::Pending => return false,
+            Outcome::Retry => return true,
+            Outcome::Finished | Outcome::Closed => {}
         }
         self.onboarding = None;
         if let Some(tray) = &self.tray {
             tray.balloon("Pith", "Pith is running in the tray");
         }
         self.open_settings(prefs);
+        false
     }
 
     pub fn handles_dialog(&self, message: &MSG) -> bool {

@@ -192,7 +192,9 @@ impl App {
                 return true;
             }
         }
-        self.presenter.finish_onboarding(&self.prefs);
+        if self.presenter.finish_onboarding(&self.prefs) {
+            self.retry_model();
+        }
         if self.presenter.practice_suggestion_wanted() {
             self.suggest_now();
         }

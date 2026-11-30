@@ -1,14 +1,36 @@
-use std::fs;
-use std::io::{Read, Write};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use pith_core::ModelPreset;
+use pith_core::{Meter, ModelPreset, Transfer, log};
 use sha2::{Digest, Sha256};
+use ureq::http::Response;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(30);
 const BODY_TIMEOUT: Duration = Duration::from_secs(60 * 60);
+const READ_BUFFER: usize = 1 << 16;
+const PARTIAL_TAG_CHARS: usize = 8;
+const RANGE_HEADER: &str = "Range";
+const CONTENT_RANGE_HEADER: &str = "Content-Range";
+const RANGE_UNIT: &str = "bytes=";
+const CONTENT_RANGE_UNIT: &str = "bytes ";
+const PARTIAL_CONTENT: u16 = 206;
+const RANGE_NOT_SATISFIABLE: u16 = 416;
+const OFFLINE: &str = "Could not reach Hugging Face. Check your internet connection, then retry.";
+const DROPPED: &str = "The connection dropped. Retry to continue where it stopped.";
+const DISK_FULL: &str =
+    "There is not enough free disk space for the model. Free some space, then retry.";
+const DAMAGED: &str =
+    "The downloaded model is damaged (checksum mismatch). Retry to download it again.";
+const WRONG_SIZE: &str =
+    "Hugging Face sent a file of a different size than expected. Retry to download it again.";
+const WRONG_PART: &str =
+    "Hugging Face sent a different part of the file than asked for. Retry to download it again.";
+const UNUSABLE_PART: &str =
+    "The saved part of the download could not be continued. Retry to download it again.";
+const CANCELLED: &str = "download cancelled";
 
 pub struct ModelSpec {
     pub file: &'static str,
@@ -53,64 +75,243 @@ pub fn find_local(dir: &Path, spec: &ModelSpec) -> Option<PathBuf> {
         .then_some(path)
 }
 
+pub fn partial_path(spec: &ModelSpec, dir: &Path) -> PathBuf {
+    dir.join(format!(
+        "{}.{}.part",
+        spec.file,
+        &spec.sha256[..PARTIAL_TAG_CHARS]
+    ))
+}
+
+struct Fault {
+    message: String,
+    keep_partial: bool,
+}
+
+impl Fault {
+    fn resumable(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            keep_partial: true,
+        }
+    }
+
+    fn damaged(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            keep_partial: false,
+        }
+    }
+}
+
+fn disk_fault(error: io::Error) -> Fault {
+    match error.kind() {
+        io::ErrorKind::StorageFull => Fault::resumable(DISK_FULL),
+        _ => Fault::resumable(error.to_string()),
+    }
+}
+
+fn read_fault(error: io::Error) -> Fault {
+    match error.kind() {
+        io::ErrorKind::TimedOut
+        | io::ErrorKind::ConnectionReset
+        | io::ErrorKind::ConnectionAborted
+        | io::ErrorKind::NotConnected
+        | io::ErrorKind::BrokenPipe
+        | io::ErrorKind::UnexpectedEof => Fault::resumable(DROPPED),
+        _ => Fault::resumable(format!("The download stopped: {error}")),
+    }
+}
+
+fn network_fault(error: ureq::Error) -> Fault {
+    match error {
+        ureq::Error::StatusCode(RANGE_NOT_SATISFIABLE) => Fault::damaged(UNUSABLE_PART),
+        ureq::Error::StatusCode(code) => Fault::resumable(format!(
+            "Hugging Face answered with error {code}. Try again in a few minutes."
+        )),
+        ureq::Error::Io(_)
+        | ureq::Error::Timeout(_)
+        | ureq::Error::HostNotFound
+        | ureq::Error::ConnectionFailed => Fault::resumable(OFFLINE),
+        other => Fault::resumable(format!("The download failed: {other}")),
+    }
+}
+
 pub fn download(
     spec: &ModelSpec,
     dir: &Path,
     cancelled: &dyn Fn() -> bool,
-    progress: &dyn Fn(u64, u64),
+    progress: &dyn Fn(Transfer),
 ) -> Result<PathBuf, String> {
-    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    fs::create_dir_all(dir).map_err(|e| disk_fault(e).message)?;
     let target = dir.join(spec.file);
-    let partial = dir.join(format!("{}.part", spec.file));
+    let partial = partial_path(spec, dir);
     let result = fetch(spec, &partial, cancelled, progress)
-        .and_then(|()| fs::rename(&partial, &target).map_err(|e| e.to_string()));
-    if result.is_err() {
-        let _ = fs::remove_file(&partial);
+        .and_then(|()| fs::rename(&partial, &target).map_err(disk_fault));
+    match result {
+        Ok(()) => Ok(target),
+        Err(fault) => {
+            if !fault.keep_partial {
+                let _ = fs::remove_file(&partial);
+            }
+            Err(fault.message)
+        }
     }
-    result.map(|()| target)
+}
+
+fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_connect(Some(CONNECT_TIMEOUT))
+        .timeout_recv_response(Some(RESPONSE_TIMEOUT))
+        .timeout_recv_body(Some(BODY_TIMEOUT))
+        .build()
+        .into()
+}
+
+fn saved_length(spec: &ModelSpec, partial: &Path) -> u64 {
+    match fs::metadata(partial).map(|meta| meta.len()) {
+        Ok(length) if length <= spec.bytes => length,
+        Ok(_) => {
+            let _ = fs::remove_file(partial);
+            0
+        }
+        Err(_) => 0,
+    }
+}
+
+fn hash_saved(partial: &Path, hasher: &mut Sha256) -> Result<(), Fault> {
+    let mut file = File::open(partial).map_err(disk_fault)?;
+    let mut buffer = vec![0u8; READ_BUFFER];
+    loop {
+        let read = file.read(&mut buffer).map_err(disk_fault)?;
+        if read == 0 {
+            return Ok(());
+        }
+        hasher.update(&buffer[..read]);
+    }
 }
 
 fn fetch(
     spec: &ModelSpec,
     partial: &Path,
     cancelled: &dyn Fn() -> bool,
-    progress: &dyn Fn(u64, u64),
-) -> Result<(), String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_connect(Some(CONNECT_TIMEOUT))
-        .timeout_recv_response(Some(RESPONSE_TIMEOUT))
-        .timeout_recv_body(Some(BODY_TIMEOUT))
-        .build()
-        .into();
-    let mut response = agent.get(spec.url).call().map_err(|e| e.to_string())?;
+    progress: &dyn Fn(Transfer),
+) -> Result<(), Fault> {
+    let saved = saved_length(spec, partial);
+    progress(Transfer::new(saved, spec.bytes));
+    let mut hasher = Sha256::new();
+    if saved > 0 {
+        hash_saved(partial, &mut hasher)?;
+    }
+    let written = if saved < spec.bytes {
+        receive(spec, partial, saved, &mut hasher, cancelled, progress)?
+    } else {
+        saved
+    };
+    verify(spec, written, hasher)
+}
+
+fn request(spec: &ModelSpec, from: u64) -> Result<Response<ureq::Body>, Fault> {
+    let call = agent().get(spec.url);
+    let call = if from > 0 {
+        call.header(RANGE_HEADER, format!("{RANGE_UNIT}{from}-"))
+    } else {
+        call
+    };
+    call.call().map_err(network_fault)
+}
+
+fn first_byte(header: &str) -> Option<u64> {
+    header
+        .strip_prefix(CONTENT_RANGE_UNIT)?
+        .split_once('-')?
+        .0
+        .parse()
+        .ok()
+}
+
+fn accepted_start(
+    response: &Response<ureq::Body>,
+    spec: &ModelSpec,
+    asked: u64,
+) -> Result<u64, Fault> {
+    let length = response.body().content_length();
+    if response.status().as_u16() != PARTIAL_CONTENT {
+        return match length {
+            Some(length) if length != spec.bytes => Err(Fault::damaged(WRONG_SIZE)),
+            _ => Ok(0),
+        };
+    }
+    let first = response
+        .headers()
+        .get(CONTENT_RANGE_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .and_then(first_byte);
+    if first != Some(asked) {
+        return Err(Fault::damaged(WRONG_PART));
+    }
+    match length {
+        Some(length) if length != spec.bytes - asked => Err(Fault::damaged(WRONG_SIZE)),
+        _ => Ok(asked),
+    }
+}
+
+fn open_partial(partial: &Path, keep: u64) -> io::Result<File> {
+    if keep > 0 {
+        OpenOptions::new().append(true).open(partial)
+    } else {
+        File::create(partial)
+    }
+}
+
+fn receive(
+    spec: &ModelSpec,
+    partial: &Path,
+    saved: u64,
+    hasher: &mut Sha256,
+    cancelled: &dyn Fn() -> bool,
+    progress: &dyn Fn(Transfer),
+) -> Result<u64, Fault> {
+    let mut response = request(spec, saved)?;
+    let start = accepted_start(&response, spec, saved)?;
+    if start == 0 {
+        *hasher = Sha256::new();
+    }
+    let mut file = open_partial(partial, start).map_err(disk_fault)?;
     let mut reader = response
         .body_mut()
         .with_config()
-        .limit(spec.bytes + 1)
+        .limit(spec.bytes - start + 1)
         .reader();
-    let mut file = fs::File::create(partial).map_err(|e| e.to_string())?;
-    let mut buffer = vec![0u8; 1 << 16];
-    let mut written = 0u64;
-    let mut hasher = Sha256::new();
+    let mut meter = Meter::new(spec.bytes, start);
+    let clock = Instant::now();
+    let mut buffer = vec![0u8; READ_BUFFER];
+    let mut written = start;
     loop {
         if cancelled() {
-            return Err("download cancelled".to_string());
+            return Err(Fault::resumable(CANCELLED));
         }
-        let read = reader.read(&mut buffer).map_err(|e| e.to_string())?;
+        let read = reader.read(&mut buffer).map_err(read_fault)?;
         if read == 0 {
             break;
         }
-        file.write_all(&buffer[..read]).map_err(|e| e.to_string())?;
+        file.write_all(&buffer[..read]).map_err(disk_fault)?;
         hasher.update(&buffer[..read]);
         written += read as u64;
-        progress(written, spec.bytes);
+        if let Some(transfer) = meter.record(clock.elapsed(), written) {
+            progress(transfer);
+        }
     }
-    file.sync_all().map_err(|e| e.to_string())?;
-    if written != spec.bytes {
-        return Err(format!(
-            "download incomplete: {written} of {} bytes",
-            spec.bytes
-        ));
+    file.sync_all().map_err(disk_fault)?;
+    Ok(written)
+}
+
+fn verify(spec: &ModelSpec, written: u64, hasher: Sha256) -> Result<(), Fault> {
+    if written < spec.bytes {
+        return Err(Fault::resumable(DROPPED));
+    }
+    if written > spec.bytes {
+        return Err(Fault::damaged(WRONG_SIZE));
     }
     let digest: String = hasher
         .finalize()
@@ -118,7 +319,11 @@ fn fetch(
         .map(|b| format!("{b:02x}"))
         .collect();
     if digest != spec.sha256 {
-        return Err(format!("model checksum mismatch: {digest}"));
+        log(&format!(
+            "model checksum {digest}, expected {}",
+            spec.sha256
+        ));
+        return Err(Fault::damaged(DAMAGED));
     }
     Ok(())
 }

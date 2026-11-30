@@ -25,7 +25,7 @@ Pith pauses and frees the model while Windows battery saver is on.
 
 ## First run
 
-The first start opens a welcome window. It shows the model downloading, then loading, then `Model ready` with a green tick. Once the model is ready, a practice box opens with the start of a sentence. Click at the end of it and pause for a second: the rest appears in grey. Press Tab to keep it all, Shift+Tab to keep one word and Esc to hide it. Each key in the window gets a tick the first time it works in the practice box. The keys shown are the ones in your settings.
+The first start opens a welcome window. It shows the model downloading (how many MB are done and about how long is left), then checked and loading, then `Model ready` with a green tick. If the download fails, the window says why and its button reads Retry. Once the model is ready, a practice box opens with the start of a sentence. Click at the end of it and pause for a second: the rest appears in grey. Press Tab to keep it all, Shift+Tab to keep one word and Esc to hide it. Each key in the window gets a tick the first time it works in the practice box. The keys shown are the ones in your settings.
 
 Tab can clash with other tools that suggest text: Word and Outlook text predictions, Gmail Smart Compose and Windows text suggestions. The welcome window says how to turn those off, and [troubleshooting.md](troubleshooting.md) lists the steps, along with an ordered checklist for when no suggestion shows.
 

@@ -4,6 +4,17 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- The first-run download shows how far it is and how long is left, for example "Downloading the model: 120 of 271 MB, about 40 s left". The welcome window, the tray menu and the tray tooltip all show it, and the numbers update about four times a second at most.
+- A download that stops (no internet, a dropped connection, a restart) continues where it stopped the next time instead of starting again.
+- When the model is downloaded and checked, a notice says Pith is ready.
+- A failed start shows a plain reason (no internet, no disk space, damaged file) and a Retry button in the welcome window and a Retry item in the tray menu, on Windows and Linux.
+
+### Changed
+
+- While the last bytes are checked, the welcome window reads "Checking the download" instead of jumping straight to "Loading the model".
+
 ## [0.2.0] - 2026-11-30
 
 ### Changed

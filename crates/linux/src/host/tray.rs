@@ -4,7 +4,7 @@ use ksni::blocking::{Handle, TrayMethods};
 use ksni::menu::{CheckmarkItem, StandardItem};
 use ksni::{Icon, MenuItem, ToolTip};
 use pith_core::{
-    Look, PAUSED_GREY, PauseSpan, QUIT_LABEL, RESUME_LABEL, TrayCommand, TrayView,
+    Look, PAUSED_GREY, PauseSpan, QUIT_LABEL, RESUME_LABEL, RETRY_LABEL, TrayCommand, TrayView,
     auto_paused_label, log, menu_line, render_mark,
 };
 
@@ -157,6 +157,11 @@ impl ksni::Tray for Menu {
             }
             .into(),
         );
+        items.push(command(
+            RETRY_LABEL.to_string(),
+            view.can_retry,
+            TrayCommand::Retry,
+        ));
         items.push(MenuItem::Separator);
         items.extend(
             PauseSpan::CHOICES.map(|span| command(span.label(), true, TrayCommand::Pause(span))),

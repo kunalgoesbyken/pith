@@ -1,11 +1,15 @@
-const MEGABYTE: u64 = 1_000_000;
-const FULL_PERMILLE: u128 = 1000;
+use pith_core::Transfer;
+
 const READY_DETAIL: &str = "Suggestions are ready to use.";
+const CHECKING_HEADLINE: &str = "Checking the download";
+const DOWNLOADING_HEADLINE: &str = "Downloading the model";
+const DONE_LABEL: &str = "Done";
+const RETRY_LABEL: &str = "Retry";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Step {
     Preparing,
-    Downloading { done: u64, total: u64 },
+    Downloading(Transfer),
     Loading,
     Practice,
     Failed(String),
@@ -15,16 +19,13 @@ pub enum Step {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
-    Progress(u64, u64),
+    Progress(Transfer),
     Loading,
     Ready,
     Failed(String),
+    Retry,
     Done,
     Close,
-}
-
-fn megabytes(bytes: u64) -> u64 {
-    bytes.saturating_add(MEGABYTE / 2) / MEGABYTE
 }
 
 impl Step {
@@ -34,15 +35,12 @@ impl Step {
             (_, Event::Close) => Step::Closed,
             (Step::Practice, Event::Done) => Step::Finished,
             (Step::Failed(_), Event::Done) => Step::Closed,
+            (Step::Failed(_), Event::Retry) => Step::Preparing,
             (step @ Step::Practice, _) | (step @ Step::Failed(_), _) => step,
             (_, Event::Ready) => Step::Practice,
             (_, Event::Failed(error)) => Step::Failed(error),
-            (_, Event::Progress(done, total)) if done >= total && total > 0 => Step::Loading,
-            (_, Event::Progress(done, total)) => Step::Downloading {
-                done: done.min(total),
-                total,
-            },
-            (Step::Preparing, Event::Loading) => Step::Loading,
+            (_, Event::Progress(transfer)) => Step::Downloading(transfer),
+            (Step::Preparing | Step::Downloading(_), Event::Loading) => Step::Loading,
             (step, _) => step,
         }
     }
@@ -54,11 +52,7 @@ impl Step {
     pub fn status(&self) -> String {
         match self {
             Step::Preparing => "Starting Pith".to_string(),
-            Step::Downloading { done, total } => format!(
-                "Downloading model \u{b7} {} / {} MB",
-                megabytes(*done),
-                megabytes(*total)
-            ),
+            Step::Downloading(transfer) => format!("{}: {}", self.headline(), transfer.describe()),
             Step::Loading => "Loading the model".to_string(),
             Step::Practice | Step::Finished | Step::Closed => "Model ready".to_string(),
             Step::Failed(error) => format!("Pith could not start: {error}"),
@@ -71,11 +65,7 @@ impl Step {
 
     pub fn detail(&self) -> Option<String> {
         match self {
-            Step::Downloading { done, total } => Some(format!(
-                "{} MB of {} MB",
-                megabytes(*done),
-                megabytes(*total)
-            )),
+            Step::Downloading(transfer) => Some(transfer.describe()),
             Step::Practice | Step::Finished | Step::Closed => Some(READY_DETAIL.to_string()),
             Step::Preparing | Step::Loading | Step::Failed(_) => None,
         }
@@ -84,7 +74,8 @@ impl Step {
     pub fn headline(&self) -> String {
         match self {
             Step::Preparing => "Starting Pith".to_string(),
-            Step::Downloading { .. } => "Downloading the model".to_string(),
+            Step::Downloading(transfer) if transfer.is_complete() => CHECKING_HEADLINE.to_string(),
+            Step::Downloading(_) => DOWNLOADING_HEADLINE.to_string(),
             Step::Loading => "Loading the model".to_string(),
             Step::Practice | Step::Finished | Step::Closed => "Ready".to_string(),
             Step::Failed(_) => self.status(),
@@ -92,10 +83,18 @@ impl Step {
     }
 
     pub fn permille(&self) -> Option<u32> {
-        let Step::Downloading { done, total } = self else {
-            return None;
-        };
-        Some((u128::from(*done) * FULL_PERMILLE / u128::from((*total).max(1))) as u32)
+        match self {
+            Step::Downloading(transfer) => Some(transfer.permille()),
+            _ => None,
+        }
+    }
+
+    pub fn action_label(&self) -> &'static str {
+        if self.is_failed() {
+            RETRY_LABEL
+        } else {
+            DONE_LABEL
+        }
     }
 
     pub fn practice_enabled(&self) -> bool {
@@ -112,7 +111,11 @@ mod tests {
     use super::*;
 
     fn downloading(done: u64, total: u64) -> Step {
-        Step::Downloading { done, total }
+        Step::Downloading(Transfer::new(done, total))
+    }
+
+    fn progress(done: u64, total: u64) -> Event {
+        Event::Progress(Transfer::new(done, total))
     }
 
     fn failed(message: &str) -> Step {
@@ -122,33 +125,30 @@ mod tests {
     #[test]
     fn events_move_the_flow_forward_and_late_ones_are_ignored() {
         let rows = [
-            (
-                Step::Preparing,
-                Event::Progress(0, 397),
-                downloading(0, 397),
-            ),
+            (Step::Preparing, progress(0, 397), downloading(0, 397)),
             (
                 downloading(0, 397),
-                Event::Progress(100, 397),
+                progress(100, 397),
                 downloading(100, 397),
             ),
-            (downloading(100, 397), Event::Loading, downloading(100, 397)),
+            (downloading(100, 397), Event::Loading, Step::Loading),
             (
-                downloading(100, 397),
-                Event::Progress(397, 397),
-                Step::Loading,
+                downloading(397, 397),
+                progress(397, 397),
+                downloading(397, 397),
             ),
+            (downloading(397, 397), Event::Loading, Step::Loading),
             (Step::Loading, Event::Loading, Step::Loading),
             (Step::Loading, Event::Ready, Step::Practice),
             (Step::Practice, Event::Done, Step::Finished),
             (Step::Preparing, Event::Loading, Step::Loading),
             (Step::Preparing, Event::Ready, Step::Practice),
-            (Step::Preparing, Event::Progress(0, 0), downloading(0, 0)),
-            (Step::Preparing, Event::Progress(9, 5), Step::Loading),
+            (Step::Preparing, progress(0, 0), downloading(0, 0)),
+            (Step::Preparing, progress(9, 5), downloading(5, 5)),
             (Step::Preparing, Event::Done, Step::Preparing),
             (downloading(1, 2), Event::Done, downloading(1, 2)),
             (Step::Loading, Event::Done, Step::Loading),
-            (Step::Practice, Event::Progress(1, 2), Step::Practice),
+            (Step::Practice, progress(1, 2), Step::Practice),
             (Step::Practice, Event::Loading, Step::Practice),
             (Step::Practice, Event::Failed("late".into()), Step::Practice),
             (
@@ -158,6 +158,10 @@ mod tests {
             ),
             (failed("offline"), Event::Ready, failed("offline")),
             (failed("x"), Event::Done, Step::Closed),
+            (failed("offline"), Event::Retry, Step::Preparing),
+            (Step::Preparing, Event::Retry, Step::Preparing),
+            (downloading(1, 2), Event::Retry, downloading(1, 2)),
+            (Step::Practice, Event::Retry, Step::Practice),
         ];
         for row in rows {
             let (step, event, expected) = row.clone();
@@ -182,7 +186,8 @@ mod tests {
                 Event::Done,
                 Event::Loading,
                 Event::Close,
-                Event::Progress(1, 2),
+                Event::Retry,
+                progress(1, 2),
                 Event::Failed("x".into()),
             ] {
                 assert_eq!(end.clone().next(event.clone()), end, "{end:?} {event:?}");
@@ -191,19 +196,54 @@ mod tests {
     }
 
     #[test]
-    fn status_reports_size_and_gates_controls() {
-        let downloading = downloading(396_704_960 / 2, 396_704_960);
+    fn status_reports_size_and_time_left_and_gates_controls() {
+        let transfer = Transfer {
+            done: 120_000_000,
+            total: 271_000_000,
+            bytes_per_second: Some(3_800_000),
+        };
+        let downloading = Step::Downloading(transfer);
         assert_eq!(
             downloading.status(),
-            "Downloading model \u{b7} 198 / 397 MB"
+            "Downloading the model: 120 of 271 MB, about 40 s left"
         );
-        assert_eq!(downloading.permille(), Some(500));
+        assert_eq!(downloading.headline(), "Downloading the model");
+        assert_eq!(
+            downloading.detail().as_deref(),
+            Some("120 of 271 MB, about 40 s left")
+        );
+        assert_eq!(downloading.permille(), Some(442));
         assert!(!downloading.practice_enabled() && !downloading.done_enabled());
         assert_eq!(Step::Practice.status(), "Model ready");
         assert!(Step::Practice.practice_enabled() && Step::Practice.done_enabled());
         let failed = Step::Failed("offline".into());
         assert_eq!(failed.status(), "Pith could not start: offline");
         assert!(!failed.practice_enabled() && failed.done_enabled());
+    }
+
+    #[test]
+    fn a_full_download_reads_as_checking_until_the_model_starts_loading() {
+        let full = downloading(397_000_000, 397_000_000);
+        assert_eq!(full.headline(), "Checking the download");
+        assert_eq!(full.permille(), Some(1000));
+        assert_eq!(
+            downloading(1, 397_000_000).headline(),
+            "Downloading the model"
+        );
+        assert_eq!(downloading(0, 0).headline(), "Downloading the model");
+    }
+
+    #[test]
+    fn only_a_failed_start_offers_retry() {
+        assert_eq!(failed("x").action_label(), "Retry");
+        for step in [
+            Step::Preparing,
+            downloading(1, 2),
+            Step::Loading,
+            Step::Practice,
+        ] {
+            assert_eq!(step.action_label(), "Done", "{step:?}");
+        }
     }
 
     #[test]

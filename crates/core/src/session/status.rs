@@ -1,9 +1,11 @@
-use crate::{Pause, SkipReason};
+use crate::{Pause, SkipReason, Transfer};
+
+pub const MODEL_READY_NOTICE: &str = "The model is downloaded and checked. Pith is ready.";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Model {
     Loading,
-    Downloading { percent: u64 },
+    Downloading(Transfer),
     Ready,
     Failed(String),
 }
@@ -48,7 +50,9 @@ impl Status {
             (None, _) if !self.enabled => "Turned off".to_string(),
             (None, Model::Failed(error)) if detail => format!("Error: {error}"),
             (None, Model::Failed(_)) => "Error: the model could not start".to_string(),
-            (None, Model::Downloading { percent }) => format!("Downloading model {percent}%"),
+            (None, Model::Downloading(transfer)) => {
+                format!("Downloading model: {}", transfer.describe())
+            }
             (None, Model::Loading) => "Loading model".to_string(),
             (None, Model::Ready) => match (&self.notice, self.skip) {
                 (Some(notice), _) if detail => format!("Settings ignored: {notice}"),
@@ -97,8 +101,17 @@ mod tests {
             ),
             (status(Model::Loading, None, true, skip), "Loading model"),
             (
-                status(Model::Downloading { percent: 40 }, None, true, None),
-                "Downloading model 40%",
+                status(
+                    Model::Downloading(Transfer {
+                        done: 120_000_000,
+                        total: 271_000_000,
+                        bytes_per_second: Some(3_800_000),
+                    }),
+                    None,
+                    true,
+                    None,
+                ),
+                "Downloading model: 120 of 271 MB, about 40 s left",
             ),
             (
                 status(Model::Failed("no CPU".into()), None, true, skip),

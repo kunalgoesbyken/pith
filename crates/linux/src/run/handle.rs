@@ -1,4 +1,4 @@
-use pith_core::{Completion, Event, FieldSnapshot, Model, log};
+use pith_core::{Completion, Event, FieldSnapshot, MODEL_READY_NOTICE, Model, log};
 use pith_infer::Stage;
 
 use super::App;
@@ -79,7 +79,9 @@ impl App {
         match status {
             Ok(name) => {
                 log(&format!("ready ({name})"));
-                self.shell.set_model(Model::Ready);
+                if self.shell.set_model(Model::Ready) {
+                    notify(MODEL_READY_NOTICE.to_string());
+                }
             }
             Err(error) => {
                 log(&format!("error: {error}"));
@@ -94,9 +96,10 @@ impl App {
 
     fn model_preparing(&mut self, stage: Stage) {
         match &stage {
-            Stage::Downloading(progress) => {
-                log(&format!("downloading model, {}%", progress.percent()))
+            Stage::Downloading(transfer) if self.shell.is_download_milestone(transfer) => {
+                log(&format!("downloading model, {}", transfer.describe()))
             }
+            Stage::Downloading(_) => {}
             Stage::Loading { file } => log(&format!("loading {file}")),
         }
         self.shell.set_model(Model::from(&stage));

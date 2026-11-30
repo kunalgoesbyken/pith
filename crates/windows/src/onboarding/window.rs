@@ -18,7 +18,7 @@ use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindow
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::layout::{DONE_LABEL, HINT, Layout, build, keys_name, uses_tab};
+use super::layout::{HINT, Layout, build, keys_name, uses_tab};
 use super::model::{self, Model, read, update};
 use super::step::{Event, Step};
 use super::view::{draw_item, paint_page};
@@ -52,6 +52,14 @@ pub fn take_command() -> Option<Event> {
 
 pub fn take_suggest() -> bool {
     SUGGEST.with(Cell::take)
+}
+
+fn action_event() -> Event {
+    if read(|model| model.step.is_failed()).unwrap_or(false) {
+        Event::Retry
+    } else {
+        Event::Done
+    }
 }
 
 fn caret_at_end(edit: HWND) -> bool {
@@ -358,7 +366,7 @@ unsafe extern "system" fn procedure(
     }
     let (id, code) = (wparam.0 & 0xFFFF, (wparam.0 >> 16) & 0xFFFF);
     let command = match message {
-        WM_COMMAND if id == DONE_ID && code == BN_CLICKED_CODE => Some(Event::Done),
+        WM_COMMAND if id == DONE_ID && code == BN_CLICKED_CODE => Some(action_event()),
         WM_CLOSE => Some(Event::Close),
         _ => None,
     };
@@ -507,7 +515,7 @@ pub fn create(promise: String, keymap: &Keymap) -> windows::core::Result<Control
         ui::make_opaque(practice);
         let _ = SetWindowSubclass(practice, Some(practice_procedure), PRACTICE_SUBCLASS_ID, 0);
         let keys = parent.label(KEYS_ID as i32, &keys_name, layout.keys)?;
-        let done = parent.button(DONE_ID as i32, DONE_LABEL, layout.done)?;
+        let done = parent.button(DONE_ID as i32, Step::Preparing.action_label(), layout.done)?;
         read(|model| style_practice(window, model));
         refresh_limit(window);
         relayout(window);

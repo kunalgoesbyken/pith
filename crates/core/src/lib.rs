@@ -44,14 +44,16 @@ pub use render::scene::{
 pub use render::shading::{Pill, PillStyle, Scheme, Shading};
 pub use session::copy::duration;
 pub use session::diagnostics::Diagnostics;
+pub use session::download::{Meter, Transfer};
 pub use session::observer::Observer;
 pub use session::pause::{APP_PAUSE_MINUTES, Pause, PauseSpan, Pauses};
 pub use session::preferences::Preferences;
 pub use session::standing::Standing;
 pub use session::stats::{Counts, Day, HISTORY_DAYS, Ledger, Stats};
-pub use session::status::{Model, Status};
+pub use session::status::{MODEL_READY_NOTICE, Model, Status};
 pub use session::tray::{
-    ForegroundApp, QUIT_LABEL, RESUME_LABEL, TrayCommand, TrayView, auto_paused_label, menu_line,
+    ForegroundApp, QUIT_LABEL, RESUME_LABEL, RETRY_LABEL, TrayCommand, TrayView, auto_paused_label,
+    menu_line,
 };
 pub use session::updates::{CheckOrigin, CheckResult, UpdateWatch};
 pub use style::{PlainVault, Primer, Sample, Sentence, StyleMemory, StyleStore, Vault};

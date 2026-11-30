@@ -1,4 +1,4 @@
-use pith_core::{Model, Preferences, Standing};
+use pith_core::{Model, Preferences, Standing, Transfer};
 
 use super::App;
 use crate::host::{Shown, Tray};
@@ -8,6 +8,7 @@ pub(super) struct Shell {
     shown: Option<Shown>,
     pub(super) standing: Standing,
     reported: Option<String>,
+    logged_tenth: Option<u64>,
     pub(super) auto_paused: Vec<String>,
     pub(super) welcome_due: bool,
 }
@@ -19,6 +20,7 @@ impl Shell {
             shown: None,
             standing: Standing::new(notice),
             reported: None,
+            logged_tenth: None,
             auto_paused: Vec::new(),
             welcome_due: false,
         }
@@ -32,11 +34,26 @@ impl Shell {
         self.tray = Some(tray);
     }
 
-    pub(super) fn set_model(&mut self, model: Model) {
+    pub(super) fn set_model(&mut self, model: Model) -> bool {
         if model == Model::Ready {
             self.reported = None;
         }
-        self.standing.set_model(model);
+        if !matches!(model, Model::Downloading(_)) {
+            self.logged_tenth = None;
+        }
+        self.standing.set_model(model)
+    }
+
+    pub(super) fn retrying(&mut self) {
+        self.reported = None;
+        self.set_model(Model::Loading);
+    }
+
+    pub(super) fn is_download_milestone(&mut self, transfer: &Transfer) -> bool {
+        let tenth = transfer.percent() / 10;
+        let fresh = self.logged_tenth != Some(tenth);
+        self.logged_tenth = Some(tenth);
+        fresh
     }
 
     pub(super) fn is_new_failure(&mut self, error: &str) -> bool {

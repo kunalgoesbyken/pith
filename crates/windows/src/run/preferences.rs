@@ -3,6 +3,7 @@ use std::time::SystemTime;
 use pith_core::{Event, Model, PauseSpan, Preferences, Setting};
 
 use super::App;
+use crate::onboarding::Event as OnboardingEvent;
 use crate::system::clock::local_time;
 use crate::system::power::Power;
 
@@ -40,6 +41,11 @@ impl App {
         if !before.same_backend(self.prefs.saved(), self.prefs.recommended()) {
             self.reload_model();
         }
+    }
+
+    pub(super) fn retry_model(&mut self) {
+        self.presenter.onboard(OnboardingEvent::Retry);
+        self.reload_model();
     }
 
     fn reload_model(&mut self) {

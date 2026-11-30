@@ -2,7 +2,7 @@ use windows::Win32::Foundation::RECT;
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 
 use super::layout::{
-    CLASH_NOTE, DONE_LABEL, HINT, KEYS_NOTE, Layout, TITLE, TRAY_NOTE, TRY_LABEL, status_text,
+    CLASH_NOTE, HINT, KEYS_NOTE, Layout, TITLE, TRAY_NOTE, TRY_LABEL, status_text,
 };
 use super::model::Model;
 use super::{DONE_ID, HINT_ID, KEYS_ID, PROGRESS_ID, STATUS_ID};
@@ -133,7 +133,7 @@ pub fn draw_item(item: &DRAWITEMSTRUCT, model: &Model) {
             &surface,
             Look::Button {
                 tone: Tone::Primary,
-                label: DONE_LABEL,
+                label: model.step.action_label(),
             },
         ),
         STATUS_ID => paint_backdrop(item, &surface, |canvas, local| {

@@ -1,8 +1,8 @@
 use std::cell::RefCell;
 
 use pith_core::{
-    PauseSpan, QUIT_LABEL, RESUME_LABEL, Reach, TrayCommand, TrayView, auto_paused_label,
-    menu_line, render_mark,
+    PauseSpan, QUIT_LABEL, RESUME_LABEL, RETRY_LABEL, Reach, TrayCommand, TrayView,
+    auto_paused_label, menu_line, render_mark,
 };
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -59,6 +59,7 @@ pub struct Tray {
     resumes: RefCell<Vec<(MenuItem, String)>>,
     icon: TrayIcon,
     status: MenuItem,
+    retry: MenuItem,
     pauses: Vec<(MenuItem, PauseSpan)>,
     resume: MenuItem,
     app: MenuItem,
@@ -70,11 +71,11 @@ pub struct Tray {
     shown: RefCell<Option<TrayFace>>,
 }
 
-fn tooltip_for<'a>(view: &TrayView, resting: &'a str) -> &'a str {
+fn tooltip_for<'a>(view: &'a TrayView, resting: &'a str) -> &'a str {
     if view.power_paused() {
         POWER_TOOLTIP
     } else {
-        resting
+        view.tooltip.as_deref().unwrap_or(resting)
     }
 }
 
@@ -87,6 +88,7 @@ impl Tray {
     pub fn create(active: bool, reach: &Reach, appearance: &Appearance) -> Option<Self> {
         let menu = Menu::new();
         let status = MenuItem::new("Starting", false, None);
+        let retry = MenuItem::new(RETRY_LABEL, false, None);
         let pauses: Vec<(MenuItem, PauseSpan)> = PauseSpan::CHOICES
             .into_iter()
             .map(|span| (MenuItem::new(span.label(), true, None), span))
@@ -100,6 +102,7 @@ impl Tray {
         menu.append(&open).ok()?;
         menu.append(&PredefinedMenuItem::separator()).ok()?;
         menu.append(&status).ok()?;
+        menu.append(&retry).ok()?;
         menu.append(&PredefinedMenuItem::separator()).ok()?;
         for (item, _) in &pauses {
             menu.append(item).ok()?;
@@ -124,6 +127,7 @@ impl Tray {
             resumes: RefCell::new(Vec::new()),
             icon,
             status,
+            retry,
             pauses,
             resume,
             app,
@@ -166,10 +170,12 @@ impl Tray {
         if icon_changed && let Some(icon) = glyph(view.active, face.taskbar, face.icon_px) {
             let _ = self.icon.set_icon(Some(icon));
         }
-        if before.is_none_or(|old| old.view.power_paused() != view.power_paused()) {
-            let _ = self
-                .icon
-                .set_tooltip(Some(tooltip_for(view, &self.resting_tooltip)));
+        let tooltip = tooltip_for(view, &self.resting_tooltip);
+        if before.is_none_or(|old| tooltip_for(&old.view, &self.resting_tooltip) != tooltip) {
+            let _ = self.icon.set_tooltip(Some(tooltip));
+        }
+        if before.is_none_or(|old| old.view.can_retry != view.can_retry) {
+            self.retry.set_enabled(view.can_retry);
         }
         if before.is_none_or(|old| old.view.resumable() != view.resumable()) {
             self.resume.set_enabled(view.resumable());
@@ -244,6 +250,8 @@ impl Tray {
             Some(TrayCommand::Pause(*span))
         } else if id == self.resume.id() {
             Some(TrayCommand::Resume)
+        } else if id == self.retry.id() {
+            Some(TrayCommand::Retry)
         } else if id == self.app.id() {
             Some(TrayCommand::ChangeApp)
         } else if id == self.app_timed.id() {

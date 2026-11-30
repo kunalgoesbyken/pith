@@ -46,6 +46,7 @@ pub struct Controls {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
     Pending,
+    Retry,
     Finished,
     Closed,
 }
@@ -110,7 +111,11 @@ impl Onboarding {
 
     pub fn poll(&mut self) -> Outcome {
         if let Some(command) = window::take_command() {
+            let retry = command == Event::Retry && self.step().is_failed();
             self.event(command);
+            if retry {
+                return Outcome::Retry;
+            }
         }
         match self.step() {
             Step::Finished => {
@@ -135,9 +140,11 @@ impl Onboarding {
         let step = self.step();
         let controls = self.controls;
         let status = wide(&step.status());
+        let action = wide(step.action_label());
         window::relayout(controls.window);
         unsafe {
             let _ = SetWindowTextW(controls.status, PCWSTR(status.as_ptr()));
+            let _ = SetWindowTextW(controls.done, PCWSTR(action.as_ptr()));
             let _ = EnableWindow(controls.practice, step.practice_enabled());
             let _ = EnableWindow(controls.done, step.done_enabled());
         }

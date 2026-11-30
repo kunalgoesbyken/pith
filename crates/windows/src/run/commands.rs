@@ -80,6 +80,7 @@ impl App {
             TrayCommand::ChangeApp => self.change_foreground_app(),
             TrayCommand::PauseApp => self.toggle_app_pause(),
             TrayCommand::Open => self.presenter.open_settings(&self.prefs),
+            TrayCommand::Retry => self.retry_model(),
             TrayCommand::Quit => return true,
         }
         false

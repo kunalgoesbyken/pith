@@ -1,0 +1,302 @@
+use std::fs;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+
+use pith_core::Transfer;
+use pith_infer::{ModelSpec, download, partial_path};
+use sha2::{Digest, Sha256};
+
+const SIZE: usize = 600_000;
+const KEPT: usize = 100_000;
+const CUT_AFTER: usize = 200_000;
+const FILE: &str = "tiny.gguf";
+
+#[derive(Clone, Copy)]
+enum Plan {
+    Serve,
+    Ignore,
+    Cut(usize),
+    Status(u16),
+    WrongStart,
+}
+
+fn content() -> Vec<u8> {
+    (0..SIZE).map(|i| (i * 31 % 251) as u8).collect()
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn spec(url: String, sha256: String, bytes: usize) -> ModelSpec {
+    let leak = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+    ModelSpec {
+        file: FILE,
+        url: leak(url),
+        bytes: bytes as u64,
+        sha256: leak(sha256),
+    }
+}
+
+fn good_sha() -> String {
+    hex(&Sha256::digest(content()))
+}
+
+struct Server {
+    url: String,
+    asked: Arc<Mutex<Vec<Option<u64>>>>,
+    handle: JoinHandle<()>,
+}
+
+impl Server {
+    fn finish(self) -> Vec<Option<u64>> {
+        self.handle.join().unwrap();
+        self.asked.lock().unwrap().clone()
+    }
+}
+
+fn read_request(stream: &mut TcpStream) -> Option<u64> {
+    let mut seen = Vec::new();
+    let mut byte = [0u8; 1];
+    while !seen.ends_with(b"\r\n\r\n") {
+        stream.read_exact(&mut byte).unwrap();
+        seen.push(byte[0]);
+    }
+    let text = String::from_utf8(seen).unwrap();
+    text.lines()
+        .find_map(|line| {
+            line.strip_prefix("range: bytes=")
+                .or(line.strip_prefix("Range: bytes="))
+        })
+        .and_then(|rest| rest.trim_end_matches('-').parse().ok())
+}
+
+fn answer(stream: &mut TcpStream, plan: Plan, from: Option<u64>) {
+    let body = content();
+    let start = from.unwrap_or(0) as usize;
+    let partial = from.is_some() && !matches!(plan, Plan::Ignore);
+    let (head, payload) = match plan {
+        Plan::Status(code) => (
+            format!("HTTP/1.1 {code} Error\r\nContent-Length: 0\r\n\r\n"),
+            Vec::new(),
+        ),
+        Plan::Ignore => (
+            format!("HTTP/1.1 200 OK\r\nContent-Length: {SIZE}\r\n\r\n"),
+            body,
+        ),
+        _ if partial => {
+            let first = if matches!(plan, Plan::WrongStart) {
+                start + 1
+            } else {
+                start
+            };
+            (
+                format!(
+                    "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {first}-{}/{SIZE}\r\nContent-Length: {}\r\n\r\n",
+                    SIZE - 1,
+                    SIZE - start
+                ),
+                body[start..].to_vec(),
+            )
+        }
+        _ => (
+            format!("HTTP/1.1 200 OK\r\nContent-Length: {SIZE}\r\n\r\n"),
+            body,
+        ),
+    };
+    let payload = match plan {
+        Plan::Cut(limit) => payload[..limit.min(payload.len())].to_vec(),
+        _ => payload,
+    };
+    let _ = stream.write_all(head.as_bytes());
+    let _ = stream.write_all(&payload);
+}
+
+fn serve(plans: &[Plan]) -> Server {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/{FILE}", listener.local_addr().unwrap());
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let log = asked.clone();
+    let plans = plans.to_vec();
+    let handle = std::thread::spawn(move || {
+        for plan in plans {
+            let (mut stream, _) = listener.accept().unwrap();
+            let from = read_request(&mut stream);
+            log.lock().unwrap().push(from);
+            answer(&mut stream, plan, from);
+        }
+    });
+    Server { url, asked, handle }
+}
+
+fn folder(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("pith-download-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn run(spec: &ModelSpec, dir: &Path) -> (Result<PathBuf, String>, Vec<Transfer>) {
+    let seen = Mutex::new(Vec::new());
+    let result = download(spec, dir, &|| false, &|transfer| {
+        seen.lock().unwrap().push(transfer)
+    });
+    (result, seen.into_inner().unwrap())
+}
+
+fn save_prefix(spec: &ModelSpec, dir: &Path, length: usize) {
+    fs::write(partial_path(spec, dir), &content()[..length]).unwrap();
+}
+
+#[test]
+fn a_fresh_download_is_checked_renamed_and_reports_progress() {
+    let dir = folder("fresh");
+    let server = serve(&[Plan::Serve]);
+    let spec = spec(server.url.clone(), good_sha(), SIZE);
+    let (result, seen) = run(&spec, &dir);
+    let path = result.unwrap();
+    assert_eq!(fs::read(path).unwrap(), content());
+    assert!(!partial_path(&spec, &dir).exists());
+    assert_eq!(seen.first().map(|t| t.done), Some(0));
+    assert!(seen.last().unwrap().is_complete());
+    assert_eq!(server.finish(), [None]);
+}
+
+#[test]
+fn a_dropped_connection_keeps_the_part_and_the_next_try_resumes() {
+    let dir = folder("resume");
+    let server = serve(&[Plan::Cut(CUT_AFTER), Plan::Serve]);
+    let spec = spec(server.url.clone(), good_sha(), SIZE);
+    let (first, _) = run(&spec, &dir);
+    assert!(first.unwrap_err().contains("connection dropped"));
+    let kept = fs::metadata(partial_path(&spec, &dir)).unwrap().len();
+    assert_eq!(kept, CUT_AFTER as u64);
+    let (second, seen) = run(&spec, &dir);
+    assert_eq!(fs::read(second.unwrap()).unwrap(), content());
+    assert_eq!(seen.first().map(|t| t.done), Some(kept));
+    assert_eq!(server.finish(), [None, Some(kept)]);
+}
+
+#[test]
+fn a_server_that_ignores_the_range_restarts_from_zero() {
+    let dir = folder("ignore");
+    let server = serve(&[Plan::Ignore]);
+    let spec = spec(server.url.clone(), good_sha(), SIZE);
+    save_prefix(&spec, &dir, KEPT);
+    let (result, _) = run(&spec, &dir);
+    assert_eq!(fs::read(result.unwrap()).unwrap(), content());
+    assert_eq!(server.finish(), [Some(KEPT as u64)]);
+}
+
+#[test]
+fn a_part_from_the_wrong_offset_is_refused_and_thrown_away() {
+    let dir = folder("wrong-start");
+    let server = serve(&[Plan::WrongStart]);
+    let spec = spec(server.url.clone(), good_sha(), SIZE);
+    save_prefix(&spec, &dir, KEPT);
+    let (result, _) = run(&spec, &dir);
+    assert!(result.unwrap_err().contains("different part"));
+    assert!(!partial_path(&spec, &dir).exists());
+    server.finish();
+}
+
+#[test]
+fn a_wrong_checksum_is_reported_as_damaged_and_nothing_is_kept() {
+    let dir = folder("damaged");
+    let server = serve(&[Plan::Serve]);
+    let spec = spec(server.url.clone(), "0".repeat(64), SIZE);
+    let (result, _) = run(&spec, &dir);
+    assert!(result.unwrap_err().contains("checksum mismatch"));
+    assert!(!partial_path(&spec, &dir).exists());
+    assert!(!dir.join(FILE).exists());
+    server.finish();
+}
+
+#[test]
+fn a_part_longer_than_the_model_is_dropped_and_the_download_starts_over() {
+    let dir = folder("long");
+    let server = serve(&[Plan::Serve]);
+    let spec = spec(server.url.clone(), good_sha(), SIZE);
+    fs::write(partial_path(&spec, &dir), vec![7u8; SIZE + 10]).unwrap();
+    let (result, _) = run(&spec, &dir);
+    assert_eq!(fs::read(result.unwrap()).unwrap(), content());
+    assert_eq!(server.finish(), [None]);
+}
+
+#[test]
+fn a_complete_part_is_checked_without_asking_the_server() {
+    let dir = folder("complete");
+    let spec = spec("http://127.0.0.1:1/unused".into(), good_sha(), SIZE);
+    save_prefix(&spec, &dir, SIZE);
+    let (result, seen) = run(&spec, &dir);
+    assert_eq!(fs::read(result.unwrap()).unwrap(), content());
+    assert_eq!(seen.len(), 1);
+}
+
+#[test]
+fn server_errors_and_a_missing_network_give_plain_messages_and_keep_the_part() {
+    let dir = folder("errors");
+    let server = serve(&[Plan::Status(503)]);
+    let spec = spec(server.url.clone(), good_sha(), SIZE);
+    save_prefix(&spec, &dir, KEPT);
+    let (result, _) = run(&spec, &dir);
+    assert_eq!(
+        result.unwrap_err(),
+        "Hugging Face answered with error 503. Try again in a few minutes."
+    );
+    assert_eq!(
+        fs::metadata(partial_path(&spec, &dir)).unwrap().len(),
+        KEPT as u64
+    );
+    server.finish();
+    let closed = {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        format!("http://{}/{FILE}", listener.local_addr().unwrap())
+    };
+    let offline = ModelSpec {
+        url: Box::leak(closed.into_boxed_str()),
+        ..spec
+    };
+    let (result, _) = run(&offline, &dir);
+    assert!(
+        result
+            .unwrap_err()
+            .starts_with("Could not reach Hugging Face")
+    );
+}
+
+#[test]
+fn a_416_throws_the_part_away() {
+    let dir = folder("range");
+    let server = serve(&[Plan::Status(416)]);
+    let spec = spec(server.url.clone(), good_sha(), SIZE);
+    save_prefix(&spec, &dir, KEPT);
+    let (result, _) = run(&spec, &dir);
+    assert!(result.unwrap_err().contains("could not be continued"));
+    assert!(!partial_path(&spec, &dir).exists());
+    server.finish();
+}
+
+#[test]
+fn cancelling_stops_the_download_and_keeps_what_was_saved() {
+    let dir = folder("cancel");
+    let server = serve(&[Plan::Serve]);
+    let spec = spec(server.url.clone(), good_sha(), SIZE);
+    let checks = Mutex::new(0);
+    let result = download(
+        &spec,
+        &dir,
+        &|| {
+            let mut count = checks.lock().unwrap();
+            *count += 1;
+            *count > 3
+        },
+        &|_| {},
+    );
+    assert_eq!(result.unwrap_err(), "download cancelled");
+    assert!(fs::metadata(partial_path(&spec, &dir)).unwrap().len() > 0);
+    drop(server);
+}

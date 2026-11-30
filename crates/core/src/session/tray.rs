@@ -4,6 +4,7 @@ const MENU_TEXT_CHARS: usize = 100;
 
 pub const RESUME_LABEL: &str = "Resume";
 pub const QUIT_LABEL: &str = "Quit";
+pub const RETRY_LABEL: &str = "Retry";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TrayCommand {
@@ -12,6 +13,7 @@ pub enum TrayCommand {
     ChangeApp,
     PauseApp,
     Open,
+    Retry,
     Quit,
     ResumeApp(String),
 }
@@ -33,6 +35,8 @@ impl ForegroundApp {
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct TrayView {
     pub status: String,
+    pub tooltip: Option<String>,
+    pub can_retry: bool,
     pub active: bool,
     pub pause: Option<Pause>,
     pub foreground: Option<ForegroundApp>,

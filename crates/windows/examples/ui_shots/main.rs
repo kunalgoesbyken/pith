@@ -1,4 +1,4 @@
-use pith_core::{Rgb, Scheme};
+use pith_core::{Rgb, Scheme, Transfer};
 use pith_windows::{OnboardingEvent, force_dark_theme, release_resources};
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
@@ -37,7 +37,11 @@ fn main() {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
     std::fs::create_dir_all(OUT_DIR).unwrap();
-    let download = [OnboardingEvent::Progress(150_000_000, 397_000_000)];
+    let download = [OnboardingEvent::Progress(Transfer {
+        done: 150_000_000,
+        total: 397_000_000,
+        bytes_per_second: Some(4_100_000),
+    })];
     let ready = [OnboardingEvent::Ready];
     let failed = [OnboardingEvent::Failed(
         "the model could not be downloaded. Check your connection and start Pith again.".into(),

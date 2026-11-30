@@ -31,6 +31,7 @@ impl App {
             TrayCommand::ChangeApp => self.change_foreground_app(),
             TrayCommand::PauseApp => self.toggle_app_pause(),
             TrayCommand::Open => self.open_settings(),
+            TrayCommand::Retry => self.retry_model(),
             TrayCommand::Quit => return Flow::Stop,
         }
         Flow::Continue
@@ -73,6 +74,12 @@ impl App {
         if !self.shell.has_tray() {
             notify(self.shell.standing.status_line(&self.prefs));
         }
+    }
+
+    fn retry_model(&mut self) {
+        self.shell.retrying();
+        self.worker.reload(self.prefs.saved().clone());
+        self.refresh();
     }
 
     fn pause(&mut self, span: PauseSpan) {
