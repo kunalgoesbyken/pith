@@ -7,20 +7,16 @@ import { links } from '../content/links';
     <h2>Try it on your own sentences<span class="caret caret--display caret--blink" aria-hidden="true"></span></h2>
     <p class="lead">The welcome window fetches the model once.</p>
     <div class="actions close__actions">
-      <a class="btn close__btn" href={links.download}>Download for Windows</a>
-      <a class="btn btn--quiet close__quiet" href={links.releases}>All releases</a>
+      <a class="btn" href={links.download}>Download for Windows</a>
+      <a class="btn btn--quiet" href={links.releases}>All releases</a>
     </div>
   </div>
 </section>
 
 <style>
-  .close { padding-block: var(--section-gap-s); }
-  .close__inner { --color-focus: var(--color-focus-dark); display: grid; justify-items: center; gap: var(--space-lg); padding: var(--space-3xl) var(--space-xl); border-radius: var(--radius-band); background: var(--color-ink); color: var(--color-on-dark); text-align: center; }
+  .close { padding-block: var(--section-gap); }
+  .close__inner { display: grid; justify-items: center; gap: var(--space-lg); text-align: center; }
   .close h2 { font-size: var(--text-section); text-wrap: balance; }
-  .close .lead { color: var(--color-on-dark-muted); }
+  .close .lead { color: var(--color-muted); }
   .close__actions { justify-content: center; margin-top: var(--space-sm); }
-  .close__btn { border-color: var(--color-on-dark); background: var(--color-on-dark); color: var(--color-ink); }
-  .close__btn:hover { background: var(--color-paper-2); }
-  .close__quiet { border-color: var(--color-on-dark-ghost); color: var(--color-on-dark); }
-  .close__quiet:hover { background: var(--color-cocoa-2); }
 </style>

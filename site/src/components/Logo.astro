@@ -16,6 +16,7 @@ const { size = 'nav' } = Astro.props;
   .logo--foot { font-size: 2.25rem; }
   .logo__mark { display: block; width: 1.15em; height: 1.15em; }
   .logo__mark :global(svg) { width: 100%; height: 100%; }
+  .logo__mark :global(.bowl) { stroke: var(--color-ink); }
   @media (prefers-reduced-motion: no-preference) {
     :global(a:hover) > .logo :global(.stem), .logo:hover :global(.stem) { animation: blink 1s steps(1) infinite; }
   }

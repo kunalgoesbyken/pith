@@ -56,14 +56,14 @@ const steps = [
   .how { padding-block: var(--section-gap); background: var(--color-paper); }
   .how__grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--space-3xl); }
   .how__stage-wrap { position: relative; }
-  .how__stage { position: sticky; top: calc(50vh - 9rem); margin: 0; padding: var(--space-xl); border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); box-shadow: var(--shadow-card); }
+  .how__stage { position: sticky; top: calc(50vh - 9rem); margin: 0; padding-top: var(--space-lg); border-top: 1px solid var(--color-rule-2); }
   .how__app { color: var(--color-muted); font-size: var(--text-sm); font-weight: 500; }
   .how__text { margin-block: var(--space-md) var(--space-xl); font-size: var(--text-xl); line-height: 1.5; }
   .how__text :global(.suggestion__ghost) { transition: color var(--dur-long) var(--ease-out), opacity var(--dur-long) var(--ease-out); }
   .how__keys { display: flex; gap: var(--space-xs); }
   [data-step="1"] :global(.suggestion__ghost) { opacity: 0; }
   [data-step="3"] :global(.suggestion__ghost) { color: var(--color-ink); }
-  [data-step="3"] .how__tab { transform: translateY(2px); border-bottom-width: 1px; border-color: var(--color-caret); background: var(--color-paper-3); }
+  [data-step="3"] .how__tab { transform: translateY(2px); border-bottom-width: 1px; border-color: var(--color-ink-2); background: var(--color-paper-3); }
   .how__title { margin-bottom: var(--space-2xl); font-size: var(--text-section); }
   .how__list { display: grid; gap: var(--space-3xl); margin: 0; padding: 0 0 20vh; list-style: none; }
   .how__step { display: grid; gap: var(--space-sm); padding-left: var(--space-lg); border-left: 2px solid var(--color-rule); transition: border-color var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out); }
@@ -72,7 +72,7 @@ const steps = [
   .how__num { color: var(--color-muted); font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
   .how__pill { width: min(100%, 360px); margin-top: var(--space-xs); border-radius: 10px; }
   .js .how__step { opacity: 0.45; }
-  .js .how__step.is-active { opacity: 1; border-color: var(--color-caret); }
+  .js .how__step.is-active { opacity: 1; border-color: var(--color-ink); }
   @media (prefers-reduced-motion: no-preference) {
     [data-step="1"] :global(.caret) { animation: blink 1.06s steps(1) infinite; }
   }
