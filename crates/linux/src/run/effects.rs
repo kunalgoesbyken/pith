@@ -135,7 +135,7 @@ impl App {
                 Action::Hide => self.overlay.hide(),
                 Action::Insert(text) => self.insert(text),
                 Action::AutoPaused(apps) => {
-                    log(&format!("auto-paused in {apps:?}"));
+                    log(&format!("auto-paused in {}", apps.join(", ")));
                     self.shell.auto_paused = apps;
                 }
                 Action::ArmKeys => self.keyboard.keys.arm(),

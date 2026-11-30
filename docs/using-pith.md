@@ -13,7 +13,7 @@ Settings changes apply at once:
 - Your stats: suggestions seen and accepted today and in total, and the time they saved you
 - The apps with their own setting: where Pith is turned off, and the code editors where you turned it on
 - Start with Windows (off by default)
-- Open data folder, Delete model and data
+- Open data folder, Copy diagnostics (version, system, model, settings and the last 50 log lines, with no text you typed, for bug reports; on Linux `pith --diagnostics` prints the same), Delete model and data
 
 Settings also warns when something else suggests in the same fields: Windows text suggestions for hardware keyboards (with a button to turn them off), PhraseExpress or Lightkey.
 

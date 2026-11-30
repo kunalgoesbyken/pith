@@ -1,3 +1,4 @@
+pub(crate) mod diagnostics;
 pub(crate) mod document;
 pub(crate) mod keys;
 pub(crate) mod language;

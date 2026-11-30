@@ -53,6 +53,12 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
             UiEvent::OpenConfigFile,
         ),
         event_row(
+            "Copy diagnostics",
+            "Version, system, model, settings and the last log lines. No text you typed.",
+            ("Copy", Tone::Standard),
+            UiEvent::CopyDiagnostics,
+        ),
+        event_row(
             "Reset stats",
             "The counts never leave this PC.",
             ("Reset", Tone::Danger),

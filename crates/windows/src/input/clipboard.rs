@@ -114,6 +114,10 @@ fn set_text(text: &str) -> bool {
     true
 }
 
+pub fn copy(text: &str) -> bool {
+    set_text(text)
+}
+
 fn restore(saved: &[(u32, Vec<u8>)]) {
     if !open() {
         return;

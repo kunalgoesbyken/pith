@@ -1,4 +1,5 @@
 pub(crate) mod copy;
+pub(crate) mod diagnostics;
 pub(crate) mod observer;
 pub(crate) mod pause;
 pub(crate) mod preferences;

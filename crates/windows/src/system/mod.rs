@@ -4,6 +4,7 @@ pub(crate) mod erase;
 pub(crate) mod hardware;
 pub(crate) mod instance;
 pub(crate) mod monitor;
+pub(crate) mod os;
 pub(crate) mod power;
 pub(crate) mod process;
 pub(crate) mod registry;

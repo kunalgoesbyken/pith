@@ -11,6 +11,7 @@ use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
 
+use crate::checks::diagnostics::copy_diagnostics;
 use crate::checks::document::{long_document, read_cost};
 use crate::checks::keys::{
     accept_is_one_undo_step, accept_word_then_rest, forced_trigger, keys_without_a_suggestion,
@@ -158,7 +159,7 @@ fn main() {
             data_dir: driver_data_dir,
             latencies: Vec::new(),
         };
-        let scenarios: [(&str, Scenario); 35] = [
+        let scenarios: [(&str, Scenario); 36] = [
             ("basic", basic_suggestions),
             ("accept", accept_word_then_rest),
             ("undo", accept_is_one_undo_step),
@@ -184,6 +185,7 @@ fn main() {
             ("caret", caret_moves),
             ("pause", pause_and_resume),
             ("toggle", toggle_hotkey),
+            ("diagnostics", copy_diagnostics),
             ("switch", switching_fields),
             ("geometry", overlay_geometry),
             ("autopause", auto_pause_on_ignore),

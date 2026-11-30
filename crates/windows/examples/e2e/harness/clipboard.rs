@@ -36,3 +36,29 @@ pub(crate) fn clipboard_text() -> Option<String> {
     }
     None
 }
+
+pub(crate) fn set_clipboard_text(text: &str) -> bool {
+    use windows::Win32::Foundation::{HANDLE, HGLOBAL};
+    use windows::Win32::System::DataExchange::{EmptyClipboard, SetClipboardData};
+    use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc};
+
+    for _ in 0..50 {
+        if unsafe { OpenClipboard(None) }.is_err() {
+            std::thread::sleep(Duration::from_millis(5));
+            continue;
+        }
+        let units: Vec<u16> = text.encode_utf16().chain(Some(0)).collect();
+        let stored = unsafe {
+            let _ = EmptyClipboard();
+            GlobalAlloc(GMEM_MOVEABLE, units.len() * 2).is_ok_and(|global: HGLOBAL| {
+                let pointer = GlobalLock(global) as *mut u16;
+                std::ptr::copy_nonoverlapping(units.as_ptr(), pointer, units.len());
+                let _ = GlobalUnlock(global);
+                SetClipboardData(CF_UNICODETEXT.0 as u32, Some(HANDLE(global.0))).is_ok()
+            })
+        };
+        let _ = unsafe { CloseClipboard() };
+        return stored;
+    }
+    false
+}

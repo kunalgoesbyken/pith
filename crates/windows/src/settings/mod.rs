@@ -56,6 +56,7 @@ pub enum UiEvent {
     Command(TrayCommand),
     OpenDataFolder,
     OpenConfigFile,
+    CopyDiagnostics,
     DeleteData,
     StartWithWindows(bool),
     ResetStats,

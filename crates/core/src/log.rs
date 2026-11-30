@@ -1,12 +1,14 @@
 use std::fs::{File, OpenOptions};
-use std::io::Write;
-use std::path::Path;
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::Completion;
 
 static SINK: OnceLock<Mutex<File>> = OnceLock::new();
+static PATH: OnceLock<PathBuf> = OnceLock::new();
+const TAIL_BYTES: u64 = 64 * 1024;
 const MAX_LOG_BYTES: u64 = 1 << 20;
 
 pub fn init_log(path: &Path) {
@@ -22,7 +24,30 @@ pub fn init_log(path: &Path) {
         .open(path);
     if let Ok(file) = file {
         let _ = SINK.set(Mutex::new(file));
+        let _ = PATH.set(path.to_path_buf());
     }
+}
+
+pub fn current_log() -> Option<&'static Path> {
+    PATH.get().map(PathBuf::as_path)
+}
+
+pub fn log_tail(path: &Path, count: usize) -> Vec<String> {
+    let Ok(mut file) = File::open(path) else {
+        return Vec::new();
+    };
+    let start = file
+        .metadata()
+        .map_or(0, |meta| meta.len().saturating_sub(TAIL_BYTES));
+    let mut bytes = Vec::new();
+    if file.seek(SeekFrom::Start(start)).is_err() || file.read_to_end(&mut bytes).is_err() {
+        return Vec::new();
+    }
+    let text = String::from_utf8_lossy(&bytes);
+    let whole = text.lines().skip(usize::from(start > 0));
+    let lines: Vec<&str> = whole.collect();
+    let from = lines.len().saturating_sub(count);
+    lines[from..].iter().map(|line| line.to_string()).collect()
 }
 
 pub fn log(line: &str) {

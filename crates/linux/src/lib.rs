@@ -12,7 +12,7 @@ mod x11;
 
 pub use accessibility::Consent;
 pub use apps::APPS;
-pub use host::{Autostart, hardware, on_wayland, single_instance};
+pub use host::{Autostart, hardware, on_wayland, os_name, single_instance};
 pub use run::{InsertPolicy, Options, RunError, Start, run};
 pub use shared::{Inbound, Inbox};
 

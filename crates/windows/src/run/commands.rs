@@ -37,6 +37,7 @@ impl App {
                 }
             }
             UiEvent::Command(command) => return self.command(command),
+            UiEvent::CopyDiagnostics => self.copy_diagnostics(),
             UiEvent::OpenConfigFile => {
                 if let Some(path) = self.prefs.config_path() {
                     open_path(path);

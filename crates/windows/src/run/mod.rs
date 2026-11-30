@@ -1,4 +1,5 @@
 mod commands;
+mod diagnostics;
 mod effects;
 mod inbox;
 mod keyboard;
