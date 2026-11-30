@@ -14,7 +14,7 @@ Check the file was not damaged or swapped in transit, with tools Windows already
 
 ```
 certutil -hashfile pith.exe SHA256
-certutil -hashfile pith-0.1.0-x64-portable.zip SHA256
+certutil -hashfile pith-0.2.0-x64-portable.zip SHA256
 ```
 
 Each hash must equal that file's own line in `SHA256SUMS` from the same release (use your version in the zip's name). The checksum alone proves less than the attestation: `SHA256SUMS` sits on the same release page, so whoever could replace the exe could replace the list too. Check the list's own attestation too.

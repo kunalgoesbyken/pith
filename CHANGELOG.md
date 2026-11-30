@@ -4,6 +4,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-30
+
 ### Changed
 
 - Pith is now under the GPL-3.0 license. Version 0.1.0 was released under the MIT license and stays that way.
@@ -74,5 +76,6 @@ First release. Windows first, with an experimental Linux build.
 - Every release has `pith.exe`, a portable zip, the Linux tarball and a `SHA256SUMS` file, each with a GitHub build attestation. See [docs/verify.md](docs/verify.md).
 - `pith.exe` is not code-signed yet.
 
-[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/kunalgoesbyken/pith/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/kunalgoesbyken/pith/releases/tag/v0.1.0

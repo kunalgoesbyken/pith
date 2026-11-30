@@ -10,8 +10,8 @@ body:
     id: version
     attributes:
       label: Pith version
-      description: On Windows it is at the bottom of the Settings sidebar ("Pith 0.1.0"). On Linux, give the name of the release file you downloaded or the commit you built.
-      placeholder: "0.1.0"
+      description: On Windows it is at the bottom of the Settings sidebar ("Pith 0.2.0"). On Linux, give the name of the release file you downloaded or the commit you built.
+      placeholder: "0.2.0"
     validations:
       required: true
   - type: dropdown
