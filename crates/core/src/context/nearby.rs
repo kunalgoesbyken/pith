@@ -127,7 +127,7 @@ fn render(label: Option<&str>, text: &str) -> String {
     }
 }
 
-fn echo_tail(before: &str) -> String {
+pub(crate) fn echo_tail(before: &str) -> String {
     let tail: Vec<&str> = before
         .trim()
         .graphemes(true)
@@ -137,13 +137,13 @@ fn echo_tail(before: &str) -> String {
     tail.into_iter().rev().collect::<String>().to_lowercase()
 }
 
-fn repeats(line: &str, cue: &str) -> bool {
+pub(crate) fn repeats(line: &str, cue: &str) -> bool {
     let words: Vec<&str> = cue.unicode_words().collect();
     let line: Vec<&str> = line.unicode_words().collect();
     !words.is_empty() && line.windows(words.len()).any(|window| window == words)
 }
 
-fn echoes(a: &str, b: &str) -> bool {
+pub(crate) fn echoes(a: &str, b: &str) -> bool {
     let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
     short.graphemes(true).count() >= ECHO_GRAPHEMES && long.contains(short)
 }

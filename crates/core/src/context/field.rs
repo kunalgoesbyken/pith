@@ -1,4 +1,5 @@
 use super::nearby::{Nearby, RawCue};
+use super::title;
 use crate::config::Config;
 use crate::render::placement::Placement;
 use crate::text::suffix::After;
@@ -46,16 +47,16 @@ impl FieldSnapshot {
             Some(text) if !redacted => text,
             _ => Surrounding::default(),
         };
+        let before = normalize(surrounding.before);
         let window_title = if redacted {
             String::new()
         } else {
-            parts.window_title
+            title::clean(&parts.window_title, &before)
         };
-        let before = normalize(surrounding.before);
         let nearby = if redacted || !config.uses_nearby() {
             Nearby::default()
         } else {
-            Nearby::shape(parts.nearby, &window_title, &before)
+            Nearby::shape(parts.nearby, &parts.window_title, &before)
         };
         Self {
             field_id: parts.field_id,
