@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use pith_core::{
     After, Completion, Config, Gate, Primer, TabAccepts, exceeds_words, next_phrase, next_word,
     split_partial, suggestion,
@@ -175,6 +177,7 @@ pub struct Stats {
     retrieve_empty: Vec<f64>,
     prompt_tokens: Vec<f64>,
     recalled: usize,
+    by_stop: BTreeMap<String, (usize, usize)>,
 }
 
 impl Stats {
@@ -207,6 +210,10 @@ impl Stats {
         self.saved += taken.right;
         self.presses += taken.presses;
         self.inserted_wrong += taken.wrong;
+        let stop = self.by_stop.entry(format!("{:?}", record.completion.stop));
+        let (produced, displayed) = stop.or_default();
+        *produced += 1;
+        *displayed += usize::from(shown.is_some());
         if record.evaluated > MISS_TOKENS {
             self.misses.push((record.position, record.evaluated));
         }
@@ -271,6 +278,11 @@ impl Stats {
         self.prompt_tokens.extend(&other.prompt_tokens);
         self.recalled += other.recalled;
         self.undercounts += other.undercounts;
+        for (stop, (produced, displayed)) in &other.by_stop {
+            let entry = self.by_stop.entry(stop.clone()).or_default();
+            entry.0 += produced;
+            entry.1 += displayed;
+        }
         self.tightest = match (self.tightest, other.tightest) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
@@ -356,6 +368,13 @@ pub fn print_recall(name: &str, stats: &Stats) {
         percentile(&stats.prompt_tokens, 0.5),
         percentile(&stats.prompt_tokens, 0.9),
     );
+}
+
+pub fn print_stops(name: &str, stats: &Stats) {
+    println!("stop reasons [{name}] (produced / shown):");
+    for (stop, (produced, displayed)) in &stats.by_stop {
+        println!("  {stop:<14} {produced:>5} / {displayed:<5}");
+    }
 }
 
 pub fn print_estimator(name: &str, stats: &Stats) {

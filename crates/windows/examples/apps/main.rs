@@ -97,8 +97,6 @@ fn main() {
     }
     let config = Config {
         model: Some(ModelPreset::Small),
-        min_first_word_logprob: f32::NEG_INFINITY,
-        min_word_end_logprob: f32::NEG_INFINITY,
         ..Config::with_apps(&APPS)
     };
     let (inbox, receiver) = Inbox::channel();

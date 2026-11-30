@@ -17,8 +17,7 @@ use crate::input::{POLL, focus_field, press, type_text, visible_titles, wait_for
 use crate::launch::{Target, launch, marker};
 use crate::report::{Case, Row};
 
-const TYPED: &str =
-    "Hi Sarah, thanks for sending the revised contract. I reviewed the payment terms and they look";
+const TYPED: &str = "Hi Sarah, thanks for sending the revised contract. I reviewed the payment terms and they look good to";
 const FIELD_READY_WAIT: Duration = Duration::from_secs(20);
 const TEXT_READ_WAIT: Duration = Duration::from_secs(10);
 const SHOW_WAIT: Duration = Duration::from_secs(45);

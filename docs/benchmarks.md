@@ -63,6 +63,22 @@ The text-before-the-first-suggestion column is not part of the replay, which sta
 
 The suggestions Pith shows today are short (about two tokens on average), so a phrase and the whole suggestion are the same text almost every time and the two rows only differ by 10 wrong characters. The difference grows with longer, less certain suggestions. With `max_words=10 max_tokens=27 min_continue=-2.5`, `all` inserts 3,871 wrong characters and `phrase` 3,552, with the same keystrokes saved (49.5%) and 304 against 306 Tab presses. `phrase` was never worse on these runs, so it is the default. The latency difference is run to run noise: both modes ask the model the same questions, and the same number of prompt tokens is evaluated.
 
+## Where completions go
+
+`typing_bench` also prints how each completion ended and how many of those Pith showed (`standard`, same replay, 1,486 completions):
+
+| Ended because | Completions | Shown |
+|---|---|---|
+| The next word was not sure enough (`min_continue_logprob`) | 1,378 | 762 |
+| End of sentence | 53 | 42 |
+| Line break | 48 | 8 |
+| Word limit | 2 | 2 |
+| End of text | 5 | 0 |
+
+Stopping early does not hide suggestions: 762 of the 1,378 completions that stopped there (55%) were shown. A suggestion is held back by the confidence rule above, not by where it stopped. Keeping the last word of a suggestion when the model stopped right after it, instead of dropping it, showed the same number of suggestions (1,070 against 1,071 on a fixed replay) and made more of them partly wrong, so Pith still drops it.
+
+Right after a space Pith shows a suggestion for about 3 keystrokes in 10, and its first word is right about 17% of the time. In the middle of a word it shows one far more often and is right 66% of the time. In a real day of use, 402 suggestions were drawn for 966 completions (42%).
+
 ## Per model
 
 | `model` | File | Download | RAM loaded | Median / p90 per keystroke | Keystrokes saved | Wrong | Notes |
