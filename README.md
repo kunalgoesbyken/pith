@@ -10,6 +10,16 @@ Local autocomplete for every text box. Pause while you type and Pith shows the r
 
 A small model runs on your CPU. No account, no telemetry, no GPU; 8 GB of RAM is enough. Windows today, Linux with X11 is experimental, macOS is planned.
 
+<img src="assets/demo/pith-gmail.gif" width="800" alt="Pith in a Gmail reply in Chrome on Windows 11: grey words appear after the cursor and Tab keeps them">
+
+*Gmail in Chrome on Windows 11. Typing sped up; the grey words and Tab are at real speed. The text is made up.*
+
+<img src="assets/demo/pith-notepad.gif" width="800" alt="Pith in Windows Notepad: grey words appear after the cursor and Tab keeps them">
+
+*Windows Notepad. Typing sped up; the grey words and Tab are at real speed.*
+
+**Works in:** Gmail in Chrome, Windows Notepad, and text boxes, search boxes and rich text boxes in Chrome on Windows. Not working yet: Google Docs.
+
 > **Linux:** X11 only, and experimental. Pith will not start in a Wayland session, and Wayland is the default on GNOME, Ubuntu 26.04 and Fedora. Pick an X11 session at login if your desktop still offers one. See [docs/linux.md](docs/linux.md).
 
 Website: [pith-smoky.vercel.app](https://pith-smoky.vercel.app)

@@ -1,0 +1,104 @@
+---
+const clips = [
+  {
+    id: 'gmail',
+    app: 'Gmail in Chrome',
+    note: 'Writing a reply. Typing sped up between suggestions. The grey words and Tab are at real speed.',
+    width: 1200,
+    height: 600,
+  },
+  {
+    id: 'notepad',
+    app: 'Windows Notepad',
+    note: 'A note to a team. Typing sped up between suggestions. The grey words and Tab are at real speed.',
+    width: 880,
+    height: 206,
+  },
+];
+---
+
+<section class="proof" id="proof" aria-labelledby="proof-head">
+  <div class="container">
+    <div class="head head--centre" data-reveal>
+      <h2 id="proof-head">Watch it work in real apps.</h2>
+      <p class="lead">Screen recordings from Windows 11 with the real app. The grey words are Pith’s. Tab keeps them.</p>
+    </div>
+    <div class="proof__grid">
+      {clips.map((clip) => (
+        <figure class="proof__clip">
+          <div class="proof__frame" tabindex="0" role="group" aria-label={`${clip.app} recording. Scrolls sideways on a narrow screen.`}>
+            <video class={`proof__video proof__video--${clip.id}`} data-proof-video width={clip.width} height={clip.height} muted autoplay loop playsinline preload="metadata" poster={`/demo/pith-${clip.id}-poster.webp`} aria-describedby={`proof-${clip.id}`}>
+              <source src={`/demo/pith-${clip.id}.webm`} type="video/webm" />
+              <source src={`/demo/pith-${clip.id}.mp4`} type="video/mp4" />
+            </video>
+          </div>
+          <figcaption id={`proof-${clip.id}`}>
+            <p class="proof__app">{clip.app}</p>
+            <p class="proof__note">{clip.note}</p>
+          </figcaption>
+        </figure>
+      ))}
+    </div>
+    <div class="proof__foot">
+      <p class="proof__works"><b>Works in</b> Gmail in Chrome, Windows Notepad, and text boxes, search boxes and rich text boxes in Chrome on Windows. The text in the recordings is made up.</p>
+      <button class="proof__toggle" type="button" data-proof-toggle hidden>Pause recordings</button>
+    </div>
+  </div>
+</section>
+
+<script>
+  const videos = [...document.querySelectorAll<HTMLVideoElement>('[data-proof-video]')];
+  const toggle = document.querySelector<HTMLButtonElement>('[data-proof-toggle]');
+
+  if (videos.length && toggle) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const video of videos) {
+        video.removeAttribute('autoplay');
+        video.preload = 'none';
+        video.pause();
+        video.load();
+      }
+    }
+
+    const sync = () => {
+      toggle.textContent = videos.every((video) => video.paused) ? 'Play recordings' : 'Pause recordings';
+    };
+    for (const video of videos) {
+      video.addEventListener('play', sync);
+      video.addEventListener('pause', sync);
+    }
+    toggle.addEventListener('click', () => {
+      const playing = videos.some((video) => !video.paused);
+      for (const video of videos) {
+        if (playing) video.pause();
+        else void video.play();
+      }
+    });
+    toggle.hidden = false;
+    sync();
+  }
+</script>
+
+<style>
+  .proof { padding-block: 0 calc(var(--section-gap-s) + var(--radius-band)); }
+  .proof__grid { display: grid; gap: var(--space-2xl); }
+  .proof__clip { display: grid; grid-template-columns: minmax(0, 880px) minmax(0, 1fr); align-items: start; gap: var(--space-md) var(--gap-columns); margin: 0; }
+  .proof__frame { overflow-x: auto; border: 1px solid var(--color-rule-2); border-radius: var(--radius-key); background: var(--color-paper-2); }
+  .proof__video { width: 100%; height: auto; }
+  .proof__app { font-weight: 600; }
+  .proof__note { margin-top: var(--space-2xs); color: var(--color-muted); font-size: var(--text-sm); }
+  .proof__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md) var(--space-lg); margin-top: var(--space-2xl); padding-top: var(--space-lg); border-top: 1px solid var(--color-rule); }
+  .proof__works { max-width: 62ch; color: var(--color-ink-2); }
+  .proof__works b { font-weight: 600; color: var(--color-ink); }
+  .proof__toggle { min-height: 44px; padding: 0 var(--space-md); border: 1px solid var(--color-rule-2); border-radius: var(--radius-pill); background: transparent; color: var(--color-ink); font-size: var(--text-sm); font-weight: 500; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out); }
+  .proof__toggle:hover { background: var(--color-paper-2); border-color: var(--color-ink-2); }
+  .proof__toggle:focus-visible, .proof__frame:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+  .proof__toggle:active { background: var(--color-paper-3); }
+  @media (max-width: 60rem) {
+    .proof__clip { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 40rem) {
+    .proof__video--gmail { min-width: 30rem; }
+    .proof__video--notepad { min-width: 40rem; }
+  }
+</style>
