@@ -14,8 +14,9 @@ pub enum Event {
         generation: u64,
         result: Result<Completion, String>,
     },
-    AcceptAll,
+    Accept,
     AcceptWord,
+    InsertFailed,
     Dismiss,
     Drawn(Drawn),
     Spelled {

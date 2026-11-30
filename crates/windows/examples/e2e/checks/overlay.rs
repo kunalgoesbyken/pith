@@ -141,7 +141,7 @@ fn anchored_accept(rig: &mut Rig) {
     move_caret_off_screen(field, rect, caret_x);
     let shown = visible_text(&rig.settle(Duration::from_millis(700)));
     let base = get_text(field.edit);
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(700));
     let landed = inserted(&seen).concat();
     rig.check(

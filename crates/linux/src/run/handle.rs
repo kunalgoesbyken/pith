@@ -24,7 +24,10 @@ impl App {
             Inbound::Report(Ok(Report::Inserted(outcome))) => self.inserted(outcome),
             Inbound::Report(Err(error)) => return Flow::Fail(error.into()),
             Inbound::Failed(error) => return Flow::Fail(error.into()),
-            Inbound::Unpasted => self.reader.refresh(),
+            Inbound::Unpasted => {
+                self.reader.refresh();
+                self.dispatch(Event::InsertFailed);
+            }
             Inbound::Quit => return Flow::Stop,
             Inbound::Done(generation, result) => self.completion_done(generation, result),
             Inbound::Ready(status) => self.model_ready(status),
@@ -63,7 +66,11 @@ impl App {
     }
 
     fn inserted(&mut self, outcome: Result<Inserted, InsertError>) {
+        let failed = !matches!(outcome, Ok(Inserted::Confirmed));
         self.effects.inserted(outcome, self.current.get().as_ref());
+        if failed {
+            self.dispatch(Event::InsertFailed);
+        }
         if !self.effects.inserting(HOLD_LIMIT) {
             self.keyboard.let_go();
             self.timers.clear_key_deadline();

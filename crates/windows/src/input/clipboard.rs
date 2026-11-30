@@ -159,17 +159,43 @@ impl Trigger {
     }
 }
 
-fn paste_burst(first: (Trigger, String), queue: &Receiver<(Trigger, String)>) {
-    let Some(saved) = save() else { return };
+type Dropped = Box<dyn Fn() + Send>;
+
+struct Job {
+    trigger: Trigger,
+    text: String,
+    dropped: Option<Dropped>,
+}
+
+impl Job {
+    fn abandon(self) {
+        if let Some(dropped) = self.dropped {
+            dropped();
+        }
+    }
+}
+
+fn abandon_all(first: Job, queue: &Receiver<Job>) {
+    first.abandon();
+    while let Ok(job) = queue.try_recv() {
+        job.abandon();
+    }
+}
+
+fn paste_burst(first: Job, queue: &Receiver<Job>) {
+    let Some(saved) = save() else {
+        return abandon_all(first, queue);
+    };
     let mut ours = None;
     let mut next = Some(first);
-    while let Some((trigger, text)) = next {
+    while let Some(job) = next {
         let untouched = ours.is_none_or(|seq| seq == sequence());
-        if !untouched || !trigger.ready() || !set_text(&text) {
+        if !untouched || !job.trigger.ready() || !set_text(&job.text) {
+            abandon_all(job, queue);
             break;
         }
         ours = Some(sequence());
-        trigger.fire();
+        job.trigger.fire();
         next = queue.recv_timeout(RESTORE_AFTER).ok();
     }
     if ours.is_some_and(|seq| seq == sequence()) {
@@ -177,18 +203,39 @@ fn paste_burst(first: (Trigger, String), queue: &Receiver<(Trigger, String)>) {
     }
 }
 
-pub fn paste(text: String, trigger: Trigger) {
-    static QUEUE: OnceLock<Mutex<Sender<(Trigger, String)>>> = OnceLock::new();
+fn enqueue(job: Job) {
+    static QUEUE: OnceLock<Mutex<Sender<Job>>> = OnceLock::new();
     let queue = QUEUE.get_or_init(|| {
-        let (sender, receiver) = channel::<(Trigger, String)>();
+        let (sender, receiver) = channel::<Job>();
         std::thread::spawn(move || {
-            while let Ok(text) = receiver.recv() {
-                paste_burst(text, &receiver);
+            while let Ok(job) = receiver.recv() {
+                paste_burst(job, &receiver);
             }
         });
         Mutex::new(sender)
     });
-    if let Ok(sender) = queue.lock() {
-        let _ = sender.send((trigger, text));
+    match queue.lock() {
+        Ok(sender) => {
+            if let Err(error) = sender.send(job) {
+                error.0.abandon();
+            }
+        }
+        Err(_) => job.abandon(),
     }
+}
+
+pub fn paste(text: String, trigger: Trigger) {
+    enqueue(Job {
+        trigger,
+        text,
+        dropped: None,
+    });
+}
+
+pub fn paste_reporting(text: String, trigger: Trigger, dropped: impl Fn() + Send + 'static) {
+    enqueue(Job {
+        trigger,
+        text,
+        dropped: Some(Box::new(dropped)),
+    });
 }

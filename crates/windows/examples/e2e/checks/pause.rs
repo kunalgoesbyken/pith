@@ -30,7 +30,7 @@ pub(crate) fn auto_pause_on_ignore(rig: &mut Rig) {
         };
         std::thread::sleep(Duration::from_millis(200));
         if !accepted_once && ignored == limit / 2 {
-            rig.key(KeyAction::AcceptAll);
+            rig.key(KeyAction::Accept);
             let seen = rig.settle(Duration::from_millis(400));
             rig.check(
                 "an accept in the middle resets the ignore streak",
@@ -121,7 +121,7 @@ pub(crate) fn pause_and_resume(rig: &mut Rig) {
         format!("{seen:?}"),
     );
     rig.type_slowly(field.edit, " and so", 30);
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(1200));
     rig.check(
         "paused: typing requests nothing and tab inserts nothing",

@@ -156,7 +156,7 @@ pub(crate) fn selection_while_visible(rig: &mut Rig) {
             && !overlay_visible(),
         format!("{seen:?}"),
     );
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(500));
     rig.check(
         "tab with a selection inserts nothing",
@@ -225,7 +225,7 @@ pub(crate) fn switching_fields(rig: &mut Rig) {
     };
     rig.drain();
     rig.use_field(b);
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(900));
     rig.check(
         "switching to a field with identical text never pastes the old suggestion",

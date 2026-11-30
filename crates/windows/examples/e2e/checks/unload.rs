@@ -47,7 +47,7 @@ pub(crate) fn idle_unload(rig: &mut Rig, unload_after: Duration) {
     );
     print_memory("after reload");
     let text = get_text(field.edit);
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(500));
     rig.check(
         "accept works right after a reload",

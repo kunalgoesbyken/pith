@@ -124,7 +124,7 @@ fn forcing_ends_when_the_suggestion_is_used_up_the_text_diverges_or_the_field_ch
         generation,
         result: Ok(completion(" there")),
     });
-    engine.handle(Event::AcceptAll);
+    engine.handle(Event::Accept);
     let out = engine.handle(Event::Field(Some(field("Hi there"))));
     assert!(out.is_empty(), "{out:?}");
     let out = engine.handle(Event::Field(Some(field("Hi there!"))));
@@ -176,7 +176,7 @@ fn manual_mode_never_asks_on_its_own_and_stays_manual_after_a_trigger() {
         result: Ok(completion(" contract by Friday.")),
     });
     assert!(matches!(&out[0], Action::Show { .. }), "{out:?}");
-    let out = engine.handle(Event::AcceptAll);
+    let out = engine.handle(Event::Accept);
     assert_eq!(out[0], Action::Insert(" contract by Friday.".into()));
     assert!(no_model_work(&out), "{out:?}");
     for text in [

@@ -23,7 +23,7 @@ impl Harness {
         let before_key = context_key(&self.sent);
         let pre = self.engine.suggestion().map(str::to_string);
         let pre_offer = self.offer.clone();
-        let accepting = matches!(event, Event::AcceptAll | Event::AcceptWord);
+        let accepting = matches!(event, Event::Accept | Event::AcceptWord);
         let spelled = matches!(event, Event::Spelled { .. });
         let selected_text = match &event {
             Event::Selected {
@@ -419,13 +419,14 @@ impl Harness {
             Event::Field(Some(_))
             | Event::Dismiss
             | Event::SetConfig(_)
-            | Event::AcceptAll
+            | Event::Accept
             | Event::AcceptWord
+            | Event::InsertFailed
             | Event::Selected { .. }
             | Event::Field(None) => {
                 let changed = match &event {
                     Event::Field(Some(_)) => before_key != context_key(&self.sent),
-                    Event::AcceptAll | Event::AcceptWord => pre.is_some(),
+                    Event::Accept | Event::AcceptWord => pre.is_some(),
                     Event::Selected { .. } => answered.is_some(),
                     _ => true,
                 };

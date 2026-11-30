@@ -131,12 +131,8 @@ force_trigger_key = \"WIN+shift+Space\"",
             ("tab_accepts = \"\"", false),
             ("reply_max_tokens = 200", true),
             ("reply_max_tokens = 0", false),
-            ("reply_max_tokens = 1000", false),
-            (
-                "context_tokens = 2048
-reply_max_tokens = 1000",
-                true,
-            ),
+            ("reply_max_tokens = 1000", true),
+            ("context_tokens = 100", true),
             ("accept_keys = [\"Right\", \"Tab\"]", true),
             ("accept_keys = []", true),
             ("accept_keys = [\"Tab\", \"Tab\"]", false),
@@ -166,6 +162,28 @@ reply_max_tokens = 1000",
                 .model_path,
             None
         );
+    }
+
+    #[test]
+    fn the_reply_budget_is_cut_to_the_model_context_and_old_small_contexts_still_load() {
+        for (context, reply, expected) in [
+            (1024, 80, 80),
+            (128, 80, 64),
+            (100, 80, 36),
+            (80, 80, 16),
+            (1024, 5000, 960),
+        ] {
+            let config = Config::from_toml(
+                &format!(
+                    "context_tokens = {context}
+reply_max_tokens = {reply}"
+                ),
+                &AppCatalog::EMPTY,
+            )
+            .unwrap();
+            assert_eq!(config.for_reply().max_tokens, expected, "{context} {reply}");
+            assert!(config.for_reply().max_tokens >= config.max_tokens);
+        }
     }
 
     #[test]
@@ -254,6 +272,7 @@ pub enum TabAccepts {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Keymap {
+    pub tab_accepts: TabAccepts,
     pub accept_all: Vec<Chord>,
     pub accept_word: Vec<Chord>,
     pub trigger: Option<Chord>,
@@ -413,6 +432,7 @@ impl Config {
 
     pub fn keymap(&self) -> Keymap {
         Keymap {
+            tab_accepts: self.tab_accepts,
             accept_all: self.accept_keys.clone(),
             accept_word: self.accept_word_keys.clone(),
             trigger: self.force_trigger.then_some(self.force_trigger_key),
@@ -476,9 +496,8 @@ impl Config {
             ),
             (self.context_chars >= 1, "context_chars must be at least 1"),
             (
-                self.context_tokens as usize
-                    >= self.max_tokens.max(self.reply_max_tokens) + MIN_CONTEXT_HEADROOM as usize,
-                "context_tokens must exceed max_tokens and reply_max_tokens by at least 64",
+                self.context_tokens as usize >= self.max_tokens + MIN_CONTEXT_HEADROOM as usize,
+                "context_tokens must exceed max_tokens by at least 64",
             ),
             (
                 !self.min_continue_logprob.is_nan()
@@ -530,13 +549,23 @@ impl Config {
         }
     }
 
+    pub fn reply_tokens(&self) -> usize {
+        let room = (self.context_tokens as usize).saturating_sub(MIN_CONTEXT_HEADROOM as usize);
+        self.reply_max_tokens.min(room)
+    }
+
     pub fn for_reply(&self) -> Self {
+        let tokens = self.reply_tokens();
         Self {
-            max_tokens: self.reply_max_tokens,
-            max_words: self.reply_max_tokens,
+            max_tokens: tokens,
+            max_words: tokens,
             min_continue_logprob: f32::NEG_INFINITY,
             ..self.clone()
         }
+    }
+
+    pub fn can_reply(&self) -> bool {
+        self.uses_nearby() && self.remote_url.is_none()
     }
 
     pub fn uses_nearby(&self) -> bool {

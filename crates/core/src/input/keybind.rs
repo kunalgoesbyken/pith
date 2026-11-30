@@ -2,7 +2,7 @@ use crate::{Chord, Config, KeyAction};
 
 impl KeyAction {
     pub const ALL: [Self; 6] = [
-        Self::AcceptAll,
+        Self::Accept,
         Self::AcceptWord,
         Self::Trigger,
         Self::Toggle,
@@ -10,7 +10,7 @@ impl KeyAction {
         Self::Dismiss,
     ];
     pub const REBINDABLE: [Self; 5] = [
-        Self::AcceptAll,
+        Self::Accept,
         Self::AcceptWord,
         Self::Trigger,
         Self::Toggle,
@@ -19,7 +19,7 @@ impl KeyAction {
 
     pub const fn slots(self) -> usize {
         match self {
-            Self::AcceptAll | Self::AcceptWord => 2,
+            Self::Accept | Self::AcceptWord => 2,
             Self::Trigger | Self::Dismiss | Self::Toggle | Self::TabThrough => 1,
         }
     }
@@ -57,7 +57,7 @@ fn replace_at(chords: &mut Vec<Chord>, slot: usize, chord: Option<Chord>) {
 impl Config {
     pub fn chord(&self, action: KeyAction, slot: usize) -> Option<Chord> {
         match action {
-            KeyAction::AcceptAll => self.accept_keys.get(slot).copied(),
+            KeyAction::Accept => self.accept_keys.get(slot).copied(),
             KeyAction::AcceptWord => self.accept_word_keys.get(slot).copied(),
             KeyAction::Dismiss => (slot == 0).then_some(Chord::ESCAPE),
             KeyAction::Trigger => self
@@ -71,7 +71,7 @@ impl Config {
 
     pub(crate) fn set_chord(&mut self, action: KeyAction, slot: usize, chord: Option<Chord>) {
         match (action, chord) {
-            (KeyAction::AcceptAll, chord) => replace_at(&mut self.accept_keys, slot, chord),
+            (KeyAction::Accept, chord) => replace_at(&mut self.accept_keys, slot, chord),
             (KeyAction::AcceptWord, chord) => replace_at(&mut self.accept_word_keys, slot, chord),
             (KeyAction::Trigger, Some(chord)) => {
                 self.force_trigger_key = chord;

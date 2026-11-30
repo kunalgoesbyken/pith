@@ -7,7 +7,7 @@ use crate::log::log;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyAction {
-    AcceptAll,
+    Accept,
     AcceptWord,
     Dismiss,
     Trigger,
@@ -18,7 +18,7 @@ pub enum KeyAction {
 impl KeyAction {
     pub fn event(self) -> Option<Event> {
         match self {
-            KeyAction::AcceptAll => Some(Event::AcceptAll),
+            KeyAction::Accept => Some(Event::Accept),
             KeyAction::AcceptWord => Some(Event::AcceptWord),
             KeyAction::Dismiss => Some(Event::Dismiss),
             KeyAction::Trigger => Some(Event::Trigger),
@@ -38,7 +38,7 @@ pub struct Binding {
 }
 
 fn bindings(keymap: &Keymap) -> Vec<Binding> {
-    let accept_all = keymap.accept_all.iter().map(|c| (KeyAction::AcceptAll, *c));
+    let accept_all = keymap.accept_all.iter().map(|c| (KeyAction::Accept, *c));
     let accept_word = keymap
         .accept_word
         .iter()
@@ -191,7 +191,7 @@ impl<T> Press<T> {
         match self.action {
             KeyAction::Trigger | KeyAction::Toggle | KeyAction::TabThrough => true,
             KeyAction::Dismiss => engine.is_visible(),
-            KeyAction::AcceptAll | KeyAction::AcceptWord => {
+            KeyAction::Accept | KeyAction::AcceptWord => {
                 engine.can_accept(self.at, self.chord.key == Key::Right)
             }
         }

@@ -118,7 +118,7 @@ impl App {
             overlay: Overlay::create(config.ghost_opacity, appearance)?,
             keyboard: Keyboard::new(&config.keymap(), control, options.global_keys),
             presenter,
-            effects: Effects::new(options.insert, options.observer),
+            effects: Effects::new(options.insert, inbox.clone(), options.observer),
             engine: Engine::new(prefs.effective()),
             prefs,
             reader,

@@ -1,4 +1,4 @@
-use pith_core::{Chord, KeyAction, Keymap};
+use pith_core::{Chord, KeyAction, Keymap, TabAccepts};
 use windows::Win32::Foundation::RECT;
 
 use super::canvas::{Align, Canvas, Text, measure};
@@ -137,25 +137,28 @@ pub fn paint_key_columns(
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyHint {
     pub action: KeyAction,
+    pub tab_accepts: TabAccepts,
     pub chords: Vec<String>,
 }
 
 impl KeyHint {
     pub fn caption(&self, tried: bool) -> &'static str {
-        match (self.action, tried) {
-            (KeyAction::AcceptAll, false) => "keeps the suggestion",
-            (KeyAction::AcceptAll, true) => "\u{2713} kept the suggestion",
-            (KeyAction::AcceptWord, false) => "keeps one word",
-            (KeyAction::AcceptWord, true) => "\u{2713} kept one word",
-            (_, false) => "hides it",
-            (_, true) => "\u{2713} hid it",
+        match (self.action, self.tab_accepts, tried) {
+            (KeyAction::Accept, TabAccepts::Phrase, false) => "keeps a phrase",
+            (KeyAction::Accept, TabAccepts::Phrase, true) => "\u{2713} kept a phrase",
+            (KeyAction::Accept, TabAccepts::All, false) => "keeps the suggestion",
+            (KeyAction::Accept, TabAccepts::All, true) => "\u{2713} kept the suggestion",
+            (KeyAction::AcceptWord, _, false) => "keeps one word",
+            (KeyAction::AcceptWord, _, true) => "\u{2713} kept one word",
+            (_, _, false) => "hides it",
+            (_, _, true) => "\u{2713} hid it",
         }
     }
 }
 
 pub fn key_hints(keymap: &Keymap) -> Vec<KeyHint> {
     [
-        (KeyAction::AcceptAll, keymap.accept_all.as_slice()),
+        (KeyAction::Accept, keymap.accept_all.as_slice()),
         (KeyAction::AcceptWord, keymap.accept_word.as_slice()),
         (KeyAction::Dismiss, &[Chord::ESCAPE][..]),
     ]
@@ -163,6 +166,7 @@ pub fn key_hints(keymap: &Keymap) -> Vec<KeyHint> {
     .filter(|(_, chords)| !chords.is_empty())
     .map(|(action, chords)| KeyHint {
         action,
+        tab_accepts: keymap.tab_accepts,
         chords: chords.iter().map(Chord::label).collect(),
     })
     .collect()

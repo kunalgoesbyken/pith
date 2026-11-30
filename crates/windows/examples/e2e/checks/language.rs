@@ -52,7 +52,7 @@ pub(crate) fn scripts(rig: &mut Rig) {
             continue;
         };
         let before = get_text(field.edit);
-        rig.key(KeyAction::AcceptAll);
+        rig.key(KeyAction::Accept);
         let seen = rig.settle(Duration::from_millis(500));
         let after = get_text(field.edit);
         rig.check(

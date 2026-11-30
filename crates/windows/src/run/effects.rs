@@ -2,12 +2,13 @@ use std::time::Instant;
 
 use pith_core::{Action, Chord, Completion, Correction, Event, Observer, log, log_completion};
 
-use super::{App, Inbound, InsertMode, TIMER_DEBOUNCE, TIMER_REPLACE};
+use super::{App, Inbound, Inbox, InsertMode, TIMER_DEBOUNCE, TIMER_REPLACE};
 use crate::field::reader::Selection;
-use crate::input::clipboard::{Trigger, paste};
+use crate::input::clipboard::{Trigger, paste_reporting};
 
 pub struct Effects {
     insert: InsertMode,
+    inbox: Inbox,
     observer: Observer,
     pending_debounce: u64,
     pending_replace: u64,
@@ -15,9 +16,10 @@ pub struct Effects {
 }
 
 impl Effects {
-    pub fn new(insert: InsertMode, observer: Observer) -> Self {
+    pub fn new(insert: InsertMode, inbox: Inbox, observer: Observer) -> Self {
         Self {
             insert,
+            inbox,
             observer,
             pending_debounce: 0,
             pending_replace: 0,
@@ -27,7 +29,12 @@ impl Effects {
 
     pub fn insert(&self, text: String) {
         match &self.insert {
-            InsertMode::Paste => paste(text, Trigger::Chord),
+            InsertMode::Paste => {
+                let inbox = self.inbox.clone();
+                paste_reporting(text, Trigger::Chord, move || {
+                    inbox.post(Inbound::InsertFailed)
+                });
+            }
             InsertMode::Custom(insert) => insert(text),
         }
     }

@@ -77,7 +77,7 @@ pub(crate) fn offer_and_apply(rig: &mut Rig) {
             );
         }
         let before = get_text(field.edit);
-        rig.key(KeyAction::AcceptAll);
+        rig.key(KeyAction::Accept);
         let seen = rig.settle(Duration::from_millis(1500));
         let text = get_text(field.edit);
         rig.check(
@@ -180,7 +180,7 @@ pub(crate) fn stale_accept(rig: &mut Rig) {
         String::new(),
     );
     send_text(field.edit, "z");
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(1000));
     rig.check(
         "typo stale: accept after the text moved on replaces nothing",
@@ -194,7 +194,7 @@ pub(crate) fn stale_accept(rig: &mut Rig) {
         String::new(),
     );
     send(field.edit, EM_SETSEL, 0, 6);
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(1000));
     rig.check(
         "typo stale: accept over a selection replaces nothing",
@@ -242,7 +242,7 @@ pub(crate) fn fix_ending_like_the_typo(rig: &mut Rig) {
             .is_some_and(|c| c.word == "ecause" && c.replacement == "because"),
         format!("{offer:?}"),
     );
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let resumed = rig.wait_for(Duration::from_secs(2), is_request);
     rig.check(
         "typo ending: completions resume right after the fix",

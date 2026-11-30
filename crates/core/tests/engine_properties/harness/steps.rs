@@ -8,6 +8,8 @@ use super::Harness;
 use crate::common::text;
 use crate::pools::{APPS, COMPLETIONS, LANGUAGE, STOPS, TYPOS, completion, placement, prose};
 
+const INSERT_FAILS_PERCENT: usize = 10;
+
 impl Harness {
     pub(crate) fn run_step(&mut self) {
         let roll = self.rng.below(100);
@@ -380,7 +382,7 @@ impl Harness {
 
     fn accept(&mut self) {
         let event = if self.rng.chance(50) {
-            Event::AcceptAll
+            Event::Accept
         } else {
             Event::AcceptWord
         };
@@ -388,7 +390,16 @@ impl Harness {
         if matches!(actions.first(), Some(Action::Replace { .. })) && self.rng.chance(85) {
             self.select();
         }
-        if matches!(actions.first(), Some(Action::Insert(_))) {
+        if let Some(Action::Insert(inserted)) = actions.first().cloned()
+            && self.rng.chance(INSERT_FAILS_PERCENT)
+        {
+            self.send(Event::InsertFailed);
+            if let Some(sent) = &mut self.sent
+                && let Some(kept) = sent.before.strip_suffix(inserted.as_str())
+            {
+                sent.before = kept.to_string();
+            }
+        } else if matches!(actions.first(), Some(Action::Insert(_))) {
             self.world = self.sent.clone();
             if self.rng.chance(60) {
                 self.publish();

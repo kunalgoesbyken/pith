@@ -68,7 +68,7 @@ impl Engine {
     }
 
     pub(super) fn asked_request(&self, field: &FieldSnapshot) -> CompletionRequest {
-        if !self.replies_to(field) {
+        if !self.is_replying(field) {
             return self.request(field);
         }
         build_reply(
@@ -90,7 +90,7 @@ impl Engine {
         self.phase = Phase::Idle;
         let Ok(completion) = result else { return };
         let Some(field) = &self.field else { return };
-        let reply = self.is_forced(field) && self.replies_to(field);
+        let reply = self.is_replying(field);
         let gate = if self.is_forced(field) {
             Gate::Asked
         } else {

@@ -35,7 +35,7 @@ pub(crate) fn password_field(rig: &mut Rig) {
         !seen.iter().any(is_request) && !seen.iter().any(is_show),
         format!("{seen:?}"),
     );
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(400));
     rig.check(
         "tab in a password field inserts nothing",

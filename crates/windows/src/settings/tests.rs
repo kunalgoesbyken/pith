@@ -109,13 +109,13 @@ fn a_recorded_key_rebinds_and_a_taken_key_explains_itself() {
     click(&window, "Keep the suggestion: Tab");
     assert_eq!(
         read(|model| model.recording),
-        Some(Some((KeyAction::AcceptAll, 0)))
+        Some(Some((KeyAction::Accept, 0)))
     );
     send(window.hwnd, WM_RECORDED, 0, VK_F9.0 as isize);
     assert_eq!(
         take_events(),
         [UiEvent::Apply(Setting::Bind(
-            KeyAction::AcceptAll,
+            KeyAction::Accept,
             0,
             Some(Chord::parse("F9").unwrap())
         ))]

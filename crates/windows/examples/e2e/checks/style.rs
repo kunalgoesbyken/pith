@@ -38,7 +38,7 @@ fn contains_bytes(haystack: &[u8], needle: &str) -> bool {
 
 fn accept_in(rig: &mut Rig, field: Field) -> Option<String> {
     rig.suggestion_for(field, &PROSE, 2)?;
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(500));
     let accepted = inserted(&seen).concat();
     (!accepted.is_empty()).then_some(accepted)

@@ -17,6 +17,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Changed
 
+- After you update, Tab keeps the next phrase instead of the whole suggestion. To keep everything as before, choose Everything under Tab keeps in Settings, General, or set `tab_accepts = "all"` in `config.toml`. Shift+Tab, Ctrl+Right and Esc are unchanged.
+- When a kept phrase cannot be pasted (the clipboard was busy or changed, or the app did not take the paste), Pith hides what was left of the suggestion instead of inserting it out of order on the next Tab. While a kept phrase is still landing, the rest of the suggestion shows in a pill below the caret and moves back inline once the text is in.
 - While the last bytes are checked, the welcome window reads "Checking the download" instead of jumping straight to "Loading the model".
 
 ## [0.2.0] - 2026-11-30

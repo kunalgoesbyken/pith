@@ -136,7 +136,7 @@ fn the_reply_stays_when_the_box_is_polled_and_tab_takes_all_of_it_even_in_phrase
         assert!(out.is_empty(), "{out:?}");
     }
     assert_eq!(engine.suggestion(), Some(reply));
-    let out = engine.handle(Event::AcceptAll);
+    let out = engine.handle(Event::Accept);
     assert_eq!(out[0], Action::Insert(reply.into()));
 }
 
@@ -215,4 +215,30 @@ fn the_reply_prompt_puts_the_message_last_drops_ui_labels_and_ends_with_the_lead
         assert_eq!(request.field_id, field.field_id);
         assert_eq!(request.max_line_breaks, 2);
     }
+}
+
+#[test]
+fn a_local_server_on_this_computer_gets_no_reply_request() {
+    let mut engine = Engine::new(Config {
+        remote_url: Some("http://127.0.0.1:8080".into()),
+        ..Config::default()
+    });
+    engine.handle(Event::Field(Some(reply_box("", CueKind::Message))));
+    assert!(engine.handle(Event::Trigger).is_empty());
+}
+
+#[test]
+fn the_reply_decision_is_kept_from_the_moment_the_key_was_pressed() {
+    let mut engine = Engine::new(Config::default());
+    engine.handle(Event::Field(Some(reply_box("", CueKind::Message))));
+    let (generation, _) = asked(&mut engine);
+    engine.handle(Event::Field(Some(reply_box("", CueKind::Text))));
+    let out = engine.handle(Event::Completed {
+        generation,
+        result: Ok(completion(" Dear Sarah,\n\nYes I can.")),
+    });
+    assert!(
+        matches!(out.as_slice(), [Action::Show { cuts, .. }] if cuts[0] == " Dear Sarah, Yes I can."),
+        "{out:?}"
+    );
 }

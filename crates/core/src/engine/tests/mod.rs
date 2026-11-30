@@ -68,6 +68,11 @@ fn kinds(out: &[Action]) -> Vec<&'static str> {
         .collect()
 }
 
+fn only_shows(out: &[Action]) -> bool {
+    out.iter()
+        .all(|action| matches!(action, Action::Show { .. }))
+}
+
 fn blind(before: &str) -> FieldSnapshot {
     FieldSnapshot {
         placement: None,

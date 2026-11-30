@@ -229,7 +229,7 @@ fn hotkey_id(keymap: &Keymap, action: KeyAction) -> i32 {
     let accept_all = keymap.accept_all.len();
     let accept_word = keymap.accept_word.len();
     let before = match action {
-        KeyAction::AcceptAll => 0,
+        KeyAction::Accept => 0,
         KeyAction::AcceptWord => accept_all,
         KeyAction::Dismiss => accept_all + accept_word,
         KeyAction::Trigger => accept_all + accept_word + 1,

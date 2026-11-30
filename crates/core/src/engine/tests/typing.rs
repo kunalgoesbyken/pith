@@ -12,7 +12,7 @@ fn counts_follow_shows_and_accepts_and_drain_once() {
         engine.handle(Event::Field(Some(field(typed))));
     }
     engine.handle(Event::AcceptWord);
-    engine.handle(Event::AcceptAll);
+    engine.handle(Event::Accept);
     let counts = engine.take_counts();
     assert_eq!(counts.shown, 1);
     assert_eq!((counts.accepted, counts.accepted_words), (1, 1));
@@ -28,7 +28,7 @@ fn counts_follow_shows_and_accepts_and_drain_once() {
         ..Config::default()
     });
     suggest(&mut engine, "Please sign the", " contract");
-    engine.handle(Event::AcceptAll);
+    engine.handle(Event::Accept);
     let counts = engine.take_counts();
     assert_eq!(counts.chars, " contract ".len() as u64);
     assert_eq!(counts.words, 1);
@@ -39,7 +39,7 @@ fn dismissing_refused_and_typed_through_suggestions_insert_nothing() {
     let mut engine = Engine::new(Config::default());
     suggest(&mut engine, "Please sign the", " contract");
     engine.handle(Event::Dismiss);
-    engine.handle(Event::AcceptAll);
+    engine.handle(Event::Accept);
     suggest(&mut engine, "Please sign the d", " contract");
     engine.handle(Event::Field(Some(field("Please sign the d contract"))));
     let counts = engine.take_counts();
@@ -336,12 +336,12 @@ fn behind_snapshots_while_an_insert_is_pending_keep_the_suggestion() {
     let out = engine.handle(Event::Field(Some(field("Please sign the"))));
     assert!(out.is_empty(), "{out:?}");
     let out = engine.handle(Event::Field(Some(field("Please sign the contract"))));
-    assert!(out.is_empty(), "{out:?}");
+    assert!(only_shows(&out), "{out:?}");
     let out = engine.handle(Event::AcceptWord);
     assert_eq!(out[0], Action::Insert(" Friday".into()));
     let landed = field("Please sign the contract by Friday");
     let out = engine.handle(Event::Field(Some(landed)));
-    assert!(out.is_empty(), "{out:?}");
+    assert!(only_shows(&out), "{out:?}");
     assert_eq!(engine.suggestion(), Some(" afternoon."));
 }
 
@@ -366,7 +366,7 @@ fn a_pending_insert_ends_when_the_field_diverges_reverts_or_is_blocked() {
         let (last, landed) = row.split_last().unwrap();
         for snapshot in landed {
             let out = engine.handle(Event::Field(Some(snapshot.clone())));
-            assert!(out.is_empty(), "{row:?}: {out:?}");
+            assert!(only_shows(&out), "{row:?}: {out:?}");
         }
         let out = engine.handle(Event::Field(Some(last.clone())));
         assert_eq!(out[0], Action::Hide, "{row:?}: {out:?}");

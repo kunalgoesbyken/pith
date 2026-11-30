@@ -104,7 +104,9 @@ impl Engine {
             return self.give_up(out);
         }
         let placement = match placement {
-            Placement::Inline(caret) if !matches!(field.after.suffix(), Suffix::Blank) => {
+            Placement::Inline(caret)
+                if !matches!(field.after.suffix(), Suffix::Blank) || !self.unlanded.is_empty() =>
+            {
                 Placement::BelowCaret(caret)
             }
             placement => placement,

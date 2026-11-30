@@ -191,7 +191,7 @@ pub(crate) fn midline_fit(rig: &mut Rig) {
         !shown.is_empty() && !rest.is_empty() && whole_words,
         format!("rest {remainder:?}, drawn {drawn:?}"),
     );
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(700));
     let landed = inserted(&seen).concat();
     println!("[INFO] pill fit {landed:?} of {remainder:?}");
@@ -236,7 +236,7 @@ pub(crate) fn midline_crowded(rig: &mut Rig) {
         format!("{:?}", visible_text(&seen)),
     );
     let base = get_text(field.edit);
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(500));
     rig.check(
         "accept inserts nothing when nothing was drawn",
@@ -285,7 +285,7 @@ pub(crate) fn midline(rig: &mut Rig) {
             pill.map(|p| (p.left, p.top, p.right, p.bottom))
         ),
     );
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(700));
     let landed = inserted(&seen).concat();
     rig.check(
@@ -303,7 +303,7 @@ pub(crate) fn midline(rig: &mut Rig) {
     let changed = format!("{prefix}!");
     set_text(field.edit, &changed);
     select(field.edit, utf16_len(prefix));
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(700));
     rig.check(
         "tab after the text beyond the caret changed never pastes the stale suggestion",

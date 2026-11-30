@@ -25,13 +25,8 @@ fn spaced() -> Config {
 #[test]
 fn trailing_space_only_closes_a_whole_final_word() {
     let cases = [
-        (
-            "Please sign the",
-            " contract",
-            Event::AcceptAll,
-            " contract ",
-        ),
-        ("Please sign the contr", "act", Event::AcceptAll, "act "),
+        ("Please sign the", " contract", Event::Accept, " contract "),
+        ("Please sign the contr", "act", Event::Accept, "act "),
         (
             "Please sign the",
             " contract by Friday",
@@ -41,21 +36,11 @@ fn trailing_space_only_closes_a_whole_final_word() {
         (
             "Please sign the",
             " contract by Friday.",
-            Event::AcceptAll,
+            Event::Accept,
             " contract by Friday.",
         ),
-        (
-            "Please sign the",
-            " contract,",
-            Event::AcceptAll,
-            " contract,",
-        ),
-        (
-            "我们周末去市场的时候我喜欢",
-            "苹果",
-            Event::AcceptAll,
-            "苹果",
-        ),
+        ("Please sign the", " contract,", Event::Accept, " contract,"),
+        ("我们周末去市场的时候我喜欢", "苹果", Event::Accept, "苹果"),
     ];
     for (before, text, event, expected) in cases {
         let inserted = accepted_insert(spaced(), before, text, event.clone());
@@ -69,7 +54,7 @@ fn trailing_space_is_off_by_default_never_doubles_and_does_not_reset_the_engine(
         Config::default(),
         "Please sign the",
         " contract",
-        Event::AcceptAll,
+        Event::Accept,
     );
     assert_eq!(off, " contract");
 
@@ -79,12 +64,12 @@ fn trailing_space_is_off_by_default_never_doubles_and_does_not_reset_the_engine(
         ..field("Please sign the")
     };
     suggest_field(&mut engine, snapshot, " contract");
-    let out = engine.handle(Event::AcceptAll);
+    let out = engine.handle(Event::Accept);
     assert!(out.contains(&Action::Insert(" contract".into())), "{out:?}");
 
     let mut engine = Engine::new(spaced());
     suggest(&mut engine, "Please sign the", " contract");
-    engine.handle(Event::AcceptAll);
+    engine.handle(Event::Accept);
     let out = engine.handle(Event::Field(Some(field("Please sign the contract "))));
     assert!(
         !out.iter().any(|a| matches!(a, Action::CancelCompletion)),
@@ -116,7 +101,7 @@ fn word_accepts_keep_the_rest_without_any_model_work() {
         assert!(no_model_work(&out), "{out:?}");
         typed.push_str(word);
         let out = engine.handle(Event::Field(Some(field(&typed))));
-        assert!(out.is_empty(), "{out:?}");
+        assert!(only_shows(&out), "{out:?}");
         assert_eq!(engine.suggestion(), Some(rest));
     }
     let out = engine.handle(Event::DebounceElapsed(0));
@@ -197,8 +182,8 @@ fn tab(span: TabAccepts) -> Config {
 fn tab_takes_a_phrase_or_everything_as_configured_and_word_keys_ignore_the_setting() {
     let text = " contract, please sign it by Friday.";
     let cases = [
-        (TabAccepts::Phrase, Event::AcceptAll, " contract,"),
-        (TabAccepts::All, Event::AcceptAll, text),
+        (TabAccepts::Phrase, Event::Accept, " contract,"),
+        (TabAccepts::All, Event::Accept, text),
         (TabAccepts::Phrase, Event::AcceptWord, " contract,"),
         (TabAccepts::All, Event::AcceptWord, " contract,"),
     ];
@@ -211,7 +196,7 @@ fn tab_takes_a_phrase_or_everything_as_configured_and_word_keys_ignore_the_setti
             tab(span),
             "Please sign the",
             " form by Friday",
-            Event::AcceptAll,
+            Event::Accept,
         );
         assert_eq!(inserted, " form by Friday", "{span:?}");
     }
@@ -230,7 +215,7 @@ fn a_phrase_accept_keeps_the_rest_showing_so_the_next_tab_continues_without_mode
         (" contract,", " send it by Friday; thanks."),
         (" send it by Friday;", " thanks."),
     ] {
-        let out = engine.handle(Event::AcceptAll);
+        let out = engine.handle(Event::Accept);
         assert_eq!(out[0], Action::Insert(phrase.into()));
         assert!(
             matches!(&out[1], Action::Show { cuts, .. } if cuts[0] == rest),
@@ -239,10 +224,10 @@ fn a_phrase_accept_keeps_the_rest_showing_so_the_next_tab_continues_without_mode
         assert!(no_model_work(&out), "{out:?}");
         typed.push_str(phrase);
         let out = engine.handle(Event::Field(Some(field(&typed))));
-        assert!(out.is_empty(), "{out:?}");
+        assert!(only_shows(&out), "{out:?}");
         assert_eq!(engine.suggestion(), Some(rest));
     }
-    let out = engine.handle(Event::AcceptAll);
+    let out = engine.handle(Event::Accept);
     assert_eq!(out[0], Action::Insert(" thanks.".into()));
     assert_eq!(engine.suggestion(), None);
 }
@@ -254,11 +239,85 @@ fn the_last_phrase_gets_the_smart_space_and_the_stats_count_every_tab() {
         ..tab(TabAccepts::Phrase)
     });
     suggest(&mut engine, "Please sign the", " contract, now");
-    let out = engine.handle(Event::AcceptAll);
+    let out = engine.handle(Event::Accept);
     assert_eq!(out[0], Action::Insert(" contract,".into()));
     engine.handle(Event::Field(Some(field("Please sign the contract,"))));
-    let out = engine.handle(Event::AcceptAll);
+    let out = engine.handle(Event::Accept);
     assert_eq!(out[0], Action::Insert(" now ".into()));
     let counts = engine.counts();
     assert_eq!((counts.accepted, counts.accepted_words), (2, 0));
+}
+
+fn placement_of(out: &[Action]) -> Option<Placement> {
+    out.iter().find_map(|action| match action {
+        Action::Show { placement, .. } => Some(*placement),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_failed_insert_drops_what_is_pending_so_no_stale_remainder_is_inserted() {
+    let mut engine = Engine::new(tab(TabAccepts::Phrase));
+    suggest(
+        &mut engine,
+        "Please sign the",
+        " contract, send it by Friday; thanks.",
+    );
+    let out = engine.handle(Event::Accept);
+    assert_eq!(out[0], Action::Insert(" contract,".into()));
+    let out = engine.handle(Event::InsertFailed);
+    assert!(out.contains(&Action::Hide), "{out:?}");
+    assert!(no_model_work(&out), "{out:?}");
+    assert_eq!(engine.suggestion(), None);
+    let out = engine.handle(Event::Accept);
+    assert!(out.is_empty(), "{out:?}");
+    let out = engine.handle(Event::Field(Some(field("Please sign the"))));
+    assert_eq!(engine.suggestion(), None, "{out:?}");
+    assert!(
+        !out.iter().any(|a| matches!(a, Action::Insert(_))),
+        "{out:?}"
+    );
+}
+
+#[test]
+fn when_the_second_of_two_quick_tabs_is_dropped_the_third_never_inserts_out_of_order() {
+    let mut engine = Engine::new(tab(TabAccepts::Phrase));
+    suggest(
+        &mut engine,
+        "Please sign the",
+        " contract, send it by Friday; thanks.",
+    );
+    assert_eq!(
+        engine.handle(Event::Accept)[0],
+        Action::Insert(" contract,".into())
+    );
+    assert_eq!(
+        engine.handle(Event::Accept)[0],
+        Action::Insert(" send it by Friday;".into())
+    );
+    engine.handle(Event::InsertFailed);
+    engine.handle(Event::Field(Some(field("Please sign the contract,"))));
+    assert_eq!(engine.suggestion(), None);
+    let out = engine.handle(Event::Accept);
+    assert!(
+        !out.iter().any(|a| matches!(a, Action::Insert(_))),
+        "{out:?}"
+    );
+}
+
+#[test]
+fn the_remainder_waits_below_the_caret_until_the_inserted_text_lands() {
+    let mut engine = Engine::new(tab(TabAccepts::Phrase));
+    suggest(&mut engine, "Please sign the", " contract, send it.");
+    let out = engine.handle(Event::Accept);
+    assert!(
+        matches!(placement_of(&out), Some(Placement::BelowCaret(_))),
+        "{out:?}"
+    );
+    let out = engine.handle(Event::Field(Some(field("Please sign the contract,"))));
+    assert!(
+        matches!(placement_of(&out), Some(Placement::Inline(_))),
+        "{out:?}"
+    );
+    assert_eq!(engine.suggestion(), Some(" send it."));
 }

@@ -25,6 +25,7 @@ pub enum Inbound {
     Command(TrayCommand),
     Update(UpdateCheck, CheckOrigin),
     Ui(UiEvent),
+    InsertFailed,
 }
 
 #[derive(Clone)]
@@ -74,6 +75,7 @@ impl App {
                 Inbound::Command(command) => quit |= self.command(command),
                 Inbound::Update(result, origin) => self.update_done(result, origin),
                 Inbound::Ui(event) => quit |= self.ui_event(event),
+                Inbound::InsertFailed => self.dispatch(Event::InsertFailed),
             }
         }
         quit

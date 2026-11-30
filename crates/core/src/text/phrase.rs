@@ -21,8 +21,8 @@ fn continues_after_period(before_mark: &str, last_word: &str) -> bool {
 
 fn closers_end(text: &str, from: usize) -> usize {
     text[from..]
-        .char_indices()
-        .find(|(_, c)| !is_closer(*c))
+        .grapheme_indices(true)
+        .find(|(_, grapheme)| !grapheme.chars().next().is_some_and(is_closer))
         .map_or(text.len(), |(offset, _)| from + offset)
 }
 
@@ -99,6 +99,10 @@ mod tests {
             ),
             (" thanks! \u{1F60A} see you", " thanks!"),
             (" wait... really? ok", " wait..."),
+            (
+                "\u{597D}\u{3002}\u{201D}\u{0301}\u{6211}",
+                "\u{597D}\u{3002}\u{201D}\u{0301}",
+            ),
             (" well\u{2026} I think so", " well\u{2026}"),
             (" am 3. Mai, ok", " am 3. Mai,"),
             (" 1. buy milk, 2. eggs", " 1. buy milk,"),

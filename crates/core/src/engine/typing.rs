@@ -25,6 +25,7 @@ impl Engine {
         }
         self.replacing
             .take_if(|replacing| !replacing.field.matches(&field));
+        let landing = !self.unlanded.is_empty();
         if self.insert_pending(&field) {
             return;
         }
@@ -67,7 +68,7 @@ impl Engine {
                 self.field = Some(field);
                 if unblocked {
                     self.schedule(out);
-                } else if moved {
+                } else if moved || landing {
                     self.show_current(out);
                 }
                 return;

@@ -46,7 +46,7 @@ pub(crate) fn accept_word_then_rest(rig: &mut Rig) {
         last_show(&seen).as_deref() == Some(rest.as_str()) && !seen.iter().any(is_request),
         format!("rest {rest:?}, shown {:?}", last_show(&seen)),
     );
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(500));
     let text = get_text(field.edit);
     rig.check(
@@ -206,7 +206,7 @@ pub(crate) fn forced_trigger(rig: &mut Rig) {
                 && !seen.iter().any(is_request),
             format!("rest {rest:?}, shown {:?}, seen {seen:?}", last_show(&seen)),
         );
-        rig.key(KeyAction::AcceptAll);
+        rig.key(KeyAction::Accept);
         let seen = rig.settle(Duration::from_millis(600));
         rig.check(
             "accept all finishes the forced suggestion",
@@ -221,11 +221,7 @@ pub(crate) fn keys_without_a_suggestion(rig: &mut Rig) {
     let field = rig.a;
     rig.fresh(field, "");
     let base = get_text(field.edit);
-    for key in [
-        KeyAction::AcceptAll,
-        KeyAction::AcceptWord,
-        KeyAction::Dismiss,
-    ] {
+    for key in [KeyAction::Accept, KeyAction::AcceptWord, KeyAction::Dismiss] {
         rig.key(key);
     }
     let seen = rig.settle(Duration::from_millis(500));
@@ -243,7 +239,7 @@ pub(crate) fn stale_keys(rig: &mut Rig) {
     };
     let base = get_text(field.edit);
     send_text(field.edit, "z");
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(700));
     rig.check(
         "tab right after a diverging keystroke never pastes the stale suggestion",
@@ -261,7 +257,7 @@ pub(crate) fn stale_keys(rig: &mut Rig) {
     let base = get_text(field.edit);
     let first: String = suggestion.chars().take(1).collect();
     send_text(field.edit, &first);
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(700));
     rig.check(
         "tab right after typing the first suggested character completes without doubling",
@@ -280,7 +276,7 @@ pub(crate) fn stale_keys(rig: &mut Rig) {
         field.edit,
         "Completely different text that the model never saw",
     );
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(700));
     rig.check(
         "tab right after the text was replaced never pastes the stale suggestion",
@@ -294,7 +290,7 @@ pub(crate) fn stale_keys(rig: &mut Rig) {
     };
     let base = get_text(field.edit);
     select_range(field.edit, 0, 5);
-    rig.key(KeyAction::AcceptAll);
+    rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(700));
     rig.check(
         "tab right after selecting text never pastes over the selection",

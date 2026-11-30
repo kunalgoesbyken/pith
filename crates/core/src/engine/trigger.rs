@@ -3,28 +3,42 @@ use crate::context::field::FieldKey;
 use crate::context::policy::{check_forced, enough_context};
 use crate::{FieldSnapshot, SkipReason, check};
 
+pub(super) struct Asked {
+    key: FieldKey,
+    reply: bool,
+}
+
 impl Engine {
+    fn asked_of(&self, field: &FieldSnapshot) -> Option<&Asked> {
+        self.forced
+            .as_ref()
+            .filter(|asked| asked.key.matches(field))
+    }
+
     pub(super) fn is_forced(&self, field: &FieldSnapshot) -> bool {
-        self.forced.as_ref().is_some_and(|key| key.matches(field))
+        self.asked_of(field).is_some()
+    }
+
+    pub(super) fn is_replying(&self, field: &FieldSnapshot) -> bool {
+        self.asked_of(field).is_some_and(|asked| asked.reply)
     }
 
     pub(super) fn eligible(&self, field: &FieldSnapshot) -> Result<(), SkipReason> {
-        if self.is_forced(field) {
-            self.check_asked(field)
-        } else {
-            check(field, &self.config)
+        match self.asked_of(field) {
+            Some(asked) => self.check_asked(field, asked.reply),
+            None => check(field, &self.config),
         }
     }
 
-    pub(super) fn replies_to(&self, field: &FieldSnapshot) -> bool {
-        self.config.uses_nearby()
+    fn replies_to(&self, field: &FieldSnapshot) -> bool {
+        self.config.can_reply()
             && field.nearby.has_message()
             && !enough_context(field, &self.config)
     }
 
-    fn check_asked(&self, field: &FieldSnapshot) -> Result<(), SkipReason> {
+    fn check_asked(&self, field: &FieldSnapshot, reply: bool) -> Result<(), SkipReason> {
         match check_forced(field, &self.config) {
-            Err(SkipReason::TooShort) if self.replies_to(field) => Ok(()),
+            Err(SkipReason::TooShort) if reply => Ok(()),
             verdict => verdict,
         }
     }
@@ -39,14 +53,17 @@ impl Engine {
         if !matches!(self.phase, Phase::Idle | Phase::Checking(_))
             || self.replacing.is_some()
             || field.placement.is_none()
-            || self.check_asked(field).is_err()
+            || self.check_asked(field, self.replies_to(field)).is_err()
         {
             return;
         }
-        let forced = FieldKey::of(field);
+        let asked = Asked {
+            key: FieldKey::of(field),
+            reply: self.replies_to(field),
+        };
         self.dismissed = None;
         self.reset(out);
-        self.forced = Some(forced);
+        self.forced = Some(asked);
         self.phase = Phase::Requested;
         if let Some(field) = &self.field {
             out.push(Action::StartCompletion {
