@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PrintWindow};
@@ -12,7 +12,6 @@ pub(crate) const OUT_DIR: &str = "target/ui-shots";
 
 const PARKED_X: i32 = -12000;
 const PARKED_Y: i32 = 100;
-const PRINT_RENDER_FULL_CONTENT: u32 = 2;
 const FRAME_BORDER: i32 = 1;
 
 pub(crate) fn pump() {
@@ -71,37 +70,78 @@ pub(crate) fn save(name: &str, width: i32, height: i32, bgra: &[u8]) {
     println!("{}", path.display());
 }
 
-pub(crate) fn capture(hwnd: HWND, name: &str, fallback: [u8; 3]) {
-    pump();
-    let rect = window_rect(hwnd);
-    let (width, height) = (rect.right - rect.left, rect.bottom - rect.top);
-    let info = bitmap_info(width, height);
+fn paint_now(hwnd: HWND) {
+    unsafe {
+        let _ = RedrawWindow(
+            Some(hwnd),
+            None,
+            None,
+            RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN,
+        );
+    }
+}
+
+const PRINT_RENDER_FULL_CONTENT: u32 = 2;
+
+fn print_pixels(hwnd: HWND, size: (i32, i32), flags: u32) -> Vec<u8> {
+    let info = bitmap_info(size.0, size.1);
     let mut bits = std::ptr::null_mut();
     unsafe {
         let dc = CreateCompatibleDC(None);
         let bitmap = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0).unwrap();
         let previous = SelectObject(dc, bitmap.into());
-        let _ = PrintWindow(hwnd, dc, PRINT_WINDOW_FLAGS(PRINT_RENDER_FULL_CONTENT));
-        let pixels = std::slice::from_raw_parts_mut(bits as *mut u8, (width * height * 4) as usize);
-        composite(pixels, fallback);
-        let frame = visible_bounds(hwnd);
-        let inner = RECT {
-            left: frame.left - rect.left + FRAME_BORDER,
-            top: frame.top - rect.top + FRAME_BORDER,
-            right: frame.right - rect.left - FRAME_BORDER,
-            bottom: frame.bottom - rect.top - FRAME_BORDER,
-        };
-        let visible = crop(pixels, width, inner);
-        save(
-            name,
-            inner.right - inner.left,
-            inner.bottom - inner.top,
-            &visible,
-        );
+        let _ = PrintWindow(hwnd, dc, PRINT_WINDOW_FLAGS(flags));
+        let _ = GdiFlush();
+        let copy =
+            std::slice::from_raw_parts(bits as *const u8, (size.0 * size.1 * 4) as usize).to_vec();
         SelectObject(dc, previous);
         let _ = DeleteObject(bitmap.into());
         let _ = DeleteDC(dc);
+        copy
     }
+}
+
+fn overlay_client(hwnd: HWND, rect: RECT, frame: &mut [u8], client: &[u8]) {
+    let width = (rect.right - rect.left) as usize;
+    let mut origin = POINT::default();
+    unsafe {
+        let _ = ClientToScreen(hwnd, &mut origin);
+    }
+    let area = client_rect(hwnd);
+    let (left, top) = (
+        (origin.x - rect.left) as usize,
+        (origin.y - rect.top) as usize,
+    );
+    for row in 0..area.bottom as usize {
+        let from = ((top + row) * width + left) * 4;
+        let length = area.right as usize * 4;
+        frame[from..from + length].copy_from_slice(&client[from..from + length]);
+    }
+}
+
+pub(crate) fn capture(hwnd: HWND, name: &str, fallback: [u8; 3]) {
+    pump();
+    paint_now(hwnd);
+    let rect = window_rect(hwnd);
+    let size = (rect.right - rect.left, rect.bottom - rect.top);
+    let mut pixels = print_pixels(hwnd, size, PRINT_RENDER_FULL_CONTENT);
+    let client = print_pixels(hwnd, size, 0);
+    overlay_client(hwnd, rect, &mut pixels, &client);
+    composite(&mut pixels, fallback);
+    let frame = visible_bounds(hwnd);
+    let inner = RECT {
+        left: frame.left - rect.left + FRAME_BORDER,
+        top: frame.top - rect.top + FRAME_BORDER,
+        right: frame.right - rect.left - FRAME_BORDER,
+        bottom: frame.bottom - rect.top - FRAME_BORDER,
+    };
+    let visible = crop(&pixels, size.0, inner);
+    save(
+        name,
+        inner.right - inner.left,
+        inner.bottom - inner.top,
+        &visible,
+    );
 }
 
 pub(crate) fn park(hwnd: HWND, dpi: u32) {

@@ -120,6 +120,7 @@ pub(crate) fn states(name: &str, card: [u8; 3]) {
                 draw_state(window.hwnd(), control, *state, dc, at);
             }
         }
+        let _ = GdiFlush();
         for pixel in pixels.as_chunks_mut::<4>().0 {
             pixel[3] = 255;
         }

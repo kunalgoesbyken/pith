@@ -6,7 +6,7 @@ use windows::Win32::UI::HiDpi::{
 
 use crate::capture::OUT_DIR;
 use crate::controls::states;
-use crate::onboarding::onboarding;
+use crate::onboarding::{onboarding, onboarding_small_laptop};
 use crate::overlay::overlay;
 use crate::settings::{fits_small_laptop, pages, variants};
 
@@ -43,7 +43,7 @@ fn main() {
         "the model could not be downloaded. Check your connection and start Pith again.".into(),
     )];
     for (theme, dark, scheme) in THEMES {
-        let (fallback, card) = (bytes(scheme.page), bytes(scheme.page));
+        let fallback = bytes(scheme.page);
         force_dark_theme(Some(dark));
         for dpi in DPIS {
             pages(&format!("{theme}-{dpi}"), dpi, fallback);
@@ -64,9 +64,10 @@ fn main() {
                 APP_BACKDROPS[usize::from(dark)],
             );
         }
-        states(&format!("states-{theme}"), card);
+        states(&format!("states-{theme}"), fallback);
         variants(theme, fallback);
         fits_small_laptop(theme, fallback);
+        onboarding_small_laptop(&format!("onboarding-laptop-1366x768-150-{theme}"), fallback);
         onboarding(
             &format!("onboarding-download-{theme}-96"),
             &download,
