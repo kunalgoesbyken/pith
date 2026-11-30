@@ -467,7 +467,7 @@ impl Sheet {
         self.y = bounds.bottom;
     }
 
-    pub fn keys(&mut self, columns: Vec<(String, String)>) {
+    pub fn keys(&mut self, columns: Vec<(Vec<String>, String)>) {
         self.rule();
         self.y += self.px(KEYS_PAD);
         let bounds = rect(self.left, self.y, self.span, key_columns_height(self.scale));

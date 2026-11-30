@@ -7,7 +7,7 @@ use super::layout::{
 use super::model::Model;
 use super::{DONE_ID, HINT_ID, KEYS_ID, PROGRESS_ID, STATUS_ID};
 use crate::ui::{
-    self, Canvas, Corner, FOCUS_RING, Look, RADIUS_CONTROL, Role, STROKE, Text, Tone,
+    self, Canvas, Corner, FOCUS_RING, KeyColumn, Look, RADIUS_CONTROL, Role, STROKE, Text, Tone,
     paint_backdrop, paint_key_columns, paint_mark, rect, width,
 };
 
@@ -108,19 +108,19 @@ fn paint_status(canvas: &Canvas, model: &Model, local: RECT) {
 }
 
 fn paint_keys(canvas: &Canvas, model: &Model, bounds: RECT) {
-    let columns: Vec<(&str, &str)> = model
+    let columns: Vec<KeyColumn> = model
         .hints
         .iter()
-        .map(|hint| {
-            let tried = model.tried.contains(&hint.action);
-            (hint.chord.as_str(), hint.caption(tried))
+        .map(|hint| KeyColumn {
+            chords: &hint.chords,
+            caption: hint.caption(model.tried.contains(&hint.action)),
         })
         .collect();
     paint_key_columns(
         canvas,
         (model.scale, &model.theme.palette),
         bounds,
-        columns.into_iter(),
+        &columns,
     );
 }
 

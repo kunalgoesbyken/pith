@@ -75,13 +75,13 @@ pub const CUT_16: Drawing = {
     }
 };
 
-const HINTED_UP_TO: [(u32, &Drawing); 2] = [(20, &CUT_16), (27, &CUT_24)];
+const HINTED: [&Drawing; 2] = [&CUT_16, &CUT_24];
 
 pub fn drawing(size: u32) -> &'static Drawing {
-    HINTED_UP_TO
-        .iter()
-        .find(|(limit, _)| size <= *limit)
-        .map_or(&CUT, |(_, drawing)| drawing)
+    HINTED
+        .into_iter()
+        .find(|drawing| size as f32 == drawing.grid)
+        .unwrap_or(&CUT)
 }
 
 fn inside(polygon: &[Corner; 4], (px, py): Corner) -> bool {

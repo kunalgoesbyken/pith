@@ -8,7 +8,8 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::LibraryLoader::LoadLibraryW;
 use windows::Win32::UI::Controls::RichEdit::{
-    CFM_COLOR, CHARFORMAT2W, CHARFORMATW, EM_SETBKGNDCOLOR, EM_SETCHARFORMAT, SCF_ALL, SCF_DEFAULT,
+    CFM_COLOR, CHARFORMAT2W, CHARFORMATW, EM_GETTEXTLENGTHEX, EM_SETBKGNDCOLOR, EM_SETCHARFORMAT,
+    GETTEXTLENGTHEX, GTL_DEFAULT, SCF_ALL, SCF_DEFAULT,
 };
 use windows::Win32::UI::Controls::{DRAWITEMSTRUCT, EM_GETSEL};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -33,6 +34,7 @@ const SCREEN_SHARE_PERCENT: i32 = 90;
 const WHEEL_STEP: i32 = 120;
 const PAGE_STEP: i32 = 96;
 const PRACTICE_SUBCLASS_ID: usize = 0x5052_4143;
+const UNICODE_CODEPAGE: u32 = 1200;
 const BN_CLICKED_CODE: usize = 0;
 const EN_SETFOCUS_CODE: usize = 0x100;
 const EN_KILLFOCUS_CODE: usize = 0x200;
@@ -62,8 +64,19 @@ fn caret_at_end(edit: HWND) -> bool {
             Some(LPARAM(&mut end as *mut u32 as isize)),
         );
     }
-    let length = unsafe { GetWindowTextLengthW(edit) } as u32;
-    start == end && end == length
+    let request = GETTEXTLENGTHEX {
+        flags: GTL_DEFAULT,
+        codepage: UNICODE_CODEPAGE,
+    };
+    let length = unsafe {
+        SendMessageW(
+            edit,
+            EM_GETTEXTLENGTHEX,
+            Some(WPARAM(&request as *const GETTEXTLENGTHEX as usize)),
+            None,
+        )
+    };
+    start == end && end as isize == length.0
 }
 
 unsafe extern "system" fn practice_procedure(
@@ -162,9 +175,17 @@ pub fn relayout(window: HWND) {
     arrange(window, &layout, &step, shown, scale);
 }
 
-fn refresh_limit(window: HWND) {
-    if let Some(work) = ui::work_area(window) {
-        update(|model| model.limit = height(work) * SCREEN_SHARE_PERCENT / 100);
+fn refresh_limit(window: HWND) -> bool {
+    let Some(work) = ui::work_area(window) else {
+        return false;
+    };
+    let limit = height(work) * SCREEN_SHARE_PERCENT / 100;
+    update(|model| std::mem::replace(&mut model.limit, limit) != limit).unwrap_or(false)
+}
+
+fn work_area_changed(window: HWND) {
+    if refresh_limit(window) {
+        relayout(window);
     }
 }
 
@@ -226,7 +247,7 @@ fn focus_changed(window: HWND, (id, code): (usize, usize), control: HWND) {
     if code == EN_SETFOCUS_CODE || code == BN_SETFOCUS_CODE {
         reveal(window, control);
     }
-    if code == EN_SETFOCUS_CODE && id == PRACTICE_ID {
+    if code == EN_SETFOCUS_CODE && id == PRACTICE_ID && caret_at_end(control) {
         SUGGEST.with(|flag| flag.set(true));
     }
     redraw_all(window);
@@ -372,6 +393,12 @@ unsafe extern "system" fn procedure(
         {
             focus_changed(window, (id, code), HWND(lparam.0 as _));
             return LRESULT(0);
+        }
+        WM_DISPLAYCHANGE | WM_WINDOWPOSCHANGED => {
+            work_area_changed(window);
+        }
+        WM_SETTINGCHANGE if wparam.0 == SPI_SETWORKAREA.0 as usize => {
+            work_area_changed(window);
         }
         WM_ACTIVATE => {
             activated(window, wparam);

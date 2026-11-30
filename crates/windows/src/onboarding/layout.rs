@@ -26,7 +26,7 @@ pub fn uses_tab(keymap: &Keymap) -> bool {
 pub fn keys_name(hints: &[KeyHint], tab: bool) -> String {
     let sentences: Vec<String> = hints
         .iter()
-        .map(|hint| format!("{} {}.", hint.chord, hint.caption(false)))
+        .map(|hint| format!("{} {}.", hint.chords.join(" or "), hint.caption(false)))
         .collect();
     let sentences = sentences.join(" ");
     if tab {

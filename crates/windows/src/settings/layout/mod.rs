@@ -40,7 +40,7 @@ pub enum Block {
     Note(RECT, String, Voice),
     Rule(RECT),
     List(Vec<PlacedRow>),
-    Keys(RECT, Vec<(String, String)>),
+    Keys(RECT, Vec<(Vec<String>, String)>),
 }
 
 #[derive(Clone, Debug, Default)]

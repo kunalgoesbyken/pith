@@ -27,8 +27,8 @@ pub use dialog::confirm_warning;
 pub use font::gdi_font;
 pub use hover::attach as track_hover;
 pub use keycap::{
-    KEYCAP_HEIGHT, KeyHint, key_columns_height, key_hints, key_labels, keycaps, keycaps_width,
-    paint_key_columns,
+    KEYCAP_HEIGHT, KeyColumn, KeyHint, key_columns_height, key_hints, key_labels, keycaps,
+    keycaps_width, paint_key_columns,
 };
 pub use mark::{class_icon, paint_mark, set_window_icons};
 pub use metrics::{

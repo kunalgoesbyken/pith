@@ -107,12 +107,12 @@ fn rival_row(rival: &Rival) -> Row {
     }
 }
 
-fn key_columns(model: &Model) -> Vec<(String, String)> {
+fn key_columns(model: &Model) -> Vec<(Vec<String>, String)> {
     key_hints(&model.config.keymap())
         .into_iter()
         .map(|hint| {
             let caption = hint.caption(false).to_string();
-            (hint.chord, caption)
+            (hint.chords, caption)
         })
         .collect()
 }

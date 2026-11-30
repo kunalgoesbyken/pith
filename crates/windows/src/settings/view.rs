@@ -8,8 +8,8 @@ use super::layout::{
 use super::model::Model;
 use crate::text::format::number;
 use crate::ui::{
-    self, Align, Canvas, Corner, Look, Rgb, Role, STROKE, Text, height, key_labels, keycaps,
-    measure, paint_backdrop, paint_key_columns, paint_mark, rect,
+    self, Align, Canvas, Corner, KeyColumn, Look, Rgb, Role, STROKE, Text, height, key_labels,
+    keycaps, measure, paint_backdrop, paint_key_columns, paint_mark, rect,
 };
 
 fn voice_color(model: &Model, voice: Voice) -> Rgb {
@@ -108,10 +108,11 @@ fn paint_block(canvas: &Canvas, model: &Model, block: &Block) {
             }
         }
         Block::Keys(bounds, columns) => {
-            let columns = columns
+            let columns: Vec<KeyColumn> = columns
                 .iter()
-                .map(|(chord, caption)| (chord.as_str(), caption.as_str()));
-            paint_key_columns(canvas, (model.scale, palette), *bounds, columns);
+                .map(|(chords, caption)| KeyColumn { chords, caption })
+                .collect();
+            paint_key_columns(canvas, (model.scale, palette), *bounds, &columns);
         }
     }
 }

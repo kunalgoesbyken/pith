@@ -171,6 +171,7 @@ impl Onboarding {
             reader::allow_own_field(Some(self.controls.practice));
             if self.visible {
                 let _ = SetFocus(Some(self.controls.practice));
+                window::take_suggest();
             }
         }
     }
