@@ -23,6 +23,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Writing a reply: in an empty box, or one with under 12 characters, with a message to answer nearby, the force-trigger key writes a reply of up to three sentences, kept whole with Tab. It stops at a full stop and takes up to `reply_max_tokens` (80). Typing and the speed of normal suggestions are not touched.
 
 - Pith stays quiet while another tool, such as Gmail Smart Compose or Outlook on the web (new Outlook too) in Chrome and Edge, shows a grey full stop, question mark or similar closing mark after the cursor, so you never see two ghosts and Tab is never fought over. Longer grey text after the cursor was already skipped as text after the cursor. The tray reads `Skipped: another tool is suggesting` for the closing mark, and Pith suggests again as soon as it is gone. It compares the colour of the closing mark with the text before the cursor, so it works on Windows only for now; on Linux, and for a tool whose text does not show up in UI Automation, turn the other tool off as before. The real-app matrix has two new Chrome and Edge rows with a copy of the Smart Compose structure.
+- Match the person I write to (Settings, Privacy & data; `people_memory`, experimental, off by default): when a Slack or Discord direct message, a Teams chat or a greeting like "Hi Priya," shows who you are writing to, Pith uses the sentences you wrote to that person as its style examples. Settings has a People list with a Forget button for each. On the replay it did not save more keystrokes; see [benchmarks.md](docs/benchmarks.md).
+- `typing_bench` takes `tone=true` and `people=true|false` to replay two recipients with different tones and a control.
 
 ### Changed
 

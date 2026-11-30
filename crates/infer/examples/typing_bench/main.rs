@@ -5,6 +5,7 @@ mod personas;
 mod recall;
 mod report;
 mod samples;
+mod tone;
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -46,6 +47,8 @@ struct Options {
     nearby: Mode,
     corpus: Corpus,
     recall_samples: bool,
+    tone: bool,
+    people: bool,
     memory: MemoryMode,
     memory_samples: bool,
     memory_model: Option<PathBuf>,
@@ -94,6 +97,8 @@ fn options() -> Options {
         nearby: Mode::Off,
         corpus: Corpus::Off,
         recall_samples: false,
+        tone: false,
+        people: false,
         memory: MemoryMode::Off,
         memory_samples: false,
         memory_model: None,
@@ -137,6 +142,8 @@ fn options() -> Options {
             "nearby_tokens" => config.nearby_tokens = parse(key, value),
             "recent" => options.corpus = parse(key, value),
             "recall" => options.recall_samples = parse(key, value),
+            "tone" => options.tone = parse(key, value),
+            "people" => options.people = parse(key, value),
             "memory" => options.memory = parse(key, value),
             "earlier" => options.memory_samples = parse(key, value),
             "memory_model" => options.memory_model = Some(PathBuf::from(value)),
@@ -160,7 +167,8 @@ fn options() -> Options {
         options.config.tab_accepts = tab;
     }
     options.config.nearby_context = options.nearby != Mode::Off;
-    options.config.style_memory = options.style != Style::Off;
+    options.config.style_memory = options.style != Style::Off || options.tone;
+    options.config.people_memory = options.people;
     options.config.recent_work = options.corpus != Corpus::Off;
     options.config.about_you = options.about != About::Off;
     options.config.long_memory = options.memory != MemoryMode::Off;
@@ -504,6 +512,7 @@ enum Group {
     Misses,
     Memory,
     MemoryControl,
+    Tone,
 }
 
 struct Case {
@@ -527,6 +536,14 @@ fn cases(options: &Options) -> Vec<Case> {
             sample,
             memory: memory.clone(),
             group: Group::Recall,
+        }));
+    }
+    if options.tone {
+        let memory = tone::memory();
+        cases.extend(tone::samples().into_iter().map(|sample| Case {
+            sample,
+            memory: memory.clone(),
+            group: Group::Tone,
         }));
     }
     if options.memory_samples {
@@ -625,7 +642,7 @@ fn main() {
         .session(options.threads, options.config.context_tokens)
         .expect("session");
     println!(
-        "model {} threads {} load {:.0} ms\nconfig: tab {:?} min_first {} min_word_end {} min_context {} min_continue {} max_words {} max_tokens {} context_chars {} context_tokens {} nearby {:?} nearby_tokens {} recent {:?} about {:?} memory {:?} style {:?} eval {:?}\n",
+        "model {} threads {} load {:.0} ms\nconfig: tab {:?} min_first {} min_word_end {} min_context {} min_continue {} max_words {} max_tokens {} context_chars {} context_tokens {} nearby {:?} nearby_tokens {} recent {:?} about {:?} memory {:?} style {:?} eval {:?} tone {} people {}\n",
         options.model.file_name().unwrap().to_string_lossy(),
         options.threads,
         started.elapsed().as_secs_f64() * 1e3,
@@ -645,6 +662,8 @@ fn main() {
         options.memory,
         options.style,
         options.eval,
+        options.tone,
+        options.people,
     );
     if options.reply {
         replies(&mut session, &options.config);
@@ -655,6 +674,7 @@ fn main() {
     let mut held = Stats::default();
     let mut left_out = Stats::default();
     let mut recalled = Stats::default();
+    let mut toned = Stats::default();
     let mut facts = Stats::default();
     let mut misses = Stats::default();
     let mut earlier = Stats::default();
@@ -682,6 +702,7 @@ fn main() {
             (Group::Misses, _) => &mut misses,
             (Group::Memory, _) => &mut earlier,
             (Group::MemoryControl, _) => &mut earlier_control,
+            (Group::Tone, _) => &mut toned,
         };
         group.merge(&stats);
         overall.merge(&stats);
@@ -701,6 +722,7 @@ fn main() {
     print_row("ABOUT-MISSES", &misses);
     print_row("MEMORY", &earlier);
     print_row("MEMORY-CONTROL", &earlier_control);
+    print_row("TONE", &toned);
     print_stops("ALL", &overall);
     print_positions("TOTAL", &total);
     print_positions("ALL", &overall);

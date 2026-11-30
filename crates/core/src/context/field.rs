@@ -4,6 +4,7 @@ use crate::config::Config;
 use crate::recent::is_private_title;
 use crate::render::color::Rgb;
 use crate::render::placement::Placement;
+use crate::style::Recipient;
 use crate::text::suffix::After;
 use crate::types::{FieldSnapshot, TextStyle};
 
@@ -67,6 +68,11 @@ impl FieldSnapshot {
         } else {
             Nearby::shape(parts.nearby, &parts.window_title, &before)
         };
+        let chat_with = if redacted || !config.uses_people() {
+            None
+        } else {
+            Recipient::from_title(&parts.window_title)
+        };
         Self {
             field_id: parts.field_id,
             app: parts.app.unwrap_or_default(),
@@ -83,6 +89,7 @@ impl FieldSnapshot {
             style: parts.style,
             after_color: parts.after_color,
             nearby,
+            chat_with,
         }
     }
 }

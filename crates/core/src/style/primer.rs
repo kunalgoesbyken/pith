@@ -1,4 +1,5 @@
-use super::memory::StyleMemory;
+use super::memory::{Sample, StyleMemory};
+use super::recipient::Recipient;
 use super::sentence::script_of;
 use crate::context::budget::fit_lines;
 use crate::{Config, FieldSnapshot, tail_chars};
@@ -18,18 +19,24 @@ impl Primer {
         let Some(script) = script_of(context) else {
             return Self::default();
         };
-        let mut recent: Vec<String> = memory
-            .entries()
-            .iter()
-            .rev()
-            .filter(|sample| config.apps.same_app(&sample.app, &field.app))
-            .filter(|sample| script_of(sample.sentence.as_str()) == Some(script))
-            .filter(|sample| !context.contains(sample.sentence.as_str()))
-            .take(EXAMPLES)
-            .map(|sample| sample.sentence.as_str().to_string())
-            .collect();
-        recent.reverse();
-        Self(recent)
+        let usable = |samples: &[Sample]| -> Vec<String> {
+            let mut recent: Vec<String> = samples
+                .iter()
+                .rev()
+                .filter(|sample| config.apps.same_app(&sample.app, &field.app))
+                .filter(|sample| script_of(sample.sentence.as_str()) == Some(script))
+                .filter(|sample| !context.contains(sample.sentence.as_str()))
+                .take(EXAMPLES)
+                .map(|sample| sample.sentence.as_str().to_string())
+                .collect();
+            recent.reverse();
+            recent
+        };
+        let personal = Recipient::of(field, config)
+            .and_then(|recipient| memory.person(&recipient))
+            .map(|person| usable(person.samples()))
+            .filter(|lines| lines.len() == EXAMPLES);
+        Self(personal.unwrap_or_else(|| usable(memory.entries())))
     }
 
     pub fn fit(&self, tokens: usize) -> Vec<&str> {
@@ -38,5 +45,126 @@ impl Primer {
 
     pub fn lines(&self) -> &[String] {
         &self.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::AppCatalog;
+    use crate::context::budget::estimate_tokens;
+
+    const FRIEND: [&str; 3] = [
+        "lol no way, that is actually hilarious.",
+        "omg i totally forgot we had plans tonight.",
+        "ok cool, see you at the usual spot at seven.",
+    ];
+    const MANAGER: [&str; 3] = [
+        "Thank you for your prompt response and the information.",
+        "Please find attached the revised proposal for your review.",
+        "I would be grateful if you could confirm receipt of this.",
+    ];
+
+    fn memory(friend: &[&str], manager: &[&str]) -> StyleMemory {
+        let mut memory = StyleMemory::default();
+        let learn = |memory: &mut StyleMemory, text: &str, person: &str| {
+            let sample = Sample::new(crate::Sentence::learnable(text).unwrap(), "slack")
+                .to(Recipient::from_key(person));
+            memory.learn(sample, &AppCatalog::EMPTY);
+        };
+        for text in friend {
+            learn(&mut memory, text, "priya");
+        }
+        for text in manager {
+            learn(&mut memory, text, "alicia");
+        }
+        memory
+    }
+
+    fn config(people: bool) -> Config {
+        Config {
+            style_memory: true,
+            people_memory: people,
+            ..Config::default()
+        }
+    }
+
+    fn field(before: &str, title: &str) -> FieldSnapshot {
+        FieldSnapshot {
+            app: "slack".into(),
+            before: before.into(),
+            chat_with: Recipient::from_title(title),
+            ..Default::default()
+        }
+    }
+
+    fn lines(memory: &StyleMemory, field: &FieldSnapshot, config: &Config) -> Vec<String> {
+        Primer::select(memory, field, config).lines().to_vec()
+    }
+
+    #[test]
+    fn each_person_gets_their_own_examples() {
+        let all = memory(&FRIEND, &MANAGER);
+        let on = config(true);
+        assert_eq!(lines(&all, &field("Hi Priya, ", ""), &on), FRIEND);
+        assert_eq!(lines(&all, &field("Hello Alicia, ", ""), &on), MANAGER);
+        assert_eq!(
+            lines(&all, &field("ok", "Priya (DM) - Acme - Slack"), &on),
+            FRIEND
+        );
+    }
+
+    #[test]
+    fn everyone_else_and_the_off_switch_get_the_global_examples() {
+        let all = memory(&FRIEND, &MANAGER);
+        let global = lines(&all, &field("Hi Rahul, ", ""), &config(true));
+        assert_eq!(global, MANAGER);
+        assert_eq!(
+            global,
+            lines(&all, &field("Hi Rahul, ", ""), &config(false))
+        );
+        assert_eq!(
+            lines(&all, &field("Hi Priya, ", ""), &config(false)),
+            global
+        );
+    }
+
+    #[test]
+    fn fewer_than_three_person_samples_fall_back_to_the_global_ones() {
+        let all = memory(&FRIEND[..2], &MANAGER);
+        let on = config(true);
+        assert_eq!(
+            lines(&all, &field("Hi Priya, ", ""), &on),
+            lines(&all, &field("Hi Rahul, ", ""), &on)
+        );
+    }
+
+    #[test]
+    fn person_samples_from_another_app_or_script_or_already_typed_do_not_count() {
+        let all = memory(&FRIEND, &MANAGER);
+        let on = config(true);
+        let other_app = FieldSnapshot {
+            app: "word".into(),
+            ..field("Hi Priya, ", "")
+        };
+        let typed = field(&format!("Hi Priya, {} ", FRIEND[0]), "");
+        let cyrillic = field("Hi Priya, привет как дела вообще ", "");
+        let global = lines(&all, &field("Hi Rahul, ", ""), &on);
+        assert_eq!(lines(&all, &other_app, &on), Vec::<String>::new());
+        assert_eq!(lines(&all, &typed, &on), global);
+        assert_eq!(lines(&all, &cyrillic, &on), Vec::<String>::new());
+    }
+
+    #[test]
+    fn personal_examples_fit_the_same_budget_as_global_ones() {
+        let all = memory(&FRIEND, &MANAGER);
+        let primer = Primer::select(&all, &field("Hi Priya, ", ""), &config(true));
+        let used: usize = primer
+            .fit(STYLE_TOKENS)
+            .iter()
+            .map(|l| estimate_tokens(l) + 1)
+            .sum();
+        assert!(used <= STYLE_TOKENS);
+        assert_eq!(primer.fit(0), Vec::<&str>::new());
     }
 }

@@ -74,6 +74,13 @@ pub struct MemoryView {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PersonLine {
+    pub key: String,
+    pub name: String,
+    pub count: usize,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Overview {
     pub status: String,
     pub stats: StatsView,
@@ -83,6 +90,7 @@ pub struct Overview {
     pub style: Vec<StyleLine>,
     pub about: AboutView,
     pub memory: MemoryView,
+    pub people: Vec<PersonLine>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -96,6 +104,7 @@ pub enum UiEvent {
     StartWithWindows(bool),
     ResetStats,
     ForgetSentence { app: String, text: String },
+    ForgetPerson { key: String },
     ForgetStyle,
     SaveAbout(String),
     AddAbout(Vec<String>),

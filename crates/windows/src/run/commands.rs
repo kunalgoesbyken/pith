@@ -51,6 +51,7 @@ impl App {
             }
             UiEvent::ResetStats => self.reset_stats(),
             UiEvent::ForgetSentence { app, text } => self.forget_sentence(&app, &text),
+            UiEvent::ForgetPerson { key } => self.forget_person(&key),
             UiEvent::ForgetStyle => self.forget_all_style(),
             UiEvent::SaveAbout(text) => {
                 self.save_about(&text);

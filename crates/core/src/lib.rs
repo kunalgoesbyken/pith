@@ -74,7 +74,10 @@ pub use session::tray::{
     TrayCommand, TrayView, auto_paused_label, menu_line,
 };
 pub use session::updates::{CheckOrigin, CheckResult, UpdateWatch};
-pub use style::{PlainVault, Primer, Sample, Sentence, StyleMemory, StyleStore, Vault};
+pub use style::{
+    PEOPLE_CAPACITY, PERSON_CAPACITY, Person, PlainVault, Primer, Recipient, Sample, Sentence,
+    StyleMemory, StyleStore, Vault,
+};
 pub use text::suffix::{After, Suffix};
 pub use text::typo::{Correction, Label, Spelling};
 pub use text::{

@@ -129,6 +129,23 @@ Memory (long-term, Windows) measured on the replay with `earlier=true`: 7 sample
 - Hindi and mixed text use word matching only. In the Hindi sample 39.8% were saved against 29.6% with Memory off; in the Hinglish sample 36.5% against 9.4%. The Hindi control, where nothing should match, stays at 33.3%.
 - Speed, at the 2,000 item cap (2,019 items): finding the items takes 2.4 ms at p50 and 3.4 ms at p90 on the standard samples (0.9 and 1.3 ms on the shorter memory samples), including the 4 word rule and the BM25 score of every item. Indexing 2,019 items with the search model takes 9 ms; with words only, 6 ms. Typing latency did not move on the standard samples (p90 113 ms off, 108 ms on); on the memory samples p90 rose from 101 to 126 ms, the one time the prompt changes when an item is picked.
 
+## Tone per person did not help on the replay
+
+`typing_bench tone=true people=false|true only=tone- warm=true`, `standard`, 4 threads: three samples (about 260 characters each), the same mixed global style in both runs (casual and formal sentences interleaved, 40 each) and, for `people=true`, the same sentences filed under two people. `tone-friend` is a casual chat with Priya, `tone-manager` a formal message to Alicia, `tone-control` a message to a channel where no person is found. The person comes from the chat title and the greeting.
+
+| | Keystrokes saved | Shown | Wrong | First word wrong |
+|---|---|---|---|---|
+| `tone-friend`, off | 38.7% | 61 | 11 | 45.9% |
+| `tone-friend`, on | 38.3% | 63 | 14 | 47.6% |
+| `tone-manager`, off | 55.7% | 62 | 15 | 43.5% |
+| `tone-manager`, on | 53.6% | 56 | 10 | 35.7% |
+| `tone-control`, off | 39.5% | 36 | 5 | 27.8% |
+| `tone-control`, on | 39.5% | 37 | 6 | 29.7% |
+| All three, off | 45.8% | 159 | 31 | 40.9% |
+| All three, on | 44.8% | 156 | 30 | 39.1% |
+
+Off twice gave the same numbers, so the replay is repeatable. The control played alone gives the same suggestions on and off; in the full run it moves by one suggestion because the previous sample leaves a different prompt in the model's cache. Person examples change the prompt (the friend and manager rows move), but the saved keystrokes go down by a point and the first word is wrong 2 points less, which is inside what 150 suggestions can show. It does not help, so `people_memory` ships off and is marked experimental. A 0.6B base model copies words from nearby text far better than it copies a tone from three short sentences.
+
 ## Per model
 
 | `model` | File | Download | RAM loaded | Median / p90 per keystroke | Keystrokes saved | Wrong | Notes |

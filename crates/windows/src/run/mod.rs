@@ -271,7 +271,9 @@ pub fn run(
     let reader = Reader::spawn(
         options.source,
         config.clone(),
-        Box::new(move |snapshot, served| snapshots.post(Inbound::Snapshot(snapshot, served))),
+        Box::new(move |snapshot, served| {
+            snapshots.post(Inbound::Snapshot(snapshot.map(Box::new), served))
+        }),
     );
     let seen = inbox.clone();
     let glance = Glance::spawn(

@@ -3,6 +3,7 @@ use serde::Serialize;
 use crate::Rgb;
 use crate::context::nearby::Nearby;
 use crate::render::placement::Placement;
+use crate::style::Recipient;
 use crate::text::suffix::After;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -41,6 +42,8 @@ pub struct FieldSnapshot {
     pub after_color: Option<Rgb>,
     #[serde(skip)]
     pub nearby: Nearby,
+    #[serde(skip)]
+    pub chat_with: Option<Recipient>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,11 +1,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use pith_core::{Event, Sample, StyleMemory, StyleStore, log};
+use pith_core::{Event, Recipient, Sample, StyleMemory, StyleStore, log};
 
 use super::App;
 use crate::apps::APPS;
-use crate::settings::StyleLine;
+use crate::settings::{PersonLine, StyleLine};
 use crate::system::vault::DpapiVault;
 
 const STYLE_FILE: &str = "style.bin";
@@ -40,6 +40,20 @@ impl Style {
             .collect()
     }
 
+    pub fn people(&self) -> Vec<PersonLine> {
+        let people = self.0.as_ref().map(|store| store.memory().people());
+        people
+            .unwrap_or_default()
+            .iter()
+            .rev()
+            .map(|person| PersonLine {
+                key: person.recipient().key().to_string(),
+                name: person.recipient().label(),
+                count: person.samples().len(),
+            })
+            .collect()
+    }
+
     fn edit<T: Default>(&mut self, change: impl FnOnce(&mut StyleStore) -> Result<T, String>) -> T {
         let Some(store) = &mut self.0 else {
             return T::default();
@@ -62,6 +76,14 @@ impl App {
         self.style_changed();
     }
 
+    pub(super) fn forget_person(&mut self, key: &str) {
+        let Some(recipient) = Recipient::from_key(key) else {
+            return;
+        };
+        self.style.edit(|store| store.forget_person(&recipient));
+        self.style_changed();
+    }
+
     pub(super) fn forget_blocked_style(&mut self) {
         if self
             .style
@@ -79,7 +101,8 @@ impl App {
     }
 
     pub(super) fn style_changed(&mut self) {
-        self.presenter.set_style(self.style.lines());
+        self.presenter
+            .set_style(self.style.lines(), self.style.people());
         self.dispatch(Event::Style(self.style.memory()));
     }
 }

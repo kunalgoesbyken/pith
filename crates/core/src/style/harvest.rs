@@ -1,6 +1,7 @@
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::memory::Sample;
+use super::recipient::Recipient;
 use super::sentence::Sentence;
 use crate::context::field::FieldKey;
 use crate::context::policy::check_forced;
@@ -48,6 +49,64 @@ impl Harvest {
         if !last.starts_with(&pending.anchor) {
             return None;
         }
-        Some(Sample::new(Sentence::learnable(last)?, &field.app))
+        let sample = Sample::new(Sentence::learnable(last)?, &field.app);
+        Some(sample.to(Recipient::of(field, config)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn field(before: &str) -> FieldSnapshot {
+        FieldSnapshot {
+            field_id: 1,
+            app: "slack".into(),
+            before: before.into(),
+            ..Default::default()
+        }
+    }
+
+    fn config(people: bool) -> Config {
+        Config {
+            style_memory: true,
+            people_memory: people,
+            ..Config::default()
+        }
+    }
+
+    fn learned(config: &Config) -> Option<Sample> {
+        let mut harvest = Harvest::default();
+        harvest.accepted(
+            &field("Hi Priya, please send the"),
+            config,
+            " final version of it.",
+        );
+        harvest.observe(
+            &field("Hi Priya, please send the final version of it. "),
+            config,
+        )
+    }
+
+    #[test]
+    fn the_sentence_carries_the_person_it_was_written_to() {
+        let sample = learned(&config(true)).unwrap();
+        assert_eq!(sample.recipient, Recipient::from_key("priya"));
+    }
+
+    #[test]
+    fn the_sentence_is_learned_without_a_person_when_people_are_off() {
+        let sample = learned(&config(false)).unwrap();
+        assert_eq!(sample.recipient, None);
+    }
+
+    #[test]
+    fn nothing_is_learned_when_style_is_off() {
+        let off = Config {
+            style_memory: false,
+            people_memory: true,
+            ..Config::default()
+        };
+        assert_eq!(learned(&off), None);
     }
 }

@@ -7,13 +7,17 @@ use super::super::layout::{Item, Row, Sheet, Voice};
 use super::super::model::Model;
 use super::privacy::event_row;
 use super::switch;
-use crate::settings::StyleLine;
+use crate::settings::{PersonLine, StyleLine};
 use crate::ui::Tone;
 
 const ROWS_PER_PAGE: usize = 6;
 const TITLE_GRAPHEMES: usize = 56;
 
 const LEARN: &str = "Remembers sentences where you kept a suggestion, so new ones sound like you. Encrypted on this PC, never sent, and only used in the app they came from. Skips password boxes, blocked apps and paused time.";
+
+const PEOPLE: &str = "Experimental. Copies how you wrote to the same person, found from the chat name or a greeting like \"Hi Priya,\". Needs Learn my writing style.";
+
+const NO_PEOPLE: &str = "Appears after you finish a few sentences to the same person.";
 
 const CARRY: &str = "Sentences carry over between chats in the same app. Turning this off stops learning and using them. They stay here until you remove them.";
 
@@ -38,6 +42,32 @@ fn sentence_row(line: &StyleLine) -> Row {
     )
     .named(&format!("Forget {title} in {}", line.app));
     Row::titled(&title).caption(&line.app).control(forget)
+}
+
+fn person_row(person: &PersonLine) -> Row {
+    let count = match person.count {
+        1 => "1 sentence".to_string(),
+        many => format!("{many} sentences"),
+    };
+    let forget = Item::button(
+        "Forget",
+        Tone::Standard,
+        Action::Emit(UiEvent::ForgetPerson {
+            key: person.key.clone(),
+        }),
+    )
+    .named(&format!("Forget {}", person.name));
+    Row::titled(&clipped(&person.name))
+        .caption(&count)
+        .control(forget)
+}
+
+fn people_rows(model: &Model) -> Vec<Row> {
+    let people = &model.overview.people;
+    if people.is_empty() {
+        return vec![Row::titled("No one yet").caption(NO_PEOPLE)];
+    }
+    people.iter().map(person_row).collect()
 }
 
 fn pager_row(page: usize, pages: usize) -> Row {
@@ -87,7 +117,16 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
                 model.config.style_memory,
                 Setting::StyleMemory,
             )),
+        Row::titled("Match the person I write to")
+            .caption(PEOPLE)
+            .control(switch(
+                "Match the person I write to",
+                model.config.people_memory,
+                Setting::PeopleMemory,
+            )),
     ]);
+    sheet.heading("People");
+    sheet.list(people_rows(model));
     sheet.heading("What Pith learned");
     sheet.list(learned_rows(model));
     sheet.note(CARRY, Voice::Quiet);

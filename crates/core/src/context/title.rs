@@ -1,6 +1,6 @@
 use super::nearby::{echo_tail, echoes, plain, repeats};
 
-const SEPARATORS: [&str; 4] = [" - ", " \u{2013} ", " \u{2014} ", " | "];
+pub(crate) const SEPARATORS: [&str; 4] = [" - ", " \u{2013} ", " \u{2014} ", " | "];
 
 pub(crate) fn clean(title: &str, before: &str) -> String {
     let title = title.trim();

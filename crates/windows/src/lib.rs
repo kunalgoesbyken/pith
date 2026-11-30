@@ -28,8 +28,8 @@ pub use run::{Inbound, Inbox, InsertMode, Options, Start, run};
 #[doc(hidden)]
 pub use settings::Page;
 pub use settings::{
-    AboutView, MeaningView, MemoryLine, MemoryView, Overview, SettingsWindow, StatsView, StyleLine,
-    UiEvent,
+    AboutView, MeaningView, MemoryLine, MemoryView, Overview, PersonLine, SettingsWindow,
+    StatsView, StyleLine, UiEvent,
 };
 pub use system::hardware::hardware;
 pub use system::instance::single_instance;

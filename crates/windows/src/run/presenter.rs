@@ -10,7 +10,7 @@ use super::stats::Records;
 use super::{App, Options, Start};
 use crate::field::foreground::Foreground;
 use crate::onboarding::{Event as OnboardingEvent, Onboarding, Outcome};
-use crate::settings::{AboutView, MemoryView, Overview, SettingsWindow, StyleLine};
+use crate::settings::{AboutView, MemoryView, Overview, PersonLine, SettingsWindow, StyleLine};
 use crate::system::appearance::Appearance;
 use crate::system::registry;
 use crate::system::rival;
@@ -30,6 +30,7 @@ pub struct Presenter {
     style: Vec<StyleLine>,
     about: AboutView,
     memory: MemoryView,
+    people: Vec<PersonLine>,
 }
 
 impl Presenter {
@@ -59,6 +60,7 @@ impl Presenter {
             style: Vec::new(),
             about: AboutView::default(),
             memory: MemoryView::default(),
+            people: Vec::new(),
         }
     }
 
@@ -70,8 +72,9 @@ impl Presenter {
         self.memory = memory;
     }
 
-    pub fn set_style(&mut self, style: Vec<StyleLine>) {
+    pub fn set_style(&mut self, style: Vec<StyleLine>, people: Vec<PersonLine>) {
         self.style = style;
+        self.people = people;
     }
 
     pub fn recorded(&self) -> Counts {
@@ -205,6 +208,7 @@ impl Presenter {
             style: self.style.clone(),
             about: self.about.clone(),
             memory: self.memory.clone(),
+            people: self.people.clone(),
         }
     }
 

@@ -324,6 +324,7 @@ pub struct Config {
     pub nearby_context: bool,
     pub nearby_tokens: u32,
     pub style_memory: bool,
+    pub people_memory: bool,
     pub recent_work: bool,
     pub about_you: bool,
     pub long_memory: bool,
@@ -386,6 +387,7 @@ impl Default for Config {
             nearby_context: true,
             nearby_tokens: 300,
             style_memory: false,
+            people_memory: false,
             recent_work: false,
             about_you: false,
             long_memory: false,
@@ -586,6 +588,10 @@ impl Config {
 
     fn local(&self, on: bool) -> bool {
         self.enabled && on && self.reach() == Reach::ThisPc
+    }
+
+    pub fn uses_people(&self) -> bool {
+        self.local(self.people_memory) && self.uses_style()
     }
 
     pub fn uses_recent(&self) -> bool {

@@ -103,6 +103,7 @@ pub(crate) fn sample_overview() -> Overview {
             .to_vec(),
             noticed: vec!["Sign-off: Best, Kunal".to_string()],
         },
+        people: Vec::new(),
         status: "Ready".into(),
         stats: StatsView {
             today: Counts {

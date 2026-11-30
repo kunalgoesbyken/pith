@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use super::memory::{Sample, StyleMemory};
+use super::recipient::Recipient;
 use crate::config::stored::{aside_path, remove_if_present, set_aside, write_private};
 use crate::{AppCatalog, Config};
 
@@ -69,17 +70,23 @@ impl StyleStore {
             memory.learn(sample, apps);
             true
         })
+        .map(drop)
     }
 
     pub fn forget(&mut self, app: &str, text: &str) -> Result<(), String> {
         let apps = self.apps;
         self.update(|memory| memory.forget(app, text, apps))
+            .map(drop)
+    }
+
+    pub fn forget_person(&mut self, recipient: &Recipient) -> Result<(), String> {
+        let apps = self.apps;
+        self.update(|memory| memory.forget_person(recipient, apps))
+            .map(drop)
     }
 
     pub fn forget_blocked(&mut self, config: &Config) -> Result<bool, String> {
-        let before = self.memory.entries().len();
-        self.update(|memory| memory.forget_blocked(config))?;
-        Ok(self.memory.entries().len() != before)
+        self.update(|memory| memory.forget_blocked(config))
     }
 
     pub fn erase(&mut self) -> Result<(), String> {
@@ -89,14 +96,14 @@ impl StyleStore {
         Ok(())
     }
 
-    fn update(&mut self, change: impl FnOnce(&mut StyleMemory) -> bool) -> Result<(), String> {
+    fn update(&mut self, change: impl FnOnce(&mut StyleMemory) -> bool) -> Result<bool, String> {
         let mut memory = self.memory.clone();
         if !change(&mut memory) {
-            return Ok(());
+            return Ok(false);
         }
         let sealed = self.vault.seal(memory.render()?.as_bytes())?;
         write_private(&self.path, &sealed).map_err(|error| error.to_string())?;
         self.memory = memory;
-        Ok(())
+        Ok(true)
     }
 }

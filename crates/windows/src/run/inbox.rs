@@ -16,7 +16,7 @@ use crate::settings::UiEvent;
 use crate::system::update::Update;
 
 pub enum Inbound {
-    Snapshot(Option<FieldSnapshot>, Option<u64>),
+    Snapshot(Option<Box<FieldSnapshot>>, Option<u64>),
     Done(u64, Result<Completion, String>),
     Spelled(u64, Spelling),
     Selected(u64, SelectOutcome),
@@ -61,7 +61,9 @@ impl App {
         let mut quit = false;
         while let Ok(message) = self.inbound.try_recv() {
             match message {
-                Inbound::Snapshot(snapshot, served) => self.snapshot_read(snapshot, served),
+                Inbound::Snapshot(snapshot, served) => {
+                    self.snapshot_read(snapshot.map(|field| *field), served)
+                }
                 Inbound::Done(generation, result) => self.completion_done(generation, result),
                 Inbound::Spelled(generation, spelling) => self.dispatch(Event::Spelled {
                     generation,
