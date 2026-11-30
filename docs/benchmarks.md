@@ -77,7 +77,36 @@ The suggestions Pith shows today are short (about two tokens on average), so a p
 
 Stopping early does not hide suggestions: 762 of the 1,378 completions that stopped there (55%) were shown. A suggestion is held back by the confidence rule above, not by where it stopped. Keeping the last word of a suggestion when the model stopped right after it, instead of dropping it, showed the same number of suggestions (1,070 against 1,071 on a fixed replay) and made more of them partly wrong, so Pith still drops it.
 
-Right after a space Pith shows a suggestion for about 3 keystrokes in 10, and its first word is right about 17% of the time. In the middle of a word it shows one far more often and is right 66% of the time. In a real day of use, 402 suggestions were drawn for 966 completions (42%).
+Right after a space Pith shows a suggestion for about 3 keystrokes in 10, and on the replay its first word is right about 17% of the time. In the middle of a word it shows one far more often and is right 66% of the time. In a real day of use, 402 suggestions were drawn for 966 completions (42%).
+
+## A stricter word-start gate does not fix the word start
+
+`typing_bench` prints how often the first word is right (of the suggestions shown) for three kinds of request: right after a space or punctuation ("word start"), right after a word you finished but before the space ("word finished"), and in the middle of a word. The first two use `min_first_word_logprob`; the third uses `min_word_end_logprob`. `standard`, `warm=true`, 4 threads, the 12 samples played as a person who takes every right suggestion:
+
+| `min_first_word_logprob` | Shown | Keystrokes saved | First word wrong | Word start: shown / first word right | Word finished: shown / right | Mid-word: shown / right |
+|---|---|---|---|---|---|---|
+| -1.0 (default) | 746 | 43.1% | 43.6% | 77 / 16.9% | 149 / 45.6% | 520 / 65.4% |
+| -0.8 | 689 | 41.6% | 40.5% | 62 / 19.4% | 104 / 51.0% | 523 / 66.0% |
+| -0.6 | 640 | 40.3% | 36.6% | 41 / 14.6% | 72 / 58.3% | 527 / 67.9% |
+| -0.4 | 595 | 38.1% | 33.6% | 24 / 25.0% | 38 / 63.2% | 533 / 68.5% |
+
+Every step costs about 2 points of saved keystrokes, and the word start stays wrong most of the time: it is 6 right out of 24 shown at -0.4. These counts are small, so read them as "no good point", not as a trend. The gate mostly cleans up the word-finished case (45.6% to 63.2%).
+
+The same completions at fixed positions (every second character, `stride=2`, `sweep=true`) take the replay's own path out of the picture. There the word start is right 45% of the time at the default, and the gate moves it slowly while it removes most of the suggestions:
+
+| `min_first_word_logprob` | Keystrokes saved per request | Word start: shown / first word right | Word finished: shown / right |
+|---|---|---|---|
+| -1.0 (default) | 1.38 | 146 / 45.2% | 100 / 53.0% |
+| -0.8 | 1.34 | 101 / 52.5% | 77 / 59.7% |
+| -0.6 | 1.28 | 72 / 54.2% | 55 / 67.3% |
+| -0.5 | 1.24 | 55 / 56.4% | 45 / 66.7% |
+| -0.4 | 1.21 | 46 / 58.7% | 32 / 68.8% |
+| -0.3 | 1.20 | 35 / 68.6% | 27 / 74.1% |
+| -0.2 | 1.15 | 24 / 70.8% | 16 / 81.2% |
+
+Nothing on either curve doubles the word-start precision at a small cost: the best fixed-position point (-0.3) is 1.5 times as precise, shows 76% fewer word-start suggestions and saves 13% fewer keystrokes. The defaults stay. A second signal was tried on the same completions: how far the model's best first token is ahead of its runner-up (the margin). Keeping only word-start suggestions with a margin of at least 1.0 shows 101 at 53.5% right, the same as the -0.8 gate (101 at 52.5%); a margin of 2.0 shows 50 at 60.0%, the same as -0.4 (46 at 58.7%). It carries no information the log probability does not, so it was not added. The Linux and Windows apps e2e run at these defaults.
+
+The replay is probably harsher than real typing at the word start: after it takes the right words of a suggestion, its next request is at the first word the model got wrong, so it asks the same question again. That is a guess about the replay, not a measured cause. The first-word accuracy of a 0.6B model at a word start is the limit.
 
 ## Per model
 

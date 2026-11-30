@@ -132,6 +132,36 @@ fn at_word_start(before: &str) -> bool {
     !before.is_empty() && split_partial(before).1.trim().is_empty()
 }
 
+#[derive(Clone, Copy)]
+enum Position {
+    Start,
+    Finished,
+    Mid,
+}
+
+const POSITIONS: [(Position, &str); 3] = [
+    (Position::Start, "word start"),
+    (Position::Finished, "word finished"),
+    (Position::Mid, "mid-word"),
+];
+
+fn position_of(before: &str, completion: &str) -> Position {
+    if split_partial(before).1.trim().is_empty() {
+        Position::Start
+    } else if completion.starts_with(char::is_whitespace) {
+        Position::Finished
+    } else {
+        Position::Mid
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct Precision {
+    requests: usize,
+    shown: usize,
+    right: usize,
+}
+
 fn percentile(values: &[f64], p: f64) -> f64 {
     if values.is_empty() {
         return 0.0;
@@ -178,6 +208,7 @@ pub struct Stats {
     prompt_tokens: Vec<f64>,
     recalled: usize,
     by_stop: BTreeMap<String, (usize, usize)>,
+    positions: [Precision; POSITIONS.len()],
 }
 
 impl Stats {
@@ -207,6 +238,9 @@ impl Stats {
     pub fn record(&mut self, record: &Record, shown: Option<&Shown>, taken: Tab, config: &Config) {
         self.latency_only(record);
         self.requests += 1;
+        let precision =
+            &mut self.positions[position_of(&record.before, &record.completion.text) as usize];
+        precision.requests += 1;
         self.saved += taken.right;
         self.presses += taken.presses;
         self.inserted_wrong += taken.wrong;
@@ -238,7 +272,10 @@ impl Stats {
             return;
         };
         self.shown += 1;
-        self.word_wrong += usize::from(!first_word_right(&shown.text, &record.rest));
+        let right = first_word_right(&shown.text, &record.rest);
+        self.word_wrong += usize::from(!right);
+        precision.shown += 1;
+        precision.right += usize::from(right);
         self.copied += usize::from(copies(&shown.text, &record.primer));
         if shown.wrong() {
             self.wrong += 1;
@@ -278,6 +315,11 @@ impl Stats {
         self.prompt_tokens.extend(&other.prompt_tokens);
         self.recalled += other.recalled;
         self.undercounts += other.undercounts;
+        for (mine, theirs) in self.positions.iter_mut().zip(&other.positions) {
+            mine.requests += theirs.requests;
+            mine.shown += theirs.shown;
+            mine.right += theirs.right;
+        }
         for (stop, (produced, displayed)) in &other.by_stop {
             let entry = self.by_stop.entry(stop.clone()).or_default();
             entry.0 += produced;
@@ -374,6 +416,19 @@ pub fn print_stops(name: &str, stats: &Stats) {
     println!("stop reasons [{name}] (produced / shown):");
     for (stop, (produced, displayed)) in &stats.by_stop {
         println!("  {stop:<14} {produced:>5} / {displayed:<5}");
+    }
+}
+
+pub fn print_positions(name: &str, stats: &Stats) {
+    println!("first word by position [{name}] (requests / shown / first word right):");
+    for (position, label) in POSITIONS {
+        let precision = stats.positions[position as usize];
+        println!(
+            "  {label:<14} {:>5} / {:>5} / {:>5.1}%",
+            precision.requests,
+            precision.shown,
+            ratio(precision.right, precision.shown)
+        );
     }
 }
 
@@ -502,12 +557,50 @@ fn group_row(label: String, records: &[Record], config: &Config) {
     println!("{line}");
 }
 
+const START_THRESHOLDS: [f32; 7] = [-1.0, -0.8, -0.6, -0.5, -0.4, -0.3, -0.2];
+
+fn start_row(records: &[Record], config: &Config) {
+    let mut by_position = [(); POSITIONS.len()].map(|_| Tally::default());
+    for record in records {
+        if let Some(shown) = show(record, config) {
+            let position = position_of(&record.before, &record.completion.text);
+            by_position[position as usize].add(&shown, &record.rest);
+        }
+    }
+    let saved: usize = by_position.iter().map(|tally| tally.saved).sum();
+    let mut line = format!(
+        "min_first {:>5}: saved/req {:>5.2}",
+        config.min_first_word_logprob,
+        saved as f64 / records.len().max(1) as f64
+    );
+    for ((_, label), tally) in POSITIONS.iter().zip(&by_position) {
+        line += &format!(
+            " | {label} shown {:>4} right {:>5.1}%",
+            tally.shown,
+            ratio(tally.word_right, tally.shown)
+        );
+    }
+    println!("{line}");
+}
+
+fn print_start_sweep(records: &[Record], config: &Config) {
+    println!("word-start gate (min_first_word_logprob), same completions:");
+    for min_first_word_logprob in START_THRESHOLDS {
+        let tuned = Config {
+            min_first_word_logprob,
+            ..config.clone()
+        };
+        start_row(records, &tuned);
+    }
+}
+
 pub fn print_sweep(records: &[Record], config: &Config) {
     println!(
         "
 sweep over {} requests at fixed positions (post hoc, same completions)",
         records.len()
     );
+    print_start_sweep(records, config);
     for threshold in FIRST_THRESHOLDS {
         let tuned = Config {
             min_first_word_logprob: threshold,

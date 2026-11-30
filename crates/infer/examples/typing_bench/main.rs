@@ -18,7 +18,7 @@ use pith_infer::{LlamaModelHandle, LlamaSession};
 use recall::Corpus;
 use report::{
     Prompt, Record, Retrieval, Shown, Stats, Tab, dump, print_estimator, print_header,
-    print_recall, print_row, print_stops, print_sweep, show,
+    print_positions, print_recall, print_row, print_stops, print_sweep, show,
 };
 use samples::Sample;
 
@@ -564,6 +564,8 @@ fn main() {
     print_row("LEAVE-ONE-OUT", &left_out);
     print_row("RECALL", &recalled);
     print_stops("ALL", &overall);
+    print_positions("TOTAL", &total);
+    print_positions("ALL", &overall);
     print_estimator("ALL", &overall);
     print_recall("TOTAL", &total);
     print_recall("RECALL", &recalled);

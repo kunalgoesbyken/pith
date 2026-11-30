@@ -14,9 +14,9 @@ import inject
 
 PROMPT = (
     "Hi Sarah, thanks for sending the revised contract. "
-    "I reviewed the payment terms and they look"
+    "I reviewed the payment terms and they look good to"
 )
-FOLLOW_UP = " Please let me know if you have any"
+FOLLOW_UP = " Please let me know if you have any ques"
 TAB = "\t"
 LETTER = "x"
 GHOST_NAME = "PithGhostText"
@@ -31,7 +31,7 @@ QUIET_SECONDS = 2.0
 POLL_SECONDS = 0.1
 GHOST_REACH = 40
 PILL_REACH = 60
-BASE_CONFIG = 'model = "small"\nmin_first_word_logprob = -inf\nmin_word_end_logprob = -inf\nmin_continue_logprob = -inf\ntab_accepts = "all"\n'
+BASE_CONFIG = 'model = "small"\ntab_accepts = "all"\n'
 RACE_CONFIG = BASE_CONFIG + "accept_race_ms = 1000\n"
 SHOTS_ENV = "PITH_E2E_SHOTS"
 DATA_ENV = "PITH_E2E_DATA"
