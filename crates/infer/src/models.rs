@@ -19,9 +19,12 @@ const CONTENT_RANGE_HEADER: &str = "Content-Range";
 const RANGE_UNIT: &str = "bytes=";
 const CONTENT_RANGE_UNIT: &str = "bytes ";
 const PARTIAL_CONTENT: u16 = 206;
+const REQUEST_TIMEOUT: u16 = 408;
+const TOO_EARLY: u16 = 425;
 const TOO_MANY_REQUESTS: u16 = 429;
 const SERVER_ERRORS: std::ops::RangeInclusive<u16> = 500..=599;
-const PARTIAL_EXTENSION: &str = "part";
+const PARTIAL_SUFFIX: &str = ".part";
+const MODEL_MARK: &str = ".gguf.";
 const OVERRUN_PROBE_BYTES: u64 = 1;
 const RANGE_NOT_SATISFIABLE: u16 = 416;
 const OFFLINE: &str = "Could not reach Hugging Face. Check your internet connection, then retry.";
@@ -153,16 +156,16 @@ fn read_fault(error: io::Error) -> Fault {
     }
 }
 
+fn is_passing_status(code: u16) -> bool {
+    [REQUEST_TIMEOUT, TOO_EARLY, TOO_MANY_REQUESTS].contains(&code) || SERVER_ERRORS.contains(&code)
+}
+
 fn network_fault(error: ureq::Error) -> Fault {
     match error {
         ureq::Error::StatusCode(RANGE_NOT_SATISFIABLE) => Fault::damaged(UNUSABLE_PART),
-        ureq::Error::StatusCode(code)
-            if code == TOO_MANY_REQUESTS || SERVER_ERRORS.contains(&code) =>
-        {
-            Fault::resumable(format!(
-                "{BUSY_SERVER} (error {code}). Try again in a few minutes."
-            ))
-        }
+        ureq::Error::StatusCode(code) if is_passing_status(code) => Fault::resumable(format!(
+            "{BUSY_SERVER} (error {code}). Try again in a few minutes."
+        )),
         ureq::Error::StatusCode(code) => Fault::damaged(format!(
             "Hugging Face refused the download (error {code}). The model file may have moved, so check for a newer Pith."
         )),
@@ -223,7 +226,11 @@ fn remove_other_partials(dir: &Path, keep: &Path) {
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        if path != keep && path.extension().is_some_and(|ext| ext == PARTIAL_EXTENSION) {
+        let is_model_part = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.contains(MODEL_MARK) && name.ends_with(PARTIAL_SUFFIX));
+        if path != keep && is_model_part {
             let _ = fs::remove_file(path);
         }
     }
@@ -427,6 +434,16 @@ mod tests {
             assert!(fault.keep_partial);
         }
         assert_eq!(disk_fault(io::Error::other("odd")).message, "odd");
+    }
+
+    #[test]
+    fn only_busy_or_timed_out_answers_are_worth_trying_again() {
+        for code in [408, 425, 429, 500, 503, 599] {
+            assert!(is_passing_status(code), "{code}");
+        }
+        for code in [400, 401, 403, 404, 410, 416] {
+            assert!(!is_passing_status(code), "{code}");
+        }
     }
 
     #[test]

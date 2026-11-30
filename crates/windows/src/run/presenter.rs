@@ -97,8 +97,8 @@ impl Presenter {
         }
     }
 
-    pub fn announce_model_failed(&self, error: &str) {
-        if self.onboarding.is_none() {
+    pub fn announce_model_failed(&mut self, error: &str) {
+        if self.onboarding.is_none() && self.standing.is_new_failure(error) {
             self.notify(&model_failed_notice(error));
         }
     }

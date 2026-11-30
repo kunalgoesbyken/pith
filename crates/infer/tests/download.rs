@@ -338,13 +338,14 @@ fn starting_a_download_removes_parts_of_other_models_and_keeps_other_files() {
     let stale = dir.join("Other-Model.gguf.12345678.part");
     let old_format = dir.join("Old-Model.gguf.part");
     let model = dir.join("Finished-Model.gguf");
-    for path in [&stale, &old_format, &model] {
+    let browser = dir.join("movie.mp4.part");
+    for path in [&stale, &old_format, &model, &browser] {
         fs::write(path, b"x").unwrap();
     }
     let (result, _) = run(&spec, &dir);
     result.unwrap();
     assert!(!stale.exists() && !old_format.exists());
-    assert!(model.exists());
+    assert!(model.exists() && browser.exists());
     server.finish();
 }
 

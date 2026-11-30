@@ -35,7 +35,7 @@ pub fn resolve_backend(
         });
     }
     cpu_supported().map_err(|missing| {
-        format!("this CPU lacks {missing}, which the built-in model needs; set remote_url in settings to use a server instead")
+        Failure::once(format!("this CPU lacks {missing}, which the built-in model needs; set remote_url in settings to use a server instead"))
     })?;
     let spec = preset(config.preset(recommended));
     let model_path = match config

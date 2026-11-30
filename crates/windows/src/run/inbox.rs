@@ -129,14 +129,11 @@ impl App {
             }
             Err(error) => {
                 log(&format!("error: {error}"));
-                let fresh = self.presenter.standing.is_new_failure(&error);
                 self.model_changed(
                     Model::Failed(error.clone()),
                     OnboardingEvent::Failed(error.clone()),
                 );
-                if fresh {
-                    self.presenter.announce_model_failed(&error);
-                }
+                self.presenter.announce_model_failed(&error);
             }
         }
     }

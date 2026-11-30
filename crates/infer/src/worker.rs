@@ -325,7 +325,7 @@ fn run(
             }
         }
         #[cfg(not(feature = "llama"))]
-        Backend::Local { .. } => Err("built without local inference".into()),
+        Backend::Local { .. } => Err(Failure::once("built without local inference")),
     }
 }
 
