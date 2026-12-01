@@ -4,6 +4,14 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- The Settings window no longer blinks when it repaints. The background was cleared a moment before the page was drawn again, so on a slow or busy PC the page and the buttons went blank for a frame at every repaint, and a paint that failed left the window bare. The page is now drawn over the old picture, a failed paint fills the window with the page colour and writes a line to `pith.log`, and a change in Pith (a new count, a new app in front) only redraws the controls that changed instead of the whole window.
+
+### Added
+
+- `flicker` workflow, live mode: runs the real `pith.exe` on a runner, hovers, clicks and scrolls its Settings window with real mouse input, types in Notepad, samples the screen of the window and logs the process GDI, USER and handle counts every second.
+
 ## [0.3.1] - 2026-12-01
 
 ### Fixed

@@ -4,8 +4,6 @@ permissions:
   contents: read
 
 on:
-  push:
-    branches: [flicker2, flicker2-after]
   workflow_dispatch:
     inputs:
       strict:
