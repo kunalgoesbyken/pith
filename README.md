@@ -81,6 +81,17 @@ Linux support is experimental and X11 only. Pith will not start in a Wayland ses
 
 Pith needs a CPU with AVX2 (most PCs since 2015).
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+Releases are not signed yet, so Windows may still warn you. This is the policy for when they are. Only `pith.exe`, built by GitHub Actions from this repository, is signed. Details are in [docs/code-signing.md](docs/code-signing.md).
+
+- Committers and reviewers: [Kunal Roy Choudhury](https://github.com/kunalgoesbyken)
+- Approvers: [Kunal Roy Choudhury](https://github.com/kunalgoesbyken)
+
+Privacy policy: [docs/privacy.md](https://github.com/kunalgoesbyken/pith/blob/master/docs/privacy.md). In short, Pith sends nothing about what you type anywhere. It only contacts Hugging Face to download the model, and GitHub to check for updates, which happens only when you click Check for updates or turn on the weekly check (off by default).
+
 ## Privacy
 
 - What you type is read from the focused field and the labels around it, kept in memory, never sent.

@@ -11,3 +11,4 @@
 
 Linux needs an X11 session; Pith does not run on Wayland yet. Check every file against `SHA256SUMS`, or with `gh attestation verify <file> --repo {{repo}}`. More in [verify.md](https://github.com/{{repo}}/blob/master/docs/verify.md).
 
+Code signing policy: [pith.kunalrc.xyz/code-signing](https://pith.kunalrc.xyz/code-signing).

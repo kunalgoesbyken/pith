@@ -12,5 +12,6 @@ export const links = {
   releases: `${repo}/releases`,
   linux: `${repo}/blob/master/docs/linux.md`,
   privacy: `${repo}/blob/master/docs/privacy.md`,
+  codeSigning: '/code-signing',
   licence: `${repo}/blob/master/LICENSE`,
 };

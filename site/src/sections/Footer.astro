@@ -6,13 +6,14 @@ const items = [
   { href: links.repo, label: 'GitHub' },
   { href: links.releases, label: 'Releases' },
   { href: links.privacy, label: 'Privacy' },
+  { href: links.codeSigning, label: 'Code signing policy' },
   { href: links.licence, label: 'GPL-3.0 licence' },
 ];
 ---
 
 <footer class="foot">
   <div class="container foot__inner">
-    <a class="foot__home" href="#top" aria-label="Pith, back to the top"><Logo size="foot" /></a>
+    <a class="foot__home" href="/#top" aria-label="Pith, back to the top"><Logo size="foot" /></a>
     <ul class="foot__links">
       {items.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
     </ul>

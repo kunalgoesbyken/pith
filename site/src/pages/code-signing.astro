@@ -1,0 +1,42 @@
+---
+import Base from '../layouts/Base.astro';
+import Logo from '../components/Logo.astro';
+import Footer from '../sections/Footer.astro';
+import { links } from '../content/links';
+
+const person = { name: 'Kunal Roy Choudhury', href: 'https://github.com/kunalgoesbyken' };
+const roles = ['Committers and reviewers', 'Approvers'];
+---
+
+<Base title="Code signing policy: Pith" description="How Pith's Windows releases are signed, who approves them, and what Pith sends over the network.">
+  <main class="policy section">
+    <div class="container policy__inner">
+      <a class="policy__home" href="/" aria-label="Pith, home"><Logo /></a>
+      <h1>Code signing policy</h1>
+      <p class="lead">Free code signing provided by <a href="https://signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
+      <p>Releases are not signed yet, so Windows may still warn you. This is the policy for when they are. Only <code>pith.exe</code>, built by GitHub Actions from <a href={links.repo}>this repository</a>, is signed. More in the <a href={`${links.repo}/blob/master/docs/code-signing.md`}>full policy</a>.</p>
+
+      <h2>Team</h2>
+      <p>Pith has one maintainer, so one person holds every role.</p>
+      <ul class="policy__roles">
+        {roles.map((role) => <li><span>{role}</span><a href={person.href}>{person.name}</a></li>)}
+      </ul>
+
+      <h2>Privacy policy</h2>
+      <p>Pith sends nothing about what you type anywhere. It only contacts Hugging Face to download the model, and GitHub to check for updates, which happens only when you click Check for updates or turn on the weekly check (off by default).</p>
+      <p>Read the full <a href={links.privacy}>privacy policy</a>.</p>
+    </div>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .policy { padding-block: var(--space-2xl) var(--section-gap-s); }
+  .policy__inner { display: grid; gap: var(--space-md); max-width: 46rem; }
+  .policy__home { justify-self: start; margin-bottom: var(--space-xl); text-decoration: none; border-radius: var(--radius-key); }
+  .policy h2 { margin-top: var(--space-xl); font-size: var(--text-2xl); }
+  .policy p { max-width: 62ch; color: var(--color-ink-2); }
+  .policy__roles { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--color-rule); }
+  .policy__roles li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2xs) var(--space-lg); padding-block: var(--space-sm); border-bottom: 1px solid var(--color-rule); }
+  .policy__roles span { color: var(--color-muted); }
+</style>
