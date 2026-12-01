@@ -1,6 +1,12 @@
 . (Join-Path $PSScriptRoot 'lib.ps1')
 
 Step '2' {
+    $dumps = Join-Path $Out 'dumps'
+    New-Item -ItemType Directory -Force $dumps | Out-Null
+    $reporting = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps'
+    New-Item $reporting -Force | Out-Null
+    Set-ItemProperty $reporting -Name DumpFolder -Value $dumps
+    Set-ItemProperty $reporting -Name DumpType -Value 2 -Type DWord
     $before = Pith-Processes
     Check '2.clean' (($before.Count -eq 0) -and -not (Test-Path $InstallRoot)) "pith processes $($before.Count), install folder exists $(Test-Path $InstallRoot)"
 

@@ -2,7 +2,8 @@
 
 $rows = @(Get-Content $Results -ErrorAction SilentlyContinue | ForEach-Object { $_ | ConvertFrom-Json })
 $crashes = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', 'Windows Error Reporting' } -MaxEvents 50 -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'pith' })
-$crashText = if ($crashes.Count -gt 0) { ($crashes | ForEach-Object { $_.Message.Split("`n")[0] }) -join '; ' } else { 'none' }
+$crashText = if ($crashes.Count -gt 0) { ($crashes | ForEach-Object { ($_.Message -replace '\s+', ' ') }) -join '; ' } else { 'none' }
+$crashes | ForEach-Object { $_.TimeCreated.ToString('o') + ' ' + $_.ProviderName + "`n" + $_.Message + "`n" } | Set-Content (Join-Path $Out 'crash-events.txt')
 Check 'crash-events' ($crashes.Count -eq 0) "Windows application crash events naming pith: $crashText"
 $rows = @(Get-Content $Results | ForEach-Object { $_ | ConvertFrom-Json })
 
