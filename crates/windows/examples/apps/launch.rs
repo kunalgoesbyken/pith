@@ -23,12 +23,18 @@ use windows::core::{Owned, PCWSTR, PWSTR, w};
 
 use crate::common::wide;
 use crate::input::wait_until_gone;
-use crate::report::{App, Case, Field};
+use crate::report::{App, Case, Field, Variant};
 
 const MEDIUM_INTEGRITY_SID: PCWSTR = w!("S-1-16-8192");
 const NO_SANDBOX_FOR_LIMITED_TOKEN: &str = "--no-sandbox";
 const FIXTURE_PAGE: &str = "field.html";
 const FIXTURE_APP: &str = "electron";
+const COMPOSE_TITLE: &str = "New message";
+const DEMO_BROWSER_FLAGS: [&str; 3] = [
+    "--test-type",
+    "--disable-extensions",
+    "--disable-features=Translate",
+];
 const TERMINATED: u32 = 1;
 
 pub struct Target {
@@ -68,15 +74,19 @@ impl Launched {
     }
 }
 
-pub fn marker(app: App, field: Field) -> String {
+pub fn marker(app: App, case: Case) -> String {
     match app {
         App::Notepad => "Notepad".to_string(),
-        _ => fixture_title(field),
+        _ => fixture_title(case),
     }
 }
 
-fn fixture_title(field: Field) -> String {
-    format!("pith-fixture-{field}")
+fn fixture_title(case: Case) -> String {
+    if case.variant == Variant::Compose {
+        COMPOSE_TITLE.to_string()
+    } else {
+        format!("pith-fixture-{}", case.field)
+    }
 }
 
 fn token_rights() -> TOKEN_ACCESS_MASK {
@@ -195,18 +205,22 @@ fn spawn_limited(exe: &Path, args: &[String]) -> Result<Owned<HANDLE>, String> {
 
 fn arguments(target: &Target, case: Case, profile: Option<&Profile>) -> Vec<String> {
     let page = target.fixtures.join(FIXTURE_PAGE);
-    let layout = if case.variant.has_layout() {
-        format!("&layout={}", case.variant)
+    let layout = if let Some(layout) = case.variant.layout() {
+        format!("&layout={layout}")
     } else if let Some(ghost) = case.variant.ghost() {
         format!("&ghost={ghost}")
     } else {
         String::new()
     };
+    let look = case
+        .variant
+        .look()
+        .map_or(String::new(), |look| format!("&look={look}"));
     let url = format!(
-        "file:///{}?field={}&title={}{layout}",
+        "file:///{}?field={}&title={}{layout}{look}",
         page.display().to_string().replace('\\', "/"),
         case.field,
-        fixture_title(case.field)
+        fixture_title(case)
     );
     let mut args = Vec::new();
     match (target.app, profile) {
@@ -220,7 +234,12 @@ fn arguments(target: &Target, case: Case, profile: Option<&Profile>) -> Vec<Stri
                 ]
                 .map(String::from),
             );
-            args.push(url);
+            if case.variant == Variant::Compose {
+                args.extend(DEMO_BROWSER_FLAGS.map(String::from));
+                args.push(format!("--app={url}"));
+            } else {
+                args.push(url);
+            }
         }
         (App::Electron | App::ElectronLegacy, _) => {
             args.push(NO_SANDBOX_FOR_LIMITED_TOKEN.to_string());

@@ -25,9 +25,20 @@
   #chat ul { list-style: none; margin: 0; padding: 12px 16px; }
   #chat li { padding: 4px 0; }
   #ghost { color: #a6a6a6; }
+  #bar, #foot { display: none; }
+  .compose { background: #fff; color: #1f1f1f; font-family: "Segoe UI", system-ui, sans-serif; }
+  .compose #bar { display: flex; align-items: center; height: 64px; padding: 0 28px; background: #f2f6fc; font-size: 22px; font-weight: 500; }
+  .compose #email { font-size: 24px; }
+  .compose #email label { gap: 16px; padding: 14px 28px; border-bottom: 1px solid #e3e3e3; align-items: center; }
+  .compose #email label span { width: 110px; color: #5f6368; }
+  .compose #email input { border: 0; outline: 0; background: transparent; color: #1f1f1f; }
+  .compose div[contenteditable] { padding: 28px; font: 30px/1.5 "Segoe UI", system-ui, sans-serif; caret-color: #1a73e8; }
+  .compose #foot { display: flex; align-items: center; height: 88px; padding: 0 28px; }
+  .compose #foot b { padding: 14px 36px; border-radius: 28px; background: #0b57d0; color: #fff; font-size: 22px; font-weight: 500; }
 </style>
 </head>
 <body>
+<header id="bar">New message</header>
 <section id="email">
   <label><span>To</span><input type="text" aria-label="To" value="Sarah Chen"></label>
   <label><span>Subject</span><input type="text" aria-label="Subject" value="Re: Q3 vendor contract"></label>
@@ -40,12 +51,14 @@
 </section>
 <textarea id="textarea"></textarea>
 <div id="editable" contenteditable="true"></div>
+<footer id="foot"><b>Send</b></footer>
 <script>
   const params = new URLSearchParams(location.search);
   const field = params.get("field");
   const layout = params.get("layout");
   const target = document.getElementById(field);
   document.title = params.get("title");
+  if (params.get("look")) document.body.classList.add(params.get("look"));
   if (layout) {
     document.body.classList.add("layout");
     document.getElementById(layout).style.display = "block";

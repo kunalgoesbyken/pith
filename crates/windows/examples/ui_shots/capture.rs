@@ -1,12 +1,11 @@
 use std::path::PathBuf;
 
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
-use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PrintWindow};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use crate::common::{bgra_to_rgba, bitmap_info, png, window_rect};
+use crate::common::{bgra_to_rgba, bitmap_info, png, visible_bounds, window_rect};
 
 pub(crate) const OUT_DIR: &str = "target/ui-shots";
 
@@ -32,23 +31,6 @@ fn composite(bgra: &mut [u8], fallback: [u8; 3]) {
             *channel = (covered / 255) as u8;
         }
         pixel[3] = 255;
-    }
-}
-
-fn visible_bounds(hwnd: HWND) -> RECT {
-    let mut bounds = RECT::default();
-    let read = unsafe {
-        DwmGetWindowAttribute(
-            hwnd,
-            DWMWA_EXTENDED_FRAME_BOUNDS,
-            (&mut bounds as *mut RECT).cast(),
-            size_of::<RECT>() as u32,
-        )
-    };
-    if read.is_ok() {
-        bounds
-    } else {
-        window_rect(hwnd)
     }
 }
 

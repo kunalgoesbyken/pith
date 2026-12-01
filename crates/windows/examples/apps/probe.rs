@@ -68,7 +68,7 @@ impl Rig {
         last
     }
 
-    fn drain(&self) {
+    pub fn drain(&self) {
         while self.actions.try_recv().is_ok() {}
     }
 
@@ -92,7 +92,7 @@ impl Rig {
         seen
     }
 
-    fn until_show(&self) -> (Vec<Action>, Option<Duration>) {
+    pub fn until_show(&self) -> (Vec<Action>, Option<Duration>) {
         let started = Instant::now();
         let mut seen = Vec::new();
         while let Some(remaining) = SHOW_WAIT.checked_sub(started.elapsed()) {
@@ -108,6 +108,18 @@ impl Rig {
             }
         }
         (seen, None)
+    }
+
+    pub fn until_insert(&self, wait: Duration) -> Option<String> {
+        let deadline = Instant::now() + wait;
+        while let Some(remaining) = deadline.checked_duration_since(Instant::now()) {
+            match self.actions.recv_timeout(remaining) {
+                Ok(Action::Insert(text)) => return Some(text),
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+        None
     }
 
     fn wait_show(&self) -> Option<(Duration, String, Placement)> {
@@ -417,7 +429,7 @@ pub fn run_case(rig: &mut Rig, target: &Target, case: Case, out: &Path) -> Row {
             return row;
         }
     };
-    let title = marker(target.app, case.field);
+    let title = marker(target.app, case);
     match wait_for_window(&title) {
         Some(hwnd) => {
             let shot = format!("{}-{}-{}", target.app, case.field, case.variant);

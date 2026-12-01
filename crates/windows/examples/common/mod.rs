@@ -5,6 +5,7 @@ use std::path::Path;
 
 use pith_windows::OVERLAY_CLASS;
 use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, CreateCompatibleBitmap,
     CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC,
@@ -37,6 +38,23 @@ pub fn window_rect(hwnd: HWND) -> RECT {
         let _ = GetWindowRect(hwnd, &mut rect);
     }
     rect
+}
+
+pub fn visible_bounds(hwnd: HWND) -> RECT {
+    let mut bounds = RECT::default();
+    let read = unsafe {
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_EXTENDED_FRAME_BOUNDS,
+            (&mut bounds as *mut RECT).cast(),
+            size_of::<RECT>() as u32,
+        )
+    };
+    if read.is_ok() {
+        bounds
+    } else {
+        window_rect(hwnd)
+    }
 }
 
 pub fn overlay_window() -> Option<HWND> {

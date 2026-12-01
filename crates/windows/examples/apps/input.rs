@@ -14,6 +14,12 @@ use windows::core::BOOL;
 use crate::common::{window_rect, window_title};
 
 const KEY_GAP: Duration = Duration::from_millis(30);
+const HUMAN_GAP_MS: u64 = 85;
+const HUMAN_JITTER_MS: u64 = 40;
+const HUMAN_WORD_PAUSE_MS: u64 = 55;
+const JITTER_MULTIPLIER: u64 = 6364136223846793005;
+const JITTER_INCREMENT: u64 = 1442695040888963407;
+const JITTER_SHIFT: u32 = 33;
 const WINDOW_WAIT: Duration = Duration::from_secs(25);
 const GONE_WAIT: Duration = Duration::from_secs(40);
 const WINDOW_SETTLE: Duration = Duration::from_millis(2000);
@@ -71,6 +77,59 @@ pub fn type_text(text: &str) {
             keyboard(VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP),
         ]);
         std::thread::sleep(KEY_GAP);
+    }
+}
+
+pub fn chord(modifier: VIRTUAL_KEY, vk: VIRTUAL_KEY) {
+    inject(&[
+        keyboard(modifier, 0, KEYBD_EVENT_FLAGS(0)),
+        keyboard(vk, 0, KEYBD_EVENT_FLAGS(0)),
+        keyboard(vk, 0, KEYEVENTF_KEYUP),
+        keyboard(modifier, 0, KEYEVENTF_KEYUP),
+    ]);
+}
+
+pub struct Pace(u64);
+
+impl Pace {
+    pub fn new(seed: u64) -> Self {
+        Self(seed)
+    }
+
+    fn next_gap(&mut self, unit: u16) -> Duration {
+        self.0 = self
+            .0
+            .wrapping_mul(JITTER_MULTIPLIER)
+            .wrapping_add(JITTER_INCREMENT);
+        let jitter = (self.0 >> JITTER_SHIFT) % (HUMAN_JITTER_MS + 1);
+        let pause = if unit == u16::from(b' ') {
+            HUMAN_WORD_PAUSE_MS
+        } else {
+            0
+        };
+        Duration::from_millis(HUMAN_GAP_MS + jitter + pause)
+    }
+}
+
+pub fn type_human(text: &str, pace: &mut Pace) {
+    for unit in text.encode_utf16() {
+        inject(&[
+            keyboard(VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE),
+            keyboard(VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP),
+        ]);
+        std::thread::sleep(pace.next_gap(unit));
+    }
+}
+
+pub fn click_center(hwnd: HWND) {
+    let rect = window_rect(hwnd);
+    click((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+}
+
+pub fn raise(hwnd: HWND) {
+    press(VK_MENU);
+    unsafe {
+        let _ = SetForegroundWindow(hwnd);
     }
 }
 
@@ -141,11 +200,7 @@ pub fn focus_field(hwnd: HWND) {
     unsafe {
         let _ = ShowWindow(hwnd, SW_MAXIMIZE);
     }
-    press(VK_MENU);
-    unsafe {
-        let _ = SetForegroundWindow(hwnd);
-    }
+    raise(hwnd);
     std::thread::sleep(WINDOW_SETTLE);
-    let rect = window_rect(hwnd);
-    click((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+    click_center(hwnd);
 }

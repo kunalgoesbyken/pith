@@ -116,20 +116,29 @@ pub enum Variant {
     Default,
     Email,
     Chat,
+    Compose,
     GhostText,
     GhostMark,
 }
 
 impl Variant {
-    pub fn has_layout(self) -> bool {
-        matches!(self, Variant::Email | Variant::Chat)
+    pub fn layout(self) -> Option<&'static str> {
+        match self {
+            Variant::Email | Variant::Compose => Some("email"),
+            Variant::Chat => Some("chat"),
+            Variant::Default | Variant::GhostText | Variant::GhostMark => None,
+        }
+    }
+
+    pub fn look(self) -> Option<&'static str> {
+        (self == Variant::Compose).then_some("compose")
     }
 
     pub fn ghost(self) -> Option<&'static str> {
         match self {
             Variant::GhostText => Some("text"),
             Variant::GhostMark => Some("mark"),
-            Variant::Default | Variant::Email | Variant::Chat => None,
+            Variant::Default | Variant::Email | Variant::Chat | Variant::Compose => None,
         }
     }
 }
@@ -140,6 +149,7 @@ impl fmt::Display for Variant {
             Variant::Default => "default",
             Variant::Email => "email",
             Variant::Chat => "chat",
+            Variant::Compose => "compose",
             Variant::GhostText => "ghost-text",
             Variant::GhostMark => "ghost-mark",
         })

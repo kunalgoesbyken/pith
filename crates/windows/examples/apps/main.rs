@@ -1,5 +1,6 @@
 #[path = "../common/mod.rs"]
 mod common;
+mod demo;
 mod input;
 mod launch;
 mod probe;
@@ -16,6 +17,7 @@ use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
 
+use demo::{Clip, Plan};
 use launch::Target;
 use probe::{Rig, run_case};
 use report::{App, Row, record};
@@ -27,6 +29,7 @@ const CI_ENVIRONMENT: [(&str, &str); 3] = [
     ("GITHUB_ACTIONS", "true"),
     ("RUNNER_ENVIRONMENT", "github-hosted"),
 ];
+const DEMO_FLAG: &str = "--demo";
 const NOT_INSTALLED: &str = "not installed on this runner";
 
 struct QuitOnDrop(Inbox);
@@ -50,6 +53,18 @@ fn required(args: &[String], name: &str) -> String {
     })
 }
 
+fn demo_plan(args: &[String]) -> Option<Plan> {
+    let name = value(args, DEMO_FLAG)?;
+    let clip = Clip::from_arg(&name).unwrap_or_else(|| {
+        eprintln!("unknown demo {name}");
+        std::process::exit(2)
+    });
+    Some(Plan {
+        clip,
+        ffmpeg: PathBuf::from(required(args, "--ffmpeg")),
+    })
+}
+
 fn require_ci_runner(args: &[String]) {
     let hosted = CI_ENVIRONMENT
         .iter()
@@ -65,11 +80,17 @@ fn require_ci_runner(args: &[String]) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     require_ci_runner(&args);
-    let name = required(&args, "--app");
-    let app = App::from_arg(&name).unwrap_or_else(|| {
-        eprintln!("unknown app {name}");
-        std::process::exit(2)
-    });
+    let plan = demo_plan(&args);
+    let app = plan.as_ref().map_or_else(
+        || {
+            let name = required(&args, "--app");
+            App::from_arg(&name).unwrap_or_else(|| {
+                eprintln!("unknown app {name}");
+                std::process::exit(2)
+            })
+        },
+        |plan| plan.clip.app(),
+    );
     let target = Target {
         app,
         exe: PathBuf::from(required(&args, "--exe")),
@@ -94,6 +115,9 @@ fn main() {
             record(&out, &row);
         }
         std::process::exit(i32::from(failed));
+    }
+    if plan.is_some() {
+        demo::prepare_screen();
     }
     let config = Config {
         model: Some(ModelPreset::Small),
@@ -137,10 +161,14 @@ fn main() {
                 probed,
                 probe_id: 0,
             };
-            for case in app.cases() {
-                let row = run_case(&mut rig, &target, case, &out);
-                failures += usize::from(row.failed());
-                record(&out, &row);
+            if let Some(plan) = &plan {
+                failures += usize::from(!demo::run(&rig, &target, plan, &out));
+            } else {
+                for case in app.cases() {
+                    let row = run_case(&mut rig, &target, case, &out);
+                    failures += usize::from(row.failed());
+                    record(&out, &row);
+                }
             }
         } else {
             eprintln!("model did not load: {ready:?}");
