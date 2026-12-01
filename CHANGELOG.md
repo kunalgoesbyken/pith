@@ -4,6 +4,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-01
+
 ### Added
 
 - Automatic updates (Windows installer). `pith-setup.exe` installs Pith for your account without admin rights. An installed Pith downloads each new version in the background and applies it the next time you start Pith, or when you choose Update ready — restart Pith in the tray menu. It never restarts by itself, so it does not interrupt your typing. It uses [Velopack](https://velopack.io) and the release files on GitHub, with delta packages once there are two Velopack releases. `pith.exe`, the zip, Scoop and winget copies are unchanged and only show a notice. The files are not code-signed yet. See [using-pith.md](docs/using-pith.md) and [uninstall.md](docs/uninstall.md).
@@ -134,6 +136,7 @@ First release. Windows first, with an experimental Linux build.
 - Every release has `pith.exe`, a portable zip, the Linux tarball and a `SHA256SUMS` file, each with a GitHub build attestation. See [docs/verify.md](docs/verify.md).
 - `pith.exe` is not code-signed yet.
 
-[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/kunalgoesbyken/pith/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kunalgoesbyken/pith/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/kunalgoesbyken/pith/releases/tag/v0.1.0
