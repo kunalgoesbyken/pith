@@ -887,7 +887,7 @@ fn erasing_paints_the_page_colour_for_the_window_and_each_kind_of_control() {
             erased_color(control(&window, "Pause for 15 min")),
             backdrop_of(id_of("Pause for 15 min"))
         );
-        let tile = child_of_class(&window, "STATIC");
+        let tile = child_of_class(&window, "Static");
         assert_eq!(
             erased_color(tile),
             backdrop_of(unsafe { GetDlgCtrlID(tile) })
