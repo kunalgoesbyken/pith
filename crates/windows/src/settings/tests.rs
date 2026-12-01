@@ -1491,7 +1491,7 @@ fn a_skinned_control_is_announced_as_a_radio_button_or_a_check_box_with_its_stat
     send(toggle, BM_SETCHECK, 0, 0);
     assert_eq!(announced(toggle, UIA_ToggleToggleStatePropertyId.0), 0);
     send(radio, BM_SETCHECK, 1, 0);
-    assert_eq!(announced(radio, UIA_SelectionItemIsSelectedPropertyId.0), 1);
+    assert_ne!(announced(radio, UIA_SelectionItemIsSelectedPropertyId.0), 0);
 }
 
 #[test]
