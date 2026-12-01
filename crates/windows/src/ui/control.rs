@@ -4,10 +4,12 @@ use windows::Win32::UI::Controls::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     BS_AUTORADIOBUTTON, BS_CHECKBOX, BS_NOTIFY, BS_OWNERDRAW, CreateWindowExW, HMENU,
-    WINDOW_EX_STYLE, WINDOW_STYLE, WS_CHILD, WS_GROUP, WS_TABSTOP, WS_VISIBLE,
+    WINDOW_EX_STYLE, WINDOW_STYLE, WM_CTLCOLORBTN, WM_CTLCOLORSTATIC, WS_CHILD, WS_GROUP,
+    WS_TABSTOP, WS_VISIBLE,
 };
 use windows::core::{PCWSTR, w};
 
+use super::backdrop::erase_like_parent;
 use super::canvas::{Align, Canvas, Text, measure, paint};
 use super::hover;
 use super::metrics::{
@@ -346,7 +348,9 @@ impl Parent {
     }
 
     pub fn button(&self, id: i32, name: &str, bounds: RECT) -> windows::core::Result<HWND> {
-        self.native(id, name, BS_OWNERDRAW as u32 | WS_GROUP.0, bounds)
+        let button = self.native(id, name, BS_OWNERDRAW as u32 | WS_GROUP.0, bounds)?;
+        erase_like_parent(button, WM_CTLCOLORBTN);
+        Ok(button)
     }
 
     pub fn check(&self, id: i32, name: &str, bounds: RECT) -> windows::core::Result<HWND> {
@@ -369,7 +373,9 @@ impl Parent {
     }
 
     pub fn label(&self, id: i32, text: &str, bounds: RECT) -> windows::core::Result<HWND> {
-        self.child(w!("STATIC"), text, SS_OWNERDRAW, id, bounds)
+        let label = self.child(w!("STATIC"), text, SS_OWNERDRAW, id, bounds)?;
+        erase_like_parent(label, WM_CTLCOLORSTATIC);
+        Ok(label)
     }
 }
 

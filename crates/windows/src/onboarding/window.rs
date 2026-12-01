@@ -394,6 +394,11 @@ unsafe extern "system" fn procedure(
                 return ui::brush_reply(field);
             }
         }
+        WM_CTLCOLORBTN | WM_CTLCOLORSTATIC => {
+            if let Some(page) = read(|model| model.theme.palette.page) {
+                return ui::brush_reply(page);
+            }
+        }
         WM_PAINT => {
             let mut paint = PAINTSTRUCT::default();
             let hdc = unsafe { BeginPaint(window, &mut paint) };

@@ -414,13 +414,12 @@ fn limit_size(window: HWND, lparam: LPARAM) {
 
 fn backdrop_for(message: u32, control: HWND) -> Option<ui::Rgb> {
     read(|model| match message {
-        WM_CTLCOLOREDIT => Some(model.theme.palette.field),
+        WM_CTLCOLOREDIT => model.theme.palette.field,
         _ => model
             .layout
             .control(unsafe { GetDlgCtrlID(control) })
-            .map(|placed| placed.backdrop),
+            .map_or(model.theme.palette.page, |placed| placed.backdrop),
     })
-    .flatten()
 }
 
 fn draw_control(lparam: LPARAM) {
@@ -453,7 +452,7 @@ unsafe extern "system" fn procedure(
             }
             return LRESULT(1);
         }
-        WM_CTLCOLORBTN | WM_CTLCOLOREDIT => {
+        WM_CTLCOLORBTN | WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT => {
             if let Some(color) = backdrop_for(message, HWND(lparam.0 as _)) {
                 return ui::brush_reply(color);
             }
