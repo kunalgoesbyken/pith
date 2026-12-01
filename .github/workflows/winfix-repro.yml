@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [pageheap]
+        mode: [plain, pageheap]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -27,25 +27,23 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ steps.image.outputs.version }}
-      - name: pageheap run
+      - name: new test
         shell: pwsh
         env:
+          MODE: ${{ matrix.mode }}
           _NT_SYMBOL_PATH: srv*C:\symbols*https://msdl.microsoft.com/download/symbols
         run: |
           $lines = cargo test --locked -p pith-windows --lib --no-run --message-format=json
           $exe = $lines | Where-Object { $_ -match '"executable":"' } | ForEach-Object { ($_ | ConvertFrom-Json).executable } | Select-Object -Last 1
           $dbg = "C:\Program Files (x86)\Windows Kits\10\Debuggers\x64"
           $name = Split-Path $exe -Leaf
-          & "$dbg\gflags.exe" /p /enable $name /full
-          & "$dbg\gflags.exe" /i $name +ust
-          & "$dbg\gflags.exe" /p
-          for ($i = 1; $i -le 6; $i++) {
-            $log = "pageheap-$i.log"
-            & "$dbg\cdb.exe" -c "g;.echo ===EXCEPTION===;.exr -1;.echo ===ANALYZE===;!analyze -v;.echo ===STACK===;kv 40;q" $exe *> $log
-            Write-Host "run ${i}: cdb exit $LASTEXITCODE"
-            if (Select-String -Path $log -Pattern 'Access violation|c0000005|c0000374' -Quiet) {
-              Write-Host "=== crash in run $i"
-              Get-Content $log | Select-String -Pattern '===EXCEPTION===' -Context 0,400 | ForEach-Object { $_.Context.PostContext } | Where-Object { $_ -notmatch 'Inline Function|natvis' } | ForEach-Object { if ($_.Length -gt 220) { $_.Substring(0,220) } else { $_ } }
-              break
-            }
+          $filter = 'a_clicked_control_outlives_its_own_click'
+          if ($env:MODE -eq 'plain') {
+            & $exe $filter --test-threads=1 *> plain.log
+            Write-Host "exit $LASTEXITCODE"
+            Get-Content plain.log | Select-Object -Last 40
+          } else {
+            & "$dbg\gflags.exe" /p /enable $name /full
+            & "$dbg\cdb.exe" -c "g;.echo ===EXCEPTION===;.exr -1;kv 30;q" $exe $filter *> ph.log
+            Get-Content ph.log | Select-String -Pattern '===EXCEPTION===|test result|FAILED|panicked' -Context 0,40 | ForEach-Object { $_.Line; $_.Context.PostContext } | Where-Object { $_ -notmatch 'Inline Function|natvis' } | ForEach-Object { if ($_.Length -gt 200) { $_.Substring(0,200) } else { $_ } }
           }
