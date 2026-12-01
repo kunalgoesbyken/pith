@@ -1354,9 +1354,8 @@ fn a_skinned_control_never_paints_itself_in_the_native_style() {
     let window = open(&Config::default());
     show_on_screen(&window);
     let finished = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let step = Arc::new(std::sync::atomic::AtomicI32::new(0));
     {
-        let (finished, step) = (finished.clone(), step.clone());
+        let finished = finished.clone();
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_secs(90));
             if !finished.load(std::sync::atomic::Ordering::Relaxed) {
@@ -1373,11 +1372,7 @@ fn a_skinned_control_never_paints_itself_in_the_native_style() {
             rest.iter().any(|pixel| *pixel != rest[0]),
             "the picture of {name} could not be read back"
         );
-        for (number, message) in NATIVE_DRAWERS.into_iter().enumerate() {
-            step.store(
-                number as i32 + if name == "General" { 0 } else { 20 },
-                std::sync::atomic::Ordering::Relaxed,
-            );
+        for message in NATIVE_DRAWERS {
             poke(control, message);
             assert!(
                 picture_of(control) == rest,
