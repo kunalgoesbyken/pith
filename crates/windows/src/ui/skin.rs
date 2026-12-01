@@ -16,14 +16,27 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::backdrop::{begin_paint, erase_as_parent_says};
+use super::describe::{announce, forget};
 use super::window::client_rect;
 
 const SUBCLASS_ID: usize = 0x534B_494E;
+
+const ROLE_CHECK_BUTTON: u32 = 44;
+const ROLE_RADIO_BUTTON: u32 = 45;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Check,
     Radio,
+}
+
+impl Kind {
+    fn role(self) -> u32 {
+        match self {
+            Kind::Check => ROLE_CHECK_BUTTON,
+            Kind::Radio => ROLE_RADIO_BUTTON,
+        }
+    }
 }
 
 thread_local! {
@@ -34,7 +47,7 @@ fn is_checked(hwnd: HWND) -> bool {
     CHECKED.with(|checked| checked.borrow().contains(&(hwnd.0 as isize)))
 }
 
-fn set_checked(hwnd: HWND, on: bool) {
+fn set_checked(hwnd: HWND, kind: usize, on: bool) {
     CHECKED.with(|checked| {
         let mut checked = checked.borrow_mut();
         if on {
@@ -43,8 +56,17 @@ fn set_checked(hwnd: HWND, on: bool) {
             checked.remove(&(hwnd.0 as isize));
         }
     });
+    announce(hwnd, role_of(kind), on);
     unsafe {
         let _ = InvalidateRect(Some(hwnd), None, false);
+    }
+}
+
+fn role_of(kind: usize) -> u32 {
+    if kind == Kind::Radio as usize {
+        Kind::Radio.role()
+    } else {
+        Kind::Check.role()
     }
 }
 
@@ -120,7 +142,7 @@ unsafe extern "system" fn procedure(
     match message {
         BM_GETCHECK => return LRESULT(isize::from(is_checked(hwnd))),
         BM_SETCHECK => {
-            set_checked(hwnd, wparam.0 == BST_CHECKED.0 as usize);
+            set_checked(hwnd, kind, wparam.0 == BST_CHECKED.0 as usize);
             return LRESULT(0);
         }
         WM_GETDLGCODE => {
@@ -139,6 +161,7 @@ unsafe extern "system" fn procedure(
         WM_ERASEBKGND => return erase_as_parent_says(hwnd, HDC(wparam.0 as _), WM_CTLCOLORBTN),
         WM_NCDESTROY => {
             CHECKED.with(|checked| checked.borrow_mut().remove(&(hwnd.0 as isize)));
+            forget(hwnd);
             unsafe {
                 let _ = RemoveWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID);
             }
@@ -149,6 +172,7 @@ unsafe extern "system" fn procedure(
 }
 
 pub fn attach(hwnd: HWND, kind: Kind) {
+    announce(hwnd, kind.role(), false);
     unsafe {
         let _ = SetWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID, kind as usize);
     }

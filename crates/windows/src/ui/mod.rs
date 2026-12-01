@@ -4,6 +4,7 @@ mod buffer;
 mod canvas;
 mod chrome;
 mod control;
+mod describe;
 mod dialog;
 pub mod field;
 mod font;

@@ -11,11 +11,15 @@ use windows::Win32::Graphics::Gdi::{
     RDW_UPDATENOW, RedrawWindow, ReleaseDC, SRCCOPY, ValidateRect,
 };
 use windows::Win32::Graphics::Gdi::{GetObjectW, GetPixel, HGDIOBJ, LOGBRUSH};
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::SystemServices::MK_LBUTTON;
+use windows::Win32::System::Variant::VARIANT;
+use windows::Win32::UI::Accessibility::{AccessibleObjectFromWindow, IAccessible};
 use windows::Win32::UI::Controls::{BST_CHECKED, WM_MOUSELEAVE};
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, ReleaseCapture, VK_F9};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::Interface;
 use windows::core::w;
 
 fn send(hwnd: HWND, message: u32, wparam: usize, lparam: isize) -> isize {
@@ -1438,4 +1442,37 @@ fn scrolling_only_moves_controls_and_sends_them_nothing_that_draws() {
     }
     assert!(read(|model| model.scroll).unwrap() > 0);
     assert_eq!(touches.total(), 0);
+}
+
+fn announced(control: HWND) -> (i32, i32) {
+    let mut raw = std::ptr::null_mut();
+    unsafe {
+        AccessibleObjectFromWindow(control, OBJID_CLIENT.0 as u32, &IAccessible::IID, &mut raw)
+            .unwrap();
+    }
+    let accessible = unsafe { IAccessible::from_raw(raw) };
+    let own = VARIANT::from(0i32);
+    let role = unsafe { accessible.get_accRole(&own) }.unwrap();
+    let state = unsafe { accessible.get_accState(&own) }.unwrap();
+    (
+        i32::try_from(&role).unwrap(),
+        i32::try_from(&state).unwrap(),
+    )
+}
+
+#[test]
+fn a_skinned_control_is_announced_as_a_radio_button_or_a_check_box_with_its_state() {
+    let _ui = ui::one_window_at_a_time();
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+    }
+    let window = open(&Config::default());
+    let radio = control(&window, "General");
+    let toggle = control(&window, "Suggest as I type");
+    assert_eq!(announced(radio).0, 45);
+    assert_eq!(announced(toggle).0, 44);
+    send(toggle, BM_SETCHECK, 1, 0);
+    assert_ne!(announced(toggle).1 & 0x10, 0);
+    send(toggle, BM_SETCHECK, 0, 0);
+    assert_eq!(announced(toggle).1 & 0x10, 0);
 }
