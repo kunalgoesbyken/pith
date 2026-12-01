@@ -3,12 +3,17 @@ use super::*;
 use crate::control::messages::{WM_CLICKED, WM_RECORDED};
 use crate::ui::{self, Theme, force_dark_theme};
 use pith_core::{Chord, KeyAction, Length, MemoryKind, PauseSpan, Suggestions};
-use std::sync::Arc;
-use windows::Win32::Foundation::{LPARAM, RECT, WPARAM};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use windows::Win32::Foundation::{LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{GetObjectW, GetPixel, HGDIOBJ, LOGBRUSH};
+use windows::Win32::Graphics::Gdi::{
+    GetUpdateRect, RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow,
+};
 use windows::Win32::System::SystemServices::MK_LBUTTON;
 use windows::Win32::UI::Controls::BST_CHECKED;
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_F9;
+use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::w;
 
@@ -992,4 +997,197 @@ fn a_control_missing_from_the_layout_is_erased_with_the_page_colour() {
         }
     }
     force_dark_theme(None);
+}
+
+const TOUCH_ID: usize = 0x544F_5543;
+const PARKED: (i32, i32) = (-12000, 100);
+
+#[derive(Default)]
+struct Touches(Mutex<HashMap<isize, (usize, usize)>>);
+
+impl Touches {
+    fn of(&self, control: HWND) -> (usize, usize) {
+        self.0
+            .lock()
+            .unwrap()
+            .get(&(control.0 as isize))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    fn clear(&self) {
+        self.0.lock().unwrap().clear();
+    }
+
+    fn total(&self) -> usize {
+        self.0
+            .lock()
+            .unwrap()
+            .values()
+            .map(|(text, check)| text + check)
+            .sum()
+    }
+}
+
+unsafe extern "system" fn count_touches(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _id: usize,
+    touches: usize,
+) -> LRESULT {
+    let touches = unsafe { &*(touches as *const Touches) };
+    let mut seen = touches.0.lock().unwrap();
+    match message {
+        WM_SETTEXT => seen.entry(hwnd.0 as isize).or_default().0 += 1,
+        BM_SETCHECK => seen.entry(hwnd.0 as isize).or_default().1 += 1,
+        _ => {}
+    }
+    drop(seen);
+    unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
+}
+
+fn watch_every_control(window: &SettingsWindow, touches: &Touches) {
+    let ids = read(|model| {
+        model
+            .layout
+            .controls
+            .iter()
+            .map(|placed| placed.id)
+            .collect()
+    })
+    .unwrap_or_else(Vec::<i32>::new);
+    for id in ids {
+        let control = unsafe { GetDlgItem(Some(window.hwnd), id) }.unwrap();
+        unsafe {
+            let _ = SetWindowSubclass(
+                control,
+                Some(count_touches),
+                TOUCH_ID,
+                touches as *const Touches as usize,
+            );
+        }
+    }
+}
+
+fn show_parked(window: &SettingsWindow) {
+    unsafe {
+        let _ = SetWindowPos(
+            window.hwnd,
+            None,
+            PARKED.0,
+            PARKED.1,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+        );
+        let _ = ShowWindow(window.hwnd, SW_SHOWNOACTIVATE);
+    }
+    paint_everything(window);
+}
+
+fn paint_everything(window: &SettingsWindow) {
+    unsafe {
+        let _ = RedrawWindow(
+            Some(window.hwnd),
+            None,
+            None,
+            RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN,
+        );
+    }
+}
+
+fn waiting_to_paint(hwnd: HWND) -> bool {
+    unsafe { GetUpdateRect(hwnd, None, false) }.as_bool()
+}
+
+fn anything_waiting_to_paint(window: &SettingsWindow) -> bool {
+    let ids = read(|model| {
+        model
+            .layout
+            .controls
+            .iter()
+            .map(|placed| placed.id)
+            .collect()
+    })
+    .unwrap_or_else(Vec::<i32>::new);
+    waiting_to_paint(window.hwnd)
+        || ids
+            .into_iter()
+            .any(|id| waiting_to_paint(unsafe { GetDlgItem(Some(window.hwnd), id) }.unwrap()))
+}
+
+#[test]
+fn a_relayout_with_nothing_changed_touches_no_control() {
+    let _ui = ui::one_window_at_a_time();
+    let touches = Touches::default();
+    let window = open(&Config::default());
+    watch_every_control(&window, &touches);
+    super::window::relayout(window.hwnd);
+    super::window::relayout(window.hwnd);
+    assert_eq!(touches.total(), 0);
+}
+
+#[test]
+fn a_changed_setting_touches_only_the_control_that_changed() {
+    let _ui = ui::one_window_at_a_time();
+    let touches = Touches::default();
+    let window = open(&Config::default());
+    watch_every_control(&window, &touches);
+    click(&window, "Suggest as I type");
+    assert_eq!(touches.of(control(&window, "Suggest as I type")).1, 1);
+    assert_eq!(touches.of(control(&window, "Change shortcuts")), (0, 0));
+    assert_eq!(touches.of(control(&window, "Pause for 15 min")), (0, 0));
+    touches.clear();
+    assert_eq!(touches.total(), 0);
+}
+
+#[test]
+fn a_relayout_with_nothing_changed_repaints_nothing() {
+    let _ui = ui::one_window_at_a_time();
+    let window = open(&Config::default());
+    show_parked(&window);
+    assert!(!anything_waiting_to_paint(&window));
+    super::window::relayout(window.hwnd);
+    assert!(!anything_waiting_to_paint(&window));
+}
+
+#[test]
+fn a_changed_tile_is_repainted_and_the_rest_of_the_page_is_not_asked_to_be() {
+    let _ui = ui::one_window_at_a_time();
+    let stats = |words| StatsView {
+        today: pith_core::Counts {
+            shown: 1,
+            accepted_words: words,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let overview = |words| Overview {
+        stats: stats(words),
+        ..Overview::default()
+    };
+    let window =
+        SettingsWindow::open(&Config::default(), ModelPreset::Standard, &overview(3)).unwrap();
+    show_parked(&window);
+    window.refresh(&Config::default(), &overview(4));
+    let tiles: Vec<i32> = read(|model| {
+        model
+            .layout
+            .controls
+            .iter()
+            .filter(|placed| matches!(placed.item.face, layout::Face::Tile(_)))
+            .map(|placed| placed.id)
+            .collect()
+    })
+    .unwrap();
+    assert!(!tiles.is_empty());
+    assert!(
+        tiles
+            .iter()
+            .any(|id| { waiting_to_paint(unsafe { GetDlgItem(Some(window.hwnd), *id) }.unwrap()) })
+    );
+    let nav = control(&window, "General");
+    assert!(!waiting_to_paint(nav));
 }
