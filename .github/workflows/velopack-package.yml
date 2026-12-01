@@ -85,6 +85,7 @@ jobs:
           foreach ($path in "$root\current\pith.exe", "$root\Update.exe", $shortcut) {
             if (-not (Test-Path $path)) { throw "not installed: $path" }
           }
+          ./.github/scripts/smoke-start.ps1 -Exe "$root\current\pith.exe"
           $uninstall = Start-Process "$root\Update.exe" -ArgumentList "--uninstall", "--silent" -Wait -PassThru
           if ($uninstall.ExitCode -ne 0) { throw "uninstall exited with $($uninstall.ExitCode)" }
           if (Test-Path "$root\current\pith.exe") { throw "the program was not removed" }
