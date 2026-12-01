@@ -1360,7 +1360,9 @@ fn a_skinned_control_never_paints_itself_in_the_native_style() {
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_secs(90));
             if !finished.load(std::sync::atomic::Ordering::Relaxed) {
-                std::process::exit(100 + step.load(std::sync::atomic::Ordering::Relaxed));
+                std::process::exit(
+                    crate::ui::native::LAST.load(std::sync::atomic::Ordering::Relaxed) as i32,
+                );
             }
         });
     }
