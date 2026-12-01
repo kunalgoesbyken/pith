@@ -18,6 +18,8 @@ mod theme;
 mod widgets;
 mod window;
 
+#[cfg(test)]
+pub use buffer::Buffer;
 pub use canvas::{Align, Canvas, Text, measure, paint, release_resources};
 pub use chrome::{apply as apply_chrome, frame_size, set_caption_active};
 pub use control::{

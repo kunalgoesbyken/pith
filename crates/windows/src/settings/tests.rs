@@ -5,6 +5,7 @@ use crate::ui::{self, Theme, force_dark_theme};
 use pith_core::{Chord, KeyAction, Length, MemoryKind, PauseSpan, Suggestions};
 use std::sync::Arc;
 use windows::Win32::Foundation::{LPARAM, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::GetPixel;
 use windows::Win32::System::SystemServices::MK_LBUTTON;
 use windows::Win32::UI::Controls::BST_CHECKED;
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_F9;
@@ -845,4 +846,93 @@ fn a_clicked_control_outlives_its_own_click() {
         );
         drop(window);
     }
+}
+
+const ERASE_PROBE: i32 = 8;
+
+fn erased_color(hwnd: HWND) -> u32 {
+    let buffer = ui::Buffer::new((ERASE_PROBE, ERASE_PROBE)).unwrap();
+    assert_eq!(send(hwnd, WM_ERASEBKGND, buffer.memory.0 as usize, 0), 1);
+    unsafe { GetPixel(buffer.memory, 1, 1) }.0
+}
+
+fn backdrop_of(id: i32) -> u32 {
+    read(|model| {
+        model
+            .layout
+            .control(id)
+            .map(|placed| ui::colorref(placed.backdrop).0)
+    })
+    .flatten()
+    .unwrap()
+}
+
+#[test]
+fn erasing_paints_the_page_colour_for_the_window_and_each_kind_of_control() {
+    let _ui = ui::one_window_at_a_time();
+    for dark in [false, true] {
+        force_dark_theme(Some(dark));
+        let window = open(&Config::default());
+        let palette = Theme::detect().palette;
+        assert_eq!(erased_color(window.hwnd), ui::colorref(palette.page).0);
+        assert_eq!(
+            erased_color(control(&window, "General")),
+            backdrop_of(id_of("General"))
+        );
+        assert_eq!(
+            erased_color(control(&window, "Suggest as I type")),
+            backdrop_of(id_of("Suggest as I type"))
+        );
+        window.show_page(Page::General);
+        let slider = child_of_class(&window, "PithSlider");
+        assert_eq!(
+            erased_color(slider),
+            backdrop_of(unsafe { GetDlgCtrlID(slider) })
+        );
+        window.show_page(Page::Memory);
+        let search = unsafe { GetDlgItem(Some(window.hwnd), layout::Field::Search.id()) }.unwrap();
+        assert_eq!(erased_color(search), ui::colorref(palette.field).0);
+    }
+    force_dark_theme(None);
+}
+
+#[test]
+fn erasing_follows_a_theme_change_while_the_window_is_open() {
+    let _ui = ui::one_window_at_a_time();
+    force_dark_theme(Some(false));
+    let window = open(&Config::default());
+    let light = erased_color(window.hwnd);
+    force_dark_theme(Some(true));
+    send(
+        window.hwnd,
+        WM_SETTINGCHANGE,
+        0,
+        w!("ImmersiveColorSet").as_ptr() as isize,
+    );
+    let dark = erased_color(window.hwnd);
+    assert_ne!(light, dark);
+    assert_eq!(dark, ui::colorref(Theme::detect().palette.page).0);
+    force_dark_theme(None);
+}
+
+fn child_of_class(window: &SettingsWindow, class: &str) -> HWND {
+    let mut wanted = (class.to_string(), HWND::default());
+    unsafe extern "system" fn find(child: HWND, found: LPARAM) -> windows::core::BOOL {
+        let (class, hit) = unsafe { &mut *(found.0 as *mut (String, HWND)) };
+        let mut name = [0u16; 64];
+        let length = unsafe { GetClassNameW(child, &mut name) } as usize;
+        let same = String::from_utf16_lossy(&name[..length]) == *class;
+        if same {
+            *hit = child;
+        }
+        windows::core::BOOL::from(!same)
+    }
+    unsafe {
+        let _ = EnumChildWindows(
+            Some(window.hwnd),
+            Some(find),
+            LPARAM(&mut wanted as *mut (String, HWND) as isize),
+        );
+    }
+    wanted.1
 }

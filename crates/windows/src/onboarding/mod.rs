@@ -253,6 +253,43 @@ mod tests {
         force_dark_theme(None);
     }
 
+    fn erased_color(hwnd: HWND) -> u32 {
+        let buffer = ui::Buffer::new((8, 8)).unwrap();
+        let handled = unsafe {
+            SendMessageW(
+                hwnd,
+                windows::Win32::UI::WindowsAndMessaging::WM_ERASEBKGND,
+                Some(WPARAM(buffer.memory.0 as usize)),
+                None,
+            )
+        };
+        assert_eq!(handled.0, 1);
+        unsafe { windows::Win32::Graphics::Gdi::GetPixel(buffer.memory, 1, 1) }.0
+    }
+
+    #[test]
+    fn erasing_paints_the_page_colour_and_the_field_colour() {
+        let _ui = ui::one_window_at_a_time();
+        for dark in [false, true] {
+            force_dark_theme(Some(dark));
+            let window = Onboarding::create(
+                marker("erase"),
+                false,
+                &Reach::ThisPc,
+                &Config::default().keymap(),
+            )
+            .unwrap();
+            let controls = window.controls();
+            let palette = Theme::detect().palette;
+            assert_eq!(erased_color(controls.window), ui::colorref(palette.page).0);
+            assert_eq!(
+                erased_color(controls.practice),
+                ui::colorref(palette.field).0
+            );
+        }
+        force_dark_theme(None);
+    }
+
     const SCREEN_HEIGHT: i32 = 768;
     const TASKBAR_HEIGHT: i32 = 48;
 
