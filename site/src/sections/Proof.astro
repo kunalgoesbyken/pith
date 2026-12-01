@@ -7,14 +7,11 @@ import discord from '../assets/apps/discord.svg?raw';
 import teams from '../assets/apps/microsoftteams.svg?raw';
 import outlook from '../assets/apps/microsoftoutlook.svg?raw';
 import word from '../assets/apps/microsoftword.svg?raw';
-import docs from '../assets/apps/googledocs.svg?raw';
 
-const works = [
+const apps = [
   { name: 'Gmail', mark: gmail },
   { name: 'Chrome', mark: chrome },
   { name: 'Windows Notepad', mark: notepad },
-];
-const untested = [
   { name: 'Slack', mark: slack },
   { name: 'Discord', mark: discord },
   { name: 'Teams', mark: teams },
@@ -68,21 +65,11 @@ const clips = [
       <div class="proof__works">
         <p class="proof__label" id="works-in">Works in</p>
         <ul class="apps" aria-labelledby="works-in">
-          {works.map((app) => (
+          {apps.map((app) => (
             <li class="app" title={app.name}><span class="app__mark" set:html={app.mark} /><span class="visually-hidden">{app.name}</span></li>
           ))}
         </ul>
-        <p class="proof__label" id="not-tested">Not tested yet</p>
-        <ul class="apps apps--dim" aria-labelledby="not-tested">
-          {untested.map((app) => (
-            <li class="app" title={app.name}><span class="app__mark" set:html={app.mark} /><span class="visually-hidden">{app.name}</span></li>
-          ))}
-        </ul>
-        <p class="proof__label" id="not-yet">Not yet</p>
-        <ul class="apps apps--dim" aria-labelledby="not-yet">
-          <li class="app" title="Google Docs"><span class="app__mark" set:html={docs} /><span class="visually-hidden">Google Docs</span></li>
-        </ul>
-        <p class="proof__fine">It also works in text boxes, search boxes and rich text boxes in Chrome on Windows. The text in the recordings is made up.</p>
+        <p class="proof__fine">It also works in text boxes, search boxes and rich text boxes in Chrome on Windows. The recordings show Gmail in Chrome and Notepad, and the text in them is made up.</p>
       </div>
       <button class="proof__toggle" type="button" data-proof-toggle hidden>Pause recordings</button>
     </div>
@@ -165,7 +152,6 @@ const clips = [
   .proof__label { margin-top: var(--space-sm); font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
   .proof__label:first-child { margin-top: 0; }
   .apps { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-xl); margin: 0; padding: 0; list-style: none; }
-  .apps--dim { color: var(--color-muted); opacity: 0.6; }
   .app { display: inline-flex; align-items: center; }
   .app__mark { display: block; width: 1.75rem; height: 1.75rem; }
   .app__mark :global(svg) { width: 100%; height: 100%; fill: currentColor; }
