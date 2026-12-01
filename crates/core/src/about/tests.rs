@@ -610,4 +610,34 @@ fn remembered_notes_made_of_short_words_keep_the_stricter_gate() {
     assert!(recalled.is_empty());
 }
 
+#[test]
+fn a_remembered_note_names_its_source_only_for_long_words() {
+    let item = crate::memory::Item {
+        kind: crate::memory::Kind::Wrote,
+        text: "Nils paid the Lisbon hotel for Monday morning at reception".into(),
+        app: "outlook".into(),
+        title: String::new(),
+        at: 1,
+    };
+    let memory = Memory::default().sync(&[item]);
+    let config = Config {
+        long_memory: true,
+        ..config()
+    };
+    let snapshot = field("Remind me about the Lisbon hotel for Monday morning and who");
+    let mut recall = Recall::default();
+    let recalled = recall.pick(
+        (&Recent::default(), &Profile::default(), &memory),
+        &snapshot,
+        &config,
+        Instant::now(),
+    );
+    assert!(!recalled.is_empty());
+    assert_eq!(
+        recall.source_of(&snapshot, " reception"),
+        Some("from outlook".to_string())
+    );
+    assert_eq!(recall.source_of(&snapshot, " Nils"), None);
+}
+
 use crate::Recalled;

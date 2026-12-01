@@ -44,6 +44,8 @@ const GROUP_MARKS: [char; 5] = [',', '+', '#', '@', '|'];
 const MAX_NAME_WORDS: usize = 2;
 const TO_LABEL: &str = "to";
 const ADDRESS_OPEN: char = '<';
+const ADDRESS_CLOSE: char = '>';
+const LIST_BREAKS: [char; 2] = [';', ','];
 const MIN_WORD_CHARS: usize = 2;
 const MAX_KEY_CHARS: usize = 40;
 const SLACK: &str = "slack";
@@ -143,12 +145,23 @@ impl Recipient {
     fn from_to(nearby: &Nearby) -> Option<Self> {
         let mut values = nearby.form_values(TO_LABEL);
         let value = values.next().filter(|_| values.next().is_none())?;
-        let name = value.split(ADDRESS_OPEN).next()?;
+        let name = Self::lone_name(value)?;
         let words: Vec<&str> = name.split_whitespace().collect();
         let sound = !words.is_empty()
             && words.len() <= MAX_NAME_WORDS
             && words.iter().all(|word| is_name_word(word));
         sound.then(|| Self::person(&words.join(" "))).flatten()
+    }
+
+    fn lone_name(value: &str) -> Option<&str> {
+        if value.contains(LIST_BREAKS) {
+            return None;
+        }
+        let Some((name, address)) = value.split_once(ADDRESS_OPEN) else {
+            return Some(value);
+        };
+        let inner = address.strip_suffix(ADDRESS_CLOSE)?;
+        (!inner.contains([ADDRESS_OPEN, ADDRESS_CLOSE])).then_some(name)
     }
 
     pub(crate) fn from_title(title: &str) -> Option<Self> {
@@ -388,6 +401,21 @@ print",
             ("Sarah Chen", "Hi Rahul,", None),
             ("Sarah", "ok sounds good", some("sarah")),
             ("Sarah Chen <sarah@example.com>", "", some("sarah chen")),
+            (
+                "Sarah Chen <sarah@x.com>; Rahul Rao <rahul@x.com>",
+                "",
+                None,
+            ),
+            (
+                "Sarah Chen <sarah@x.com>, Rahul Rao <rahul@x.com>",
+                "",
+                None,
+            ),
+            ("Sarah Chen <sarah@x.com>; Rahul", "", None),
+            ("Sarah Chen <sarah@x.com> Rahul", "", None),
+            ("Sarah Chen <sarah@x.com", "", None),
+            ("Sarah Chen <<sarah@x.com>>", "", None),
+            ("Sarah Chen <sarah@x.com>", "Hi Sarah,", some("sarah chen")),
             ("sarah@example.com", "", None),
             ("Sarah Chen; Rahul Rao", "", None),
             ("Sarah Chen, Rahul Rao", "", None),

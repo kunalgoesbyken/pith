@@ -89,7 +89,7 @@ fn share(documents: &[(&Window, &Snippet)], term: &str) -> f32 {
 }
 
 fn carries(window: &Window, term: &str) -> bool {
-    if window.at.is_none() {
+    if window.is_standing() {
         eligible(term)
     } else {
         has_substance(term)
