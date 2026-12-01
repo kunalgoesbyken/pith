@@ -1,0 +1,80 @@
+name: Install test
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to install and test
+        default: v0.3.0
+        required: true
+
+env:
+  PITH_TAG: ${{ inputs.tag }}
+  GH_TOKEN: ${{ github.token }}
+  SCRIPTS: .\.github\install-test
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Describe the session
+        run: |
+          "interactive: $([Environment]::UserInteractive)"
+          "session id: $((Get-Process -Id $PID).SessionId)"
+          Add-Type -AssemblyName System.Windows.Forms
+          "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+          "image: $env:ImageVersion"
+      - name: 1. Integrity
+        if: always()
+        run: |
+          & "$env:SCRIPTS\01-integrity.ps1"
+          exit 0
+      - name: 2. Installer
+        if: always()
+        run: |
+          & "$env:SCRIPTS\02-install.ps1"
+          exit 0
+      - name: 3. First run
+        if: always()
+        run: |
+          & "$env:SCRIPTS\03-first-run.ps1"
+          exit 0
+      - name: 4. Real typing
+        if: always()
+        run: |
+          & "$env:SCRIPTS\04-typing.ps1"
+          exit 0
+      - name: 5. Settings
+        if: always()
+        run: |
+          & "$env:SCRIPTS\05-settings.ps1"
+          exit 0
+      - name: 6. Updates
+        if: always()
+        run: |
+          & "$env:SCRIPTS\06-updates.ps1"
+          exit 0
+      - name: 7. Uninstall and portable
+        if: always()
+        run: |
+          & "$env:SCRIPTS\07-uninstall.ps1"
+          exit 0
+      - name: Summary
+        if: always()
+        run: |
+          & "$env:SCRIPTS\99-summary.ps1"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: install-test
+          path: install-test-out

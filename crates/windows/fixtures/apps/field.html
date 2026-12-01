@@ -6,7 +6,7 @@
 <style>
   html, body { margin: 0; height: 100%; }
   body.layout { display: flex; flex-direction: column; }
-  textarea, div[contenteditable] {
+  textarea, div[contenteditable], input#password {
     box-sizing: border-box;
     display: none;
     width: 100%;
@@ -51,6 +51,7 @@
 </section>
 <textarea id="textarea"></textarea>
 <div id="editable" contenteditable="true"></div>
+<input id="password" type="password" aria-label="Password">
 <footer id="foot"><b>Send</b></footer>
 <script>
   const params = new URLSearchParams(location.search);

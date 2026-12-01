@@ -1,0 +1,203 @@
+$ErrorActionPreference = 'Stop'
+
+Add-Type -AssemblyName System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type -Path (Join-Path $PSScriptRoot 'Win.cs') -ReferencedAssemblies System.Drawing
+
+$Repo = 'kunalgoesbyken/pith'
+$Tag = $env:PITH_TAG
+$Out = Join-Path $env:GITHUB_WORKSPACE 'install-test-out'
+$Downloads = Join-Path $env:RUNNER_TEMP 'pith-release'
+$Results = Join-Path $Out 'results.jsonl'
+$InstallRoot = Join-Path $env:LOCALAPPDATA 'PithApp'
+$InstalledExe = Join-Path $InstallRoot 'current\pith.exe'
+$UpdateExe = Join-Path $InstallRoot 'Update.exe'
+$Data = Join-Path $env:LOCALAPPDATA 'Pith\data'
+$Config = Join-Path $env:APPDATA 'Pith\config\config.toml'
+$Log = Join-Path $Data 'pith.log'
+$Shortcut = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Pith.lnk'
+$RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PithApp'
+$Automation = [Windows.Automation.AutomationElement]
+
+New-Item -ItemType Directory -Force $Out | Out-Null
+
+function Say($text) { Write-Host $text }
+
+function Check($id, $ok, $evidence) {
+    $status = if ($ok) { 'PASS' } else { 'FAIL' }
+    Say "[$status] $id : $evidence"
+    $row = [pscustomobject]@{ id = $id; status = $status; evidence = [string]$evidence }
+    Add-Content -Path $Results -Value ($row | ConvertTo-Json -Compress) -Encoding UTF8
+}
+
+function Note($id, $evidence) {
+    Say "[NOTE] $id : $evidence"
+    $row = [pscustomobject]@{ id = $id; status = 'NOTE'; evidence = [string]$evidence }
+    Add-Content -Path $Results -Value ($row | ConvertTo-Json -Compress) -Encoding UTF8
+}
+
+function Step($id, [scriptblock]$body) {
+    try { & $body }
+    catch {
+        Check "$id.crash" $false ($_ | Out-String)
+        try { [Win]::ShotScreen((Join-Path $Out "$id-crash.png")) } catch { }
+    }
+}
+
+function Wait-Until([scriptblock]$condition, $seconds, $every = 1) {
+    $deadline = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $deadline) {
+        $value = & $condition
+        if ($value) { return $value }
+        Start-Sleep -Milliseconds ([int]($every * 1000))
+    }
+    return $null
+}
+
+function Shot($name, $hwnd) {
+    $path = Join-Path $Out "$name.png"
+    if ($hwnd -and $hwnd -ne [IntPtr]::Zero) { [Win]::ShotWindow($hwnd, $path) } else { [Win]::ShotScreen($path) }
+}
+
+function Pith-Processes { @(Get-CimInstance Win32_Process -Filter "Name='pith.exe'") }
+
+function Pith-Responding {
+    $all = @(Get-Process pith -ErrorAction SilentlyContinue)
+    return ($all.Count -gt 0) -and -not ($all | Where-Object { -not $_.Responding })
+}
+
+function Log-Tail { if (Test-Path $Log) { (Get-Content $Log -Tail 40) -join "`n" } else { 'no pith.log' } }
+
+function Log-Count($pattern) {
+    if (-not (Test-Path $Log)) { return 0 }
+    return @(Select-String -Path $Log -Pattern $pattern).Count
+}
+
+function Log-Problems {
+    if (-not (Test-Path $Log)) { return @() }
+    return @(Select-String -Path $Log -Pattern 'panic|error|fatal|failed|could not|not (created|refreshed|applied|staged)' | ForEach-Object { $_.Line })
+}
+
+function Parse-Controls($rows) {
+    foreach ($row in $rows) {
+        if ($row -match '^(-?\d+)\|(\d+)\|([^|]*)\|(.*)\|(-?\d+),(-?\d+),(-?\d+),(-?\d+)\|style=(\d+)\|visible=(\w+)\|enabled=(\w+)$') {
+            [pscustomobject]@{
+                Hwnd = [IntPtr][int64]$Matches[1]; Pid = [int]$Matches[2]; Class = $Matches[3]; Text = $Matches[4]
+                Rect = @([int]$Matches[5], [int]$Matches[6], [int]$Matches[7], [int]$Matches[8])
+                Style = [int]$Matches[9]; Visible = ($Matches[10] -eq 'True'); Enabled = ($Matches[11] -eq 'True')
+            }
+        }
+    }
+}
+
+function Controls($hwnd) { @(Parse-Controls ([Win]::Children($hwnd))) }
+
+function Start-Pith($exe, $arguments = '') {
+    $started = [Win]::StartLimited($exe, $arguments, (Split-Path $exe))
+    Say "started $exe as pid $started"
+    return $started
+}
+
+function Home-Window {
+    $window = [Win]::ByClass('PithHome')
+    if (-not [Win]::Visible($window)) {
+        Start-Pith $InstalledExe | Out-Null
+        $window = Wait-Until { $found = [Win]::ByClass('PithHome'); if ([Win]::Visible($found)) { $found } } 60
+    }
+    return $window
+}
+
+function Field-Text {
+    $element = $Automation::FocusedElement
+    $texts = @()
+    $pattern = $null
+    if ($element.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) { $texts += $pattern.Current.Value }
+    if ($element.TryGetCurrentPattern([Windows.Automation.TextPattern]::Pattern, [ref]$pattern)) { $texts += $pattern.DocumentRange.GetText(-1) }
+    return ($texts | Sort-Object Length -Descending | Select-Object -First 1)
+}
+
+function Class-Condition($class) {
+    [Windows.Automation.PropertyCondition]::new($Automation::ClassNameProperty, $class)
+}
+
+function Type-Condition($type) {
+    [Windows.Automation.PropertyCondition]::new($Automation::ControlTypeProperty, $type)
+}
+
+function Tray-Buttons {
+    $desktop = $Automation::RootElement
+    $buttons = @()
+    foreach ($class in 'Shell_TrayWnd', 'NotifyIconOverflowWindow') {
+        $window = $desktop.FindFirst('Children', (Class-Condition $class))
+        if ($window) {
+            foreach ($button in $window.FindAll('Descendants', (Type-Condition ([Windows.Automation.ControlType]::Button)))) { $buttons += $button }
+        }
+    }
+    return $buttons
+}
+
+function Tray-Icon {
+    $icon = Tray-Buttons | Where-Object { $_.Current.Name -like '*Pith*' } | Select-Object -First 1
+    if ($icon) { return $icon }
+    $chevron = Tray-Buttons | Where-Object { $_.Current.Name -match 'Hidden Icons|Chevron' } | Select-Object -First 1
+    if ($chevron) {
+        $invoke = $chevron.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
+        $invoke.Invoke()
+        Start-Sleep -Seconds 1
+        return (Tray-Buttons | Where-Object { $_.Current.Name -like '*Pith*' } | Select-Object -First 1)
+    }
+    return $null
+}
+
+function Tray-Menu-Items {
+    @($Automation::RootElement.FindAll('Descendants', (Type-Condition ([Windows.Automation.ControlType]::MenuItem))))
+}
+
+function Open-Tray-Menu {
+    $icon = Tray-Icon
+    if (-not $icon) {
+        Note 'tray' ('no Pith icon in the tray. Buttons seen: ' + ((Tray-Buttons | ForEach-Object { $_.Current.Name }) -join '; '))
+        return $false
+    }
+    $rect = $icon.Current.BoundingRectangle
+    [Win]::Click([int]($rect.X + $rect.Width / 2), [int]($rect.Y + $rect.Height / 2), $true)
+    $opened = Wait-Until { Tray-Menu-Items | Where-Object { $_.Current.Name -eq 'Quit' } } 8 1
+    if ($opened) { Shot ('tray-menu-' + (Get-Date -Format HHmmss)) $null }
+    return [bool]$opened
+}
+
+function Tray-Choose($label) {
+    if (-not (Open-Tray-Menu)) { return $null }
+    $item = Tray-Menu-Items | Where-Object { $_.Current.Name -match $label } | Select-Object -First 1
+    if (-not $item) { return $null }
+    $name = $item.Current.Name
+    $invoke = $null
+    if ($item.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) { $invoke.Invoke() }
+    else {
+        $rect = $item.Current.BoundingRectangle
+        [Win]::Click([int]($rect.X + $rect.Width / 2), [int]($rect.Y + $rect.Height / 2), $false)
+    }
+    return $name
+}
+
+function Tray-Labels {
+    if (-not (Open-Tray-Menu)) { return $null }
+    $labels = @(Tray-Menu-Items | ForEach-Object { $_.Current.Name })
+    [Win]::Press([Win]::VK_ESCAPE)
+    return $labels
+}
+
+$NavStyle = 11
+$ToggleStyle = 2
+
+function Set-Toggle($window, $page, $text, $want) {
+    [Win]::Focus($window, $false)
+    $find = { param($label, $style) Controls $window | Where-Object { $_.Class -eq 'Button' -and $_.Style -eq $style -and $_.Text -eq $label } | Select-Object -First 1 }
+    $nav = & $find $page $NavStyle
+    [Win]::Click($nav.Hwnd) | Out-Null
+    Start-Sleep -Milliseconds 800
+    $toggle = & $find $text $ToggleStyle
+    if ($toggle -and ([Win]::Checked($toggle.Hwnd) -ne [int]$want)) { [Win]::Click($toggle.Hwnd) | Out-Null; Start-Sleep -Milliseconds 800 }
+    $toggle = & $find $text $ToggleStyle
+    return [Win]::Checked($toggle.Hwnd)
+}
