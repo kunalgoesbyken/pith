@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = "Stop"
 $MaxMp4Bytes = 3MB
 $MaxWebpBytes = 4000000
-$Mp4Crfs = 24, 27, 30, 33, 36
+$Mp4Crfs = 14, 17, 20, 23, 26, 30
 $WebpQualities = 70, 55, 40, 28
 $WebpWidth = 960
 $WebpFps = 12

@@ -12,7 +12,7 @@ use windows::Win32::Graphics::Gdi::{
     EnumDisplaySettingsW,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    VIRTUAL_KEY, VK_A, VK_CONTROL, VK_DELETE, VK_ESCAPE, VK_OEM_PLUS, VK_SHIFT, VK_TAB,
+    VIRTUAL_KEY, VK_A, VK_CONTROL, VK_DELETE, VK_ESCAPE, VK_MENU, VK_OEM_PLUS, VK_TAB,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetSystemMetrics, HWND_TOPMOST, SM_CXSCREEN, SM_CYSCREEN, SW_HIDE, SW_RESTORE,
@@ -39,58 +39,49 @@ const FRAME_SETTLE: Duration = Duration::from_millis(400);
 const RECORDER_WARMUP: Duration = Duration::from_millis(1500);
 const LEAD_IN: Duration = Duration::from_millis(900);
 const LEAD_OUT: Duration = Duration::from_millis(1500);
-const SHOWN_HOLD: Duration = Duration::from_millis(1400);
-const ACCEPTED_HOLD: Duration = Duration::from_millis(1000);
+const SHOWN_HOLD: Duration = Duration::from_millis(1300);
+const ACCEPTED_HOLD: Duration = Duration::from_millis(900);
 const KEY_SETTLE: Duration = Duration::from_millis(250);
 const SHOW_WAIT: Duration = Duration::from_secs(45);
 const INSERT_WAIT: Duration = Duration::from_secs(8);
-const ZOOM_STEPS: usize = 10;
+const ZOOM_STEPS: usize = 15;
+const FORMAT_MENU: VIRTUAL_KEY = VIRTUAL_KEY(b'O' as u16);
+const WORD_WRAP: VIRTUAL_KEY = VIRTUAL_KEY(b'W' as u16);
 const WARMUP_TEXT: &str = "Hi Sarah, thanks for sending the revised contract. I reviewed the payment terms and they look good to";
 const OPTIONAL_SHOW_WAIT: Duration = Duration::from_secs(6);
-const EMAIL_INTRO: &str = "Hi Sarah, thanks for sending the revised contract.";
+const EMAIL_INTRO: &str =
+    "Hi Sarah, thanks for sending the revised contract. I reviewed the payment terms";
 const NOTEPAD_INTRO: &str = "Hi Sarah, thanks for sending the revised contract. I reviewed the payment terms and they look good to me.";
 const PACE_SEED: u64 = 7;
 
 const EMAIL_BEATS: [Beat; 3] = [
-    Beat::required(
-        " I reviewed the payment terms and they look good to",
-        Accept::Phrase,
-    ),
-    Beat::required(" Let me know if that works for", Accept::Phrase),
-    Beat::optional(" Thanks again for your", Accept::Phrase),
+    Beat::required(" and they look good to"),
+    Beat::required(" Let me know if that works for"),
+    Beat::optional(" Thanks again for your"),
 ];
 
 const NOTEPAD_BEATS: [Beat; 2] = [
-    Beat::required(" Let me know if that works for", Accept::WordThenRest),
-    Beat::optional(" Thanks again for your", Accept::Phrase),
+    Beat::required(" Let me know if that works for"),
+    Beat::optional(" Thanks again for your"),
 ];
-
-#[derive(Clone, Copy)]
-enum Accept {
-    Phrase,
-    WordThenRest,
-}
 
 #[derive(Clone, Copy)]
 struct Beat {
     text: &'static str,
-    accept: Accept,
     required: bool,
 }
 
 impl Beat {
-    const fn required(text: &'static str, accept: Accept) -> Self {
+    const fn required(text: &'static str) -> Self {
         Self {
             text,
-            accept,
             required: true,
         }
     }
 
-    const fn optional(text: &'static str, accept: Accept) -> Self {
+    const fn optional(text: &'static str) -> Self {
         Self {
             text,
-            accept,
             required: false,
         }
     }
@@ -347,6 +338,13 @@ fn warm_up(rig: &Rig, intro: &str) -> Result<(), String> {
         .ok_or_else(|| "the warm-up suggestion never showed".to_string())
 }
 
+fn wrap_lines() {
+    chord(VK_MENU, FORMAT_MENU);
+    std::thread::sleep(KEY_SETTLE);
+    press(WORD_WRAP);
+    std::thread::sleep(KEY_SETTLE);
+}
+
 fn zoom_in() {
     for _ in 0..ZOOM_STEPS {
         chord(VK_CONTROL, VK_OEM_PLUS);
@@ -354,29 +352,15 @@ fn zoom_in() {
     }
 }
 
-fn keep(rig: &Rig, modifier: Option<VIRTUAL_KEY>) -> Result<(), String> {
+fn keep(rig: &Rig) -> Result<(), String> {
     rig.drain();
-    match modifier {
-        Some(modifier) => chord(modifier, VK_TAB),
-        None => press(VK_TAB),
-    }
+    press(VK_TAB);
     let inserted = rig
         .until_insert(INSERT_WAIT)
         .ok_or_else(|| "Tab inserted nothing".to_string())?;
     println!("kept {inserted:?}");
     std::thread::sleep(ACCEPTED_HOLD);
     Ok(())
-}
-
-fn accept(rig: &Rig, how: Accept) -> Result<(), String> {
-    match how {
-        Accept::Phrase => keep(rig, None),
-        Accept::WordThenRest => {
-            keep(rig, Some(VK_SHIFT))?;
-            let _ = keep(rig, None);
-            Ok(())
-        }
-    }
 }
 
 fn play(rig: &Rig, beat: Beat, pace: &mut Pace) -> Result<(), String> {
@@ -406,7 +390,7 @@ fn play(rig: &Rig, beat: Beat, pace: &mut Pace) -> Result<(), String> {
         latency.as_millis()
     );
     std::thread::sleep(SHOWN_HOLD);
-    accept(rig, beat.accept)
+    keep(rig)
 }
 
 fn perform(rig: &Rig, plan: &Plan, hwnd: HWND, out: &Path) -> Result<(), String> {
@@ -418,6 +402,7 @@ fn perform(rig: &Rig, plan: &Plan, hwnd: HWND, out: &Path) -> Result<(), String>
     click_center(hwnd);
     std::thread::sleep(WINDOW_SETTLE);
     if matches!(plan.clip, Clip::Notepad) {
+        wrap_lines();
         zoom_in();
     }
     warm_up(rig, plan.clip.intro())?;
