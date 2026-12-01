@@ -13,7 +13,7 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::Graphics::Gdi::{GetObjectW, GetPixel, HGDIOBJ, LOGBRUSH};
 use windows::Win32::System::SystemServices::MK_LBUTTON;
 use windows::Win32::UI::Controls::{BST_CHECKED, WM_MOUSELEAVE};
-use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, VK_F9};
+use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, ReleaseCapture, VK_F9};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::w;
@@ -1353,6 +1353,7 @@ fn a_skinned_control_never_paints_itself_in_the_native_style() {
     force_dark_theme(Some(true));
     let window = open(&Config::default());
     show_on_screen(&window);
+    let mut painted = Vec::new();
     for name in ["General", "Suggest as I type"] {
         let control = control(&window, name);
         let rest = picture_of(control);
@@ -1368,22 +1369,19 @@ fn a_skinned_control_never_paints_itself_in_the_native_style() {
                 .zip(&rest)
                 .filter(|(now, was)| now != was)
                 .count();
-            let new_colours: Vec<String> = after
-                .iter()
-                .filter(|colour| !rest.contains(colour))
-                .map(|colour| format!("{colour:06x}"))
-                .collect::<std::collections::BTreeSet<_>>()
-                .into_iter()
-                .take(6)
-                .collect();
-            assert!(
-                changed == 0,
-                "{message} painted {name} natively: {changed} of {} samples changed, new colours {new_colours:?}",
-                rest.len()
-            );
+            if changed > 0 {
+                painted.push(format!(
+                    "{message} on {name}: {changed} of {} samples",
+                    rest.len()
+                ));
+            }
+        }
+        unsafe {
+            let _ = ReleaseCapture();
         }
     }
     force_dark_theme(None);
+    assert!(painted.is_empty(), "painted natively: {painted:?}");
 }
 
 #[test]
