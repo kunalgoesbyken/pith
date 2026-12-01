@@ -14,7 +14,8 @@ public static class Win
     const uint PW_RENDERFULLCONTENT = 2;
     const uint SMTO_ABORTIFHUNG = 2;
     const uint BM_GETCHECK = 0x00F0, BM_CLICK = 0x00F5;
-    const uint WM_CLOSE = 0x0010;
+    const uint WM_CLOSE = 0x0010, WM_GETTEXT = 0x000D;
+    const int FocusedTextChars = 1 << 20;
     const int GWL_STYLE = -16;
     const int SW_MAXIMIZE = 3, SW_RESTORE = 9;
     const int SM_CXSCREEN = 0, SM_CYSCREEN = 1;
@@ -49,6 +50,15 @@ public static class Win
 
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct GUITHREADINFO
+    {
+        public int size;
+        public uint flags;
+        public IntPtr active, focus, capture, menuOwner, moveSize, caret;
+        public RECT caretRect;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     struct SID_AND_ATTRIBUTES { public IntPtr Sid; public uint Attributes; }
@@ -89,6 +99,9 @@ public static class Win
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("user32.dll", SetLastError = true)]
     static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr wparam, IntPtr lparam, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", CharSet = CharSet.Unicode)]
+    static extern IntPtr SendMessageTimeoutText(IntPtr hwnd, uint msg, IntPtr wparam, StringBuilder lparam, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wparam, IntPtr lparam);
 
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
@@ -163,6 +176,17 @@ public static class Win
         List<string> rows = new List<string>();
         EnumChildWindows(parent, delegate(IntPtr hwnd, IntPtr l) { rows.Add(Row(hwnd)); return true; }, IntPtr.Zero);
         return rows.ToArray();
+    }
+
+    public static string FocusedText()
+    {
+        GUITHREADINFO info = new GUITHREADINFO();
+        info.size = Marshal.SizeOf(typeof(GUITHREADINFO));
+        if (!GetGUIThreadInfo(0, ref info) || info.focus == IntPtr.Zero) return null;
+        StringBuilder text = new StringBuilder(FocusedTextChars);
+        IntPtr result;
+        if (SendMessageTimeoutText(info.focus, WM_GETTEXT, (IntPtr)FocusedTextChars, text, SMTO_ABORTIFHUNG, HungMs, out result) == IntPtr.Zero) return null;
+        return text.ToString();
     }
 
     public static bool Close(IntPtr hwnd) { return PostMessage(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero); }

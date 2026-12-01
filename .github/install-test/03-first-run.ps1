@@ -6,6 +6,7 @@ $ProgressShotSeconds = 90
 Step '3' {
     $welcome = Wait-Until { $w = [Win]::ByClass('PithOnboarding'); if ([Win]::Visible($w)) { $w } } 90
     Check '3.welcome-window' ([bool]$welcome) "welcome window (class PithOnboarding) visible: $([bool]$welcome); windows: $(([Win]::TopWindows() | ForEach-Object { ($_ -split '\|')[2..3] -join ':' }) -join '; ')"
+    if (-not $welcome -and (Pith-Processes).Count -eq 0) { Say (Log-Tail); return }
     if ($welcome) { Shot '3-welcome-first' $welcome }
     Shot '3-desktop-first' $null
 

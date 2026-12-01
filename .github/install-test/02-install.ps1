@@ -12,8 +12,8 @@ Step '2' {
     Note '2.smartscreen' "the download has no mark of the web (gh download), so SmartScreen and Smart App Control are not exercised here. Zone.Identifier: $([bool]$mark)"
 
     $started = Get-Date
-    $code = [Win]::RunLimited($setup, '--silent', $Downloads, 300000)
-    Check '2.setup.exit' ($code -eq 0) "pith-setup.exe --silent exit code $code after $([int]((Get-Date) - $started).TotalSeconds) s"
+    $code = [Win]::RunLimited($setup, '', $Downloads, 300000)
+    Check '2.setup.exit' ($code -eq 0) "pith-setup.exe (no flags, like a double click) exit code $code after $([int]((Get-Date) - $started).TotalSeconds) s"
 
     $files = @($InstalledExe, $UpdateExe)
     $missing = @($files | Where-Object { -not (Test-Path $_) })

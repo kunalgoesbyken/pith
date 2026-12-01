@@ -113,7 +113,8 @@ function Field-Text {
     $pattern = $null
     if ($element.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) { $texts += $pattern.Current.Value }
     if ($element.TryGetCurrentPattern([Windows.Automation.TextPattern]::Pattern, [ref]$pattern)) { $texts += $pattern.DocumentRange.GetText(-1) }
-    return ($texts | Sort-Object Length -Descending | Select-Object -First 1)
+    $texts += [Win]::FocusedText()
+    return ($texts | Where-Object { $_ } | Sort-Object Length -Descending | Select-Object -First 1)
 }
 
 function Class-Condition($class) {
