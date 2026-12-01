@@ -51,6 +51,7 @@ Step '3' {
     if ($labels) { Check '3.tray-menu' (($labels -contains 'Quit') -and ($labels -contains 'Open Pith')) "tray menu: $($labels -join ' | ')" }
     else { Note '3.tray-menu' 'tray menu could not be opened by automation' }
     $icons = @(Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.ExecutablePath -like '*pith*' })
+    Note '3.notify-icons-all' "tray icons Windows knows: $((Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue | ForEach-Object { (Get-ItemProperty $_.PSPath).ExecutablePath }) -join '; ')"
     Note '3.notify-icon' "Windows lists a tray icon for pith.exe: $($icons.Count -gt 0); $(($icons | ForEach-Object { "$($_.ExecutablePath) promoted=$($_.IsPromoted)" }) -join '; ')"
     Shot '3-desktop-ready' $null
 

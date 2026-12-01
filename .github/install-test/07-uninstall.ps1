@@ -41,6 +41,8 @@ Step '7' {
     $window = Home-Window
     $state = Set-Toggle $window 'General' $AutostartToggle $true
     $value = Wait-Until { Autostart-Value } 10
+    $hives = (Get-ChildItem Registry::HKEY_USERS -ErrorAction SilentlyContinue | ForEach-Object { $run = Join-Path $_.PSPath 'Software\Microsoft\Windows\CurrentVersion\Run'; "$($_.PSChildName): $(((Get-ItemProperty $run -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { $_.Name -notlike 'PS*' } | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ', ')" }) -join ' | '
+    Note '7.run-keys' "user: $env:USERNAME $([Security.Principal.WindowsIdentity]::GetCurrent().User.Value); all loaded hives: $hives; pith log lines about start with Windows: $(@(Select-String -Path $Log -Pattern 'start with').Count)"
     Check '7.autostart-on' (($state -eq 1) -and $value) "Start with Windows on; Run value: $value; registry: $((reg.exe query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run') -join ' / '); log: $((Get-Content $Log -Tail 3) -join ' / ')"
     $runningBefore = @(Pith-Processes | ForEach-Object { $_.ProcessId })
     Shot '7-before-uninstall' $null
