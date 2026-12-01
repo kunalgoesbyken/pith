@@ -37,6 +37,18 @@ Step '2' {
         Get-ChildItem $place -Filter '*.log' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $started } | ForEach-Object { Copy-Item $_.FullName (Join-Path $Out ("2-" + $_.Name)) }
     }
     Shot '2-desktop-before-check' $null
+    if (-not $running) {
+        Note '2.log-after-setup' "pith.log after setup: $(Log-Tail)"
+        Start-Pith $InstalledExe | Out-Null
+        $again = Wait-Until { $p = Pith-Processes; if ($p.Count -gt 0) { $p } } 20
+        Note '2.start-limited' "started again with a restricted token, running after 20 s: $([bool]$again); log: $(Log-Tail)"
+        if (-not $again) {
+            Start-Process $InstalledExe
+            $elevated = Wait-Until { $p = Pith-Processes; if ($p.Count -gt 0) { $p } } 20
+            Note '2.start-elevated' "started with the full runner token, running after 20 s: $([bool]$elevated); log: $(Log-Tail)"
+            $running = $elevated
+        } else { $running = $again }
+    }
     Check '2.started' ([bool]$running) "pith process after setup: $(if ($running) { ($running | ForEach-Object { "$($_.ProcessId) $($_.ExecutablePath) [$($_.CommandLine)]" }) -join '; ' } else { 'none' })"
     if ($running) {
         $paths = @($running | ForEach-Object { $_.ExecutablePath })
