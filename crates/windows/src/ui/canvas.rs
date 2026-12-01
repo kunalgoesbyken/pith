@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use pith_core::log;
@@ -23,7 +23,7 @@ use windows::Win32::Graphics::DirectWrite::{
     DWRITE_WORD_WRAPPING_WRAP, DWriteCreateFactory, IDWriteFactory, IDWriteTextFormat,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
-use windows::Win32::Graphics::Gdi::HDC;
+use windows::Win32::Graphics::Gdi::{HDC, InvalidateRect, WindowFromDC};
 use windows::core::{BOOL, PCWSTR, w};
 
 use super::buffer::Buffer;
@@ -413,7 +413,13 @@ pub fn measure(scale: Scale, text: &str, style: Text, max_width: i32) -> (i32, i
     }
 }
 
+const MAX_RETRIES: u32 = 3;
+
 static FAILED_PAINTS: AtomicU32 = AtomicU32::new(0);
+
+thread_local! {
+    static IN_A_ROW: Cell<u32> = const { Cell::new(0) };
+}
 
 fn try_paint(
     hdc: HDC,
@@ -459,6 +465,7 @@ pub fn paint(hdc: HDC, bounds: RECT, scale: Scale, backdrop: Rgb, draw: impl FnO
         return;
     }
     let Err(reason) = try_paint(hdc, bounds, scale, draw) else {
+        IN_A_ROW.set(0);
         return;
     };
     release_resources();
@@ -468,6 +475,16 @@ pub fn paint(hdc: HDC, bounds: RECT, scale: Scale, backdrop: Rgb, draw: impl FnO
         log(&format!(
             "a paint failed and was filled flat: {reason} (failure {failures})"
         ));
+    }
+    let in_a_row = IN_A_ROW.get() + 1;
+    IN_A_ROW.set(in_a_row);
+    if in_a_row <= MAX_RETRIES {
+        let window = unsafe { WindowFromDC(hdc) };
+        if !window.is_invalid() {
+            unsafe {
+                let _ = InvalidateRect(Some(window), None, false);
+            }
+        }
     }
 }
 

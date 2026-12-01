@@ -110,6 +110,8 @@ fn paint(hwnd: HWND) {
         paint_hint(hwnd, &buffer);
         buffer.make_opaque();
         buffer.copy_to(hdc, (0, 0));
+    } else {
+        erase_as_parent_says(hwnd, hdc, WM_CTLCOLOREDIT);
     }
     unsafe {
         let _ = EndPaint(hwnd, &paint);

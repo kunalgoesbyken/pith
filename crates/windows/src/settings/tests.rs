@@ -6,10 +6,11 @@ use pith_core::{Chord, KeyAction, Length, MemoryKind, PauseSpan, Suggestions};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use windows::Win32::Foundation::{LPARAM, LRESULT, RECT, WPARAM};
-use windows::Win32::Graphics::Gdi::{GetObjectW, GetPixel, HGDIOBJ, LOGBRUSH};
 use windows::Win32::Graphics::Gdi::{
-    GetUpdateRect, RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow,
+    GetDC, GetUpdateRect, RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow, ReleaseDC,
+    ValidateRect,
 };
+use windows::Win32::Graphics::Gdi::{GetObjectW, GetPixel, HGDIOBJ, LOGBRUSH};
 use windows::Win32::System::SystemServices::MK_LBUTTON;
 use windows::Win32::UI::Controls::BST_CHECKED;
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_F9;
@@ -1015,10 +1016,6 @@ impl Touches {
             .unwrap_or_default()
     }
 
-    fn clear(&self) {
-        self.0.lock().unwrap().clear();
-    }
-
     fn total(&self) -> usize {
         self.0
             .lock()
@@ -1139,8 +1136,6 @@ fn a_changed_setting_touches_only_the_control_that_changed() {
     assert_eq!(touches.of(control(&window, "Suggest as I type")).1, 1);
     assert_eq!(touches.of(control(&window, "Change shortcuts")), (0, 0));
     assert_eq!(touches.of(control(&window, "Pause for 15 min")), (0, 0));
-    touches.clear();
-    assert_eq!(touches.total(), 0);
 }
 
 #[test]
@@ -1205,4 +1200,34 @@ fn an_erase_from_inside_our_own_paint_is_skipped_and_one_from_outside_fills() {
         assert_eq!(erased_color(window.hwnd), ui::colorref(palette.page).0);
     }
     force_dark_theme(None);
+}
+
+#[test]
+fn a_failed_paint_asks_the_window_to_paint_again_a_few_times_and_then_stops() {
+    let _ui = ui::one_window_at_a_time();
+    let window = open(&Config::default());
+    show_parked(&window);
+    let impossible = RECT {
+        left: 0,
+        top: 0,
+        right: 40_000,
+        bottom: 40_000,
+    };
+    let failing_paint = || unsafe {
+        let hdc = GetDC(Some(window.hwnd));
+        ui::paint(hdc, impossible, ui::Scale(ui::BASE_DPI), ui::Rgb(0), |_| {});
+        ReleaseDC(Some(window.hwnd), hdc);
+    };
+    for _ in 0..3 {
+        unsafe {
+            let _ = ValidateRect(Some(window.hwnd), None);
+        }
+        failing_paint();
+        assert!(waiting_to_paint(window.hwnd));
+    }
+    unsafe {
+        let _ = ValidateRect(Some(window.hwnd), None);
+    }
+    failing_paint();
+    assert!(!waiting_to_paint(window.hwnd));
 }
