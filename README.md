@@ -24,10 +24,10 @@
 </p>
 
 <p align="center">
-  <img src="assets/demo/pith-gmail.gif" width="800" alt="Pith in a Gmail reply in Chrome on Windows 11: grey words appear after the cursor and Tab keeps them">
+  <img src="assets/demo/pith-email.webp" width="800" alt="Pith in an email compose box in Chrome on Windows: grey words appear after the cursor and Tab keeps them">
 </p>
 
-<p align="center"><sub>Gmail in Chrome on Windows 11. Typing sped up; the grey words and Tab are at real speed. The text is made up.</sub></p>
+<p align="center"><sub>A compose box in Chrome on Windows, typed at a normal pace. The grey words are Pith, and Tab keeps them. The text is made up, and the recording is made by an automated test on a GitHub Actions runner.</sub></p>
 
 Pause while you type and Pith shows the rest of your sentence in grey at the caret.
 
@@ -46,9 +46,9 @@ A small model runs on your CPU: no account, no telemetry, no GPU, and 8 GB of RA
 | **Not tested yet** | Word, Outlook, Slack, Teams, Discord. |
 | **Never** | Password fields, password managers and sign-in screens. |
 
-<img src="assets/demo/pith-notepad.gif" width="800" alt="Pith in Windows Notepad: grey words appear after the cursor and Tab keeps them">
+<img src="assets/demo/pith-notepad.webp" width="800" alt="Pith in Windows Notepad: grey words appear after the cursor and Tab keeps them">
 
-<sub>Windows Notepad. Typing sped up; the grey words and Tab are at real speed.</sub>
+<sub>Windows Notepad, typed at a normal pace.</sub>
 
 ## Install
 

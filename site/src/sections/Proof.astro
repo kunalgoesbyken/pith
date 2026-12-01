@@ -1,20 +1,20 @@
 ---
 const clips = [
   {
-    id: 'gmail',
-    app: 'Gmail in Chrome',
-    note: 'Writing a reply. Typing sped up between suggestions. The grey words and Tab are at real speed.',
-    width: 1168,
-    height: 552,
-    native: 584,
+    id: 'email',
+    app: 'Email in Chrome',
+    note: 'Writing a reply in a compose box, typed at a normal pace. The grey words are Pith’s, and Tab keeps them.',
+    width: 1920,
+    height: 1080,
+    native: 900,
   },
   {
     id: 'notepad',
     app: 'Windows Notepad',
-    note: 'A note to a team. Typing sped up between suggestions. The grey words and Tab are at real speed.',
-    width: 880,
-    height: 206,
-    native: 880,
+    note: 'A short reply, typed at a normal pace. The grey words are Pith’s, and Tab keeps them.',
+    width: 1920,
+    height: 1080,
+    native: 900,
   },
 ];
 ---
@@ -23,14 +23,13 @@ const clips = [
   <div class="container">
     <div class="head head--centre" data-reveal>
       <h2 id="proof-head">Watch it work in real apps.</h2>
-      <p class="lead">Screen recordings from Windows 11 with the real app. The grey words are Pith’s. Tab keeps them.</p>
+      <p class="lead">Screen recordings of the real app on Windows, made by an automated test. The grey words are Pith’s. Tab keeps them.</p>
     </div>
     <div class="proof__grid">
       {clips.map((clip) => (
         <figure class="proof__clip">
           <div class="proof__frame" data-proof-frame={`proof-${clip.id}`} style={`--native:${clip.native}`}>
             <video class="proof__video" data-proof-video width={clip.width} height={clip.height} muted loop playsinline controls preload="metadata" poster={`/demo/pith-${clip.id}-poster.webp`} aria-describedby={`proof-${clip.id}`}>
-              <source src={`/demo/pith-${clip.id}.webm`} type="video/webm" />
               <source src={`/demo/pith-${clip.id}.mp4`} type="video/mp4" />
             </video>
           </div>
