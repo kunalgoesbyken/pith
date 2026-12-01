@@ -28,6 +28,10 @@ pub fn while_painting<R>(paint: impl FnOnce() -> R) -> R {
     result
 }
 
+pub fn painting() -> bool {
+    PAINTING.get()
+}
+
 pub fn begin_paint(hwnd: HWND, paint: &mut PAINTSTRUCT) -> HDC {
     while_painting(|| unsafe { BeginPaint(hwnd, paint) })
 }

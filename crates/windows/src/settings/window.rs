@@ -463,8 +463,8 @@ unsafe extern "system" fn procedure(
         WM_CLICKED => click(window, wparam.0 as i32),
         WM_RELAYOUT => relayout(window),
         WM_ERASEBKGND => {
-            if let Some(page) = read(|model| model.theme.palette.page) {
-                return ui::erase(window, HDC(wparam.0 as _), page);
+            if !ui::painting() {
+                paint_client(window, HDC(wparam.0 as _));
             }
             return LRESULT(1);
         }
