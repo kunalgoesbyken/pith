@@ -7,12 +7,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::BOOL;
 
-use crate::common::window_title;
+use crate::common::{announced_role, window_title};
 
 const CLASS_CHARS: usize = 64;
 const BS_KIND_MASK: u32 = 0xF;
-const BS_CHECKBOX: u32 = 2;
-const BS_AUTORADIOBUTTON: u32 = 9;
+const CHECK_ROLE: i32 = 44;
+const RADIO_ROLE: i32 = 45;
 const BS_OWNERDRAW: u32 = 0xB;
 const IDLE: Duration = Duration::from_millis(1);
 
@@ -27,8 +27,7 @@ pub struct Child {
 
 impl Child {
     pub fn is_toggle(&self) -> bool {
-        self.class == "Button"
-            && matches!(self.style & BS_KIND_MASK, BS_CHECKBOX | BS_AUTORADIOBUTTON)
+        self.class == "Button" && matches!(announced_role(self.hwnd), Some(CHECK_ROLE | RADIO_ROLE))
     }
 
     pub fn is_hoverable(&self) -> bool {

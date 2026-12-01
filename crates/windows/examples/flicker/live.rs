@@ -24,14 +24,13 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEEVENTF_WHEEL, MOUSEINPUT, SendInput, VIRTUAL_KEY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumChildWindows, FindWindowW, GWL_STYLE, GetClassNameW, GetDlgCtrlID, GetWindowLongW,
-    HWND_TOPMOST, PostMessageW, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SWP_NOZORDER, SetCursorPos, SetWindowPos, ShowWindow, WM_LBUTTONDOWN, WM_LBUTTONUP,
-    WM_MOUSEWHEEL,
+    EnumChildWindows, FindWindowW, GetClassNameW, GetDlgCtrlID, HWND_TOPMOST, PostMessageW,
+    SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    SetCursorPos, SetWindowPos, ShowWindow, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEWHEEL,
 };
 use windows::core::{BOOL, w};
 
-use crate::common::window_rect;
+use crate::common::{announced_role, window_rect};
 use crate::report::Row;
 use crate::sampler::Sampler;
 
@@ -59,9 +58,8 @@ const PAGES: [(&str, i32); 4] = [
 ];
 const CONFIG: &str = "model = \"small\"\nlong_memory = true\ncheck_updates = false\n";
 const BUTTON_CLASS: &str = "Button";
-const BS_KIND_MASK: u32 = 0xF;
-const BS_CHECKBOX: u32 = 2;
-const BS_AUTORADIOBUTTON: u32 = 9;
+const CHECK_ROLE: i32 = 44;
+const RADIO_ROLE: i32 = 45;
 const ALL_PAGES: [(&str, i32); 8] = [
     ("Home", NAV_FIRST_ID),
     ("General", NAV_FIRST_ID + 1),
@@ -172,13 +170,12 @@ struct Control {
     hwnd: HWND,
     id: i32,
     class: String,
-    style: u32,
 }
 
 impl Control {
     fn is_toggle(&self) -> bool {
         self.class == BUTTON_CLASS
-            && matches!(self.style & BS_KIND_MASK, BS_CHECKBOX | BS_AUTORADIOBUTTON)
+            && matches!(announced_role(self.hwnd), Some(CHECK_ROLE | RADIO_ROLE))
     }
 }
 
@@ -190,7 +187,6 @@ unsafe extern "system" fn collect(child: HWND, found: LPARAM) -> BOOL {
         hwnd: child,
         id: unsafe { GetDlgCtrlID(child) },
         class: String::from_utf16_lossy(&name[..length]),
-        style: unsafe { GetWindowLongW(child, GWL_STYLE) } as u32,
     });
     BOOL(1)
 }

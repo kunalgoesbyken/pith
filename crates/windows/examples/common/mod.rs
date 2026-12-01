@@ -141,3 +141,19 @@ pub fn screenshot(region: RECT, path: &Path) {
     }
     let _ = std::fs::write(path, png(width as u32, height as u32, &pixels));
 }
+
+pub fn announced_role(hwnd: HWND) -> Option<i32> {
+    use windows::Win32::System::Variant::VARIANT;
+    use windows::Win32::UI::Accessibility::{AccessibleObjectFromWindow, IAccessible};
+    use windows::Win32::UI::WindowsAndMessaging::OBJID_CLIENT;
+    use windows::core::Interface;
+
+    let mut raw = std::ptr::null_mut();
+    unsafe {
+        AccessibleObjectFromWindow(hwnd, OBJID_CLIENT.0 as u32, &IAccessible::IID, &mut raw)
+            .ok()?;
+        let accessible = IAccessible::from_raw(raw);
+        let role = accessible.get_accRole(&VARIANT::from(0i32)).ok()?;
+        i32::try_from(&role).ok()
+    }
+}
