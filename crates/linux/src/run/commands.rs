@@ -111,9 +111,12 @@ impl App {
 
     pub(super) fn update_done(&mut self, result: UpdateCheck, origin: CheckOrigin) {
         log(&format!("update check: {result:?}"));
-        let announce = self
-            .updates
-            .finished(SystemTime::now(), result.outcome(), origin);
+        let announce = self.updates.finished(
+            self.prefs.saved().check_updates,
+            SystemTime::now(),
+            result.outcome(),
+            origin,
+        );
         if let UpdateCheck::Available(release) = result
             && announce
             && self.prefs.saved().check_updates

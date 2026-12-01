@@ -51,7 +51,7 @@ impl UpdateCheck {
 }
 
 pub trait Updater: Send + Sync {
-    fn check(&self) -> UpdateCheck;
+    fn check(&self, install: bool) -> UpdateCheck;
     fn restart(&self) -> Result<(), String>;
 }
 

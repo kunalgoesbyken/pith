@@ -83,9 +83,18 @@ impl UpdateWatch {
         self.started = true;
     }
 
-    pub fn finished(&mut self, now: SystemTime, result: CheckResult, origin: CheckOrigin) -> bool {
+    pub fn finished(
+        &mut self,
+        allowed: bool,
+        now: SystemTime,
+        result: CheckResult,
+        origin: CheckOrigin,
+    ) -> bool {
         if origin == CheckOrigin::Scheduled {
             self.running = false;
+        }
+        if !allowed {
+            return false;
         }
         let version = match result {
             CheckResult::Failed => {
@@ -136,14 +145,14 @@ mod tests {
 
     fn checked_at(time: SystemTime) -> UpdateWatch {
         let mut watch = UpdateWatch::open(None);
-        watch.finished(time, CheckResult::UpToDate, CheckOrigin::Manual);
+        watch.finished(true, time, CheckResult::UpToDate, CheckOrigin::Manual);
         watch
     }
 
     fn running_after(time: SystemTime) -> UpdateWatch {
         let mut watch = checked_at(time);
         watch.begin();
-        watch.finished(time, CheckResult::UpToDate, CheckOrigin::Scheduled);
+        watch.finished(true, time, CheckResult::UpToDate, CheckOrigin::Scheduled);
         watch
     }
 
@@ -181,12 +190,14 @@ mod tests {
         watch.begin();
         assert!(!watch.due(true, at(10 * DAY)));
         watch.finished(
+            true,
             at(Duration::ZERO),
             CheckResult::UpToDate,
             CheckOrigin::Manual,
         );
         assert!(!watch.due(true, at(10 * DAY)));
         watch.finished(
+            true,
             at(Duration::ZERO),
             CheckResult::UpToDate,
             CheckOrigin::Scheduled,
@@ -198,7 +209,12 @@ mod tests {
     fn a_failed_check_retries_after_an_hour_and_keeps_the_last_success() {
         let mut watch = running_after(at(Duration::ZERO));
         watch.begin();
-        watch.finished(at(2 * DAY), CheckResult::Failed, CheckOrigin::Scheduled);
+        watch.finished(
+            true,
+            at(2 * DAY),
+            CheckResult::Failed,
+            CheckOrigin::Scheduled,
+        );
         assert!(!watch.due(true, at(2 * DAY + HOUR - Duration::from_secs(1))));
         assert!(watch.due(true, at(2 * DAY + HOUR)));
     }
@@ -210,13 +226,50 @@ mod tests {
     }
 
     #[test]
+    fn a_manual_check_with_the_switch_off_records_and_announces_nothing() {
+        let dir = scratch("opted-out");
+        let mut watch = UpdateWatch::open(Some(&dir));
+        let now = at(Duration::ZERO);
+        assert!(!watch.finished(
+            false,
+            now,
+            CheckResult::Available("0.3.0"),
+            CheckOrigin::Manual
+        ));
+        assert!(!dir.join(FILE).exists());
+        assert!(watch.due(true, now));
+        assert!(watch.finished(
+            true,
+            now,
+            CheckResult::Available("0.3.0"),
+            CheckOrigin::Manual
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_version_is_announced_once_and_a_newer_one_again() {
         let mut watch = UpdateWatch::open(None);
         let now = at(Duration::ZERO);
-        assert!(watch.finished(now, CheckResult::Available("0.3.0"), CheckOrigin::Scheduled));
-        assert!(!watch.finished(now, CheckResult::Available("0.3.0"), CheckOrigin::Scheduled));
-        assert!(!watch.finished(now, CheckResult::UpToDate, CheckOrigin::Scheduled));
-        assert!(watch.finished(now, CheckResult::Available("0.3.1"), CheckOrigin::Scheduled));
+        assert!(watch.finished(
+            true,
+            now,
+            CheckResult::Available("0.3.0"),
+            CheckOrigin::Scheduled
+        ));
+        assert!(!watch.finished(
+            true,
+            now,
+            CheckResult::Available("0.3.0"),
+            CheckOrigin::Scheduled
+        ));
+        assert!(!watch.finished(true, now, CheckResult::UpToDate, CheckOrigin::Scheduled));
+        assert!(watch.finished(
+            true,
+            now,
+            CheckResult::Available("0.3.1"),
+            CheckOrigin::Scheduled
+        ));
     }
 
     #[test]
@@ -224,10 +277,20 @@ mod tests {
         let dir = scratch("record");
         let mut watch = UpdateWatch::open(Some(&dir));
         let now = at(Duration::ZERO);
-        watch.finished(now, CheckResult::Available("0.3.0"), CheckOrigin::Scheduled);
+        watch.finished(
+            true,
+            now,
+            CheckResult::Available("0.3.0"),
+            CheckOrigin::Scheduled,
+        );
         let mut reopened = UpdateWatch::open(Some(&dir));
         assert!(!reopened.due(true, now));
-        assert!(!reopened.finished(now, CheckResult::Available("0.3.0"), CheckOrigin::Scheduled));
+        assert!(!reopened.finished(
+            true,
+            now,
+            CheckResult::Available("0.3.0"),
+            CheckOrigin::Scheduled
+        ));
         std::fs::write(dir.join(FILE), "checked = [not toml").unwrap();
         assert!(UpdateWatch::open(Some(&dir)).due(true, now));
         let _ = std::fs::remove_dir_all(&dir);

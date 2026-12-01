@@ -92,11 +92,13 @@ impl App {
         self.refresh();
         let inbox = self.inbox.clone();
         let updater = self.updater.clone();
-        std::thread::spawn(move || inbox.post(Inbound::Update(check(updater), origin)));
+        let install = self.prefs.saved().check_updates;
+        std::thread::spawn(move || inbox.post(Inbound::Update(check(updater, install), origin)));
     }
 
     pub(super) fn scheduled_update_check(&mut self) {
-        if !self.presenter.update().is_staged()
+        if self.presenter.update().can_act()
+            && !self.presenter.update().is_staged()
             && self
                 .updates
                 .due(self.prefs.saved().check_updates, SystemTime::now())
@@ -108,9 +110,12 @@ impl App {
 
     fn update_done(&mut self, result: UpdateCheck, origin: CheckOrigin) {
         log(&format!("update check: {result:?}"));
-        let announce = self
-            .updates
-            .finished(SystemTime::now(), result.outcome(), origin);
+        let announce = self.updates.finished(
+            self.prefs.saved().check_updates,
+            SystemTime::now(),
+            result.outcome(),
+            origin,
+        );
         let announced =
             announce && origin == CheckOrigin::Scheduled && self.prefs.saved().check_updates;
         match &result {
@@ -184,9 +189,9 @@ impl App {
     }
 }
 
-fn check(updater: Option<Arc<dyn Updater>>) -> UpdateCheck {
+fn check(updater: Option<Arc<dyn Updater>>, install: bool) -> UpdateCheck {
     match updater {
-        Some(updater) => updater.check(),
+        Some(updater) => updater.check(install),
         None => check_for_update(),
     }
 }

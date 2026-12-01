@@ -30,6 +30,14 @@ fn failed(error: &Error) -> UpdateCheck {
     })
 }
 
+fn release_of(update: &UpdateInfo) -> Release {
+    let version = update.TargetFullRelease.Version.clone();
+    Release {
+        url: format!("{REPOSITORY}/releases/tag/v{version}"),
+        version,
+    }
+}
+
 impl Installed {
     pub fn open() -> Option<Self> {
         UpdateManager::new(GithubSource::new(REPOSITORY, None, false), None, None)
@@ -55,22 +63,17 @@ impl Installed {
 
     fn stage(&self, update: &UpdateInfo) -> UpdateCheck {
         match self.0.download_updates(update, None) {
-            Ok(()) => {
-                let version = update.TargetFullRelease.Version.clone();
-                UpdateCheck::Staged(Release {
-                    url: format!("{REPOSITORY}/releases/tag/v{version}"),
-                    version,
-                })
-            }
+            Ok(()) => UpdateCheck::Staged(release_of(update)),
             Err(error) => failed(&error),
         }
     }
 }
 
 impl Updater for Installed {
-    fn check(&self) -> UpdateCheck {
+    fn check(&self, install: bool) -> UpdateCheck {
         match self.0.check_for_updates() {
-            Ok(Found::UpdateAvailable(update)) => self.stage(&update),
+            Ok(Found::UpdateAvailable(update)) if install => self.stage(&update),
+            Ok(Found::UpdateAvailable(update)) => UpdateCheck::Available(release_of(&update)),
             Ok(_) => UpdateCheck::UpToDate,
             Err(error) => failed(&error),
         }
