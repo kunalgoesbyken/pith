@@ -6,7 +6,7 @@ $ProgressShotSeconds = 90
 Step '3' {
     $welcome = Wait-Until { $w = [Win]::ByClass('PithOnboarding'); if ([Win]::Visible($w)) { $w } } 90
     Check '3.welcome-window' ([bool]$welcome) "welcome window (class PithOnboarding) visible: $([bool]$welcome); windows: $(([Win]::TopWindows() | ForEach-Object { ($_ -split '\|')[2..3] -join ':' }) -join '; ')"
-    if (-not $welcome -and (Pith-Processes).Count -eq 0) { Say (Log-Tail); return }
+    if (-not $welcome -and @(Pith-Processes).Count -eq 0) { Say (Log-Tail); return }
     if ($welcome) { Shot '3-welcome-first' $welcome }
     Shot '3-desktop-first' $null
 
@@ -40,7 +40,7 @@ Step '3' {
 
     Start-Pith $InstalledExe | Out-Null
     $window = Wait-Until { $h = [Win]::ByClass('PithHome'); if ([Win]::Visible($h)) { $h } } 30
-    Check '3.home-opens' ([bool]$window) "starting pith.exe again opens Home in the running copy: $([bool]$window); pith processes: $((Pith-Processes).Count)"
+    Check '3.home-opens' ([bool]$window) "starting pith.exe again opens Home in the running copy: $([bool]$window); pith processes: $(@(Pith-Processes).Count)"
     if ($window) { Start-Sleep -Seconds 2; Shot '3-home' $window }
 
     $process = @(Pith-Processes)

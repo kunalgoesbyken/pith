@@ -2,7 +2,7 @@
 
 $Typed = 'Hi Sarah, thanks for sending the revised contract. I reviewed the payment terms and they look good to'
 $Continued = ' Let me know if that works for'
-$MoreTyping = ' you and the team and'
+$MoreTyping = ' Thanks again for your help with'
 $GhostWaitSeconds = 90
 $ChangeWaitSeconds = 8
 $QuietSeconds = 20
@@ -69,7 +69,7 @@ function Exercise($label, $hwnd) {
 function Stop-Own($ids) { foreach ($id in $ids) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue } }
 
 Step '4' {
-    Check '4.pith-running' ((Pith-Processes).Count -eq 1) "pith.exe processes: $((Pith-Processes).Count), path $((Pith-Processes | ForEach-Object { $_.ExecutablePath }) -join ', ')"
+    Check '4.pith-running' (@(Pith-Processes).Count -eq 1) "pith.exe processes: $(@(Pith-Processes).Count), path $((Pith-Processes | ForEach-Object { $_.ExecutablePath }) -join ', ')"
 
     $notepad = Start-Pith $NotepadExe
     $window = Wait-Until { $w = [Win]::TopByTitle('Notepad'); if ($w -ne [IntPtr]::Zero) { $w } } 30

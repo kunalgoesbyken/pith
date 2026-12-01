@@ -11,7 +11,7 @@ $AboutText = 'I am testing the installer on a clean runner.'
 $timings = New-Object System.Collections.Generic.List[string]
 
 function Find-Control($window, $text, $style) {
-    Controls $window | Where-Object { $_.Class -eq 'Button' -and $_.Style -eq $style -and $_.Text -eq $text } | Sort-Object { $_.Rect[0] } | Select-Object -First 1
+    Controls $window | Where-Object { $_.Class -eq 'Button' -and $_.Style -eq $style -and $_.Text.Replace('&&', '&') -eq $text } | Sort-Object { $_.Rect[0] } | Select-Object -First 1
 }
 
 function Healthy($window) { (Pith-Responding) -and -not [Win]::Hung($window) }

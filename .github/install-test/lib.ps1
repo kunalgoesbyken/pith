@@ -127,29 +127,28 @@ function Type-Condition($type) {
     [Windows.Automation.PropertyCondition]::new($Automation::ControlTypeProperty, $type)
 }
 
-function Tray-Buttons {
-    $desktop = $Automation::RootElement
+function Buttons-In($windowFilter) {
+    $kind = Type-Condition ([Windows.Automation.ControlType]::Button)
     $buttons = @()
-    foreach ($class in 'Shell_TrayWnd', 'NotifyIconOverflowWindow') {
-        $window = $desktop.FindFirst('Children', (Class-Condition $class))
-        if ($window) {
-            foreach ($button in $window.FindAll('Descendants', (Type-Condition ([Windows.Automation.ControlType]::Button)))) { $buttons += $button }
+    foreach ($window in $Automation::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) {
+        if ($window.Current.ClassName -match $windowFilter) {
+            foreach ($button in $window.FindAll('Descendants', $kind)) { $buttons += $button }
         }
     }
     return $buttons
 }
 
+function Tray-Buttons { @(Buttons-In 'Shell_TrayWnd|Overflow|NotifyIcon') }
+
 function Tray-Icon {
-    $icon = Tray-Buttons | Where-Object { $_.Current.Name -like '*Pith*' } | Select-Object -First 1
-    if ($icon) { return $icon }
-    $chevron = Tray-Buttons | Where-Object { $_.Current.Name -match 'Hidden Icons|Chevron' } | Select-Object -First 1
+    $chevron = Buttons-In 'Shell_TrayWnd' | Where-Object { $_.Current.Name -match 'Hidden Icons' } | Select-Object -First 1
     if ($chevron) {
-        $invoke = $chevron.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
-        $invoke.Invoke()
+        $chevron.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
         Start-Sleep -Seconds 1
-        return (Tray-Buttons | Where-Object { $_.Current.Name -like '*Pith*' } | Select-Object -First 1)
+        $icon = Buttons-In 'Overflow|NotifyIcon' | Where-Object { $_.Current.Name -like '*Pith*' } | Select-Object -First 1
+        if ($icon) { return $icon }
     }
-    return $null
+    return (Buttons-In 'Shell_TrayWnd' | Where-Object { $_.Current.Name -like '*Pith*' -and $_.Current.Name -notmatch 'running window|pinned' } | Select-Object -First 1)
 }
 
 function Tray-Menu-Items {
@@ -160,6 +159,7 @@ function Open-Tray-Menu {
     $icon = Tray-Icon
     if (-not $icon) {
         Note 'tray' ('no Pith icon in the tray. Buttons seen: ' + ((Tray-Buttons | ForEach-Object { $_.Current.Name }) -join '; '))
+        [Win]::Press([Win]::VK_ESCAPE)
         return $false
     }
     $rect = $icon.Current.BoundingRectangle
@@ -190,12 +190,12 @@ function Tray-Labels {
     return $labels
 }
 
-$NavStyle = 11
+$NavStyle = 9
 $ToggleStyle = 2
 
 function Set-Toggle($window, $page, $text, $want) {
     [Win]::Focus($window, $false)
-    $find = { param($label, $style) Controls $window | Where-Object { $_.Class -eq 'Button' -and $_.Style -eq $style -and $_.Text -eq $label } | Select-Object -First 1 }
+    $find = { param($label, $style) Controls $window | Where-Object { $_.Class -eq 'Button' -and $_.Style -eq $style -and $_.Text.Replace('&&', '&') -eq $label } | Select-Object -First 1 }
     $nav = & $find $page $NavStyle
     [Win]::Click($nav.Hwnd) | Out-Null
     Start-Sleep -Milliseconds 800

@@ -7,7 +7,8 @@ Step '2' {
     New-Item $reporting -Force | Out-Null
     Set-ItemProperty $reporting -Name DumpFolder -Value $dumps
     Set-ItemProperty $reporting -Name DumpType -Value 2 -Type DWord
-    $before = Pith-Processes
+    $before = @(Pith-Processes)
+    $dialogsBefore = @([Win]::TopWindows() | Where-Object { $_ -match '\|#32770\|' })
     Check '2.clean' (($before.Count -eq 0) -and -not (Test-Path $InstallRoot)) "pith processes $($before.Count), install folder exists $(Test-Path $InstallRoot)"
 
     $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -34,7 +35,7 @@ Step '2' {
 
     $running = Wait-Until { $p = Pith-Processes; if ($p.Count -gt 0) { $p } } 40
     Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, CommandLine, CreationDate | Format-Table -AutoSize -Wrap | Out-String -Width 400 | Set-Content (Join-Path $Out '2-processes.txt')
-    foreach ($dialog in @([Win]::TopWindows() | Where-Object { $_ -match '\|#32770\|' })) {
+    foreach ($dialog in @([Win]::TopWindows() | Where-Object { $_ -match '\|#32770\|' -and $dialogsBefore -notcontains $_ })) {
         $handle = [IntPtr][int64]($dialog -split '\|')[0]
         Shot '2-dialog' $handle
         Note '2.dialog' "$dialog; texts: $((Controls $handle | ForEach-Object { $_.Text }) -join ' / ')"
@@ -65,7 +66,7 @@ Step '2' {
     Check '2.same-exe' $same "installed pith.exe equals the release pith.exe asset: $same"
 
     Shot '2-desktop-after-install' $null
-    $dialogs = @([Win]::TopWindows() | Where-Object { $_ -match '\|#32770\|' })
+    $dialogs = @([Win]::TopWindows() | Where-Object { $_ -match '\|#32770\|' -and $dialogsBefore -notcontains $_ })
     Check '2.no-prompt' ($dialogs.Count -eq 0) "dialogs open: $($dialogs -join '; ')"
     ([Win]::TopWindows()) | Set-Content (Join-Path $Out '2-windows.txt')
 }

@@ -28,7 +28,7 @@ function Test-Portable($label, $exe) {
     Check "7.$label.responding" (Pith-Responding) 'pith.exe responds'
     $chosen = Tray-Choose '^Quit$'
     if ($chosen) {
-        $gone = Wait-Until { (Pith-Processes).Count -eq 0 } $QuitWaitSeconds 1
+        $gone = Wait-Until { @(Pith-Processes).Count -eq 0 } $QuitWaitSeconds 1
         Check "7.$label.quits" ([bool]$gone) "tray Quit ended the process: $([bool]$gone)"
     } else {
         Note "7.$label.quits" 'tray Quit could not be clicked by automation; the process is stopped by id'
@@ -52,7 +52,7 @@ Step '7' {
     $left = @(Leftovers)
     Check '7.uninstall.files' ($left.Count -eq 0) "left behind: $($left -join ', '); install folder: $((Get-ChildItem $InstallRoot -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }) -join '; ')"
     Check '7.uninstall.autostart' (-not (Autostart-Value)) "Run value after uninstall: $(Autostart-Value)"
-    $gone = Wait-Until { (Pith-Processes).Count -eq 0 } 30 1
+    $gone = Wait-Until { @(Pith-Processes).Count -eq 0 } 30 1
     Check '7.uninstall.process' ([bool]$gone) "pith processes left: $(((Pith-Processes) | ForEach-Object { "$($_.ProcessId) $($_.ExecutablePath)" }) -join '; ')"
 
     $kept = @{
