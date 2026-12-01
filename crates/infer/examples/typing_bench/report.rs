@@ -48,6 +48,26 @@ pub struct Shown {
 }
 
 impl Shown {
+    pub fn new(text: String, rest: &str, span: TabAccepts) -> Self {
+        let common = text
+            .chars()
+            .zip(rest.chars())
+            .take_while(|(a, b)| a == b)
+            .count();
+        let accepted = accepted_chars(&text, rest);
+        let tab = tab_run(&text, rest, span);
+        Self {
+            text,
+            common,
+            accepted,
+            tab,
+        }
+    }
+
+    pub fn resume_after(&self) -> usize {
+        (self.common + 1).min(self.text.chars().count())
+    }
+
     pub fn exact(&self) -> bool {
         self.common == self.text.chars().count()
     }
@@ -108,19 +128,7 @@ pub fn show(record: &Record, config: &Config) -> Option<Shown> {
             ignored_in_a_row: 0,
         },
     )?;
-    let common = text
-        .chars()
-        .zip(record.rest.chars())
-        .take_while(|(a, b)| a == b)
-        .count();
-    let accepted = accepted_chars(&text, &record.rest);
-    let tab = tab_run(&text, &record.rest, config.tab_accepts);
-    Some(Shown {
-        text,
-        common,
-        accepted,
-        tab,
-    })
+    Some(Shown::new(text, &record.rest, config.tab_accepts))
 }
 
 fn copies(suggestion: &str, primer: &Primer) -> bool {
@@ -696,4 +704,29 @@ pub fn dump(records: &[Record], config: &Config, path: &str) {
         );
     }
     std::fs::write(path, out).expect("write dump");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shown(text: &str, rest: &str) -> Shown {
+        Shown::new(text.to_string(), rest, TabAccepts::Phrase)
+    }
+
+    #[test]
+    fn after_the_right_words_the_replay_resumes_where_the_engine_asks_again() {
+        for (text, rest, accepted, resume) in [
+            ("next word", "next word and more", 9, 9),
+            ("next wrong", "next right thing", 4, 6),
+            ("next worm", "next word", 4, 9),
+            ("next wo", "next word", 7, 7),
+            ("größe wrong", "größe right", 5, 7),
+            ("a b c", "a b d", 3, 5),
+        ] {
+            let found = shown(text, rest);
+            assert_eq!(found.accepted, accepted, "{text:?} {rest:?}");
+            assert_eq!(found.resume_after(), resume, "{text:?} {rest:?}");
+        }
+    }
 }

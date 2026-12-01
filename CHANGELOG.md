@@ -66,6 +66,13 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Pith no longer ends with exit code 2170. It releases its drawing resources before it exits.
 - The privacy lines in the README and on the site now match what Pith does.
 - An AppImage opens on double-click, and starting it at login records the AppImage path instead of a temporary one.
+- About you: a full stop after your name (`Thanks,` then `Kunal.`) is no longer saved as part of the name, and a saved `Kunal.` now reads as `Kunal`.
+- About you: pasting a list no longer cuts a year off the start of a fact (`2024. Moved to Berlin` stays whole). Only list numbers up to three digits are removed.
+- About you: a fact made only of short words, such as `I live in Pune`, is now used when what you write mentions all of it. Facts that share just one or two words with what you write are still left out.
+- About you: text you finish with Tab no longer counts as typed when Pith watches for a sign-off you repeat.
+- Match the person I write to: greetings to a group or a role (`Hey Bro,`, `Hi Man,`, `Dear Hiring Manager,`, `Hello World`) are no longer taken for a person. A person found only from a greeting now needs five sentences before their examples replace the usual ones. A person from a chat title, or from the To box of an email, still needs three.
+- Match the person I write to: in an email, a single name in the To box counts as the person, with or without a matching greeting. This works when Pith can read the To box (Nearby text is on) and the box is labelled To.
+- `typing_bench` no longer asks again at the end of the right words when the engine would keep showing the rest of a suggestion; it asks after the first character that differs.
 
 ## [0.1.0] - 2026-11-25
 

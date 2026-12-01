@@ -5,6 +5,7 @@ use crate::context::budget::fit_lines;
 use crate::{Config, FieldSnapshot, tail_chars};
 
 pub const EXAMPLES: usize = 3;
+pub const MIN_GREETED_SAMPLES: usize = 5;
 pub const STYLE_TOKENS: usize = 96;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -32,8 +33,14 @@ impl Primer {
             recent.reverse();
             recent
         };
+        let needed = if Recipient::from_cues(field).is_some() {
+            EXAMPLES
+        } else {
+            MIN_GREETED_SAMPLES
+        };
         let personal = Recipient::of(field, config)
             .and_then(|recipient| memory.person(&recipient))
+            .filter(|person| person.samples().len() >= needed)
             .map(|person| usable(person.samples()))
             .filter(|lines| lines.len() == EXAMPLES);
         Self(personal.unwrap_or_else(|| usable(memory.entries())))
@@ -53,11 +60,16 @@ mod tests {
     use super::*;
     use crate::AppCatalog;
     use crate::context::budget::estimate_tokens;
+    use crate::context::nearby::{CueKind, Nearby, RawCue};
 
     const FRIEND: [&str; 3] = [
         "lol no way, that is actually hilarious.",
         "omg i totally forgot we had plans tonight.",
         "ok cool, see you at the usual spot at seven.",
+    ];
+    const EARLIER: [&str; 2] = [
+        "haha classic, i told you that would happen.",
+        "sure thing, send it over whenever you are ready.",
     ];
     const MANAGER: [&str; 3] = [
         "Thank you for your prompt response and the information.",
@@ -106,12 +118,46 @@ mod tests {
     fn each_person_gets_their_own_examples() {
         let all = memory(&FRIEND, &MANAGER);
         let on = config(true);
-        assert_eq!(lines(&all, &field("Hi Priya, ", ""), &on), FRIEND);
-        assert_eq!(lines(&all, &field("Hello Alicia, ", ""), &on), MANAGER);
         assert_eq!(
             lines(&all, &field("ok", "Priya (DM) - Acme - Slack"), &on),
             FRIEND
         );
+        assert_eq!(
+            lines(
+                &all,
+                &field("Hello Alicia, ", "Alicia (DM) - Acme - Slack"),
+                &on
+            ),
+            MANAGER
+        );
+    }
+
+    #[test]
+    fn a_person_found_only_by_the_greeting_needs_more_samples_than_one_named_by_the_chat_or_the_to_field()
+     {
+        let on = config(true);
+        let three = memory(&FRIEND, &MANAGER);
+        let global = lines(&three, &field("Hi Rahul, ", ""), &on);
+        assert_eq!(lines(&three, &field("Hi Priya, ", ""), &on), global);
+        let to = FieldSnapshot {
+            nearby: Nearby::shape(
+                vec![RawCue::new(CueKind::FormValue, Some("To"), "Priya")],
+                "",
+                "",
+            ),
+            ..field("Hi Priya, ", "")
+        };
+        assert_eq!(lines(&three, &to, &on), FRIEND);
+        let many: Vec<&str> = EARLIER.iter().chain(&FRIEND).copied().collect();
+        assert_eq!(many.len(), MIN_GREETED_SAMPLES);
+        let five = memory(&many, &MANAGER);
+        assert_eq!(lines(&five, &field("Hi Priya, ", ""), &on), FRIEND);
+        let four = memory(&many[1..], &MANAGER);
+        assert_eq!(
+            lines(&four, &field("Hi Priya, ", ""), &on),
+            lines(&four, &field("Hi Rahul, ", ""), &on)
+        );
+        assert_eq!(lines(&four, &to, &on), FRIEND);
     }
 
     #[test]
@@ -134,7 +180,7 @@ mod tests {
         let all = memory(&FRIEND[..2], &MANAGER);
         let on = config(true);
         assert_eq!(
-            lines(&all, &field("Hi Priya, ", ""), &on),
+            lines(&all, &field("Hi Priya, ", "Priya (DM) - Acme - Slack"), &on),
             lines(&all, &field("Hi Rahul, ", ""), &on)
         );
     }

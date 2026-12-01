@@ -7,6 +7,7 @@ pub(crate) struct TypedRun {
     key: FieldKey,
     last: String,
     pub(crate) typed: String,
+    inserted: bool,
 }
 
 fn tail(text: &str, chars: usize) -> String {
@@ -20,7 +21,20 @@ impl TypedRun {
             key: FieldKey::of(field),
             last: field.before.clone(),
             typed: String::new(),
+            inserted: false,
         }
+    }
+
+    pub(crate) fn mark_inserted(&mut self) {
+        self.inserted = true;
+    }
+
+    pub(crate) fn took_insert(&mut self, field: &FieldSnapshot) -> bool {
+        let took = self.inserted && self.grew(field);
+        if took {
+            self.inserted = false;
+        }
+        took
     }
 
     pub(crate) fn matches(&self, field: &FieldSnapshot) -> bool {

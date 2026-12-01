@@ -324,7 +324,7 @@ fn advance(shown: Option<&Shown>, step: usize, options: &Options) -> (usize, Tab
     match shown {
         Some(shown) if options.tab.is_some() && shown.tab.right > 0 => (shown.tab.right, shown.tab),
         Some(shown) if options.tab.is_none() && shown.accepted > 0 => (
-            shown.accepted,
+            shown.resume_after(),
             Tab {
                 right: shown.accepted,
                 ..Tab::default()

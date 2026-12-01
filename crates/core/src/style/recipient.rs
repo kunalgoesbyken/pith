@@ -1,9 +1,9 @@
-use crate::context::nearby::plain;
+use crate::context::nearby::{Nearby, plain};
 use crate::context::title::SEPARATORS;
 use crate::{Config, FieldSnapshot};
 
 const GREETINGS: [&str; 7] = ["hi", "hey", "hello", "dear", "hiya", "hola", "hallo"];
-const GROUP_WORDS: [&str; 12] = [
+const GROUP_WORDS: [&str; 33] = [
     "all",
     "everyone",
     "everybody",
@@ -16,11 +16,34 @@ const GROUP_WORDS: [&str; 12] = [
     "again",
     "sir",
     "madam",
+    "bro",
+    "bruh",
+    "man",
+    "dude",
+    "mate",
+    "buddy",
+    "fam",
+    "sis",
+    "boss",
+    "hiring",
+    "manager",
+    "recruiter",
+    "recruiting",
+    "hr",
+    "committee",
+    "colleagues",
+    "world",
+    "ladies",
+    "gentlemen",
+    "sirs",
+    "gents",
 ];
 const TERMINATORS: [char; 3] = [',', '!', ':'];
 const NAME_JOINERS: [char; 3] = ['\'', '-', '\u{2019}'];
 const GROUP_MARKS: [char; 5] = [',', '+', '#', '@', '|'];
 const MAX_NAME_WORDS: usize = 2;
+const TO_LABEL: &str = "to";
+const ADDRESS_OPEN: char = '<';
 const MIN_WORD_CHARS: usize = 2;
 const MAX_KEY_CHARS: usize = 40;
 const SLACK: &str = "slack";
@@ -107,7 +130,25 @@ impl Recipient {
         if !config.uses_people() || field.private_window {
             return None;
         }
-        Self::merge(field.chat_with.clone(), Self::from_greeting(&field.before))
+        Self::merge(Self::from_cues(field), Self::from_greeting(&field.before))
+    }
+
+    pub(crate) fn from_cues(field: &FieldSnapshot) -> Option<Self> {
+        field
+            .chat_with
+            .clone()
+            .or_else(|| Self::from_to(&field.nearby))
+    }
+
+    fn from_to(nearby: &Nearby) -> Option<Self> {
+        let mut values = nearby.form_values(TO_LABEL);
+        let value = values.next().filter(|_| values.next().is_none())?;
+        let name = value.split(ADDRESS_OPEN).next()?;
+        let words: Vec<&str> = name.split_whitespace().collect();
+        let sound = !words.is_empty()
+            && words.len() <= MAX_NAME_WORDS
+            && words.iter().all(|word| is_name_word(word));
+        sound.then(|| Self::person(&words.join(" "))).flatten()
     }
 
     pub(crate) fn from_title(title: &str) -> Option<Self> {
@@ -178,6 +219,7 @@ impl Recipient {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::context::nearby::{CueKind, Nearby, RawCue};
 
     fn greeted(before: &str) -> Option<String> {
         Recipient::from_greeting(before).map(|r| r.key().to_string())
@@ -219,6 +261,24 @@ mod tests {
             ("Hi __proto__,", None),
             ("Hi Constructor,", some("constructor")),
             ("Hi Priya Sharma Rao,", None),
+            ("Hey Bro,", None),
+            ("Hi Man,", None),
+            ("Hi Dude,", None),
+            ("Hey Mate,", None),
+            ("Hi Buddy,", None),
+            ("Hi Guys,", None),
+            ("Hi guys,", None),
+            ("Dear Hiring Manager,", None),
+            ("Dear Sir or Madam,", None),
+            ("Hello World,", None),
+            (
+                "Hello World
+print",
+                None,
+            ),
+            ("Dear Recruiter,", None),
+            ("Hi Priya Sharma,", some("priya sharma")),
+            ("Hello Marco!", some("marco")),
         ] {
             assert_eq!(greeted(before), expected, "{before:?}");
         }
@@ -302,6 +362,84 @@ mod tests {
                 "{title:?} {before:?}"
             );
         }
+    }
+
+    fn mailed(to: &str, before: &str) -> Option<String> {
+        let nearby = Nearby::shape(
+            vec![RawCue::new(CueKind::FormValue, Some("To"), to)],
+            "",
+            before,
+        );
+        let field = FieldSnapshot {
+            app: "outlook".into(),
+            before: before.into(),
+            nearby,
+            ..Default::default()
+        };
+        Recipient::of(&field, &config(true)).map(|r| r.key().to_string())
+    }
+
+    #[test]
+    fn the_to_field_names_the_person_before_and_with_the_greeting() {
+        for (to, before, expected) in [
+            ("Sarah Chen", "", some("sarah chen")),
+            ("Sarah Chen", "Hi Sarah,", some("sarah chen")),
+            ("Sarah Chen", "Hi Sarah Chen,", some("sarah chen")),
+            ("Sarah Chen", "Hi Rahul,", None),
+            ("Sarah", "ok sounds good", some("sarah")),
+            ("Sarah Chen <sarah@example.com>", "", some("sarah chen")),
+            ("sarah@example.com", "", None),
+            ("Sarah Chen; Rahul Rao", "", None),
+            ("Sarah Chen, Rahul Rao", "", None),
+            ("Marketing Team", "", None),
+            ("Hiring Manager", "", None),
+            ("Sarah Chen Rao Jr", "", None),
+            ("", "", None),
+        ] {
+            assert_eq!(mailed(to, before), expected, "{to:?} {before:?}");
+        }
+    }
+
+    #[test]
+    fn only_the_to_label_counts_and_a_chat_title_comes_first() {
+        let cue = |label: &str, value: &str| {
+            Nearby::shape(
+                vec![RawCue::new(CueKind::FormValue, Some(label), value)],
+                "",
+                "",
+            )
+        };
+        let found = |nearby: Nearby, chat_with: Option<Recipient>| {
+            let field = FieldSnapshot {
+                nearby,
+                chat_with,
+                ..Default::default()
+            };
+            Recipient::of(&field, &config(true)).map(|r| r.key().to_string())
+        };
+        assert_eq!(found(cue("to", "Sarah"), None), some("sarah"));
+        assert_eq!(found(cue("TO:", "Sarah"), None), some("sarah"));
+        assert_eq!(found(cue("Cc", "Sarah"), None), None);
+        assert_eq!(found(cue("Subject", "Sarah"), None), None);
+        assert_eq!(found(cue("Tomorrow", "Sarah"), None), None);
+        assert_eq!(
+            found(cue("To", "Sarah"), Recipient::from_key("priya")),
+            some("priya")
+        );
+        assert_eq!(
+            found(cue("To", "Priya"), Recipient::from_key("priya")),
+            some("priya")
+        );
+        let off = FieldSnapshot {
+            nearby: cue("To", "Sarah"),
+            ..Default::default()
+        };
+        assert_eq!(Recipient::of(&off, &config(false)), None);
+        let private = FieldSnapshot {
+            private_window: true,
+            ..off
+        };
+        assert_eq!(Recipient::of(&private, &config(true)), None);
     }
 
     #[test]

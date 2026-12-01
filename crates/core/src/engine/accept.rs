@@ -57,6 +57,11 @@ impl Engine {
         }
     }
 
+    pub(super) fn note_insert(&mut self) {
+        self.writer.accepted();
+        self.notice.accepted();
+    }
+
     pub(super) fn on_insert_failed(&mut self, out: &mut Vec<Action>) {
         if let Some(field) = &mut self.field {
             for text in self.unlanded.iter().rev() {
@@ -89,7 +94,7 @@ impl Engine {
         }
         self.counts.record_accept(&accepted, span == Span::Word);
         out.push(Action::Insert(accepted.clone()));
-        self.writer.accepted();
+        self.note_insert();
         if let Some(field) = &mut self.field {
             field.before.push_str(&accepted);
         }
