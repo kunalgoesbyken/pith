@@ -958,7 +958,7 @@ fn erasing_follows_a_theme_change_while_the_window_is_open() {
     );
     let dark = erased_color(window.hwnd);
     assert_ne!(light, dark);
-    assert_eq!(dark, ui::colorref(Theme::detect().palette.page).0);
+    assert_eq!(dark, ui::colorref(Theme::detect().palette.base).0);
     force_dark_theme(None);
 }
 
