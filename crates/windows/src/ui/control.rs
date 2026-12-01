@@ -137,7 +137,10 @@ impl Interaction {
             focused: item.itemState.0 & ODS_FOCUS.0 != 0
                 && item.itemState.0 & ODS_NOFOCUSRECT.0 == 0,
             disabled: item.itemState.0 & ODS_DISABLED.0 != 0,
-            phase: Phase::settled(hot, on),
+            phase: {
+                let (hot, on) = super::motion::phase(item.hwndItem, hot, on);
+                Phase { hot, on }
+            },
         }
     }
 }

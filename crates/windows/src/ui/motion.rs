@@ -202,7 +202,6 @@ pub fn set_enabled(enabled: bool) {
     });
 }
 
-#[cfg_attr(not(test), expect(dead_code))]
 pub fn phase(hwnd: HWND, hot: bool, on: bool) -> (f32, f32) {
     MOTION.with_borrow_mut(|motion| {
         if !motion.enabled {
