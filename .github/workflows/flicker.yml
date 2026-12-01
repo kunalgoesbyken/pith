@@ -4,6 +4,8 @@ permissions:
   contents: read
 
 on:
+  push:
+    branches: [flicker2, flicker2-after]
   workflow_dispatch:
     inputs:
       strict:
@@ -64,3 +66,46 @@ jobs:
         with:
           name: flicker
           path: target/flicker
+
+  live:
+    runs-on: windows-2025
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - id: image
+        shell: pwsh
+        run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ steps.image.outputs.version }}
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}\pith-model
+          key: model-${{ hashFiles('crates/infer/src/models.rs') }}
+      - name: Build the app and the probe
+        run: |
+          cargo build --locked --release -p pith
+          cargo build --locked --release -p pith-windows --example flicker
+      - name: Prepare the machine
+        shell: pwsh
+        run: |
+          ./.github/scripts/full-hd.ps1
+          $themes = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+          New-Item -Path $themes -Force | Out-Null
+          Set-ItemProperty -Path $themes -Name AppsUseLightTheme -Value 0 -Type DWord
+          Set-ItemProperty -Path $themes -Name SystemUsesLightTheme -Value 0 -Type DWord
+          $data = "$env:LOCALAPPDATA\Pith\data"
+          New-Item -ItemType Directory -Force $data, "$env:RUNNER_TEMP\pith-model" | Out-Null
+          New-Item -ItemType Junction -Path "$data\models" -Target "$env:RUNNER_TEMP\pith-model" | Out-Null
+      - name: Run the real app and watch its window
+        run: |
+          ./target/release/examples/flicker.exe --live ./target/release/pith.exe --theme dark --scenario hover,wheel,churn --out target/flicker-live/idle
+          ./target/release/examples/flicker.exe --live ./target/release/pith.exe --theme dark --scenario hover,wheel,churn --load --out target/flicker-live/loaded
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: flicker-live
+          path: target/flicker-live

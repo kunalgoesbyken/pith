@@ -16,6 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 #[path = "../common/mod.rs"]
 mod common;
 mod drive;
+mod live;
 mod report;
 mod sampler;
 mod scenarios;
@@ -240,6 +241,25 @@ fn main() {
         .filter(|out| !out.is_empty())
         .unwrap_or(OUT_DIR.to_string());
     std::fs::create_dir_all(&out).unwrap();
+    if let live_exe = option("--live")
+        && !live_exe.is_empty()
+    {
+        let page = if option("--theme") == "light" {
+            LIGHT_PAGE
+        } else {
+            DARK_PAGE
+        };
+        let load = std::env::args().any(|a| a == "--load").then(Load::start);
+        let rows = live::run(std::path::Path::new(&live_exe), page, &out);
+        if let Some(load) = load {
+            load.stop();
+        }
+        let flashes = report::publish(&rows, &out);
+        if strict && flashes > 0 {
+            std::process::exit(1);
+        }
+        return;
+    }
     let target = Arc::new(AtomicIsize::new(0));
     let mut rows = Vec::new();
     for pass in PASSES

@@ -16,6 +16,7 @@ fn rule_name(rule: Option<Rule>) -> &'static str {
         Some(Rule::Jump) => "white jump",
         Some(Rule::Solid) => "solid colour",
         Some(Rule::Collapse) => "page colour gone",
+        Some(Rule::Bare) => "ui gone, page colour only",
         None => "none",
     }
 }
