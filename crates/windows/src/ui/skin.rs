@@ -1,22 +1,52 @@
+use std::cell::RefCell;
+use std::collections::HashSet;
+
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Graphics::Gdi::{EndPaint, HDC, PAINTSTRUCT};
+use windows::Win32::Graphics::Gdi::{EndPaint, HDC, InvalidateRect, PAINTSTRUCT};
 use windows::Win32::UI::Controls::{
-    DRAWITEMSTRUCT, ODA_DRAWENTIRE, ODS_DISABLED, ODS_FOCUS, ODS_NOFOCUSRECT, ODS_SELECTED,
-    ODT_BUTTON, SetWindowTheme,
+    BST_CHECKED, DRAWITEMSTRUCT, ODA_DRAWENTIRE, ODS_DISABLED, ODS_FOCUS, ODS_NOFOCUSRECT,
+    ODS_SELECTED, ODT_BUTTON,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, IsWindowEnabled};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    BM_GETSTATE, BST_PUSHED, GetDlgCtrlID, GetParent, SendMessageW, UISF_HIDEFOCUS, WM_CTLCOLORBTN,
-    WM_DRAWITEM, WM_ERASEBKGND, WM_NCDESTROY, WM_PAINT, WM_PRINTCLIENT, WM_QUERYUISTATE,
+    BM_GETCHECK, BM_GETSTATE, BM_SETCHECK, BST_PUSHED, DLGC_RADIOBUTTON, GetDlgCtrlID, GetParent,
+    SendMessageW, UISF_HIDEFOCUS, WM_CTLCOLORBTN, WM_DRAWITEM, WM_ERASEBKGND, WM_GETDLGCODE,
+    WM_NCDESTROY, WM_PAINT, WM_PRINTCLIENT, WM_QUERYUISTATE,
 };
-use windows::core::w;
 
 use super::backdrop::{begin_paint, erase_as_parent_says};
-use super::native::without_native_paint;
 use super::window::client_rect;
 
 const SUBCLASS_ID: usize = 0x534B_494E;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Check,
+    Radio,
+}
+
+thread_local! {
+    static CHECKED: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
+}
+
+fn is_checked(hwnd: HWND) -> bool {
+    CHECKED.with(|checked| checked.borrow().contains(&(hwnd.0 as isize)))
+}
+
+fn set_checked(hwnd: HWND, on: bool) {
+    CHECKED.with(|checked| {
+        let mut checked = checked.borrow_mut();
+        if on {
+            checked.insert(hwnd.0 as isize);
+        } else {
+            checked.remove(&(hwnd.0 as isize));
+        }
+    });
+    unsafe {
+        let _ = InvalidateRect(Some(hwnd), None, false);
+    }
+}
 
 fn focus_cue_hidden(hwnd: HWND) -> bool {
     let state = unsafe { SendMessageW(hwnd, WM_QUERYUISTATE, None, None) };
@@ -85,9 +115,19 @@ unsafe extern "system" fn procedure(
     wparam: WPARAM,
     lparam: LPARAM,
     _id: usize,
-    _data: usize,
+    kind: usize,
 ) -> LRESULT {
     match message {
+        BM_GETCHECK => return LRESULT(isize::from(is_checked(hwnd))),
+        BM_SETCHECK => {
+            set_checked(hwnd, wparam.0 == BST_CHECKED.0 as usize);
+            return LRESULT(0);
+        }
+        WM_GETDLGCODE => {
+            let code = unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
+            let radio = kind == Kind::Radio as usize;
+            return LRESULT(code.0 | if radio { DLGC_RADIOBUTTON as isize } else { 0 });
+        }
         WM_PAINT => {
             paint(hwnd);
             return LRESULT(0);
@@ -97,19 +137,19 @@ unsafe extern "system" fn procedure(
             return LRESULT(0);
         }
         WM_ERASEBKGND => return erase_as_parent_says(hwnd, HDC(wparam.0 as _), WM_CTLCOLORBTN),
-        WM_NCDESTROY => unsafe {
-            let _ = RemoveWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID);
-        },
+        WM_NCDESTROY => {
+            CHECKED.with(|checked| checked.borrow_mut().remove(&(hwnd.0 as isize)));
+            unsafe {
+                let _ = RemoveWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID);
+            }
+        }
         _ => {}
     }
-    without_native_paint(hwnd, message, || unsafe {
-        DefSubclassProc(hwnd, message, wparam, lparam)
-    })
+    unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
 }
 
-pub fn attach(hwnd: HWND) {
+pub fn attach(hwnd: HWND, kind: Kind) {
     unsafe {
-        let _ = SetWindowTheme(hwnd, w!(""), w!(""));
-        let _ = SetWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID, 0);
+        let _ = SetWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID, kind as usize);
     }
 }

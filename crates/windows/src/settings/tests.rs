@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use windows::Win32::Foundation::{LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    BitBlt, GetDC, GetUpdateRect, RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow,
-    ReleaseDC, SRCCOPY, ValidateRect,
+    BitBlt, COLOR_BTNFACE, GetDC, GetSysColor, GetUpdateRect, RDW_ALLCHILDREN, RDW_INVALIDATE,
+    RDW_UPDATENOW, RedrawWindow, ReleaseDC, SRCCOPY, ValidateRect,
 };
 use windows::Win32::Graphics::Gdi::{GetObjectW, GetPixel, HGDIOBJ, LOGBRUSH};
 use windows::Win32::System::SystemServices::MK_LBUTTON;
@@ -1347,25 +1347,20 @@ fn poke(control: HWND, message: &str) {
     }
 }
 
+fn shows_native_colours(picture: &[u32]) -> bool {
+    let button_face = unsafe { GetSysColor(COLOR_BTNFACE) };
+    picture
+        .iter()
+        .any(|colour| *colour == WHITE || *colour == button_face)
+}
+
 #[test]
 fn a_skinned_control_never_paints_itself_in_the_native_style() {
     let _ui = ui::one_window_at_a_time();
     force_dark_theme(Some(true));
     let window = open(&Config::default());
     show_on_screen(&window);
-    let mut painted = Vec::new();
-    let finished = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    {
-        let finished = finished.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_secs(120));
-            if !finished.load(std::sync::atomic::Ordering::Relaxed) {
-                std::process::exit(
-                    crate::ui::native::MARK.load(std::sync::atomic::Ordering::Relaxed) as i32,
-                );
-            }
-        });
-    }
+    let mut native = Vec::new();
     for name in ["General", "Suggest as I type"] {
         let control = control(&window, name);
         let rest = picture_of(control);
@@ -1373,29 +1368,39 @@ fn a_skinned_control_never_paints_itself_in_the_native_style() {
             rest.iter().any(|pixel| *pixel != rest[0]),
             "the picture of {name} could not be read back"
         );
+        assert!(!shows_native_colours(&rest), "{name} at rest");
         for message in NATIVE_DRAWERS {
             poke(control, message);
-            let after = picture_of(control);
-            let changed = after
-                .iter()
-                .zip(&rest)
-                .filter(|(now, was)| now != was)
-                .count();
-            if changed > 0 {
-                painted.push(format!(
-                    "{message} on {name}: {changed} of {} samples",
-                    rest.len()
-                ));
+            if shows_native_colours(&picture_of(control)) {
+                native.push(format!("{message} on {name}"));
             }
         }
         unsafe {
             let _ = ReleaseCapture();
         }
     }
-    finished.store(true, std::sync::atomic::Ordering::Relaxed);
     force_dark_theme(None);
-    assert!(painted.is_empty(), "painted natively: {painted:?}");
+    assert!(native.is_empty(), "painted natively: {native:?}");
 }
+
+#[test]
+fn a_skinned_control_keeps_its_own_check_state_and_asks_for_the_radio_keys() {
+    let _ui = ui::one_window_at_a_time();
+    let window = open(&Config::default());
+    let radio = control(&window, "General");
+    let toggle = control(&window, "Suggest as I type");
+    for control in [radio, toggle] {
+        send(control, BM_SETCHECK, 1, 0);
+        assert_eq!(send(control, BM_GETCHECK, 0, 0), 1);
+        send(control, BM_SETCHECK, 0, 0);
+        assert_eq!(send(control, BM_GETCHECK, 0, 0), 0);
+    }
+    let wants = |control| send(control, WM_GETDLGCODE, 0, 0) as u32 & DLGC_RADIOBUTTON;
+    assert_ne!(wants(radio), 0);
+    assert_eq!(wants(toggle), 0);
+}
+
+const WHITE: u32 = 0x00FF_FFFF;
 
 #[test]
 fn scrolling_only_moves_controls_and_sends_them_nothing_that_draws() {

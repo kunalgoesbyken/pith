@@ -3,9 +3,8 @@ use windows::Win32::UI::Controls::{
     DRAWITEMSTRUCT, ODS_DISABLED, ODS_FOCUS, ODS_NOFOCUSRECT, ODS_SELECTED,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    BS_AUTORADIOBUTTON, BS_CHECKBOX, BS_NOTIFY, BS_OWNERDRAW, CreateWindowExW, HMENU,
-    WINDOW_EX_STYLE, WINDOW_STYLE, WM_CTLCOLORBTN, WM_CTLCOLORSTATIC, WS_CHILD, WS_GROUP,
-    WS_TABSTOP, WS_VISIBLE,
+    BS_NOTIFY, BS_OWNERDRAW, CreateWindowExW, HMENU, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CTLCOLORBTN,
+    WM_CTLCOLORSTATIC, WS_CHILD, WS_GROUP, WS_TABSTOP, WS_VISIBLE,
 };
 use windows::core::{PCWSTR, w};
 
@@ -366,8 +365,8 @@ impl Parent {
     }
 
     pub fn check(&self, id: i32, name: &str, bounds: RECT) -> windows::core::Result<HWND> {
-        let button = self.native(id, name, BS_CHECKBOX as u32 | WS_GROUP.0, bounds)?;
-        skin::attach(button);
+        let button = self.native(id, name, BS_OWNERDRAW as u32 | WS_GROUP.0, bounds)?;
+        skin::attach(button, skin::Kind::Check);
         Ok(button)
     }
 
@@ -379,8 +378,8 @@ impl Parent {
         first_in_group: bool,
     ) -> windows::core::Result<HWND> {
         let group = if first_in_group { WS_GROUP.0 } else { 0 };
-        let button = self.native(id, name, BS_AUTORADIOBUTTON as u32 | group, bounds)?;
-        skin::attach(button);
+        let button = self.native(id, name, BS_OWNERDRAW as u32 | group, bounds)?;
+        skin::attach(button, skin::Kind::Radio);
         Ok(button)
     }
 
