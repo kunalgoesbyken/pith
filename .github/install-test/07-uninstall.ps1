@@ -40,16 +40,18 @@ function Test-Portable($label, $exe) {
 Step '7' {
     $window = Home-Window
     $state = Set-Toggle $window 'General' $AutostartToggle $true
-    $value = Autostart-Value
-    Check '7.autostart-on' (($state -eq 1) -and $value) "Start with Windows on; Run value: $value"
+    $value = Wait-Until { Autostart-Value } 10
+    Check '7.autostart-on' (($state -eq 1) -and $value) "Start with Windows on; Run value: $value; registry: $((reg.exe query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run') -join ' / '); log: $((Get-Content $Log -Tail 3) -join ' / ')"
     $runningBefore = @(Pith-Processes | ForEach-Object { $_.ProcessId })
     Shot '7-before-uninstall' $null
 
     $code = [Win]::RunLimited($UpdateExe, '--uninstall --silent', $env:TEMP, ($UninstallWaitSeconds * 1000))
     Check '7.uninstall.exit' ($code -eq 0) "Update.exe --uninstall --silent exit code $code, with Pith running (pids $($runningBefore -join ','))"
     Wait-Until { -not (Test-Path $InstalledExe) } $UninstallWaitSeconds 1 | Out-Null
-    Start-Sleep -Seconds 5
+    Wait-Until { -not (Test-Path $InstallRoot) } 30 1 | Out-Null
     $left = @(Leftovers)
+    $errors = @([Win]::TopWindows() | Where-Object { $_ -match 'Application Error' })
+    Check '7.uninstall.no-error-dialog' ($errors.Count -eq 0) "error dialogs: $($errors -join '; ')"
     Check '7.uninstall.files' ($left.Count -eq 0) "left behind: $($left -join ', '); install folder: $((Get-ChildItem $InstallRoot -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }) -join '; ')"
     Check '7.uninstall.autostart' (-not (Autostart-Value)) "Run value after uninstall: $(Autostart-Value)"
     $gone = Wait-Until { @(Pith-Processes).Count -eq 0 } 30 1

@@ -331,6 +331,7 @@ public static class Win
         IntPtr token = LimitedToken();
         STARTUPINFO startup = new STARTUPINFO();
         startup.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+        startup.desktop = @"winsta0\default";
         PROCESS_INFORMATION info;
         StringBuilder command = new StringBuilder("\"" + exe + "\" " + args);
         bool made = CreateProcessWithTokenW(token, 0, null, command, 0, IntPtr.Zero, dir, ref startup, out info);
