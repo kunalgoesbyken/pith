@@ -27,6 +27,7 @@ public static class Win
     const uint SE_GROUP_INTEGRITY = 0x20;
     const uint WAIT_TIMEOUT = 0x102;
     const uint MediumIntegrityRid = 0x2000;
+    const uint LOGON_WITH_PROFILE = 1;
 
     public const ushort VK_TAB = 0x09, VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12, VK_ESCAPE = 0x1B;
 
@@ -334,7 +335,7 @@ public static class Win
         startup.desktop = @"winsta0\default";
         PROCESS_INFORMATION info;
         StringBuilder command = new StringBuilder("\"" + exe + "\" " + args);
-        bool made = CreateProcessWithTokenW(token, 0, null, command, 0, IntPtr.Zero, dir, ref startup, out info);
+        bool made = CreateProcessWithTokenW(token, LOGON_WITH_PROFILE, null, command, 0, IntPtr.Zero, dir, ref startup, out info);
         int error = Marshal.GetLastWin32Error();
         CloseHandle(token);
         if (!made) throw new Exception("create process " + error);
