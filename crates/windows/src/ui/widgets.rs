@@ -229,10 +229,11 @@ pub fn draw_chip(
     if let Some(wash) = wash_fill(palette, state) {
         canvas.fill_shape(shape, wash);
     }
-    let (edge, text) = if recording {
-        (palette.stroke_strong, palette.text)
+    let edge = palette.stroke_strong;
+    let text = if recording {
+        palette.text
     } else {
-        (palette.stroke, palette.text_secondary)
+        palette.text_secondary
     };
     if recording {
         canvas.stroke_shape(shape, edge, scale.px(STROKE));

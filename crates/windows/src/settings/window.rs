@@ -20,7 +20,7 @@ use super::recorder::{Recorded, interpret};
 use super::slider::{self, TBM_GETPOS};
 use super::view::{draw_item, paint_page};
 use super::{Overview, UiEvent, emit, picker};
-use crate::control::messages::{WM_RECORDED, WM_RELAYOUT};
+use crate::control::messages::{WM_CLICKED, WM_RECORDED, WM_RELAYOUT};
 use crate::system::wide::wide;
 use crate::ui::field;
 use crate::ui::{self, BASE_DPI, Scale, Theme, height, rect, width};
@@ -152,6 +152,7 @@ fn click(window: HWND, id: i32) {
         Action::Emit(event) => dispatch(window, event),
         Action::Record(binding, slot) => begin_recording(window, binding, slot),
         Action::SaveAbout => save_about(window),
+        Action::ForgetLine(index) => forget_line(window, index),
         Action::ReviewImport => review_import(window),
         Action::SkipImport(index) => skip_import(window, index),
         Action::CancelImport => finish_import(window, false),
@@ -163,6 +164,12 @@ fn click(window: HWND, id: i32) {
                 apply(window, setting);
             }
         }
+    }
+}
+
+fn defer_click(window: HWND, id: i32) {
+    unsafe {
+        let _ = PostMessageW(Some(window), WM_CLICKED, WPARAM(id as usize), LPARAM(0));
     }
 }
 
@@ -197,6 +204,44 @@ fn save_about(window: HWND) {
     set_field_text(window, Field::Facts, &text);
     update(|model| model.notice = None);
     dispatch(window, UiEvent::SaveAbout(text));
+}
+
+fn unsaved_without(typed: &str, saved: &[String], removed: &str) -> Option<String> {
+    if Tidied::typed(typed).lines == saved {
+        return None;
+    }
+    let kept: Vec<&str> = typed
+        .split(['\r', '\n'])
+        .filter(|line| !line.is_empty() && Tidied::typed(line).lines != [removed])
+        .collect();
+    Some(kept.join(
+        "
+",
+    ))
+}
+
+fn forget_line(window: HWND, index: usize) {
+    let Some(saved) = read(|model| model.overview.about.lines.clone()) else {
+        return;
+    };
+    let Some(removed) = saved.get(index) else {
+        return;
+    };
+    let typed = field::text(field_control(window, Field::Facts));
+    let unsaved = unsaved_without(&typed, &saved, removed);
+    let mut lines = saved.clone();
+    lines.remove(index);
+    update(|model| model.notice = None);
+    dispatch(
+        window,
+        UiEvent::SaveAbout(lines.join(
+            "
+",
+        )),
+    );
+    if let Some(text) = unsaved {
+        set_field_text(window, Field::Facts, &text);
+    }
 }
 
 fn search_changed(window: HWND) {
@@ -324,10 +369,11 @@ fn command(window: HWND, wparam: WPARAM, lparam: LPARAM) {
         _ if id == IDCANCEL.0 && lparam.0 == 0 && !typing_in_field() => unsafe {
             let _ = DestroyWindow(window);
         },
-        BN_CLICKED => click(window, id),
+        BN_CLICKED => defer_click(window, id),
         EN_SETFOCUS if (FIELD_ID..PAGE_ID).contains(&id) => reveal(window, control),
         BN_SETFOCUS => reveal(window, control),
         EN_CHANGE if id == Field::Search.id() => search_changed(window),
+        EN_CHANGE if (FIELD_ID..PAGE_ID).contains(&id) => field::refresh(control),
         BN_KILLFOCUS => recorder_lost_focus(window),
         slider::MOVED => slide(window, control, false),
         slider::RELEASED => slide(window, control, true),
@@ -388,6 +434,7 @@ unsafe extern "system" fn procedure(
             return LRESULT(1);
         }
         WM_RECORDED => recorded(window, lparam),
+        WM_CLICKED => click(window, wparam.0 as i32),
         WM_RELAYOUT => relayout(window),
         WM_ERASEBKGND => return LRESULT(1),
         WM_PAINT => {

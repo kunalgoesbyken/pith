@@ -14,7 +14,6 @@ const KEEP_CHARS: usize = 320;
 pub(crate) struct Writer {
     run: Option<TypedRun>,
     aligned: bool,
-    inserted: bool,
 }
 
 fn may_write(field: &FieldSnapshot, config: &Config) -> bool {
@@ -44,11 +43,12 @@ fn note(text: &str, field: &FieldSnapshot) -> Option<Note> {
 impl Writer {
     pub(crate) fn clear(&mut self) {
         self.run = None;
-        self.inserted = false;
     }
 
     pub(crate) fn accepted(&mut self) {
-        self.inserted = self.run.is_some();
+        if let Some(run) = &mut self.run {
+            run.mark_inserted();
+        }
     }
 
     pub(crate) fn observe(&mut self, field: &FieldSnapshot, config: &Config) -> Vec<Note> {
@@ -65,8 +65,7 @@ impl Writer {
             self.begin(field);
             return sent.into_iter().collect();
         }
-        if self.inserted && run.grew(field) {
-            self.inserted = false;
+        if run.took_insert(field) {
             self.begin(field);
             return Vec::new();
         }

@@ -1,10 +1,11 @@
 use super::model::{Model, read};
 use super::*;
-use crate::control::messages::WM_RECORDED;
+use crate::control::messages::{WM_CLICKED, WM_RECORDED};
 use crate::ui::{self, Theme, force_dark_theme};
 use pith_core::{Chord, KeyAction, Length, MemoryKind, PauseSpan, Suggestions};
 use std::sync::Arc;
 use windows::Win32::Foundation::{LPARAM, RECT, WPARAM};
+use windows::Win32::System::SystemServices::MK_LBUTTON;
 use windows::Win32::UI::Controls::BST_CHECKED;
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_F9;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -39,8 +40,26 @@ fn control(window: &SettingsWindow, name: &str) -> HWND {
     unsafe { GetDlgItem(Some(window.hwnd), id_of(name)) }.unwrap_or_default()
 }
 
+fn pump(window: &SettingsWindow) {
+    let mut message = MSG::default();
+    while unsafe {
+        PeekMessageW(
+            &mut message,
+            Some(window.hwnd),
+            WM_APP,
+            WM_CLICKED,
+            PM_REMOVE,
+        )
+    }
+    .as_bool()
+    {
+        unsafe { DispatchMessageW(&message) };
+    }
+}
+
 fn click(window: &SettingsWindow, name: &str) {
     send(control(window, name), BM_CLICK, 0, 0);
+    pump(window);
 }
 
 fn checked(window: &SettingsWindow, name: &str) -> bool {
@@ -383,6 +402,103 @@ fn a_save_that_would_drop_a_line_is_refused_and_keeps_the_text_until_it_is_fixed
     assert_eq!(read(|model| model.notice.clone()).flatten(), None);
 }
 
+fn about_lines(window: &SettingsWindow, lines: &[&str]) {
+    let overview = Overview {
+        about: AboutView {
+            lines: lines.iter().map(|line| line.to_string()).collect(),
+            noticed: Vec::new(),
+        },
+        ..Overview::default()
+    };
+    window.refresh(&Config::default(), &overview);
+}
+
+#[test]
+fn forgetting_one_about_line_saves_the_rest_and_the_last_one_saves_nothing() {
+    let _ui = ui::one_window_at_a_time();
+    let window = open(&Config::default());
+    window.show_page(Page::About);
+    about_lines(
+        &window,
+        &[
+            "I live in Bengaluru",
+            "Save & Forget",
+            "My manager is Priya",
+        ],
+    );
+    take_events();
+    click(&window, "Forget Save & Forget");
+    assert_eq!(
+        take_events(),
+        [UiEvent::SaveAbout(
+            "I live in Bengaluru\nMy manager is Priya".to_string()
+        )]
+    );
+    assert_eq!(
+        read(|model| model.overview.about.lines.clone()),
+        Some(vec![
+            "I live in Bengaluru".to_string(),
+            "My manager is Priya".to_string()
+        ])
+    );
+    click(&window, "Forget I live in Bengaluru");
+    click(&window, "Forget My manager is Priya");
+    assert_eq!(
+        take_events(),
+        [
+            UiEvent::SaveAbout("My manager is Priya".to_string()),
+            UiEvent::SaveAbout(String::new())
+        ]
+    );
+}
+
+#[test]
+fn forgetting_a_line_keeps_facts_typed_but_not_saved_yet() {
+    let _ui = ui::one_window_at_a_time();
+    let window = open(&Config::default());
+    window.show_page(Page::About);
+    about_lines(&window, &["I live in Bengaluru", "My manager is Priya"]);
+    take_events();
+    typed_in(
+        &window,
+        "Your facts",
+        "I live in Bengaluru\r\nMy manager is Priya\r\nI like tea",
+    );
+    click(&window, "Forget My manager is Priya");
+    assert_eq!(
+        take_events(),
+        [UiEvent::SaveAbout("I live in Bengaluru".to_string())]
+    );
+    let shown = typed_text(&window, "Your facts");
+    let lines: Vec<&str> = shown
+        .split(['\r', '\n'])
+        .filter(|line| !line.is_empty())
+        .collect();
+    assert_eq!(lines, ["I live in Bengaluru", "I like tea"]);
+    about_lines(&window, &["I live in Bengaluru"]);
+    typed_in(&window, "Your facts", "I live in Bengaluru");
+    click(&window, "Forget I live in Bengaluru");
+    assert_eq!(typed_text(&window, "Your facts"), "");
+}
+
+#[test]
+fn the_sidebar_wordmark_sits_beside_the_mark_and_above_the_pages() {
+    let _ui = ui::one_window_at_a_time();
+    let _window = open(&Config::default());
+    let home = id_of("Home");
+    let (mark, (name, text), sidebar, first) = read(|model| {
+        let layout = &model.layout;
+        let first = layout.control(home).map(|placed| placed.bounds.top);
+        (layout.brand, layout.wordmark.clone(), layout.sidebar, first)
+    })
+    .unwrap();
+    assert_eq!(text, "Pith");
+    assert!(mark.right <= name.left && name.right <= sidebar.right);
+    assert!(name.bottom <= first.unwrap());
+    let centers = (mark.top + mark.bottom, name.top + name.bottom);
+    assert!((centers.0 - centers.1).abs() <= 1, "{mark:?} {name:?}");
+}
+
 const MAX_CAPTION_CHARS: usize = 220;
 const BANNED_WORDS: [&str; 6] = [
     "logprob",
@@ -656,4 +772,77 @@ fn the_memory_page_lists_filters_and_forgets_items_and_apps() {
         Some("")
     );
     assert!(has_control(&format!("Delete {CATERING}")));
+}
+
+fn by_message(button: HWND) {
+    send(button, BM_CLICK, 0, 0);
+}
+
+fn by_mouse(button: HWND) {
+    let at = (1 << 16) | 1;
+    send(button, WM_LBUTTONDOWN, MK_LBUTTON.0 as usize, at);
+    send(button, WM_LBUTTONUP, 0, at);
+}
+
+fn pressed_and_alive(window: &SettingsWindow, name: &str, press: fn(HWND)) -> bool {
+    let button = control(window, name);
+    press(button);
+    let alive = unsafe { IsWindow(Some(button)) }.as_bool();
+    pump(window);
+    alive
+}
+
+#[test]
+fn a_clicked_control_outlives_its_own_click() {
+    let _ui = ui::one_window_at_a_time();
+    for press in [by_message, by_mouse] {
+        let window = open(&Config::default());
+        assert!(pressed_and_alive(&window, "Change shortcuts", press));
+        assert_eq!(read(|model| model.page), Some(Page::Shortcuts));
+        drop(window);
+
+        let window = open(&Config::default());
+        window.show_page(Page::About);
+        let long = "x".repeat(pith_core::MAX_LINE_CHARS + 1);
+        typed_in(&window, "Your facts", &format!("short fact\r\n{long}"));
+        assert!(pressed_and_alive(&window, "Save", press));
+        let note = read(|model| model.notice.clone()).flatten().unwrap();
+        assert!(note.starts_with("Not saved."), "{note}");
+        drop(window);
+
+        let window = open(&Config::default());
+        window.show_page(Page::About);
+        about_lines(&window, &["I live in Bengaluru", "My manager is Priya"]);
+        take_events();
+        assert!(pressed_and_alive(
+            &window,
+            "Forget My manager is Priya",
+            press
+        ));
+        assert_eq!(
+            take_events(),
+            [UiEvent::SaveAbout("I live in Bengaluru".to_string())]
+        );
+        drop(window);
+
+        let window = open(&Config::default());
+        window.show_page(Page::About);
+        typed_in(&window, "Pasted memories", "- Likes tea");
+        assert!(pressed_and_alive(&window, "Review", press));
+        assert_eq!(
+            read(|model| model.review.clone().map(|review| review.lines)).flatten(),
+            Some(vec!["Likes tea".to_string()])
+        );
+        drop(window);
+
+        let window = open(&with_apps(&["Slack"]));
+        window.show_page(Page::Apps);
+        take_events();
+        assert!(pressed_and_alive(&window, "Turn Pith on in Slack", press));
+        assert_eq!(
+            take_events(),
+            [UiEvent::Apply(Setting::Unblock("Slack".into()))]
+        );
+        drop(window);
+    }
 }

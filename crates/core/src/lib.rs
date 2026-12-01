@@ -46,7 +46,7 @@ pub use recent::{
 pub use redact::{hide_paths, hide_remote};
 pub use render::color::{CHANNEL_MAX, Rgb, argb};
 pub use render::emphasis::Emphasis;
-pub use render::ink::{blend, ink, median_by_luminance, next_word_alpha};
+pub use render::ink::{blend, contrast, ink, median_by_luminance, next_word_alpha};
 pub use render::layout::{Flow, is_rtl, layout, lines_that_fit, strong_span};
 pub use render::mark::{
     CREAM, CUT, CUT_16, CUT_24, Disc, Drawing, INK, Look, ORANGE, PAUSED_GREY, drawing, render_mark,

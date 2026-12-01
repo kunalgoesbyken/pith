@@ -176,3 +176,53 @@ fn changing_the_profile_hides_a_suggestion_built_from_the_old_one() {
     );
     assert!(engine.suggestion().is_none());
 }
+
+#[test]
+fn a_trailing_period_after_the_typed_name_is_not_noticed_as_part_of_it() {
+    let mut engine = Engine::new(enabled());
+    let text = format!("{BODY}Thanks,\nKunal.");
+    let mut seen = Vec::new();
+    for id in 1..=3 {
+        seen.extend(message(&mut engine, id, &text));
+    }
+    assert_eq!(seen, ["Sign-off: Thanks, Kunal".to_string()]);
+}
+
+fn accepted_message(engine: &mut Engine, id: u64, typed: &str, accepted: &str) -> Vec<String> {
+    let (head, _) = typed.split_at(typed.len() - 1);
+    let mut out = type_text(engine, id, "", head);
+    suggest_field(engine, snapshot(id, typed), accepted);
+    out.extend(engine.handle(Event::Accept));
+    let landed = format!("{typed}{accepted}");
+    out.extend(engine.handle(Event::Field(Some(snapshot(id, &landed)))));
+    out.extend(engine.handle(Event::Field(None)));
+    noticed(&out)
+}
+
+#[test]
+fn a_name_finished_with_tab_does_not_count_as_typed() {
+    let typed = format!("{BODY}Best,\nKu");
+    for accepted in ["nal", "nal\n\nSent from my phone"] {
+        let mut engine = Engine::new(enabled());
+        for id in 1..=4 {
+            assert!(
+                accepted_message(&mut engine, id, &typed, accepted).is_empty(),
+                "{accepted:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn tab_in_one_field_does_not_hide_typing_in_the_next() {
+    let mut engine = Engine::new(enabled());
+    let typed = format!("{BODY}Best,\nKu");
+    assert!(accepted_message(&mut engine, 1, &typed, "nal").is_empty());
+    let text = format!("{BODY}Best,\nKunal");
+    assert!(message(&mut engine, 2, &text).is_empty());
+    assert!(message(&mut engine, 3, &text).is_empty());
+    assert_eq!(
+        message(&mut engine, 4, &text),
+        ["Sign-off: Best, Kunal".to_string()]
+    );
+}

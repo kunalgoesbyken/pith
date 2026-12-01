@@ -33,6 +33,8 @@ const QUOTES: [char; 4] = ['"', '\'', '\u{201c}', '\u{201d}'];
 const MAX_NAME_WORDS: usize = 3;
 const MAX_NAME_CHARS: usize = 40;
 const NAME_JOINERS: [char; 4] = ['.', '-', '\'', '\u{2019}'];
+const STOP: char = '.';
+const MIN_STOPPED_WORD_CHARS: usize = 2;
 const TYPED_TAIL_CHARS: usize = 200;
 const NOTICE_AFTER: u32 = 3;
 
@@ -63,6 +65,13 @@ fn is_name_word(word: &str) -> bool {
         && chars.all(|c| c.is_alphabetic() || NAME_JOINERS.contains(&c))
 }
 
+fn without_stop(name: &str) -> &str {
+    let bare = name.trim_end_matches(STOP);
+    let last = bare.split_whitespace().next_back().unwrap_or_default();
+    let sentence_end = !last.contains(STOP) && last.chars().count() >= MIN_STOPPED_WORD_CHARS;
+    if sentence_end { bare } else { name }
+}
+
 fn closing_line(line: &str) -> Option<&str> {
     let closing = line.trim().strip_suffix(',')?.trim();
     is_closing(closing).then_some(closing)
@@ -70,6 +79,7 @@ fn closing_line(line: &str) -> Option<&str> {
 
 impl SignOff {
     pub fn new(closing: &str, name: &str) -> Option<Self> {
+        let name = without_stop(name);
         (is_closing(closing) && is_name(name)).then(|| Self {
             closing: closing.to_string(),
             name: name.to_string(),
@@ -150,6 +160,12 @@ impl Notice {
         *self = Self::default();
     }
 
+    pub(crate) fn accepted(&mut self) {
+        if let Some(run) = &mut self.run {
+            run.mark_inserted();
+        }
+    }
+
     pub(crate) fn lost(&mut self) -> Option<SignOff> {
         let run = self.run.take()?;
         self.count(SignOff::from_typed(&run.typed)?)
@@ -167,6 +183,10 @@ impl Notice {
         let Some(run) = self.run.as_mut().filter(|run| run.matches(field)) else {
             return self.restart(field);
         };
+        if run.took_insert(field) {
+            self.run = Some(TypedRun::begin(field));
+            return None;
+        }
         if run.follow(field, TYPED_TAIL_CHARS) {
             return None;
         }

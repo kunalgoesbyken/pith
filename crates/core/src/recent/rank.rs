@@ -89,7 +89,7 @@ fn share(documents: &[(&Window, &Snippet)], term: &str) -> f32 {
 }
 
 fn carries(window: &Window, term: &str) -> bool {
-    if window.at.is_none() {
+    if window.is_standing() {
         eligible(term)
     } else {
         has_substance(term)
@@ -205,7 +205,7 @@ struct Term {
     text: String,
     weight: f32,
     idf: f32,
-    carrier: bool,
+    rare: bool,
 }
 
 fn weigh(query: Vec<(String, f32)>, documents: &[(&Window, &Snippet)]) -> Vec<Term> {
@@ -217,12 +217,27 @@ fn weigh(query: Vec<(String, f32)>, documents: &[(&Window, &Snippet)]) -> Vec<Te
             let share = found as f32 / total as f32;
             (found > 0 && share <= COMMON_SHARE).then(|| Term {
                 idf: idf(total, found),
-                carrier: share <= RARE_SHARE && has_substance(&text),
+                rare: share <= RARE_SHARE,
                 text,
                 weight,
             })
         })
         .collect()
+}
+
+fn covers_every_eligible_word(snippet: &Snippet, matched: &[&Term]) -> bool {
+    snippet
+        .tf
+        .keys()
+        .filter(|term| eligible(term))
+        .all(|term| matched.iter().any(|found| found.text == *term))
+}
+
+fn carries_match(window: &Window, snippet: &Snippet, matched: &[&Term]) -> bool {
+    let whole = window.is_standing() && covers_every_eligible_word(snippet, matched);
+    matched
+        .iter()
+        .any(|term| term.rare && (whole || has_substance(&term.text)))
 }
 
 fn matched_enough(window: &Window, snippet: &Snippet, terms: &[Term]) -> bool {
@@ -235,7 +250,7 @@ fn matched_enough(window: &Window, snippet: &Snippet, terms: &[Term]) -> bool {
         .iter()
         .filter(|term| snippet.tf.contains_key(&term.text))
         .collect();
-    matched.len() >= needed && matched.iter().any(|term| term.carrier)
+    matched.len() >= needed && carries_match(window, snippet, &matched)
 }
 
 fn score_of(snippet: &Snippet, terms: &[Term], average: f32) -> f32 {

@@ -60,6 +60,10 @@ impl Window {
         }
     }
 
+    pub(super) fn is_standing(&self) -> bool {
+        self.at.is_none() && self.noted.is_none()
+    }
+
     fn is_live(&self, now: Instant) -> bool {
         self.at
             .is_none_or(|at| now.saturating_duration_since(at) <= WINDOW)

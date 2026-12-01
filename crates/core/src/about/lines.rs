@@ -6,6 +6,7 @@ pub const MAX_LINE_CHARS: usize = 160;
 const BREAKS: [char; 2] = ['\r', '\n'];
 const FENCE: &str = "```";
 const BULLETS: [char; 3] = ['-', '*', '\u{2022}'];
+const MAX_NUMBER_MARKER_DIGITS: usize = 3;
 const DATE_CLOSE: &str = "] - ";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -39,7 +40,11 @@ fn strip_number(line: &str) -> &str {
     let digits = line.chars().take_while(char::is_ascii_digit).count();
     let rest = &line[digits..];
     match rest.strip_prefix(['.', ')']) {
-        Some(after) if digits > 0 && after.starts_with(' ') => after.trim_start(),
+        Some(after)
+            if (1..=MAX_NUMBER_MARKER_DIGITS).contains(&digits) && after.starts_with(' ') =>
+        {
+            after.trim_start()
+        }
         _ => line,
     }
 }

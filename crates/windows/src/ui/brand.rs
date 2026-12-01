@@ -3,6 +3,7 @@ use pith_core::{Look, PAUSED_GREY};
 use super::theme::{Mode, Taskbar, Theme};
 
 pub const APP: Look = Look::ON_LIGHT;
+pub const EXE: Look = Look::ON_DARK;
 
 pub fn app(theme: &Theme) -> Look {
     match theme.mode {

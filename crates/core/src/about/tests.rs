@@ -104,6 +104,24 @@ fn imported_markup_is_only_removed_where_it_is_markup() {
 }
 
 #[test]
+fn imported_lines_that_start_with_a_year_or_a_big_number_keep_it() {
+    let rows = [
+        ("2024. Moved to Berlin", "2024. Moved to Berlin"),
+        ("2024) Moved to Berlin", "2024) Moved to Berlin"),
+        ("1000. Moved to Berlin", "1000. Moved to Berlin"),
+        ("1. Moved to Berlin", "Moved to Berlin"),
+        ("2) Moved to Berlin", "Moved to Berlin"),
+        ("12. Moved to Berlin", "Moved to Berlin"),
+        ("100. Moved to Berlin", "Moved to Berlin"),
+        ("0. Moved to Berlin", "Moved to Berlin"),
+        ("- 2024. Moved to Berlin", "2024. Moved to Berlin"),
+    ];
+    for (line, expected) in rows {
+        assert_eq!(imported(line), lines(&[expected]), "{line:?}");
+    }
+}
+
+#[test]
 fn imported_lines_that_are_already_saved_are_dropped_and_room_is_respected() {
     let saved = lines(&["Lives in Bengaluru"]);
     let tidied = Tidied::imported("- lives in bengaluru\n- New fact", &saved);
@@ -476,6 +494,150 @@ fn sign_off_lines_are_read_from_the_profile_and_written_back_the_same_way() {
     ] {
         assert_eq!(SignOff::from_line(line), None, "{line:?}");
     }
+}
+
+#[test]
+fn a_trailing_period_is_not_part_of_the_name() {
+    let rows = [
+        ("Kunal.", Some("Kunal")),
+        ("Kunal Roy.", Some("Kunal Roy")),
+        ("Kunal..", Some("Kunal")),
+        ("Mary-Jane.", Some("Mary-Jane")),
+        ("O'Brien.", Some("O'Brien")),
+        ("Kunal", Some("Kunal")),
+        ("Kunal R.", Some("Kunal R.")),
+        ("J.R.", Some("J.R.")),
+        ("Kunal. R", Some("Kunal. R")),
+        (".", None),
+        ("", None),
+    ];
+    for (name, expected) in rows {
+        let found = SignOff::new("Thanks", name).map(|sign_off| sign_off.name);
+        assert_eq!(found.as_deref(), expected, "{name:?}");
+    }
+}
+
+#[test]
+fn a_saved_name_with_a_period_still_completes_and_matches_the_plain_name() {
+    let dotted = SignOff::from_line("Sign-off: Thanks, Kunal.").unwrap();
+    assert_eq!(dotted.line(), "Sign-off: Thanks, Kunal");
+    assert!(dotted.same_as(&SignOff::new("thanks", "Kunal").unwrap()));
+    let profile = Profile::new(lines(&["Sign-off: Thanks, Kunal."]));
+    let before = "Hi Priya, the contract looks good and I will sign it on Friday.
+
+Thanks,
+";
+    assert_eq!(
+        profile.sign_off_for(before).unwrap().example(),
+        "Thanks,
+Kunal"
+    );
+    assert!(profile.has_sign_off(&SignOff::new("Thanks", "Kunal").unwrap()));
+}
+
+#[test]
+fn a_fact_made_of_short_words_is_recalled_only_when_all_of_it_is_matched() {
+    let mut facts = known().lines().to_vec();
+    facts.extend(lines(&[
+        "I live in Pune",
+        "I drink green tea",
+        "I stay in this house with Rex",
+    ]));
+    let profile = Profile::new(facts);
+    let rows = [
+        (
+            "After the call I will head home to Pune, where I live and",
+            lines(&["I live in Pune"]),
+        ),
+        (
+            "Could you grab me some green tea, I drink it every morning and",
+            lines(&["I drink green tea"]),
+        ),
+        ("After the call I will head home to Pune and", lines(&[])),
+        ("Please come with this", lines(&[])),
+        (
+            "Please stay with this crowd while I travel far away and",
+            lines(&[]),
+        ),
+        (
+            "We stay in this house with Rex when it rains and",
+            lines(&["I stay in this house with Rex"]),
+        ),
+        (
+            "Are you around this week? Would be good to catch up and",
+            lines(&[]),
+        ),
+        (
+            "I asked my manager whether the offsite budget was approved and he said finance would confirm it on Monday, so we should wait before booking anything.",
+            lines(&[]),
+        ),
+        (
+            "Our new office opens in Bengaluru next spring, with room for about two hundred people and a large floor for the design and research teams.",
+            lines(&[]),
+        ),
+        (
+            "Please ask my manager Priya about the offsite and",
+            lines(&["My manager is Priya Nair"]),
+        ),
+    ];
+    for (before, expected) in rows {
+        assert_eq!(picked(&profile, &config(), before), expected, "{before:?}");
+    }
+}
+
+#[test]
+fn remembered_notes_made_of_short_words_keep_the_stricter_gate() {
+    let item = crate::memory::Item {
+        kind: crate::memory::Kind::Wrote,
+        text: "Lars rode over Oslo with Maja then took Nils home".into(),
+        app: "outlook".into(),
+        title: String::new(),
+        at: 1,
+    };
+    let memory = Memory::default().sync(&[item]);
+    let config = Config {
+        long_memory: true,
+        ..config()
+    };
+    let mut recall = Recall::default();
+    let before = "Did Lars ride over Oslo with Maja then take Nils home and";
+    let recalled = recall.pick(
+        (&Recent::default(), &Profile::default(), &memory),
+        &field(before),
+        &config,
+        Instant::now(),
+    );
+    assert!(recalled.is_empty());
+}
+
+#[test]
+fn a_remembered_note_names_its_source_only_for_long_words() {
+    let item = crate::memory::Item {
+        kind: crate::memory::Kind::Wrote,
+        text: "Nils paid the Lisbon hotel for Monday morning at reception".into(),
+        app: "outlook".into(),
+        title: String::new(),
+        at: 1,
+    };
+    let memory = Memory::default().sync(&[item]);
+    let config = Config {
+        long_memory: true,
+        ..config()
+    };
+    let snapshot = field("Remind me about the Lisbon hotel for Monday morning and who");
+    let mut recall = Recall::default();
+    let recalled = recall.pick(
+        (&Recent::default(), &Profile::default(), &memory),
+        &snapshot,
+        &config,
+        Instant::now(),
+    );
+    assert!(!recalled.is_empty());
+    assert_eq!(
+        recall.source_of(&snapshot, " reception"),
+        Some("from outlook".to_string())
+    );
+    assert_eq!(recall.source_of(&snapshot, " Nils"), None);
 }
 
 use crate::Recalled;

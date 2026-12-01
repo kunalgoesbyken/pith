@@ -201,7 +201,7 @@ mod tests {
     use super::model::Model;
     use super::*;
     use crate::ui::{self, Scale, Theme, force_dark_theme, key_hints};
-    use pith_core::Config;
+    use pith_core::{Config, Transfer};
     use windows::Win32::Foundation::RECT;
     use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, WM_DPICHANGED, WM_SETTINGCHANGE};
     use windows::core::w;
@@ -251,6 +251,44 @@ mod tests {
         }
         assert_eq!(model::read(|model| model.theme), Some(Theme::detect()));
         force_dark_theme(None);
+    }
+
+    const SCREEN_HEIGHT: i32 = 768;
+    const TASKBAR_HEIGHT: i32 = 48;
+
+    fn steps() -> [Step; 4] {
+        [
+            Step::Preparing,
+            Step::Downloading(Transfer::new(150_000_000, 397_000_000)),
+            Step::Practice,
+            Step::Failed("the model could not be downloaded.".into()),
+        ]
+    }
+
+    #[test]
+    fn the_welcome_fits_a_1366x768_screen_at_every_scale() {
+        for dpi in [96, 144, 192] {
+            let scale = Scale(dpi);
+            let limit =
+                scale.px(SCREEN_HEIGHT - TASKBAR_HEIGHT) * window::SCREEN_SHARE_PERCENT / 100;
+            for step in steps() {
+                let model = Model {
+                    theme: Theme::detect(),
+                    scale,
+                    step: step.clone(),
+                    promise: Reach::ThisPc.promise(),
+                    hints: key_hints(&Config::default().keymap()),
+                    tried: Vec::new(),
+                    tab: true,
+                    scroll: 0,
+                    limit: i32::MAX,
+                    room: 0,
+                };
+                let natural = build(&model).client;
+                let frame = natural.bottom + window::frame_extra(natural, scale);
+                assert!(frame <= limit, "{dpi} {step:?}: {frame} > {limit}");
+            }
+        }
     }
 
     #[test]

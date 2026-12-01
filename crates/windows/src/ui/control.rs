@@ -29,7 +29,7 @@ pub const QUIET_PAD: i32 = S2;
 const BUTTON_PAD: i32 = S4;
 const BUTTON_MIN: i32 = 72;
 const SEGMENT_MIN: i32 = 72;
-const DANGER_OUTLINE_ALPHA: u32 = 115;
+const DANGER_OUTLINE_ALPHA: u32 = 190;
 const SS_OWNERDRAW: u32 = 0x0D;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -195,7 +195,7 @@ fn appearance(surface: &Surface, tone: Tone, state: Interaction) -> Fill {
         },
         Tone::Standard | Tone::Primary => Fill {
             fill,
-            stroke: Some(palette.stroke),
+            stroke: Some(palette.stroke_strong),
             text,
         },
     }
@@ -370,5 +370,45 @@ impl Parent {
 
     pub fn label(&self, id: i32, text: &str, bounds: RECT) -> windows::core::Result<HWND> {
         self.child(w!("STATIC"), text, SS_OWNERDRAW, id, bounds)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::theme::force_dark_theme;
+    use pith_core::contrast;
+
+    const NON_TEXT_CONTRAST: f32 = 3.0;
+    const AT_REST: Interaction = Interaction {
+        hot: false,
+        pressed: false,
+        focused: false,
+        disabled: false,
+    };
+
+    #[test]
+    fn button_borders_reach_non_text_contrast_in_light_and_dark() {
+        for dark in [false, true] {
+            force_dark_theme(Some(dark));
+            let theme = Theme::detect();
+            let palette = theme.palette;
+            for backdrop in [palette.page, palette.field, palette.base, palette.raised] {
+                let surface = Surface {
+                    theme,
+                    scale: Scale(96),
+                    backdrop,
+                };
+                for tone in [Tone::Standard, Tone::Danger] {
+                    let border = appearance(&surface, tone, AT_REST).stroke.unwrap();
+                    let ratio = contrast(border, backdrop);
+                    assert!(
+                        ratio >= NON_TEXT_CONTRAST,
+                        "dark {dark} {tone:?} {backdrop:?}: {ratio}"
+                    );
+                }
+            }
+        }
+        force_dark_theme(None);
     }
 }

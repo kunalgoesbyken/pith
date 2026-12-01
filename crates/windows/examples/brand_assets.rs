@@ -134,7 +134,7 @@ fn sheet(name: &str, rows: &[([u8; 4], Look)], sizes: &[u32]) {
 
 fn main() {
     std::fs::create_dir_all(SHOTS_DIR).unwrap();
-    write_all(&ICO_PATHS, &ico(&brand::APP));
+    write_all(&ICO_PATHS, &ico(&brand::EXE));
     write_all(&SVG_PATHS, svg(&brand::APP).as_bytes());
     let tray = [
         (LIGHT, brand::tray(Taskbar::Light, true)),
@@ -146,6 +146,11 @@ fn main() {
     sheet(
         "app",
         &[(LIGHT, Look::ON_LIGHT), (DARK, Look::ON_DARK)],
+        &APP_SIZES,
+    );
+    sheet(
+        "exe",
+        &[(LIGHT, brand::EXE), (DARK, brand::EXE)],
         &APP_SIZES,
     );
 }

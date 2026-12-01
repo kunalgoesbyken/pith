@@ -13,6 +13,7 @@ pub enum Action {
     ChooseApp,
     ListPage(usize),
     SaveAbout,
+    ForgetLine(usize),
     ReviewImport,
     SkipImport(usize),
     CancelImport,

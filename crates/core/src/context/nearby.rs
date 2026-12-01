@@ -219,6 +219,18 @@ impl Nearby {
         self.0.iter().map(|cue| cue.text.as_str())
     }
 
+    pub(crate) fn form_values<'a>(&'a self, label: &'a str) -> impl Iterator<Item = &'a str> {
+        self.0
+            .iter()
+            .filter(|cue| cue.kind == CueKind::FormValue)
+            .filter_map(move |cue| {
+                let (name, value) = cue.text.split_once(COLONS)?;
+                name.trim()
+                    .eq_ignore_ascii_case(label)
+                    .then(|| value.trim())
+            })
+    }
+
     pub fn len(&self) -> usize {
         self.0.len()
     }

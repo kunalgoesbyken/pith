@@ -135,6 +135,8 @@ fn paint_sidebar(canvas: &Canvas, model: &Model, layout: &Layout) {
         canvas.fill(edge, palette.divider);
     }
     paint_mark(canvas, layout.brand, &model.theme);
+    let (name, word) = &layout.wordmark;
+    canvas.text(*name, word, Text::new(Role::Wordmark, palette.text));
     canvas.fill(layout.group_rule, palette.divider);
     let (label, text) = &layout.group;
     canvas.text(
