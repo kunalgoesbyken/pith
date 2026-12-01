@@ -5,6 +5,8 @@ permissions:
 
 on:
   workflow_dispatch:
+  push:
+    branches: [demo-rec]
 
 env:
   CARGO_TERM_COLOR: always
