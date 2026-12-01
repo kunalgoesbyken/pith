@@ -2,7 +2,7 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::{EndPaint, HDC, PAINTSTRUCT};
 use windows::Win32::UI::Controls::{
     DRAWITEMSTRUCT, ODA_DRAWENTIRE, ODS_DISABLED, ODS_FOCUS, ODS_NOFOCUSRECT, ODS_SELECTED,
-    ODT_BUTTON,
+    ODT_BUTTON, SetWindowTheme,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, IsWindowEnabled};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
@@ -10,6 +10,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETSTATE, BST_PUSHED, GetDlgCtrlID, GetParent, SendMessageW, UISF_HIDEFOCUS, WM_CTLCOLORBTN,
     WM_DRAWITEM, WM_ERASEBKGND, WM_NCDESTROY, WM_PAINT, WM_PRINTCLIENT, WM_QUERYUISTATE,
 };
+use windows::core::w;
 
 use super::backdrop::{begin_paint, erase_as_parent_says};
 use super::native::without_native_paint;
@@ -108,6 +109,7 @@ unsafe extern "system" fn procedure(
 
 pub fn attach(hwnd: HWND) {
     unsafe {
+        let _ = SetWindowTheme(hwnd, w!(""), w!(""));
         let _ = SetWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID, 0);
     }
 }

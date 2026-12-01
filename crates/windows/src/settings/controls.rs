@@ -129,17 +129,25 @@ fn sync(control: HWND, spec: &Spec, applied: bool, before: Option<&Spec>) {
     if before == Some(spec) {
         return;
     }
-    unsafe {
-        let _ = SetWindowPos(
-            control,
-            None,
-            spec.bounds.left,
-            spec.bounds.top,
-            width(spec.bounds),
-            height(spec.bounds),
-            SWP_NOZORDER | SWP_NOACTIVATE,
-        );
-        let _ = EnableWindow(control, spec.enabled);
+    let changed =
+        |differs: fn(&Spec, &Spec) -> bool| before.is_none_or(|earlier| differs(earlier, spec));
+    if changed(|earlier, now| earlier.bounds != now.bounds) {
+        unsafe {
+            let _ = SetWindowPos(
+                control,
+                None,
+                spec.bounds.left,
+                spec.bounds.top,
+                width(spec.bounds),
+                height(spec.bounds),
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+        }
+    }
+    if changed(|earlier, now| earlier.enabled != now.enabled) {
+        unsafe {
+            let _ = EnableWindow(control, spec.enabled);
+        }
     }
     match (spec.face.class(), &spec.face) {
         (Class::Edit, _) => {
@@ -147,9 +155,12 @@ fn sync(control: HWND, spec: &Spec, applied: bool, before: Option<&Spec>) {
                 set_text(control, &spec.text);
             }
         }
-        _ => set_text(control, &spec.name),
+        _ if changed(|earlier, now| earlier.name != now.name) => set_text(control, &spec.name),
+        _ => {}
     }
-    if let (Class::Slider, &Face::Slider { value, low, high }) = (spec.face.class(), &spec.face) {
+    if let (Class::Slider, &Face::Slider { value, low, high }) = (spec.face.class(), &spec.face)
+        && changed(|earlier, now| earlier.face != now.face)
+    {
         set_range(control, (value, low, high));
     }
     if before.is_some() {

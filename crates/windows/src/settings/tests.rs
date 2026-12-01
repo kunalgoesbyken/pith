@@ -12,7 +12,7 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::Graphics::Gdi::{GetObjectW, GetPixel, HGDIOBJ, LOGBRUSH};
 use windows::Win32::System::SystemServices::MK_LBUTTON;
-use windows::Win32::UI::Controls::BST_CHECKED;
+use windows::Win32::UI::Controls::{BST_CHECKED, WM_MOUSELEAVE};
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, VK_F9};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -1280,7 +1280,7 @@ fn picture_of(control: HWND) -> Vec<u32> {
     picture
 }
 
-const NATIVE_DRAWERS: [&str; 8] = [
+const NATIVE_DRAWERS: [&str; 12] = [
     "BM_SETCHECK",
     "WM_SETTEXT",
     "WM_ENABLE",
@@ -1289,6 +1289,10 @@ const NATIVE_DRAWERS: [&str; 8] = [
     "WM_LBUTTONDOWN",
     "WM_LBUTTONUP",
     "WM_KILLFOCUS",
+    "WM_MOUSEMOVE",
+    "WM_MOUSELEAVE",
+    "WM_THEMECHANGED",
+    "SetWindowPos",
 ];
 
 fn poke(control: HWND, message: &str) {
@@ -1316,8 +1320,28 @@ fn poke(control: HWND, message: &str) {
             "WM_LBUTTONUP" => {
                 send(control, WM_LBUTTONUP, 0, BUTTON_POINT);
             }
-            _ => {
+            "WM_KILLFOCUS" => {
                 send(control, WM_KILLFOCUS, 0, 0);
+            }
+            "WM_MOUSEMOVE" => {
+                send(control, WM_MOUSEMOVE, 0, BUTTON_POINT);
+            }
+            "WM_MOUSELEAVE" => {
+                send(control, WM_MOUSELEAVE, 0, 0);
+            }
+            "WM_THEMECHANGED" => {
+                send(control, WM_THEMECHANGED, 0, 0);
+            }
+            _ => {
+                let _ = SetWindowPos(
+                    control,
+                    None,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+                );
             }
         }
     }
@@ -1345,4 +1369,42 @@ fn a_skinned_control_never_paints_itself_in_the_native_style() {
         }
     }
     force_dark_theme(None);
+}
+
+#[test]
+fn scrolling_only_moves_controls_and_sends_them_nothing_that_draws() {
+    let _ui = ui::one_window_at_a_time();
+    let touches = Touches::default();
+    let lines = (0..40)
+        .map(|number| {
+            memory_line(
+                MemoryKind::Wrote,
+                &format!("Line {number}"),
+                "Notepad",
+                "note",
+            )
+        })
+        .collect();
+    let overview = Overview {
+        memory: MemoryView {
+            lines: Arc::new(lines),
+            meaning: MeaningView::Off,
+        },
+        ..Overview::default()
+    };
+    let config = Config {
+        long_memory: true,
+        ..Config::default()
+    };
+    let window = SettingsWindow::open(&config, ModelPreset::Standard, &overview).unwrap();
+    window.show_page(Page::Memory);
+    watch_every_control(&window, &touches);
+    let before = read(|model| model.layout.controls.len()).unwrap();
+    assert!(before > 0);
+    let delta = (-120i16) as u16 as usize;
+    for _ in 0..3 {
+        send(window.hwnd, WM_MOUSEWHEEL, delta << 16, 0);
+    }
+    assert!(read(|model| model.scroll).unwrap() > 0);
+    assert_eq!(touches.total(), 0);
 }
