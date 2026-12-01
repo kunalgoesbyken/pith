@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [default, single, debugger]
+        mode: [pageheap]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -27,42 +27,25 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ steps.image.outputs.version }}
-      - name: loop the pith-windows lib tests
+      - name: pageheap run
         shell: pwsh
         env:
-          RUNS: 60
-          MODE: ${{ matrix.mode }}
-          RUST_BACKTRACE: full
           _NT_SYMBOL_PATH: srv*C:\symbols*https://msdl.microsoft.com/download/symbols
         run: |
           $lines = cargo test --locked -p pith-windows --lib --no-run --message-format=json
           $exe = $lines | Where-Object { $_ -match '"executable":"' } | ForEach-Object { ($_ | ConvertFrom-Json).executable } | Select-Object -Last 1
-          Write-Host "exe: $exe"
-          $cdb = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-          Write-Host "cdb: $cdb"
-          $fails = 0
-          $codes = @{}
-          for ($i = 1; $i -le [int]$env:RUNS; $i++) {
-            $log = "run-$i.log"
-            if ($env:MODE -eq 'single') {
-              & $exe --test-threads=1 *> $log
-            } elseif ($env:MODE -eq 'debugger' -and $cdb) {
-              & $cdb.FullName -c "g;.echo ===CRASH-STACK===;~*kv 40;.echo ===EXCEPTION===;.exr -1;.ecxr;kv 40;q" $exe *> $log
-            } else {
-              & $exe *> $log
-            }
-            $code = $LASTEXITCODE
-            if ($env:MODE -eq 'debugger') {
-              $crashed = Select-String -Path $log -Pattern '===CRASH-STACK===' -Quiet
-              $hit = Select-String -Path $log -Pattern 'Access violation|c0000005' -Quiet
-              if ($hit) { $fails++; Write-Host "run $i : access violation under debugger"; Get-Content $log | Select-Object -Last 120 }
-            } elseif ($code -ne 0) {
-              $fails++
-              $key = '{0:X}' -f $code
-              $codes[$key] = 1 + [int]$codes[$key]
-              Write-Host "run $i : exit $key"
-              Get-Content $log | Select-Object -Last 15
+          $dbg = "C:\Program Files (x86)\Windows Kits\10\Debuggers\x64"
+          $name = Split-Path $exe -Leaf
+          & "$dbg\gflags.exe" /p /enable $name /full
+          & "$dbg\gflags.exe" /i $name +ust
+          & "$dbg\gflags.exe" /p
+          for ($i = 1; $i -le 6; $i++) {
+            $log = "pageheap-$i.log"
+            & "$dbg\cdb.exe" -c "g;.echo ===EXCEPTION===;.exr -1;.echo ===ANALYZE===;!analyze -v;.echo ===STACK===;kv 40;q" $exe *> $log
+            Write-Host "run ${i}: cdb exit $LASTEXITCODE"
+            if (Select-String -Path $log -Pattern 'Access violation|c0000005|c0000374' -Quiet) {
+              Write-Host "=== crash in run $i"
+              Get-Content $log | Select-String -Pattern '===EXCEPTION===' -Context 0,400 | ForEach-Object { $_.Context.PostContext } | Where-Object { $_ -notmatch 'Inline Function|natvis' } | ForEach-Object { if ($_.Length -gt 220) { $_.Substring(0,220) } else { $_ } }
+              break
             }
           }
-          Write-Host "RESULT mode=$env:MODE runs=$env:RUNS failures=$fails"
-          $codes.GetEnumerator() | ForEach-Object { Write-Host "  exit $($_.Key) x $($_.Value)" }
