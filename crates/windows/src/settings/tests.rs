@@ -1353,6 +1353,18 @@ fn a_skinned_control_never_paints_itself_in_the_native_style() {
     force_dark_theme(Some(true));
     let window = open(&Config::default());
     show_on_screen(&window);
+    let finished = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let step = Arc::new(Mutex::new(String::new()));
+    {
+        let (finished, step) = (finished.clone(), step.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(90));
+            if !finished.load(std::sync::atomic::Ordering::Relaxed) {
+                eprintln!("HANG AT {}", step.lock().unwrap());
+                std::process::exit(3);
+            }
+        });
+    }
     for name in ["General", "Suggest as I type"] {
         let control = control(&window, name);
         let rest = picture_of(control);
@@ -1361,6 +1373,7 @@ fn a_skinned_control_never_paints_itself_in_the_native_style() {
             "the picture of {name} could not be read back"
         );
         for message in NATIVE_DRAWERS {
+            *step.lock().unwrap() = format!("{name} {message}");
             poke(control, message);
             assert!(
                 picture_of(control) == rest,
@@ -1368,6 +1381,7 @@ fn a_skinned_control_never_paints_itself_in_the_native_style() {
             );
         }
     }
+    finished.store(true, std::sync::atomic::Ordering::Relaxed);
     force_dark_theme(None);
 }
 
