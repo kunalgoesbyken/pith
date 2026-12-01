@@ -20,6 +20,7 @@ const JUMP: f32 = 0.25;
 const COLLAPSE: f32 = 0.4;
 const WINDOW: usize = 3;
 const KEPT_FLASHES: usize = 3;
+const THIRD: f32 = 0.3;
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
@@ -51,6 +52,8 @@ pub struct Report {
     pub captures: usize,
     pub distinct: usize,
     pub flashes: usize,
+    pub white_frames: usize,
+    pub bare_frames: usize,
     pub worst_white: f32,
     pub worst_score: f32,
     pub worst_index: usize,
@@ -243,7 +246,14 @@ fn settle(
         report.worst = Some((copy(now), earlier));
     }
     report.flashes += usize::from(rule.is_some());
-    let wanted = if rule.is_some() { KEPT_FLASHES } else { 0 };
+    let mostly_white = now.stats.white >= THIRD;
+    report.white_frames += usize::from(mostly_white);
+    report.bare_frames += usize::from(rule == Some(Rule::Bare));
+    let wanted = if rule.is_some() || mostly_white {
+        KEPT_FLASHES
+    } else {
+        0
+    };
     if index < record || report.flagged.len() < wanted {
         report.flagged.push((index, copy(now)));
     }

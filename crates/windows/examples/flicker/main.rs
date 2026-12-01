@@ -217,7 +217,7 @@ fn onboarding_rows(pass: Pass, target: &Arc<AtomicIsize>) -> Vec<Row> {
     rows
 }
 
-fn option(flag: &str) -> String {
+pub(crate) fn option(flag: &str) -> String {
     let args: Vec<String> = std::env::args().collect();
     args.windows(2)
         .find(|pair| pair[0] == flag)

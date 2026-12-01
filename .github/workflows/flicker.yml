@@ -107,3 +107,72 @@ jobs:
         with:
           name: flicker-live
           path: target/flicker-live
+
+  sweep:
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - id: image
+        shell: pwsh
+        run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ steps.image.outputs.version }}
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}\pith-model
+          key: model-${{ hashFiles('crates/infer/src/models.rs') }}
+      - name: Build the app and the probe
+        run: |
+          cargo build --locked --release -p pith
+          cargo build --locked --release -p pith-windows --example flicker
+      - name: Find ffmpeg and the Python packages
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine")
+          }
+          $ffmpeg = (Get-Command ffmpeg).Source
+          "FFMPEG=$ffmpeg" >> $env:GITHUB_ENV
+          python -m pip install --quiet numpy pillow
+      - name: Prepare the machine
+        shell: pwsh
+        run: |
+          ./.github/scripts/full-hd.ps1
+          $data = "$env:LOCALAPPDATA\Pith\data"
+          New-Item -ItemType Directory -Force $data, "$env:RUNNER_TEMP\pith-model" | Out-Null
+          New-Item -ItemType Junction -Path "$data\models" -Target "$env:RUNNER_TEMP\pith-model" | Out-Null
+      - name: Sweep the real app with real input and record the screen
+        shell: pwsh
+        run: |
+          $themes = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+          New-Item -Path $themes -Force | Out-Null
+          $variants = @(
+            @{ name = "dark-100"; theme = "dark"; scale = 100; load = $false },
+            @{ name = "dark-100-load"; theme = "dark"; scale = 100; load = $true },
+            @{ name = "light-100"; theme = "light"; scale = 100; load = $false },
+            @{ name = "dark-125"; theme = "dark"; scale = 125; load = $false },
+            @{ name = "dark-150-load"; theme = "dark"; scale = 150; load = $true }
+          )
+          foreach ($variant in $variants) {
+            $light = if ($variant.theme -eq "light") { 1 } else { 0 }
+            Set-ItemProperty -Path $themes -Name AppsUseLightTheme -Value $light -Type DWord
+            Set-ItemProperty -Path $themes -Name SystemUsesLightTheme -Value $light -Type DWord
+            $out = "target/sweep/$($variant.name)"
+            New-Item -ItemType Directory -Force $out | Out-Null
+            $options = @("--live", "./target/release/pith.exe", "--theme", $variant.theme, "--scale", $variant.scale, "--scenario", "sweep", "--record", "--out", $out)
+            if ($variant.load) { $options += "--load" }
+            "=== $($variant.name)"
+            & ./target/release/examples/flicker.exe @options | Tee-Object -FilePath "$out/probe.log"
+            python .github/scripts/video-frames.py "$out/screen.mp4" "$out/probe.log" $out $variant.theme
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: flicker-sweep
+          path: target/sweep

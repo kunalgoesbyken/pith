@@ -4,6 +4,11 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use windows::Win32::Devices::Display::{
+    DISPLAYCONFIG_DEVICE_INFO_HEADER, DISPLAYCONFIG_DEVICE_INFO_TYPE, DISPLAYCONFIG_MODE_INFO,
+    DISPLAYCONFIG_PATH_INFO, DisplayConfigGetDeviceInfo, DisplayConfigSetDeviceInfo,
+    GetDisplayConfigBufferSizes, QDC_ONLY_ACTIVE_PATHS, QueryDisplayConfig,
+};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint,
@@ -12,14 +17,16 @@ use windows::Win32::System::Threading::{
     GR_GDIOBJECTS, GR_USEROBJECTS, GetGuiResources, GetProcessHandleCount, OpenProcess,
     PROCESS_QUERY_INFORMATION,
 };
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP,
     KEYEVENTF_UNICODE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
     MOUSEEVENTF_WHEEL, MOUSEINPUT, SendInput, VIRTUAL_KEY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumChildWindows, FindWindowW, GetClassNameW, GetDlgCtrlID, HWND_TOPMOST, SWP_NOACTIVATE,
-    SWP_NOSIZE, SWP_NOZORDER, SetCursorPos, SetWindowPos,
+    EnumChildWindows, FindWindowW, GWL_STYLE, GetClassNameW, GetDlgCtrlID, GetWindowLongW,
+    HWND_TOPMOST, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+    SetCursorPos, SetWindowPos, ShowWindow,
 };
 use windows::core::{BOOL, w};
 
@@ -51,6 +58,44 @@ const PAGES: [(&str, i32); 4] = [
 ];
 const CONFIG: &str = "model = \"small\"\nlong_memory = true\ncheck_updates = false\n";
 const BUTTON_CLASS: &str = "Button";
+const BS_KIND_MASK: u32 = 0xF;
+const BS_CHECKBOX: u32 = 2;
+const BS_AUTORADIOBUTTON: u32 = 9;
+const ALL_PAGES: [(&str, i32); 8] = [
+    ("Home", NAV_FIRST_ID),
+    ("General", NAV_FIRST_ID + 1),
+    ("Shortcuts", NAV_FIRST_ID + 2),
+    ("Apps", NAV_FIRST_ID + 3),
+    ("Model", NAV_FIRST_ID + 4),
+    ("About", NAV_FIRST_ID + 5),
+    ("Memory", NAV_FIRST_ID + 6),
+    ("Privacy", NAV_FIRST_ID + 7),
+];
+const STEP_GAP: Duration = Duration::from_millis(40);
+const DRAG_STEPS: i32 = 10;
+const DRAG_PIXELS: i32 = 60;
+const CAPTION_DROP: i32 = 15;
+const EDGE_GRIP: i32 = 3;
+const SCALE_STEPS: [u32; 12] = [100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500];
+const GET_DPI_SCALE: i32 = -3;
+const SET_DPI_SCALE: i32 = -4;
+const RESIZE_FROM: (i32, i32) = (200, 150);
+const FFMPEG_ARGS: [&str; 14] = [
+    "-y",
+    "-hide_banner",
+    "-loglevel",
+    "error",
+    "-f",
+    "gdigrab",
+    "-framerate",
+    "60",
+    "-i",
+    "desktop",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "ultrafast",
+];
 
 fn environment(name: &str) -> PathBuf {
     PathBuf::from(std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set")))
@@ -126,6 +171,14 @@ struct Control {
     hwnd: HWND,
     id: i32,
     class: String,
+    style: u32,
+}
+
+impl Control {
+    fn is_toggle(&self) -> bool {
+        self.class == BUTTON_CLASS
+            && matches!(self.style & BS_KIND_MASK, BS_CHECKBOX | BS_AUTORADIOBUTTON)
+    }
 }
 
 unsafe extern "system" fn collect(child: HWND, found: LPARAM) -> BOOL {
@@ -136,6 +189,7 @@ unsafe extern "system" fn collect(child: HWND, found: LPARAM) -> BOOL {
         hwnd: child,
         id: unsafe { GetDlgCtrlID(child) },
         class: String::from_utf16_lossy(&name[..length]),
+        style: unsafe { GetWindowLongW(child, GWL_STYLE) } as u32,
     });
     BOOL(1)
 }
@@ -452,6 +506,272 @@ fn objects_table(samples: &[Sample]) -> String {
     text
 }
 
+#[repr(C)]
+struct DpiGet {
+    header: DISPLAYCONFIG_DEVICE_INFO_HEADER,
+    lowest: i32,
+    current: i32,
+    highest: i32,
+}
+
+#[repr(C)]
+struct DpiSet {
+    header: DISPLAYCONFIG_DEVICE_INFO_HEADER,
+    relative: i32,
+}
+
+fn set_scale(percent: u32) -> Result<String, String> {
+    let (mut paths, mut modes) = (0u32, 0u32);
+    unsafe {
+        GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut paths, &mut modes)
+            .ok()
+            .map_err(|error| format!("display sizes: {error}"))?;
+    }
+    let mut path_info = vec![DISPLAYCONFIG_PATH_INFO::default(); paths as usize];
+    let mut mode_info = vec![DISPLAYCONFIG_MODE_INFO::default(); modes as usize];
+    unsafe {
+        QueryDisplayConfig(
+            QDC_ONLY_ACTIVE_PATHS,
+            &mut paths,
+            path_info.as_mut_ptr(),
+            &mut modes,
+            mode_info.as_mut_ptr(),
+            None,
+        )
+        .ok()
+        .map_err(|error| format!("display config: {error}"))?;
+    }
+    let source = path_info.first().ok_or("no active display")?.sourceInfo;
+    let header = |kind: i32, size: usize| DISPLAYCONFIG_DEVICE_INFO_HEADER {
+        r#type: DISPLAYCONFIG_DEVICE_INFO_TYPE(kind),
+        size: size as u32,
+        adapterId: source.adapterId,
+        id: source.id,
+    };
+    let mut asked = DpiGet {
+        header: header(GET_DPI_SCALE, size_of::<DpiGet>()),
+        lowest: 0,
+        current: 0,
+        highest: 0,
+    };
+    let status = unsafe { DisplayConfigGetDeviceInfo(&mut asked.header) };
+    if status != 0 {
+        return Err(format!("reading the scale failed with {status}"));
+    }
+    let recommended = (-asked.lowest).max(0) as usize;
+    let wanted = SCALE_STEPS
+        .iter()
+        .position(|step| *step == percent)
+        .ok_or("unknown scale")?;
+    let relative = (wanted as i32 - recommended as i32).clamp(asked.lowest, asked.highest);
+    let change = DpiSet {
+        header: header(SET_DPI_SCALE, size_of::<DpiSet>()),
+        relative,
+    };
+    let status = unsafe { DisplayConfigSetDeviceInfo(&change.header) };
+    if status != 0 {
+        return Err(format!("setting the scale failed with {status}"));
+    }
+    Ok(format!(
+        "recommended {}%, range {}..{}, was {}, set {relative}",
+        SCALE_STEPS[recommended.min(SCALE_STEPS.len() - 1)],
+        asked.lowest,
+        asked.highest,
+        asked.current
+    ))
+}
+
+fn ease(from: (i32, i32), to: (i32, i32), steps: i32) {
+    for step in 1..=steps {
+        move_to(
+            from.0 + (to.0 - from.0) * step / steps,
+            from.1 + (to.1 - from.1) * step / steps,
+        );
+        std::thread::sleep(STEP_GAP);
+    }
+}
+
+fn press() {
+    send(&[input(MOUSEEVENTF_LEFTDOWN, 0)]);
+}
+
+fn release() {
+    send(&[input(MOUSEEVENTF_LEFTUP, 0)]);
+}
+
+fn drag(from: (i32, i32), by: (i32, i32)) {
+    move_to(from.0, from.1);
+    std::thread::sleep(STEP_GAP);
+    press();
+    let to = (from.0 + by.0, from.1 + by.1);
+    ease(from, to, DRAG_STEPS);
+    ease(to, from, DRAG_STEPS);
+    release();
+    std::thread::sleep(STEP_GAP);
+}
+
+fn sweep_pages(session: &Session) -> Row {
+    session.watch("sweep-pages-wheel-and-clicks", |_| {
+        for (_, id) in ALL_PAGES {
+            session.go(id);
+            let (x, y) = center(window_rect(session.window));
+            move_to(x, y);
+            for step in [-1, -1, -1, -1, -1, -1, 1, 1, 1, 1, 1, 1] {
+                wheel(step);
+                std::thread::sleep(WHEEL_GAP);
+            }
+            let toggles: Vec<Control> = controls(session.window)
+                .into_iter()
+                .filter(|control| control.id >= PAGE_FIRST_ID && control.is_toggle())
+                .collect();
+            for toggle in toggles.iter().take(6) {
+                click_at(center(window_rect(toggle.hwnd)));
+                std::thread::sleep(Duration::from_millis(200));
+            }
+            park();
+        }
+    })
+}
+
+fn sweep_slider(session: &Session) -> Row {
+    session.go(ALL_PAGES[1].1);
+    session.watch("sweep-slider-drag", |_| {
+        let track = controls(session.window)
+            .into_iter()
+            .find(|control| control.class == "PithSlider");
+        if let Some(track) = track {
+            let area = window_rect(track.hwnd);
+            let left = (area.left + 4, (area.top + area.bottom) / 2);
+            let right = (area.right - 4, left.1);
+            for _ in 0..3 {
+                move_to(left.0, left.1);
+                press();
+                ease(left, right, 20);
+                ease(right, left, 20);
+                release();
+            }
+        }
+        park();
+    })
+}
+
+fn sweep_window(session: &Session) -> Vec<Row> {
+    let mut rows = Vec::new();
+    place(session.window, RESIZE_FROM.0, RESIZE_FROM.1);
+    std::thread::sleep(SETTLE);
+    rows.push(session.watch("sweep-window-drag", |_| {
+        for _ in 0..3 {
+            let area = window_rect(session.window);
+            drag((area.left + 200, area.top + CAPTION_DROP), (150, 80));
+        }
+        park();
+    }));
+    place(session.window, RESIZE_FROM.0, RESIZE_FROM.1);
+    std::thread::sleep(SETTLE);
+    rows.push(session.watch("sweep-window-resize-every-edge", |_| {
+        for index in 0..8 {
+            let area = window_rect(session.window);
+            let (middle_x, middle_y) = center(area);
+            let (left, right) = (area.left + EDGE_GRIP, area.right - EDGE_GRIP);
+            let (top, bottom) = (area.top + EDGE_GRIP, area.bottom - EDGE_GRIP);
+            let grips = [
+                ((left, middle_y), (-DRAG_PIXELS, 0)),
+                ((right, middle_y), (DRAG_PIXELS, 0)),
+                ((middle_x, top), (0, -DRAG_PIXELS)),
+                ((middle_x, bottom), (0, DRAG_PIXELS)),
+                ((left, top), (-DRAG_PIXELS, -DRAG_PIXELS)),
+                ((right, top), (DRAG_PIXELS, -DRAG_PIXELS)),
+                ((left, bottom), (-DRAG_PIXELS, DRAG_PIXELS)),
+                ((right, bottom), (DRAG_PIXELS, DRAG_PIXELS)),
+            ];
+            drag(grips[index].0, grips[index].1);
+        }
+        park();
+    }));
+    rows.push(session.watch("sweep-window-minimise-maximise", |_| {
+        for state in [
+            SW_MINIMIZE,
+            SW_RESTORE,
+            SW_MINIMIZE,
+            SW_RESTORE,
+            SW_MAXIMIZE,
+            SW_RESTORE,
+        ] {
+            unsafe {
+                let _ = ShowWindow(session.window, state);
+            }
+            std::thread::sleep(Duration::from_millis(900));
+        }
+    }));
+    place(session.window, 0, 0);
+    rows
+}
+
+fn sweep_overlap(session: &Session, notepad: HWND) -> Row {
+    session.go(ALL_PAGES[2].1);
+    let row = session.watch("sweep-another-window-dragged-over", |sampler| {
+        let area = window_rect(session.window);
+        place(notepad, area.right - 100, area.top + 100);
+        for _ in 0..3 {
+            let top = window_rect(notepad);
+            let grab = (top.left + 120, top.top + CAPTION_DROP);
+            move_to(grab.0, grab.1);
+            std::thread::sleep(STEP_GAP);
+            press();
+            for step in 1..=DRAG_STEPS * 3 {
+                move_to(grab.0 - step * 25, grab.1 + step * 6);
+                sampler.ignore(Some(window_rect(notepad)));
+                std::thread::sleep(STEP_GAP);
+            }
+            release();
+            place(notepad, area.right - 100, area.top + 100);
+        }
+        sampler.ignore(None);
+        park();
+    });
+    place(notepad, 1000, 700);
+    row
+}
+
+fn sweep(session: &Session, notepad: HWND) -> Vec<Row> {
+    let mut rows = vec![sweep_pages(session), sweep_slider(session)];
+    rows.extend(hover(session));
+    rows.extend(sweep_window(session));
+    rows.push(sweep_overlap(session, notepad));
+    session.go(ALL_PAGES[2].1);
+    rows.push(session.watch("sweep-idle", |_| {
+        std::thread::sleep(Duration::from_secs(10))
+    }));
+    rows
+}
+
+struct Recording {
+    ffmpeg: Child,
+}
+
+fn start_recording(out: &str) -> Option<Recording> {
+    let ffmpeg = std::env::var("FFMPEG").ok()?;
+    let ffmpeg = Command::new(ffmpeg)
+        .args(FFMPEG_ARGS)
+        .args(["-crf", "30", "-pix_fmt", "yuv420p"])
+        .arg(format!("{out}/screen.mp4"))
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .ok()?;
+    println!("RECORD {}", unix_millis());
+    Some(Recording { ffmpeg })
+}
+
+fn stop_recording(recording: Option<Recording>) {
+    use std::io::Write;
+    if let Some(mut recording) = recording {
+        if let Some(mut input) = recording.ffmpeg.stdin.take() {
+            let _ = input.write_all(b"q");
+        }
+        let _ = recording.ffmpeg.wait();
+    }
+}
+
 fn log_path() -> PathBuf {
     environment("LOCALAPPDATA")
         .join("Pith")
@@ -473,11 +793,26 @@ fn wait_ready() {
 
 pub fn run(exe: &Path, page: u32, out: &str) -> Vec<Row> {
     prepare();
+    let scale: u32 = crate::option("--scale").parse().unwrap_or(100);
+    println!("LIVE scale {scale}: {:?}", set_scale(scale));
+    std::thread::sleep(Duration::from_secs(4));
+    let recording = std::env::args()
+        .any(|argument| argument == "--record")
+        .then(|| start_recording(out))
+        .flatten();
     let pith = Command::new(exe).spawn().expect("start pith");
     let counts = watch_objects(pith.id());
     let window = find(HOME_CLASS, START_WAIT).expect("the Home window did not open");
     on_top(window);
     place(window, 0, 0);
+    let area = window_rect(window);
+    println!(
+        "LIVE rect {} {} {} {}",
+        area.left, area.top, area.right, area.bottom
+    );
+    println!("LIVE dpi of the window {}", unsafe {
+        GetDpiForWindow(window)
+    });
     let target = Arc::new(AtomicIsize::new(window.0 as isize));
     let session = Session {
         pith,
@@ -495,6 +830,9 @@ pub fn run(exe: &Path, page: u32, out: &str) -> Vec<Row> {
     on_top(notepad_window);
     place(notepad_window, width / 2 + 300, 120);
     let mut rows = Vec::new();
+    if crate::wanted("--scenario", "sweep") {
+        rows.extend(sweep(&session, notepad_window));
+    }
     if crate::wanted("--scenario", "idle") {
         rows.extend(idle(&session));
     }
@@ -514,6 +852,7 @@ pub fn run(exe: &Path, page: u32, out: &str) -> Vec<Row> {
     let Session {
         mut pith, counts, ..
     } = session;
+    stop_recording(recording);
     let _ = notepad.kill();
     let _ = notepad.wait();
     let _ = pith.kill();
@@ -539,7 +878,10 @@ pub fn run(exe: &Path, page: u32, out: &str) -> Vec<Row> {
         .join("data")
         .join("pith.log");
     if let Ok(text) = std::fs::read_to_string(log) {
-        for line in text.lines().filter(|line| line.contains("counters")) {
+        for line in text
+            .lines()
+            .filter(|line| line.contains("counters") || line.contains("paint failed"))
+        {
             println!("PITHLOG {line}");
         }
     }
