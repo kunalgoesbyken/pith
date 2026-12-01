@@ -1,0 +1,84 @@
+---
+import Suggestion from '../components/Suggestion.astro';
+
+const cards = [
+  {
+    name: 'Your tone',
+    body: 'Keep suggestions with Tab and later ones start to sound like you.',
+    tint: 'butter',
+    pairs: [
+      { label: 'Before', typed: 'hey sam quick one can you send', ghost: ' me the final figures at your earliest convenience?' },
+      { label: 'After', typed: 'hey sam quick one can you send', ghost: ' me the numbers by thursday?' },
+    ],
+    setting: 'Learn my writing style, off until you turn it on.',
+  },
+  {
+    name: 'Your language',
+    body: 'Pith follows your keyboard layout, so a German keyboard gets German.',
+    tint: 'sage',
+    pairs: [
+      { label: 'German', typed: 'Ich wollte nur kurz nachfragen, ob', ghost: ' Sie die Unterlagen schon erhalten haben.', lang: 'de' },
+      { label: 'Spanish', typed: 'Gracias por tu mensaje. Te escribo para', ghost: ' confirmar la reunión del jueves.', lang: 'es' },
+    ],
+    setting: 'Always on. Hindi, Japanese and Chinese are its weakest.',
+  },
+  {
+    name: 'Your work',
+    body: 'Remembers what you wrote and worked on for 30 days, and says where a suggestion came from.',
+    tint: 'sky',
+    pairs: [
+      { label: 'Suggestion', typed: 'See you at the offsite on', ghost: ' Thursday at 3 pm.', source: 'from Outlook: Re: Q3 offsite' },
+    ],
+    setting: 'Memory, off until you turn it on.',
+  },
+];
+---
+
+<section class="knows" id="knows">
+  <div class="container">
+    <div class="head head--centre" data-reveal>
+      <h2>It learns how you write.</h2>
+      <p class="lead">Your tone, your language and what you are working on. It all stays on your PC.</p>
+    </div>
+    <ol class="knows__grid">
+      {cards.map((card) => (
+        <li class={`knows__card knows__card--${card.tint}`}>
+          <h3 class="knows__name">{card.name}</h3>
+          <p class="knows__body">{card.body}</p>
+          <div class="knows__pairs">
+            {card.pairs.map((pair) => (
+              <div class="knows__pair">
+                <p class="knows__label">{pair.label}</p>
+                <p class="knows__text"><Suggestion typed={pair.typed} ghost={pair.ghost} lang={pair.lang} /></p>
+                {pair.source && <p class="knows__source">{pair.source}</p>}
+              </div>
+            ))}
+          </div>
+          <p class="knows__setting">{card.setting}</p>
+        </li>
+      ))}
+    </ol>
+    <p class="caption knows__caption">Example sentences, written to show the idea. Your tone and your work are kept encrypted on your PC and never sent.</p>
+  </div>
+</section>
+
+<style>
+  .knows { padding-block: var(--section-gap-s); }
+  .knows__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg); margin: 0 auto; padding: 0; max-width: 1100px; list-style: none; }
+  .knows__card { --ghost: color-mix(in oklab, var(--color-ink) 52%, transparent); display: grid; align-content: start; gap: var(--space-md); min-width: 0; padding: var(--space-lg); border: 1px solid color-mix(in oklab, var(--color-ink) 10%, transparent); border-radius: var(--radius-card); }
+  .knows__card--butter { background: var(--color-butter); }
+  .knows__card--sage { background: var(--color-sage); }
+  .knows__card--sky { background: var(--color-sky); }
+  .knows__name { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 500; letter-spacing: -0.02em; }
+  .knows__body { color: var(--color-ink-2); }
+  .knows__pairs { display: grid; gap: var(--space-sm); }
+  .knows__pair { padding: var(--space-sm) var(--space-md); border-radius: var(--radius-key); background: color-mix(in oklab, var(--color-paper) 70%, transparent); }
+  .knows__label { color: var(--color-muted); font-size: var(--text-sm); font-weight: 600; }
+  .knows__text { margin-top: var(--space-2xs); overflow-wrap: break-word; }
+  .knows__source { display: inline-block; margin-top: var(--space-xs); padding: var(--space-3xs) var(--space-xs); border: 1px solid color-mix(in oklab, var(--color-ink) 18%, transparent); border-radius: var(--radius-pill); color: var(--color-ink-2); font-size: var(--text-sm); }
+  .knows__setting { color: var(--color-muted); font-size: var(--text-sm); }
+  .knows__caption { text-align: center; }
+  @media (max-width: 64rem) {
+    .knows__grid { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
+  }
+</style>

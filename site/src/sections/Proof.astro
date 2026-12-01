@@ -156,7 +156,7 @@ const clips = [
   .proof__clip { display: grid; grid-template-columns: minmax(0, 880px) minmax(0, 1fr); align-items: start; gap: var(--space-md) var(--gap-columns); margin: 0; }
   .proof__frame { overflow: hidden; border: 1px solid var(--color-rule-2); border-radius: var(--radius-key); background: var(--color-paper-2); }
   .proof__frame:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
-  .proof__video { width: 100%; height: auto; }
+  .proof__video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 6; object-fit: cover; object-position: top; }
   .proof__pan { display: none; margin-top: var(--space-2xs); color: var(--color-muted); font-size: var(--text-sm); }
   .proof__app { font-weight: 600; }
   .proof__note { margin-top: var(--space-2xs); color: var(--color-muted); font-size: var(--text-sm); }
