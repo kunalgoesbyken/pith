@@ -5,6 +5,8 @@ Add-Type -Path (Join-Path $PSScriptRoot 'Win.cs') -ReferencedAssemblies System.D
 
 $Repo = 'kunalgoesbyken/pith'
 $Tag = $env:PITH_TAG
+$Version = $Tag.TrimStart('v')
+$RunId = $env:PITH_RUN
 $Out = Join-Path $env:GITHUB_WORKSPACE 'install-test-out'
 $Downloads = Join-Path $env:RUNNER_TEMP 'pith-release'
 $Results = Join-Path $Out 'results.jsonl'

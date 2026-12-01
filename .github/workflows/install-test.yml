@@ -2,6 +2,7 @@ name: Install test
 
 permissions:
   contents: read
+  actions: read
 
 on:
   push:
@@ -12,9 +13,14 @@ on:
         description: Release tag to install and test
         default: v0.3.0
         required: true
+      run:
+        description: Test the pith-exe and velopack artifacts of this workflow run instead of a published release (leave empty for a release)
+        default: ""
+        required: false
 
 env:
-  PITH_TAG: ${{ inputs.tag || 'v0.3.0' }}
+  PITH_TAG: ${{ inputs.tag || 'v0.3.1' }}
+  PITH_RUN: ${{ inputs.run || '46633580544' }}
   GH_TOKEN: ${{ github.token }}
   SCRIPTS: .\.github\install-test
 
@@ -47,27 +53,27 @@ jobs:
           & "$env:SCRIPTS\02-install.ps1"
           exit 0
       - name: 3. First run
-        if: false
+        if: always()
         run: |
           & "$env:SCRIPTS\03-first-run.ps1"
           exit 0
       - name: 4. Real typing
-        if: false
+        if: always()
         run: |
           & "$env:SCRIPTS\04-typing.ps1"
           exit 0
       - name: 5. Settings
-        if: false
+        if: always()
         run: |
           & "$env:SCRIPTS\05-settings.ps1"
           exit 0
       - name: 6. Updates
-        if: false
+        if: always()
         run: |
           & "$env:SCRIPTS\06-updates.ps1"
           exit 0
       - name: 7. Uninstall and portable
-        if: false
+        if: always()
         run: |
           & "$env:SCRIPTS\07-uninstall.ps1"
           exit 0

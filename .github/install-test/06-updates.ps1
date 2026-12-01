@@ -28,7 +28,7 @@ Step '6' {
     if ($manual.clicked) {
         Check '6.manual-up-to-date' ($manual.arrived -and ($manual.lines -match 'UpToDate')) "log after the click: $($manual.lines -join ' || ')"
         $labels = Tray-Labels
-        Check '6.label' ($labels -match 'Up to date \(Pith 0\.3\.0\)') "tray update label: $(($labels -match 'date|Check') -join ' | ')"
+        Check '6.label' ($labels -match ('Up to date \(Pith ' + [regex]::Escape($Version) + '\)')) "tray update label: $(($labels -match 'date|Check') -join ' | ')"
     }
     Check '6.nothing-downloaded' ((((Package-Names) -join ';') -eq ($packagesBefore -join ';'))) "packages folder before: $($packagesBefore -join '; ') after: $((Package-Names) -join '; ')"
 

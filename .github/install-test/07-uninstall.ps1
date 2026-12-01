@@ -69,13 +69,18 @@ Step '7' {
     Copy-Item (Join-Path $Downloads 'pith.exe') $portable
     Step '7.portable-exe' { Test-Portable 'exe' (Join-Path $portable 'pith.exe') }
 
-    $unpacked = Join-Path $env:RUNNER_TEMP 'unpacked'
-    New-Item -ItemType Directory -Force $unpacked | Out-Null
-    Expand-Archive (Join-Path $Downloads "pith-$($Tag.TrimStart('v'))-x64-portable.zip") -DestinationPath $unpacked -Force
-    $folder = Get-ChildItem $unpacked -Directory | Select-Object -First 1
-    $zipExe = Join-Path $folder.FullName 'pith.exe'
-    Check '7.zip.contents' (Test-Path $zipExe) "zip holds: $((Get-ChildItem $unpacked -Recurse -File | ForEach-Object { $_.FullName.Replace($unpacked, '') }) -join '; ')"
-    Step '7.portable-zip' { Test-Portable 'zip' $zipExe }
+    $zip = Join-Path $Downloads "pith-$Version-x64-portable.zip"
+    if (-not (Test-Path $zip)) { Note '7.zip' 'no portable zip in this run (only a Release workflow run builds it)' }
+    else {
+        $unpacked = Join-Path $env:RUNNER_TEMP 'unpacked'
+        New-Item -ItemType Directory -Force $unpacked | Out-Null
+        Expand-Archive $zip -DestinationPath $unpacked -Force
+        $folder = Get-ChildItem $unpacked -Directory | Select-Object -First 1
+        $zipExe = Join-Path $folder.FullName 'pith.exe'
+        Check '7.zip.contents' (Test-Path $zipExe) "zip holds: $((Get-ChildItem $unpacked -Recurse -File | ForEach-Object { $_.FullName.Replace($unpacked, '') }) -join '; ')"
+        Step '7.portable-zip' { Test-Portable 'zip' $zipExe }
+
+    }
 
     $after = @(Leftovers)
     Note '7.after-portable' "after the portable runs: left $($after -join ', '); Run value: $(Autostart-Value); docs say Pith re-adds the Start menu shortcut at each start"
