@@ -48,7 +48,7 @@ jobs:
             if ($env:MODE -eq 'single') {
               & $exe --test-threads=1 *> $log
             } elseif ($env:MODE -eq 'pageheap') {
-              & "$dbg\cdb.exe" -g -G -c "g;.echo ===EXCEPTION===;.exr -1;kv 30;q" $exe *> $log
+              & "$dbg\cdb.exe" -c "g;.echo ===EXCEPTION===;.exr -1;kv 30;q" $exe *> $log
             } else {
               & $exe *> $log
             }
