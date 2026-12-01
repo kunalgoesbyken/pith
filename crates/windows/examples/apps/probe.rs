@@ -93,9 +93,13 @@ impl Rig {
     }
 
     pub fn until_show(&self) -> (Vec<Action>, Option<Duration>) {
+        self.until_show_within(SHOW_WAIT)
+    }
+
+    pub fn until_show_within(&self, wait: Duration) -> (Vec<Action>, Option<Duration>) {
         let started = Instant::now();
         let mut seen = Vec::new();
-        while let Some(remaining) = SHOW_WAIT.checked_sub(started.elapsed()) {
+        while let Some(remaining) = wait.checked_sub(started.elapsed()) {
             match self.actions.recv_timeout(remaining) {
                 Ok(action) => {
                     let shows = shown(&action).is_some();

@@ -42,23 +42,27 @@ const LEAD_OUT: Duration = Duration::from_millis(1500);
 const SHOWN_HOLD: Duration = Duration::from_millis(1400);
 const ACCEPTED_HOLD: Duration = Duration::from_millis(1000);
 const KEY_SETTLE: Duration = Duration::from_millis(250);
+const SHOW_WAIT: Duration = Duration::from_secs(45);
 const INSERT_WAIT: Duration = Duration::from_secs(8);
 const ZOOM_STEPS: usize = 10;
-const WARMUP_TEXT: &str = "Hi Sarah, thanks for the revised contract. The payment terms look";
+const WARMUP_TEXT: &str = "Hi Sarah, thanks for sending the revised contract. I reviewed the payment terms and they look good to";
+const OPTIONAL_SHOW_WAIT: Duration = Duration::from_secs(6);
+const EMAIL_INTRO: &str = "Hi Sarah, thanks for sending the revised contract.";
+const NOTEPAD_INTRO: &str = "Hi Sarah, thanks for sending the revised contract. I reviewed the payment terms and they look good to me.";
 const PACE_SEED: u64 = 7;
 
 const EMAIL_BEATS: [Beat; 3] = [
-    Beat::new(
-        "Hi Sarah, the payment terms in the contract look",
+    Beat::required(
+        " I reviewed the payment terms and they look good to",
         Accept::Phrase,
     ),
-    Beat::new(" Can we also move the", Accept::Phrase),
-    Beat::new(" Let me know if", Accept::Phrase),
+    Beat::required(" Let me know if that works for", Accept::Phrase),
+    Beat::optional(" Thanks again for your", Accept::Phrase),
 ];
 
 const NOTEPAD_BEATS: [Beat; 2] = [
-    Beat::new("Team update: the new release goes out on", Accept::Phrase),
-    Beat::new(" Please send me your", Accept::WordThenRest),
+    Beat::required(" Let me know if that works for", Accept::WordThenRest),
+    Beat::optional(" Thanks again for your", Accept::Phrase),
 ];
 
 #[derive(Clone, Copy)]
@@ -71,11 +75,24 @@ enum Accept {
 struct Beat {
     text: &'static str,
     accept: Accept,
+    required: bool,
 }
 
 impl Beat {
-    const fn new(text: &'static str, accept: Accept) -> Self {
-        Self { text, accept }
+    const fn required(text: &'static str, accept: Accept) -> Self {
+        Self {
+            text,
+            accept,
+            required: true,
+        }
+    }
+
+    const fn optional(text: &'static str, accept: Accept) -> Self {
+        Self {
+            text,
+            accept,
+            required: false,
+        }
     }
 }
 
@@ -118,6 +135,13 @@ impl Clip {
                 field: Field::Native,
                 variant: Variant::Default,
             },
+        }
+    }
+
+    fn intro(self) -> &'static str {
+        match self {
+            Clip::Email => EMAIL_INTRO,
+            Clip::Notepad => NOTEPAD_INTRO,
         }
     }
 
@@ -307,13 +331,16 @@ fn clear_field() {
     std::thread::sleep(KEY_SETTLE);
 }
 
-fn warm_up(rig: &Rig) -> Result<(), String> {
+fn warm_up(rig: &Rig, intro: &str) -> Result<(), String> {
     type_text(WARMUP_TEXT);
     rig.drain();
     let (_, latency) = rig.until_show();
     press(VK_ESCAPE);
     std::thread::sleep(KEY_SETTLE);
     clear_field();
+    type_text(intro);
+    press(VK_ESCAPE);
+    std::thread::sleep(KEY_SETTLE);
     rig.drain();
     latency
         .map(|_| ())
@@ -346,7 +373,8 @@ fn accept(rig: &Rig, how: Accept) -> Result<(), String> {
         Accept::Phrase => keep(rig, None),
         Accept::WordThenRest => {
             keep(rig, Some(VK_SHIFT))?;
-            keep(rig, None)
+            let _ = keep(rig, None);
+            Ok(())
         }
     }
 }
@@ -354,8 +382,20 @@ fn accept(rig: &Rig, how: Accept) -> Result<(), String> {
 fn play(rig: &Rig, beat: Beat, pace: &mut Pace) -> Result<(), String> {
     type_human(beat.text, pace);
     rig.drain();
-    let (seen, latency) = rig.until_show();
-    let latency = latency.ok_or_else(|| format!("no suggestion after {:?}", beat.text))?;
+    let wait = if beat.required {
+        SHOW_WAIT
+    } else {
+        OPTIONAL_SHOW_WAIT
+    };
+    let (seen, latency) = rig.until_show_within(wait);
+    let Some(latency) = latency else {
+        let missing = format!("no suggestion after {:?}", beat.text);
+        if beat.required {
+            return Err(missing);
+        }
+        println!("{missing}, skipped");
+        return Ok(());
+    };
     let shown = seen.iter().find_map(|action| match action {
         Action::Show { cuts, .. } => cuts.first().cloned(),
         _ => None,
@@ -380,7 +420,7 @@ fn perform(rig: &Rig, plan: &Plan, hwnd: HWND, out: &Path) -> Result<(), String>
     if matches!(plan.clip, Clip::Notepad) {
         zoom_in();
     }
-    warm_up(rig)?;
+    warm_up(rig, plan.clip.intro())?;
     let name = plan.clip.name();
     let recorder = Recorder::start(
         &plan.ffmpeg,

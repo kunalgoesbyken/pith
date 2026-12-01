@@ -14,8 +14,8 @@ use windows::core::BOOL;
 use crate::common::{window_rect, window_title};
 
 const KEY_GAP: Duration = Duration::from_millis(30);
-const HUMAN_GAP_MS: u64 = 85;
-const HUMAN_JITTER_MS: u64 = 40;
+const HUMAN_GAP_MS: u64 = 80;
+const HUMAN_JITTER_MS: u64 = 35;
 const HUMAN_WORD_PAUSE_MS: u64 = 55;
 const JITTER_MULTIPLIER: u64 = 6364136223846793005;
 const JITTER_INCREMENT: u64 = 1442695040888963407;
