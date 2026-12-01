@@ -11,9 +11,7 @@ use windows::Win32::Graphics::Gdi::{
     DM_DISPLAYFREQUENCY, DM_PELSHEIGHT, DM_PELSWIDTH, ENUM_DISPLAY_SETTINGS_MODE,
     EnumDisplaySettingsW,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    VIRTUAL_KEY, VK_A, VK_CONTROL, VK_DELETE, VK_ESCAPE, VK_MENU, VK_OEM_PLUS, VK_TAB,
-};
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_A, VK_CONTROL, VK_DELETE, VK_ESCAPE, VK_TAB};
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetSystemMetrics, HWND_TOPMOST, SM_CXSCREEN, SM_CYSCREEN, SW_HIDE, SW_RESTORE,
     SWP_SHOWWINDOW, SetWindowPos, ShowWindow,
@@ -44,9 +42,9 @@ const ACCEPTED_HOLD: Duration = Duration::from_millis(900);
 const KEY_SETTLE: Duration = Duration::from_millis(250);
 const SHOW_WAIT: Duration = Duration::from_secs(45);
 const INSERT_WAIT: Duration = Duration::from_secs(8);
-const ZOOM_STEPS: usize = 15;
-const FORMAT_MENU: VIRTUAL_KEY = VIRTUAL_KEY(b'O' as u16);
-const WORD_WRAP: VIRTUAL_KEY = VIRTUAL_KEY(b'W' as u16);
+const INTRO_SETTLE: Duration = Duration::from_secs(3);
+const NOTEPAD_KEY: &str = r"HKCU\Software\Microsoft\Notepad";
+const NOTEPAD_SETTINGS: [(&str, &str); 2] = [("iPointSize", "300"), ("fWrapLongLines", "1")];
 const WARMUP_TEXT: &str = "Hi Sarah, thanks for sending the revised contract. I reviewed the payment terms and they look good to";
 const OPTIONAL_SHOW_WAIT: Duration = Duration::from_secs(6);
 const EMAIL_INTRO: &str =
@@ -62,7 +60,7 @@ const EMAIL_BEATS: [Beat; 3] = [
 
 const NOTEPAD_BEATS: [Beat; 2] = [
     Beat::required(" Let me know if that works for"),
-    Beat::optional(" Thanks again for your"),
+    Beat::optional(" Looking forward to hearing from"),
 ];
 
 #[derive(Clone, Copy)]
@@ -330,6 +328,8 @@ fn warm_up(rig: &Rig, intro: &str) -> Result<(), String> {
     std::thread::sleep(KEY_SETTLE);
     clear_field();
     type_text(intro);
+    rig.drain();
+    let _ = rig.until_show_within(INTRO_SETTLE);
     press(VK_ESCAPE);
     std::thread::sleep(KEY_SETTLE);
     rig.drain();
@@ -338,18 +338,19 @@ fn warm_up(rig: &Rig, intro: &str) -> Result<(), String> {
         .ok_or_else(|| "the warm-up suggestion never showed".to_string())
 }
 
-fn wrap_lines() {
-    chord(VK_MENU, FORMAT_MENU);
-    std::thread::sleep(KEY_SETTLE);
-    press(WORD_WRAP);
-    std::thread::sleep(KEY_SETTLE);
-}
-
-fn zoom_in() {
-    for _ in 0..ZOOM_STEPS {
-        chord(VK_CONTROL, VK_OEM_PLUS);
-        std::thread::sleep(KEY_SETTLE);
+fn configure_notepad() -> Result<(), String> {
+    for (name, value) in NOTEPAD_SETTINGS {
+        let status = Command::new("reg")
+            .args(["add", NOTEPAD_KEY, "/v", name, "/t", "REG_DWORD"])
+            .args(["/d", value, "/f"])
+            .stdout(Stdio::null())
+            .status()
+            .map_err(|error| format!("reg add {name}: {error}"))?;
+        if !status.success() {
+            return Err(format!("reg add {name} exited with {status}"));
+        }
     }
+    Ok(())
 }
 
 fn keep(rig: &Rig) -> Result<(), String> {
@@ -401,10 +402,6 @@ fn perform(rig: &Rig, plan: &Plan, hwnd: HWND, out: &Path) -> Result<(), String>
     std::thread::sleep(WINDOW_SETTLE);
     click_center(hwnd);
     std::thread::sleep(WINDOW_SETTLE);
-    if matches!(plan.clip, Clip::Notepad) {
-        wrap_lines();
-        zoom_in();
-    }
     warm_up(rig, plan.clip.intro())?;
     let name = plan.clip.name();
     let recorder = Recorder::start(
@@ -427,6 +424,12 @@ fn perform(rig: &Rig, plan: &Plan, hwnd: HWND, out: &Path) -> Result<(), String>
 
 pub fn run(rig: &Rig, target: &Target, plan: &Plan, out: &Path) -> bool {
     let case = plan.clip.case();
+    if matches!(plan.clip, Clip::Notepad)
+        && let Err(error) = configure_notepad()
+    {
+        eprintln!("notepad settings: {error}");
+        return false;
+    }
     let launched = match launch(target, case) {
         Ok(launched) => launched,
         Err(error) => {
