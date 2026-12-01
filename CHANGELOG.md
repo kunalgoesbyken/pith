@@ -4,6 +4,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-01
+
 ### Fixed
 
 - The Settings window no longer blinks when it repaints. The background was cleared a moment before the page was drawn again, so on a slow or busy PC the page and the buttons went blank for a frame at every repaint, and a paint that failed left the window bare. The page is now drawn over the old picture, a failed paint fills the window with the page colour and writes a line to `pith.log`, and a change in Pith (a new count, a new app in front) only redraws the controls that changed instead of the whole window.
@@ -159,7 +161,8 @@ First release. Windows first, with an experimental Linux build.
 - Every release has `pith.exe`, a portable zip, the Linux tarball and a `SHA256SUMS` file, each with a GitHub build attestation. See [docs/verify.md](docs/verify.md).
 - `pith.exe` is not code-signed yet.
 
-[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/kunalgoesbyken/pith/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/kunalgoesbyken/pith/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/kunalgoesbyken/pith/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kunalgoesbyken/pith/compare/v0.1.0...v0.2.0
