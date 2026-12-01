@@ -286,6 +286,9 @@ mod tests {
                 erased_color(controls.practice),
                 ui::colorref(palette.field).0
             );
+            for owner_drawn in [controls.done, controls.status, controls.keys] {
+                assert_eq!(erased_color(owner_drawn), ui::colorref(palette.page).0);
+            }
         }
         force_dark_theme(None);
     }

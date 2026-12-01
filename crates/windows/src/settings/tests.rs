@@ -5,7 +5,7 @@ use crate::ui::{self, Theme, force_dark_theme};
 use pith_core::{Chord, KeyAction, Length, MemoryKind, PauseSpan, Suggestions};
 use std::sync::Arc;
 use windows::Win32::Foundation::{LPARAM, RECT, WPARAM};
-use windows::Win32::Graphics::Gdi::GetPixel;
+use windows::Win32::Graphics::Gdi::{GetObjectW, GetPixel, HGDIOBJ, LOGBRUSH};
 use windows::Win32::System::SystemServices::MK_LBUTTON;
 use windows::Win32::UI::Controls::BST_CHECKED;
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_F9;
@@ -883,6 +883,20 @@ fn erasing_paints_the_page_colour_for_the_window_and_each_kind_of_control() {
             erased_color(control(&window, "Suggest as I type")),
             backdrop_of(id_of("Suggest as I type"))
         );
+        assert_eq!(
+            erased_color(control(&window, "Pause for 15 min")),
+            backdrop_of(id_of("Pause for 15 min"))
+        );
+        let tile = child_of_class(&window, "STATIC");
+        assert_eq!(
+            erased_color(tile),
+            backdrop_of(unsafe { GetDlgCtrlID(tile) })
+        );
+        window.show_page(Page::Shortcuts);
+        assert_eq!(
+            erased_color(control(&window, "Keep the suggestion: Tab")),
+            backdrop_of(id_of("Keep the suggestion: Tab"))
+        );
         window.show_page(Page::General);
         let slider = child_of_class(&window, "PithSlider");
         assert_eq!(
@@ -935,4 +949,29 @@ fn child_of_class(window: &SettingsWindow, class: &str) -> HWND {
         );
     }
     wanted.1
+}
+
+#[test]
+fn a_control_missing_from_the_layout_is_erased_with_the_page_colour() {
+    let _ui = ui::one_window_at_a_time();
+    for dark in [false, true] {
+        force_dark_theme(Some(dark));
+        let window = open(&Config::default());
+        let mut brush = LOGBRUSH::default();
+        for message in [WM_CTLCOLORBTN, WM_CTLCOLORSTATIC] {
+            let reply = send(window.hwnd, message, 0, window.hwnd.0 as isize);
+            unsafe {
+                GetObjectW(
+                    HGDIOBJ(reply as _),
+                    size_of::<LOGBRUSH>() as i32,
+                    Some(&mut brush as *mut LOGBRUSH as *mut _),
+                );
+            }
+            assert_eq!(
+                brush.lbColor.0,
+                ui::colorref(Theme::detect().palette.page).0
+            );
+        }
+    }
+    force_dark_theme(None);
 }
