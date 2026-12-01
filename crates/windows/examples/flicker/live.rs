@@ -970,6 +970,28 @@ fn raw_sidebar(session: &Session) -> Vec<Row> {
         }
         park();
     }));
+    for (name, index) in [("Home", 0usize), ("General", 1), ("Apps", 3)] {
+        let Some(item) = items.get(index).copied() else {
+            continue;
+        };
+        rows.push(watching(
+            session,
+            &format!("raw-sidebar-click-{name}-item"),
+            item,
+            || {
+                for _ in 0..8 {
+                    let (x, y) = center(window_rect(item));
+                    move_to(x, y);
+                    std::thread::sleep(Duration::from_millis(120));
+                    press();
+                    std::thread::sleep(Duration::from_millis(180));
+                    release();
+                    std::thread::sleep(Duration::from_millis(350));
+                }
+                park();
+            },
+        ));
+    }
     rows.push(session.watch("raw-sidebar-arrow-keys", |_| {
         if let Some(first) = items.first() {
             click_at(center(window_rect(*first)));
