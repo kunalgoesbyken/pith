@@ -412,6 +412,17 @@ fn limit_size(window: HWND, lparam: LPARAM) {
     };
 }
 
+fn backdrop_for(message: u32, control: HWND) -> Option<ui::Rgb> {
+    read(|model| match message {
+        WM_CTLCOLOREDIT => Some(model.theme.palette.field),
+        _ => model
+            .layout
+            .control(unsafe { GetDlgCtrlID(control) })
+            .map(|placed| placed.backdrop),
+    })
+    .flatten()
+}
+
 fn draw_control(lparam: LPARAM) {
     let item = unsafe { &*(lparam.0 as *const DRAWITEMSTRUCT) };
     read(|model| draw_item(item, model));
@@ -436,7 +447,18 @@ unsafe extern "system" fn procedure(
         WM_RECORDED => recorded(window, lparam),
         WM_CLICKED => click(window, wparam.0 as i32),
         WM_RELAYOUT => relayout(window),
-        WM_ERASEBKGND => return LRESULT(1),
+        WM_ERASEBKGND => {
+            if let Some(page) = read(|model| model.theme.palette.page) {
+                return ui::erase(window, HDC(wparam.0 as _), page);
+            }
+            return LRESULT(1);
+        }
+        WM_CTLCOLORBTN | WM_CTLCOLOREDIT => {
+            if let Some(color) = backdrop_for(message, HWND(lparam.0 as _)) {
+                return ui::brush_reply(color);
+            }
+            return unsafe { DefWindowProcW(window, message, wparam, lparam) };
+        }
         WM_PAINT => {
             let mut paint = PAINTSTRUCT::default();
             let hdc = unsafe { BeginPaint(window, &mut paint) };

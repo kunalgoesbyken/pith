@@ -383,7 +383,17 @@ unsafe extern "system" fn procedure(
             read(|model| draw_item(unsafe { &*(lparam.0 as *const DRAWITEMSTRUCT) }, model));
             return LRESULT(1);
         }
-        WM_ERASEBKGND => return LRESULT(1),
+        WM_ERASEBKGND => {
+            if let Some(page) = read(|model| model.theme.palette.page) {
+                return ui::erase(window, HDC(wparam.0 as _), page);
+            }
+            return LRESULT(1);
+        }
+        WM_CTLCOLOREDIT => {
+            if let Some(field) = read(|model| model.theme.palette.field) {
+                return ui::brush_reply(field);
+            }
+        }
         WM_PAINT => {
             let mut paint = PAINTSTRUCT::default();
             let hdc = unsafe { BeginPaint(window, &mut paint) };

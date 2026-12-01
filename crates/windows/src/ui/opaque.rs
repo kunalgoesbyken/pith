@@ -3,16 +3,17 @@ use std::collections::HashMap;
 
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, DT_EDITCONTROL, DT_NOPREFIX, DT_WORDBREAK, DrawTextW, EndPaint, HFONT,
+    BeginPaint, DT_EDITCONTROL, DT_NOPREFIX, DT_WORDBREAK, DrawTextW, EndPaint, HDC, HFONT,
     InvalidateRect, PAINTSTRUCT, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
 };
 use windows::Win32::UI::Controls::EM_GETRECT;
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowTextLengthW, PRF_CLIENT, PRF_ERASEBKGND, SendMessageW, WM_ERASEBKGND, WM_NCDESTROY,
-    WM_PAINT, WM_PRINTCLIENT,
+    GetWindowTextLengthW, PRF_CLIENT, PRF_ERASEBKGND, SendMessageW, WM_CTLCOLOREDIT, WM_ERASEBKGND,
+    WM_NCDESTROY, WM_PAINT, WM_PRINTCLIENT,
 };
 
+use super::backdrop::erase_as_parent_says;
 use super::buffer::Buffer;
 use super::metrics::{height, width};
 use super::theme::{Rgb, colorref};
@@ -128,7 +129,7 @@ unsafe extern "system" fn procedure(
             paint(hwnd);
             return LRESULT(0);
         }
-        WM_ERASEBKGND => return LRESULT(1),
+        WM_ERASEBKGND => return erase_as_parent_says(hwnd, HDC(wparam.0 as _), WM_CTLCOLOREDIT),
         WM_NCDESTROY => {
             HINTS.with(|hints| hints.borrow_mut().remove(&key(hwnd)));
             unsafe {

@@ -4,6 +4,14 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- The Settings and welcome windows no longer flash white (or black after you restore a minimised window) and then fill in piece by piece when they open. The background is painted straight away and the controls are drawn with the software renderer, which is several times faster on a slow or busy PC.
+
+### Added
+
+- `flicker` workflow: run `Flicker` by hand in GitHub Actions to open the real Settings and welcome windows on a runner, drive them, and count white or blank frames of the composited window. It writes a table and the worst frames as an artifact.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added

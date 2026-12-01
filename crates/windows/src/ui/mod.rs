@@ -1,3 +1,4 @@
+mod backdrop;
 pub mod brand;
 mod buffer;
 mod canvas;
@@ -18,6 +19,7 @@ mod theme;
 mod widgets;
 mod window;
 
+pub use backdrop::{brush_reply, erase, erase_as_parent_says};
 #[cfg(test)]
 pub use buffer::Buffer;
 pub use canvas::{Align, Canvas, Text, measure, paint, release_resources};
