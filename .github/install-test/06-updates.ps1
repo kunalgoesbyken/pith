@@ -34,6 +34,7 @@ Step '6' {
 
     $window = Home-Window
     $state = Set-Toggle $window 'General' $DailyToggle $false
+    Wait-Until { (Test-Path $Config) -and ((Get-Content $Config -Raw) -match 'check_updates\s*=\s*false') } 10 | Out-Null
     $config = if (Test-Path $Config) { Get-Content $Config -Raw } else { '' }
     Check '6.daily-off' (($state -eq 0) -and ($config -match 'check_updates\s*=\s*false')) "toggle state $state; config.toml check_updates line: $(($config -split "`n" | Where-Object { $_ -match 'check_updates' }) -join '')"
     $off = Manual-Check 'daily off'

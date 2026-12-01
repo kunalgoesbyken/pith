@@ -11,7 +11,7 @@ on:
     inputs:
       tag:
         description: Release tag to install and test
-        default: v0.3.0
+        default: v0.3.1
         required: true
       run:
         description: Test the pith-exe and velopack artifacts of this workflow run instead of a published release (leave empty for a release)

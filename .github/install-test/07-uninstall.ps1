@@ -38,17 +38,9 @@ function Test-Portable($label, $exe) {
 }
 
 Step '7' {
-    $script = Join-Path $env:TEMP 'probe.vbs'
-    Set-Content $script 'CreateObject("WScript.Shell").RegWrite "HKCU\Software\Microsoft\Windows\CurrentVersion\Run\PithProbe", "probe", "REG_SZ"'
-    $probeCode = [Win]::RunLimited((Join-Path $env:SystemRoot 'System32\wscript.exe'), "//B //Nologo `"$script`"", $env:TEMP, 15000)
-    $probe = (Get-ItemProperty $RunKey -Name PithProbe -ErrorAction SilentlyContinue).PithProbe
-    Note '7.harness-probe' "a restricted-token process wrote HKCU Run (exit $probeCode); the elevated shell sees it: $([bool]$probe)"
-    Remove-ItemProperty $RunKey -Name PithProbe -ErrorAction SilentlyContinue
     $window = Home-Window
     $state = Set-Toggle $window 'General' $AutostartToggle $true
     $value = Wait-Until { Autostart-Value } 10
-    $hives = (Get-ChildItem Registry::HKEY_USERS -ErrorAction SilentlyContinue | ForEach-Object { $run = Join-Path $_.PSPath 'Software\Microsoft\Windows\CurrentVersion\Run'; "$($_.PSChildName): $(((Get-ItemProperty $run -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { $_.Name -notlike 'PS*' } | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ', ')" }) -join ' | '
-    Note '7.run-keys' "user: $env:USERNAME $([Security.Principal.WindowsIdentity]::GetCurrent().User.Value); all loaded hives: $hives; pith log lines about start with Windows: $(@(Select-String -Path $Log -Pattern 'start with').Count)"
     Check '7.autostart-on' (($state -eq 1) -and $value) "Start with Windows on; Run value: $value; registry: $((reg.exe query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run') -join ' / '); log: $((Get-Content $Log -Tail 3) -join ' / ')"
     $runningBefore = @(Pith-Processes | ForEach-Object { $_.ProcessId })
     Shot '7-before-uninstall' $null
