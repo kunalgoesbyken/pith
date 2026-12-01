@@ -38,6 +38,10 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - The welcome window is shorter and fits on a 1366 by 768 screen at 100%, 150% and 200% scale without scrolling.
 - The Pith program icon (the exe) uses the cream mark, so Pith is easier to see on a dark taskbar and in dark Explorer.
 
+### Fixed
+
+- Windows: a click on a Settings button, such as Save, Forget, Review or Change, is now handled after the button has finished its own click, so Settings no longer rebuilds the page under a button that is still working. This removes a rare crash (access violation) seen in the Windows tests, and the same click path in the app.
+
 ## [0.2.0] - 2026-11-30
 
 ### Changed
