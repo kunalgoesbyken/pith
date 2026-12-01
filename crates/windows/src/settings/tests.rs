@@ -7,13 +7,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use windows::Win32::Foundation::{LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    GetDC, GetUpdateRect, RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow, ReleaseDC,
-    ValidateRect,
+    BitBlt, GetDC, GetUpdateRect, RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow,
+    ReleaseDC, SRCCOPY, ValidateRect,
 };
 use windows::Win32::Graphics::Gdi::{GetObjectW, GetPixel, HGDIOBJ, LOGBRUSH};
 use windows::Win32::System::SystemServices::MK_LBUTTON;
 use windows::Win32::UI::Controls::BST_CHECKED;
-use windows::Win32::UI::Input::KeyboardAndMouse::VK_F9;
+use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, VK_F9};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::w;
@@ -1230,4 +1230,119 @@ fn a_failed_paint_asks_the_window_to_paint_again_a_few_times_and_then_stops() {
     }
     failing_paint();
     assert!(!waiting_to_paint(window.hwnd));
+}
+
+const ON_SCREEN: (i32, i32) = (40, 40);
+const PICTURE_STEP: usize = 2;
+const BUTTON_POINT: isize = 0x0005_0005;
+
+fn show_on_screen(window: &SettingsWindow) {
+    unsafe {
+        let _ = SetWindowPos(
+            window.hwnd,
+            Some(HWND_TOPMOST),
+            ON_SCREEN.0,
+            ON_SCREEN.1,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOACTIVATE,
+        );
+        let _ = ShowWindow(window.hwnd, SW_SHOWNOACTIVATE);
+    }
+    paint_everything(window);
+}
+
+fn picture_of(control: HWND) -> Vec<u32> {
+    let area = ui::client_rect(control);
+    let (width, height) = (area.right, area.bottom);
+    let buffer = ui::Buffer::new((width, height)).unwrap();
+    unsafe {
+        let source = GetDC(Some(control));
+        let _ = BitBlt(
+            buffer.memory,
+            0,
+            0,
+            width,
+            height,
+            Some(source),
+            0,
+            0,
+            SRCCOPY,
+        );
+        ReleaseDC(Some(control), source);
+    }
+    let mut picture = Vec::new();
+    for row in (0..height).step_by(PICTURE_STEP) {
+        for column in (0..width).step_by(PICTURE_STEP) {
+            picture.push(unsafe { GetPixel(buffer.memory, column, row) }.0);
+        }
+    }
+    picture
+}
+
+const NATIVE_DRAWERS: [&str; 8] = [
+    "BM_SETCHECK",
+    "WM_SETTEXT",
+    "WM_ENABLE",
+    "WM_SETFOCUS",
+    "BM_SETSTATE",
+    "WM_LBUTTONDOWN",
+    "WM_LBUTTONUP",
+    "WM_KILLFOCUS",
+];
+
+fn poke(control: HWND, message: &str) {
+    let flipped = 1 - send(control, BM_GETCHECK, 0, 0);
+    unsafe {
+        match message {
+            "BM_SETCHECK" => {
+                send(control, BM_SETCHECK, flipped as usize, 0);
+            }
+            "WM_SETTEXT" => {
+                let _ = SetWindowTextW(control, w!("another name"));
+            }
+            "WM_ENABLE" => {
+                let _ = EnableWindow(control, false);
+            }
+            "WM_SETFOCUS" => {
+                send(control, WM_SETFOCUS, 0, 0);
+            }
+            "BM_SETSTATE" => {
+                send(control, BM_SETSTATE, 1, 0);
+            }
+            "WM_LBUTTONDOWN" => {
+                send(control, WM_LBUTTONDOWN, MK_LBUTTON.0 as usize, BUTTON_POINT);
+            }
+            "WM_LBUTTONUP" => {
+                send(control, WM_LBUTTONUP, 0, BUTTON_POINT);
+            }
+            _ => {
+                send(control, WM_KILLFOCUS, 0, 0);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_skinned_control_never_paints_itself_in_the_native_style() {
+    let _ui = ui::one_window_at_a_time();
+    force_dark_theme(Some(true));
+    let window = open(&Config::default());
+    show_on_screen(&window);
+    for name in ["General", "Suggest as I type"] {
+        let control = control(&window, name);
+        let rest = picture_of(control);
+        assert!(
+            rest.iter().any(|pixel| *pixel != rest[0]),
+            "the picture of {name} could not be read back"
+        );
+        for message in NATIVE_DRAWERS {
+            poke(control, message);
+            assert!(
+                picture_of(control) == rest,
+                "{message} painted {name} natively"
+            );
+        }
+    }
+    force_dark_theme(None);
 }
