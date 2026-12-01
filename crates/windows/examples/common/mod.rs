@@ -143,17 +143,20 @@ pub fn screenshot(region: RECT, path: &Path) {
 }
 
 pub fn announced_role(hwnd: HWND) -> Option<i32> {
+    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
     use windows::Win32::System::Variant::VARIANT;
-    use windows::Win32::UI::Accessibility::{AccessibleObjectFromWindow, IAccessible};
-    use windows::Win32::UI::WindowsAndMessaging::OBJID_CLIENT;
-    use windows::core::Interface;
+    use windows::Win32::UI::Accessibility::{
+        HUIANODE, UIA_ControlTypePropertyId, UiaGetPropertyValue, UiaNodeFromHandle, UiaNodeRelease,
+    };
 
-    let mut raw = std::ptr::null_mut();
+    let mut node = HUIANODE::default();
+    let mut value = VARIANT::default();
     unsafe {
-        AccessibleObjectFromWindow(hwnd, OBJID_CLIENT.0 as u32, &IAccessible::IID, &mut raw)
-            .ok()?;
-        let accessible = IAccessible::from_raw(raw);
-        let role = accessible.get_accRole(&VARIANT::from(0i32)).ok()?;
-        i32::try_from(&role).ok()
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        UiaNodeFromHandle(hwnd, &mut node).ok()?;
+        let read = UiaGetPropertyValue(node, UIA_ControlTypePropertyId.0, &mut value);
+        let _ = UiaNodeRelease(node);
+        read.ok()?;
     }
+    i32::try_from(&value).ok()
 }

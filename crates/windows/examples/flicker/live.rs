@@ -58,8 +58,8 @@ const PAGES: [(&str, i32); 4] = [
 ];
 const CONFIG: &str = "model = \"small\"\nlong_memory = true\ncheck_updates = false\n";
 const BUTTON_CLASS: &str = "Button";
-const CHECK_ROLE: i32 = 44;
-const RADIO_ROLE: i32 = 45;
+const CHECK_ROLE: i32 = 50002;
+const RADIO_ROLE: i32 = 50013;
 const ALL_PAGES: [(&str, i32); 8] = [
     ("Home", NAV_FIRST_ID),
     ("General", NAV_FIRST_ID + 1),

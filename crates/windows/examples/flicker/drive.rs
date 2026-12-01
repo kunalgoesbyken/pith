@@ -11,8 +11,8 @@ use crate::common::{announced_role, window_title};
 
 const CLASS_CHARS: usize = 64;
 const BS_KIND_MASK: u32 = 0xF;
-const CHECK_ROLE: i32 = 44;
-const RADIO_ROLE: i32 = 45;
+const CHECK_ROLE: i32 = 50002;
+const RADIO_ROLE: i32 = 50013;
 const BS_OWNERDRAW: u32 = 0xB;
 const IDLE: Duration = Duration::from_millis(1);
 

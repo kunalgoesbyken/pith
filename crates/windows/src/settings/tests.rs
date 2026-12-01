@@ -14,12 +14,15 @@ use windows::Win32::Graphics::Gdi::{GetObjectW, GetPixel, HGDIOBJ, LOGBRUSH};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::SystemServices::MK_LBUTTON;
 use windows::Win32::System::Variant::VARIANT;
-use windows::Win32::UI::Accessibility::{AccessibleObjectFromWindow, IAccessible};
+use windows::Win32::UI::Accessibility::{
+    HUIANODE, UIA_CheckBoxControlTypeId, UIA_ControlTypePropertyId, UIA_RadioButtonControlTypeId,
+    UIA_SelectionItemIsSelectedPropertyId, UIA_ToggleToggleStatePropertyId, UiaGetPropertyValue,
+    UiaNodeFromHandle, UiaNodeRelease,
+};
 use windows::Win32::UI::Controls::{BST_CHECKED, WM_MOUSELEAVE};
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, ReleaseCapture, VK_F9, VK_SPACE};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::Interface;
 use windows::core::w;
 
 fn send(hwnd: HWND, message: u32, wparam: usize, lparam: isize) -> isize {
@@ -1457,20 +1460,19 @@ fn scrolling_only_moves_controls_and_sends_them_nothing_that_draws() {
     assert_eq!(touches.total(), 0);
 }
 
-fn announced(control: HWND) -> (i32, i32) {
-    let mut raw = std::ptr::null_mut();
+fn announced(control: HWND, property: i32) -> i32 {
+    let mut node = HUIANODE::default();
+    let mut value = VARIANT::default();
     unsafe {
-        AccessibleObjectFromWindow(control, OBJID_CLIENT.0 as u32, &IAccessible::IID, &mut raw)
-            .unwrap();
+        UiaNodeFromHandle(control, &mut node).unwrap();
+        UiaGetPropertyValue(node, property, &mut value).unwrap();
+        let _ = UiaNodeRelease(node);
     }
-    let accessible = unsafe { IAccessible::from_raw(raw) };
-    let own = VARIANT::from(0i32);
-    let role = unsafe { accessible.get_accRole(&own) }.unwrap();
-    let state = unsafe { accessible.get_accState(&own) }.unwrap();
-    (
-        i32::try_from(&role).unwrap(),
-        i32::try_from(&state).unwrap(),
-    )
+    i32::try_from(&value).unwrap()
+}
+
+fn control_type(control: HWND) -> i32 {
+    announced(control, UIA_ControlTypePropertyId.0)
 }
 
 #[test]
@@ -1482,16 +1484,18 @@ fn a_skinned_control_is_announced_as_a_radio_button_or_a_check_box_with_its_stat
     let window = open(&Config::default());
     let radio = control(&window, "General");
     let toggle = control(&window, "Suggest as I type");
-    assert_eq!(announced(radio).0, 45);
-    assert_eq!(announced(toggle).0, 44);
+    assert_eq!(control_type(radio), UIA_RadioButtonControlTypeId.0);
+    assert_eq!(control_type(toggle), UIA_CheckBoxControlTypeId.0);
     send(toggle, BM_SETCHECK, 1, 0);
-    assert_ne!(announced(toggle).1 & 0x10, 0);
+    assert_eq!(announced(toggle, UIA_ToggleToggleStatePropertyId.0), 1);
     send(toggle, BM_SETCHECK, 0, 0);
-    assert_eq!(announced(toggle).1 & 0x10, 0);
+    assert_eq!(announced(toggle, UIA_ToggleToggleStatePropertyId.0), 0);
+    send(radio, BM_SETCHECK, 1, 0);
+    assert_eq!(announced(radio, UIA_SelectionItemIsSelectedPropertyId.0), 1);
 }
 
 #[test]
-fn every_check_and_radio_on_every_page_is_announced_with_its_role() {
+fn every_check_and_radio_on_every_page_is_announced_with_its_control_type() {
     let _ui = ui::one_window_at_a_time();
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -1517,16 +1521,18 @@ fn every_check_and_radio_on_every_page_is_announced_with_its_role() {
                 .controls
                 .iter()
                 .filter_map(|placed| match placed.item.face.class() {
-                    layout::Class::Check => Some((placed.id, 44)),
-                    layout::Class::Radio { .. } => Some((placed.id, 45)),
+                    layout::Class::Check => Some((placed.id, UIA_CheckBoxControlTypeId.0)),
+                    layout::Class::Radio { .. } => {
+                        Some((placed.id, UIA_RadioButtonControlTypeId.0))
+                    }
                     _ => None,
                 })
                 .collect()
         })
         .unwrap();
-        for (id, role) in wanted {
+        for (id, kind) in wanted {
             let control = unsafe { GetDlgItem(Some(window.hwnd), id) }.unwrap();
-            if announced(control).0 != role {
+            if control_type(control) != kind {
                 wrong.push(format!("{page:?} {id}"));
             }
         }
