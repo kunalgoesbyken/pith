@@ -9,8 +9,8 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::Controls::EM_GETRECT;
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowTextLengthW, PRF_CLIENT, PRF_ERASEBKGND, SendMessageW, WM_ERASEBKGND, WM_GETFONT,
-    WM_NCDESTROY, WM_PAINT, WM_PRINTCLIENT,
+    GetWindowTextLengthW, PRF_CLIENT, PRF_ERASEBKGND, SendMessageW, WM_ERASEBKGND, WM_NCDESTROY,
+    WM_PAINT, WM_PRINTCLIENT,
 };
 
 use super::buffer::Buffer;
@@ -24,6 +24,7 @@ const LINE_BREAK: &str = "\r\n";
 struct Hint {
     text: Vec<u16>,
     color: COLORREF,
+    font: HFONT,
 }
 
 thread_local! {
@@ -36,18 +37,19 @@ fn key(control: HWND) -> isize {
 
 pub fn set_hint(control: HWND, text: &str) {
     let text = text.replace('\n', LINE_BREAK).encode_utf16().collect();
-    let color = COLORREF::default();
-    HINTS.with(|hints| {
-        hints
-            .borrow_mut()
-            .insert(key(control), Hint { text, color })
-    });
+    let hint = Hint {
+        text,
+        color: COLORREF::default(),
+        font: HFONT::default(),
+    };
+    HINTS.with(|hints| hints.borrow_mut().insert(key(control), hint));
 }
 
-pub fn set_hint_color(control: HWND, color: Rgb) {
+pub fn style_hint(control: HWND, color: Rgb, font: HFONT) {
     HINTS.with(|hints| {
         if let Some(hint) = hints.borrow_mut().get_mut(&key(control)) {
             hint.color = colorref(color);
+            hint.font = font;
         }
     });
 }
@@ -62,25 +64,22 @@ fn paint_hint(hwnd: HWND, buffer: &Buffer) {
     if unsafe { GetWindowTextLengthW(hwnd) } > 0 {
         return;
     }
-    let Some((mut text, color)) = HINTS.with(|hints| {
+    let Some((mut text, color, font)) = HINTS.with(|hints| {
         hints
             .borrow()
             .get(&key(hwnd))
-            .map(|hint| (hint.text.clone(), hint.color))
+            .map(|hint| (hint.text.clone(), hint.color, hint.font))
     }) else {
         return;
     };
     let mut area = RECT::default();
-    let font = unsafe {
+    unsafe {
         SendMessageW(
             hwnd,
             EM_GETRECT,
             None,
             Some(LPARAM(&mut area as *mut RECT as isize)),
         );
-        HFONT(SendMessageW(hwnd, WM_GETFONT, None, None).0 as _)
-    };
-    unsafe {
         let previous = SelectObject(buffer.memory, font.into());
         SetBkMode(buffer.memory, TRANSPARENT);
         SetTextColor(buffer.memory, color);

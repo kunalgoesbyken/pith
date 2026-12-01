@@ -16,7 +16,7 @@ use windows::core::w;
 use super::control::Parent;
 use super::font::gdi_font;
 use super::metrics::{Role, Scale};
-use super::opaque::{make_opaque, set_hint, set_hint_color};
+use super::opaque::{make_opaque, set_hint, style_hint};
 use super::theme::{Theme, colorref};
 
 const BOX_STYLE: u32 = (ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN) as u32 | WS_TABSTOP.0;
@@ -94,9 +94,12 @@ pub fn style(edit: HWND, theme: &Theme, scale: Scale) {
         },
         ..Default::default()
     };
-    set_hint_color(edit, palette.text_secondary);
+    let font = font_for(scale);
+    if let Some(font) = font {
+        style_hint(edit, palette.text_tertiary, font);
+    }
     unsafe {
-        if let Some(font) = font_for(scale) {
+        if let Some(font) = font {
             SendMessageW(
                 edit,
                 WM_SETFONT,
