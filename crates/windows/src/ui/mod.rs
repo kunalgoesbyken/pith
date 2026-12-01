@@ -11,6 +11,7 @@ mod hover;
 mod keycap;
 mod mark;
 mod metrics;
+mod native;
 mod opaque;
 mod shape;
 mod skin;

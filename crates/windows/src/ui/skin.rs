@@ -12,6 +12,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::backdrop::{begin_paint, erase_as_parent_says};
+use super::native::without_native_paint;
 use super::window::client_rect;
 
 const SUBCLASS_ID: usize = 0x534B_494E;
@@ -100,7 +101,9 @@ unsafe extern "system" fn procedure(
         },
         _ => {}
     }
-    unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
+    without_native_paint(hwnd, message, || unsafe {
+        DefSubclassProc(hwnd, message, wparam, lparam)
+    })
 }
 
 pub fn attach(hwnd: HWND) {
