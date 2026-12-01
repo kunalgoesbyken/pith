@@ -1,0 +1,88 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use pith_core::log;
+use pith_infer::{Release, UpdateCheck, UpdateFailure, Updater};
+use pith_windows::{BACKGROUND_FLAG, set_start_with_windows};
+use velopack::sources::GithubSource;
+use velopack::{Error, UpdateCheck as Found, UpdateInfo, UpdateManager, VelopackApp};
+
+const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
+
+static RESTARTED: AtomicBool = AtomicBool::new(false);
+
+pub struct Installed(UpdateManager);
+
+pub fn run_hooks() {
+    VelopackApp::build()
+        .set_auto_apply_on_startup(false)
+        .on_restarted(|_| RESTARTED.store(true, Ordering::Relaxed))
+        .on_before_uninstall_fast_callback(|_| {
+            let _ = set_start_with_windows(false);
+        })
+        .run();
+}
+
+fn failed(error: &Error) -> UpdateCheck {
+    log(&format!("update not staged: {error}"));
+    UpdateCheck::Failed(match error {
+        Error::Network(_) => UpdateFailure::Offline,
+        _ => UpdateFailure::BadResponse,
+    })
+}
+
+impl Installed {
+    pub fn open() -> Option<Self> {
+        UpdateManager::new(GithubSource::new(REPOSITORY, None, false), None, None)
+            .ok()
+            .map(Self)
+    }
+
+    pub fn apply_pending(&self, allowed: bool) {
+        if !allowed || RESTARTED.load(Ordering::Relaxed) {
+            return;
+        }
+        let Some(pending) = self.0.get_update_pending_restart() else {
+            return;
+        };
+        log(&format!("applying update {}", pending.Version));
+        if let Err(error) = self
+            .0
+            .apply_updates_and_restart_with_args(&pending, std::env::args().skip(1))
+        {
+            log(&format!("update not applied: {error}"));
+        }
+    }
+
+    fn stage(&self, update: &UpdateInfo) -> UpdateCheck {
+        match self.0.download_updates(update, None) {
+            Ok(()) => {
+                let version = update.TargetFullRelease.Version.clone();
+                UpdateCheck::Staged(Release {
+                    url: format!("{REPOSITORY}/releases/tag/v{version}"),
+                    version,
+                })
+            }
+            Err(error) => failed(&error),
+        }
+    }
+}
+
+impl Updater for Installed {
+    fn check(&self) -> UpdateCheck {
+        match self.0.check_for_updates() {
+            Ok(Found::UpdateAvailable(update)) => self.stage(&update),
+            Ok(_) => UpdateCheck::UpToDate,
+            Err(error) => failed(&error),
+        }
+    }
+
+    fn restart(&self) -> Result<(), String> {
+        let pending = self
+            .0
+            .get_update_pending_restart()
+            .ok_or("no update is waiting")?;
+        self.0
+            .wait_exit_then_apply_updates(&pending, true, true, [BACKGROUND_FLAG])
+            .map_err(|error| error.to_string())
+    }
+}

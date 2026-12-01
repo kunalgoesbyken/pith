@@ -1,0 +1,95 @@
+name: Velopack package
+
+on:
+  workflow_call:
+    inputs:
+      exe-artifact:
+        description: Artifact that holds the release pith.exe at its top level
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  VPK_VERSION: 1.2.161
+  PACK_ID: PithApp
+  PACK_TITLE: Pith
+  PACK_AUTHORS: Kunal Roy Choudhury
+  PACK_DIR: pack
+  OUTPUT_DIR: Releases
+  UPLOAD_DIR: velopack
+  SETUP_NAME: pith-setup.exe
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ inputs.exe-artifact }}
+          path: exe
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $metadata = cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json
+          $version = ($metadata.packages | Where-Object name -eq pith).version
+          "value=$version" >> $env:GITHUB_OUTPUT
+      - name: Install vpk
+        shell: pwsh
+        run: dotnet tool install --global vpk --version $env:VPK_VERSION
+      - name: Fetch the last release, so vpk can build a delta from it
+        shell: pwsh
+        run: |
+          vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN --outputDir $env:OUTPUT_DIR
+          if ($LASTEXITCODE -ne 0) {
+            Write-Warning "No earlier Velopack release was found, so this package has no delta."
+          }
+          exit 0
+      - name: Pack
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          New-Item -ItemType Directory $env:PACK_DIR | Out-Null
+          Copy-Item exe/pith.exe $env:PACK_DIR
+          vpk pack --packId $env:PACK_ID --packTitle $env:PACK_TITLE --packAuthors $env:PACK_AUTHORS --packVersion $env:VERSION --packDir $env:PACK_DIR --mainExe pith.exe --icon assets/pith.ico --shortcuts StartMenuRoot --noPortable --outputDir $env:OUTPUT_DIR
+          if ($LASTEXITCODE -ne 0) { throw "vpk pack failed" }
+          $setup = Get-ChildItem $env:OUTPUT_DIR -Filter "*-Setup.exe"
+          if ($setup.Count -ne 1) { throw "expected one setup file, found $($setup.Count)" }
+          Rename-Item $setup.FullName $env:SETUP_NAME
+          New-Item -ItemType Directory $env:UPLOAD_DIR | Out-Null
+          Get-ChildItem $env:OUTPUT_DIR | Where-Object { $_.Name -notlike "*.nupkg" -or $_.Name -like "*-$env:VERSION-*" } | Copy-Item -Destination $env:UPLOAD_DIR
+          Get-ChildItem $env:UPLOAD_DIR | Format-Table Name, Length
+          foreach ($pattern in $env:SETUP_NAME, "*-full.nupkg", "releases.win.json") {
+            if (-not (Get-ChildItem $env:UPLOAD_DIR -Filter $pattern)) { throw "missing $pattern" }
+          }
+      - name: Install, check and uninstall
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA $env:PACK_ID
+          $data = Join-Path $env:LOCALAPPDATA "Pith\data"
+          $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+          $shortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$env:PACK_TITLE.lnk"
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Set-Content (Join-Path $data "sentinel") "keep"
+          Set-ItemProperty $runKey -Name Pith -Value "`"$root\current\pith.exe`" --background"
+          $setup = Start-Process (Join-Path $env:UPLOAD_DIR $env:SETUP_NAME) -ArgumentList "--silent" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "setup exited with $($setup.ExitCode)" }
+          foreach ($path in "$root\current\pith.exe", "$root\Update.exe", $shortcut) {
+            if (-not (Test-Path $path)) { throw "not installed: $path" }
+          }
+          $uninstall = Start-Process "$root\Update.exe" -ArgumentList "--uninstall", "--silent" -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0) { throw "uninstall exited with $($uninstall.ExitCode)" }
+          if (Test-Path "$root\current\pith.exe") { throw "the program was not removed" }
+          if (-not (Test-Path (Join-Path $data "sentinel"))) { throw "uninstall removed the data folder" }
+          if (Get-ItemProperty $runKey -Name Pith -ErrorAction SilentlyContinue) { throw "start with Windows was not removed" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: velopack
+          path: ${{ env.UPLOAD_DIR }}

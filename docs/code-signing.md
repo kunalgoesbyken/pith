@@ -10,7 +10,7 @@ This page is the policy that will apply once signing starts. Everything below th
 
 ## What will be signed
 
-Only the Windows program `pith.exe`, built from this repository: <https://github.com/kunalgoesbyken/pith>. The exe inside the portable zip is the same file. Nothing is signed that was not built from this source. The Linux tarball is not part of this and is not signed by SignPath; it only carries a GitHub build attestation.
+Only the Windows program `pith.exe`, built from this repository: <https://github.com/kunalgoesbyken/pith>. The exe inside the portable zip is the same file, and so is the one inside the installer `pith-setup.exe` and its update packages. When signing starts, the installer, the updater (`Update.exe`) and `pith.exe` are signed in the same release workflow, through `vpk pack --signTemplate`. Until then the installer and the updater are as unsigned as `pith.exe`, and an update is checked against the SHA-256 in the release's `releases.win.json`, not by a signature. Nothing is signed that was not built from this source. The Linux tarball is not part of this and is not signed by SignPath; it only carries a GitHub build attestation.
 
 ## How it is built
 
@@ -36,11 +36,11 @@ Pith has one maintainer, so one person holds every role.
 
 ## Privacy
 
-Pith does not send what you type anywhere. The only things it contacts, and only these, are the model download and, when you click it, the update check. Both are described in [docs/privacy.md](privacy.md), and [docs/verify.md](verify.md) shows how to check them on your own PC. There is no telemetry, no account and no crash report. Because Pith does contact two named servers, this page links the full privacy statement instead of the one-line "will not transfer any information" statement.
+Pith does not send what you type anywhere. The only things it contacts, and only these, are the model download and the update check (when you click it, when Pith starts and once a day, unless you switch it off; the installer copy also downloads the update from github.com). Both are described in [docs/privacy.md](privacy.md), and [docs/verify.md](verify.md) shows how to check them on your own PC. There is no telemetry, no account and no crash report. Because Pith does contact two named servers, this page links the full privacy statement instead of the one-line "will not transfer any information" statement.
 
 ## Installing and removing
 
-Pith has no installer. It is one exe that you run, and [docs/uninstall.md](uninstall.md) lists everything it writes and how to remove it. On each start it adds a Start menu shortcut, and it adds a start-at-login entry only if you turn on Start with Windows in Settings. Both are listed in the uninstall page.
+Pith has an optional installer, `pith-setup.exe`, and it also runs as a single exe with no install. [docs/uninstall.md](uninstall.md) lists everything it writes and how to remove it. On each start it adds a Start menu shortcut, and it adds a start-at-login entry only if you turn on Start with Windows in Settings. Both are listed in the uninstall page.
 
 ## When signing starts
 

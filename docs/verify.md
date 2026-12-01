@@ -1,6 +1,6 @@
 # Verify your download
 
-Every release carries `pith.exe`, a portable zip, the Linux tarball, `pith-x86_64.AppImage`, `pith_amd64.deb`, the Linux `install.sh`, and one `SHA256SUMS` that lists all of them. The install script checks the tarball against `SHA256SUMS` before it installs anything. GitHub Actions also signs a build provenance attestation for each of these files, `SHA256SUMS` included. It says which commit and which workflow of this repository built the file.
+Every release carries `pith.exe`, a portable zip, the Windows installer `pith-setup.exe` with the update files it uses (`*.nupkg` and `*.json`), the Linux tarball, `pith-x86_64.AppImage`, `pith_amd64.deb`, the Linux `install.sh`, and one `SHA256SUMS` that lists all of them. The install script checks the tarball against `SHA256SUMS` before it installs anything. GitHub Actions also signs a build provenance attestation for each of these files, `SHA256SUMS` included. It says which commit and which workflow of this repository built the file.
 
 Check where the file came from (needs the [GitHub CLI](https://cli.github.com)):
 
@@ -32,10 +32,11 @@ Pith does not need the internet to suggest. It makes exactly these network calls
 | Call | When | Where to |
 |---|---|---|
 | Model download | On first start if the model is not on disk, and when you pick a model in Settings that is not downloaded yet. Never if you use your own `model_path` or a `remote_url`. | `huggingface.co` at a pinned revision, which hands the file over from a Hugging Face download host (for example `us.aws.cdn.hf.co`). The file is checked against a SHA-256 in the source. |
-| Update check | Only when you click Check for updates in the Windows tray. It sends no text and no identifier, only a `pith/<version>` user agent, and it installs nothing. | `api.github.com`, the list of releases of this repository |
+| Update check | When you click Check for updates in the Windows tray, when Pith starts and then once a day unless you switch `check_updates` off. It sends no text and no identifier, only a `pith/<version>` user agent. | `api.github.com`, the list of releases of this repository |
+| Update download | Only in a copy installed with `pith-setup.exe`, when the check finds a newer release and `check_updates` is on. The files are checked against the SHA-256 in the release's `releases.win.json`. | `github.com`, the release files of this repository |
 | Your own server | Only if you set `remote_url`. The text before the caret goes to that server, and the tray and Settings say so. | The server you chose |
 
-After the model is on disk, and if you never click Check for updates, leave the weekly check off (the default) and never set `remote_url`, Pith makes no network calls at all. On Linux the weekly check is the only update check; there is no tray item for it. The full list of what Pith keeps is in [docs/privacy.md](privacy.md), and the code for these calls is in `crates/infer/src/models.rs`, `crates/infer/src/update.rs` and `crates/infer/src/remote.rs`.
+After the model is on disk, and if you switch `check_updates` off (it is on by default), never click Check for updates and never set `remote_url`, Pith makes no network calls at all. On Linux the daily check is the only update check; there is no tray item for it. The full list of what Pith keeps is in [docs/privacy.md](privacy.md), and the code for these calls is in `crates/infer/src/models.rs`, `crates/infer/src/update.rs` and `crates/infer/src/remote.rs`.
 
 You do not have to take our word for it. These steps use tools your system already has.
 

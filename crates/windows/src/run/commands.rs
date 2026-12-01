@@ -79,7 +79,11 @@ impl App {
                         return true;
                     }
                 }
-                TrayEvent::Update => self.update_clicked(),
+                TrayEvent::Update => {
+                    if self.update_clicked() {
+                        return true;
+                    }
+                }
             }
         }
         false
@@ -102,11 +106,28 @@ impl App {
 }
 
 impl App {
-    fn update_clicked(&mut self) {
+    fn update_clicked(&mut self) -> bool {
         match self.presenter.update() {
             Update::Done(UpdateCheck::Available(release)) => open_target(&release.url),
+            Update::Done(UpdateCheck::Staged(_)) => return self.restart_to_update(),
             Update::Checking => {}
             Update::Idle | Update::Done(_) => self.start_update_check(CheckOrigin::Manual),
+        }
+        false
+    }
+
+    fn restart_to_update(&mut self) -> bool {
+        let Some(updater) = &self.updater else {
+            return false;
+        };
+        match updater.restart() {
+            Ok(()) => true,
+            Err(error) => {
+                log(&format!("update not applied: {error}"));
+                self.presenter
+                    .notify("Pith could not restart to update. Try again, or restart Pith.");
+                false
+            }
         }
     }
 

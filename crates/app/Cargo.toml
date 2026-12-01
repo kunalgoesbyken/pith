@@ -14,6 +14,7 @@ directories.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 pith-windows.workspace = true
+velopack.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 pith-linux.workspace = true

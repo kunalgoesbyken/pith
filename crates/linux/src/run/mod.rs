@@ -161,7 +161,7 @@ impl App {
                 Due::KeyDeadline => self.fail_open(),
                 Due::KeyPoll => self.poll_key(),
                 Due::PauseCheck => self.expire_pause(),
-                Due::UpdateCheck => self.weekly_update_check(),
+                Due::UpdateCheck => self.scheduled_update_check(),
             }
         }
     }

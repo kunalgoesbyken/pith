@@ -11,6 +11,14 @@ Everything here is free to run and nothing publishes by itself. The release work
 
 Placeholders are `{{version}}`, `{{sha256}}` and, for winget, `{{date}}`.
 
+## Windows installer and automatic updates (Velopack)
+
+`.github/workflows/velopack-package.yml` turns the release `pith.exe` into a [Velopack](https://velopack.io) package with `vpk pack` (pinned `vpk` version, the same as the `velopack` crate in `Cargo.toml`): `pith-setup.exe`, the full update package `PithApp-<version>-win-full.nupkg`, a delta package when a Velopack release exists before it, and the feed files `releases.win.json` and `assets.win.json`. The release workflow runs it as the `velopack` job; the `Velopack` workflow runs the same file on every pull request that touches packaging or `crates/app`, and by hand, and only uploads the `velopack` artifact (it never publishes). Both install the setup on the runner, check the files, and uninstall it, checking that `%LOCALAPPDATA%\Pith\data` survives.
+
+The pack id is `PithApp` on purpose: Velopack installs into `%LOCALAPPDATA%\<pack id>`, and `%LOCALAPPDATA%\Pith` already holds Pith's own data. Pith checks the GitHub releases of this repository (the newest 10, stable only) for `releases.win.json`, so a release without it, like v0.2.0, is skipped.
+
+The Velopack files go into `SHA256SUMS`, get build attestations and are attached to the GitHub release by the `publish` job, next to the existing files. Nothing existing is renamed: Scoop and winget keep using `pith.exe` and the portable zip.
+
 The AppImage (`pith-x86_64.AppImage`) and the deb (`pith_amd64.deb`) are built by `.github/workflows/linux-package.yml` from the same binary as the tarball. Their names carry no version, so `releases/latest/download/<name>` always fetches the newest one; the version is inside (the deb's control file, the AppImage's binary). The AppImage's `AppRun` is `linux/AppRun`, which adds `--allow-accessibility`. `linux/install.sh` installs the tarball for one user without sudo; CI runs it against the built tarball, including a bad checksum and `--uninstall`. All of them go into `SHA256SUMS`, get a build provenance attestation and are attached to the GitHub release, under the notes in `release-notes.md`.
 
 ## winget

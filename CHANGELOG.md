@@ -6,6 +6,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- Automatic updates (Windows installer). `pith-setup.exe` installs Pith for your account without admin rights. An installed Pith downloads each new version in the background and applies it the next time you start Pith, or when you choose Update ready — restart Pith in the tray menu. It never restarts by itself, so it does not interrupt your typing. It uses [Velopack](https://velopack.io) and the release files on GitHub, with delta packages once there are two Velopack releases. `pith.exe`, the zip, Scoop and winget copies are unchanged and only show a notice. The files are not code-signed yet. See [using-pith.md](docs/using-pith.md) and [uninstall.md](docs/uninstall.md).
+- The `Velopack` workflow packs the installer on every pull request that touches packaging and uploads it as an artifact without publishing anything.
 - The first-run download shows how far it is and how long is left, for example "Downloading the model: 120 of 271 MB, about 40 s left". The welcome window, the tray menu and the tray tooltip all show it, and the numbers update about four times a second at most.
 - A download that stops (no internet, a dropped connection, a restart) continues where it stopped the next time instead of starting again.
 - When the model is downloaded and checked, a notice says Pith is ready.
@@ -28,6 +30,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Changed
 
+- Check for updates is now on by default (`check_updates`, Settings, General, now "Check for updates daily"). Pith asks GitHub when it starts and then once a day, instead of once a week and only if you turned it on. It sends no text and no identifier, and only the installer copy downloads anything. Switch it off in Settings, General or with `check_updates = false`; a value you already saved is kept. See [privacy.md](docs/privacy.md).
 - After you update, Tab keeps the next phrase instead of the whole suggestion. To keep everything as before, choose Everything under Tab keeps in Settings, General, or set `tab_accepts = "all"` in `config.toml`. Shift+Tab, Ctrl+Right and Esc are unchanged.
 - When a kept phrase cannot be pasted (the clipboard was busy or changed, or the app did not take the paste), Pith hides what was left of the suggestion instead of inserting it out of order on the next Tab. While a kept phrase is still landing, the rest of the suggestion shows in a pill below the caret and moves back inline once the text is in.
 - While the last bytes are checked, the welcome window reads "Checking the download" instead of jumping straight to "Loading the model".

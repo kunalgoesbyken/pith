@@ -1,10 +1,14 @@
+use std::sync::Arc;
+
 use pith_core::{Observer, init_log, log};
+use pith_infer::Updater;
 use pith_windows::{
     APPS, BACKGROUND_FLAG, Inbound, Inbox, InsertMode, Options, Source, Start,
     ensure_start_menu_shortcut, hardware, refresh_start_with_windows, reveal_running_instance, run,
     single_instance,
 };
 
+use super::updates::{self, Installed};
 use crate::setup::{
     Cli, Extra, Paths, WorkerMessage, directories, load_config, recommend, spawn_worker,
 };
@@ -27,6 +31,10 @@ fn start() -> Result<(), String> {
         log("another instance is running, asking it to show its window");
         reveal_running_instance();
         return Ok(());
+    }
+    let installed = Installed::open();
+    if let Some(installed) = &installed {
+        installed.apply_pending(config.check_updates);
     }
     if let Err(error) = ensure_start_menu_shortcut() {
         log(&format!("start menu shortcut not created: {error}"));
@@ -63,12 +71,14 @@ fn start() -> Result<(), String> {
         data_dir: Some(dirs.data_local_dir().to_path_buf()),
         notice: config_error,
         recommended,
+        updater: installed.map(|installed| Arc::new(installed) as Arc<dyn Updater>),
     };
     log("pith starting");
     run(config, worker, inbox, receiver, options).map_err(|error| error.to_string())
 }
 
 pub fn launch() {
+    updates::run_hooks();
     if let Err(error) = start() {
         eprintln!("{error}");
         log(&format!("fatal: {error}"));

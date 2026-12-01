@@ -247,6 +247,7 @@ fn main() {
         data_dir: Some(data_dir),
         notice: None,
         recommended: ModelPreset::Standard,
+        updater: None,
     };
     run(config, worker, inbox, receiver, options).expect("run");
     let failed = driver.join().unwrap_or(1);

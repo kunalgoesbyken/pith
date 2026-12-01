@@ -1,6 +1,8 @@
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(windows)]
+mod updates;
+#[cfg(windows)]
 mod windows;
 
 #[cfg(target_os = "linux")]

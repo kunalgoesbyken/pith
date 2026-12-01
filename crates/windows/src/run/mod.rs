@@ -11,13 +11,14 @@ mod stats;
 mod style;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use std::time::Instant;
 
 use pith_core::{
     Config, Engine, Event, ModelPreset, Observer, Preferences, TrayCommand, UpdateWatch,
 };
-use pith_infer::Worker;
+use pith_infer::{Updater, Worker};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
@@ -72,6 +73,7 @@ pub struct Options {
     pub data_dir: Option<PathBuf>,
     pub notice: Option<String>,
     pub recommended: ModelPreset,
+    pub updater: Option<Arc<dyn Updater>>,
 }
 
 struct App {
@@ -94,6 +96,7 @@ struct App {
     inbox: Inbox,
     inbound: Receiver<Inbound>,
     updates: UpdateWatch,
+    updater: Option<Arc<dyn Updater>>,
 }
 
 impl App {
@@ -135,6 +138,7 @@ impl App {
             about: About::open(options.data_dir.as_deref()),
             memories: Memories::open(options.data_dir.as_deref()),
             updates: UpdateWatch::open(options.data_dir.as_deref()),
+            updater: options.updater,
             data_dir: options.data_dir,
             erasing: None,
             inbox,
@@ -199,7 +203,7 @@ impl App {
         self.engine.forget_stale(Instant::now());
         self.save_memory(false);
         self.refresh_memory_ages();
-        self.weekly_update_check();
+        self.scheduled_update_check();
         self.presenter.poll(&self.prefs);
         if self.engine.config().enabled {
             self.reader.poke();

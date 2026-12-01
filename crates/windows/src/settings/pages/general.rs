@@ -146,10 +146,10 @@ fn system_rows(model: &Model) -> Vec<Row> {
         Row::titled("Start with Windows")
             .caption("Open Pith in the tray when you sign in.")
             .control(toggle),
-        Row::titled("Check for updates weekly")
-            .caption("Asks GitHub once a week and shows a notice. Nothing is installed.")
+        Row::titled("Check for updates daily")
+            .caption("Asks GitHub once a day. The installed app applies an update when you restart; other copies show a notice.")
             .control(switch(
-                "Check for updates weekly",
+                "Check for updates daily",
                 model.config.check_updates,
                 Setting::CheckUpdates,
             )),

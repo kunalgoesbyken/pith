@@ -393,7 +393,7 @@ impl Default for Config {
             long_memory: false,
             memory_meaning: false,
             memory_skip_apps: Vec::new(),
-            check_updates: false,
+            check_updates: true,
         }
     }
 }

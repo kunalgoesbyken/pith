@@ -1,6 +1,6 @@
 # Uninstall Pith
 
-Pith has no installer and no uninstaller. It is one program that you run. Removing it means quitting it and deleting what it wrote. This page lists all of it, so nothing is left behind.
+Pith can run as one program that you start (`pith.exe`, the zip, Scoop, winget), or be installed with `pith-setup.exe`. Removing it means quitting it, removing the program and deleting what it wrote. This page lists all of it, so nothing is left behind.
 
 ## Windows
 
@@ -13,7 +13,11 @@ What Pith writes:
 | Start menu shortcut | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Pith.lnk`. Pith adds it each time it starts, if it is missing. |
 | Start at login | One value named `Pith` in `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. It exists only if you turned on Start with Windows in Settings. It is off by default. |
 
-That is all. Pith adds no other registry keys, no services and no scheduled tasks, writes nothing under `Program Files`, and does not need administrator rights. It only reads a few Windows settings, such as the dark theme and the Windows text suggestions switch. The `pith.exe` file stays where you put it.
+That is all for the single exe. Pith adds no other registry keys, no services and no scheduled tasks, writes nothing under `Program Files`, and does not need administrator rights. The installer adds the entries described below. It only reads a few Windows settings, such as the dark theme and the Windows text suggestions switch. The `pith.exe` file stays where you put it.
+
+### If you installed it with pith-setup.exe
+
+The installer puts Pith in `%LOCALAPPDATA%\PithApp` (the program, a copy of each downloaded update in its `packages` folder, and `Update.exe`) and adds a Start menu shortcut and an entry in Settings, Apps, Installed apps. It does not use administrator rights and keeps its files apart from the folders in the table above. Remove it from Settings, Apps, Installed apps, Pith, Uninstall. That removes the program, the shortcut and the Start with Windows value. It leaves your settings, the model and everything else in the table: do the **Delete model and data** step below first if you want those gone too, then delete `%APPDATA%\Pith` and `%LOCALAPPDATA%\Pith`.
 
 ### By hand
 

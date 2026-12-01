@@ -24,6 +24,7 @@ impl Update {
                 "Pith {} is available \u{2014} open the release page",
                 release.version
             ),
+            Self::Done(UpdateCheck::Staged(_)) => "Update ready \u{2014} restart Pith".to_string(),
             Self::Done(UpdateCheck::Failed(UpdateFailure::Offline)) => {
                 retry("Could not reach GitHub")
             }
@@ -34,6 +35,10 @@ impl Update {
                 retry("GitHub sent an unexpected answer")
             }
         }
+    }
+
+    pub fn is_staged(&self) -> bool {
+        matches!(self, Self::Done(UpdateCheck::Staged(_)))
     }
 
     pub fn can_act(&self) -> bool {

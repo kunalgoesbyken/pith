@@ -27,6 +27,7 @@ pub enum UpdateFailure {
 pub enum UpdateCheck {
     UpToDate,
     Available(Release),
+    Staged(Release),
     Failed(UpdateFailure),
 }
 
@@ -41,10 +42,17 @@ impl UpdateCheck {
     pub fn outcome(&self) -> CheckResult<'_> {
         match self {
             Self::UpToDate => CheckResult::UpToDate,
-            Self::Available(release) => CheckResult::Available(&release.version),
+            Self::Available(release) | Self::Staged(release) => {
+                CheckResult::Available(&release.version)
+            }
             Self::Failed(_) => CheckResult::Failed,
         }
     }
+}
+
+pub trait Updater: Send + Sync {
+    fn check(&self) -> UpdateCheck;
+    fn restart(&self) -> Result<(), String>;
 }
 
 fn running() -> Version {

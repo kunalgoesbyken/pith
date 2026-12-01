@@ -24,5 +24,5 @@ pub use models::{
 };
 pub use remote::RemoteCompleter;
 pub use resolve::{Stage, resolve_backend};
-pub use update::{Release, UpdateCheck, UpdateFailure, check_for_update};
+pub use update::{Release, UpdateCheck, UpdateFailure, Updater, check_for_update};
 pub use worker::{Backend, DoneCallback, Prepare, ReadyCallback, Worker, cpu_supported};

@@ -54,9 +54,9 @@ A small model runs on your CPU: no account, no telemetry, no GPU, and 8 GB of RA
 
 ### Windows 10 and 11
 
-Download [`pith.exe`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith.exe) and run it. There is no installer. On first start Pith downloads a model and shows a tray icon.
+Download [`pith-setup.exe`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-setup.exe) and run it. It installs Pith for your account, without admin rights, and Pith then updates itself: it downloads each new version in the background and applies it the next time you start Pith (the tray says Update ready). Or download [`pith.exe`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith.exe) and run it: no install, and Pith only tells you about new versions. On first start Pith downloads a model and shows a tray icon.
 
-The exe is not code-signed yet, so Windows may say the publisher is unknown. Click **More info**, then **Run anyway**. You can [verify the download](docs/verify.md) first, and read the [code-signing plan](docs/code-signing.md).
+The files are not code-signed yet, so Windows may say the publisher is unknown. Click **More info**, then **Run anyway**. You can [verify the download](docs/verify.md) first, and read the [code-signing plan](docs/code-signing.md).
 
 With [Scoop](https://scoop.sh):
 
@@ -85,7 +85,7 @@ Pith needs a CPU with AVX2 (most PCs since 2015).
 
 - What you type is read from the focused field and the labels around it, kept in memory, never sent.
 - Your style is off until you turn it on. Then the sentences stay on this PC, encrypted on Windows.
-- The network is used once for the model download, and for update checks: when you click Check for updates, or once a week if you turn that on. Nothing is installed for you.
+- The network is used once for the model download, and for update checks: when you click Check for updates, when Pith starts and once a day (switch it off in Settings, General). Only a copy installed with `pith-setup.exe` downloads and applies updates; the others show a notice.
 - Password fields, password managers and sign-in screens are never read.
 - On Windows there is no keyboard hook, so Pith never sees your keystrokes.
 - No telemetry.

@@ -45,5 +45,5 @@ cargo run --release -p pith-windows --example ui_shots
 - Suggestions before words in the middle of a line, which needs a model that reads what follows the caret
 - Snippets and per-site rules
 - Several candidates to choose from
-- Code signing, winget and automatic update notices
+- Code signing and winget
 - macOS (Accessibility API) and Linux on Wayland (Linux on X11 is experimental)

@@ -120,8 +120,14 @@ jobs:
           name: aur
           path: aur
 
+  velopack:
+    needs: build
+    uses: ./.github/workflows/velopack-package.yml
+    with:
+      exe-artifact: pith
+
   attest:
-    needs: [build, linux]
+    needs: [build, linux, velopack]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
@@ -140,8 +146,12 @@ jobs:
         with:
           name: pith-linux-packages
           path: ${{ env.DIST }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: velopack
+          path: ${{ env.DIST }}
       - name: Sum every release file
-        run: cd "$DIST" && sha256sum pith.exe *.zip *.tar.gz *.AppImage *.deb install.sh | tee SHA256SUMS
+        run: cd "$DIST" && sha256sum pith.exe *.zip *.tar.gz *.AppImage *.deb install.sh pith-setup.exe *.nupkg *.json | tee SHA256SUMS
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: |
@@ -151,13 +161,16 @@ jobs:
             ${{ env.DIST }}/*.AppImage
             ${{ env.DIST }}/*.deb
             ${{ env.DIST }}/install.sh
+            ${{ env.DIST }}/pith-setup.exe
+            ${{ env.DIST }}/*.nupkg
+            ${{ env.DIST }}/*.json
             ${{ env.DIST }}/SHA256SUMS
       - name: Verify the attestations
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          for file in "$DIST/pith.exe" "$DIST"/*.zip "$DIST"/*.tar.gz "$DIST"/*.AppImage "$DIST"/*.deb "$DIST/install.sh" "$DIST/SHA256SUMS"; do
+          for file in "$DIST/pith.exe" "$DIST"/*.zip "$DIST"/*.tar.gz "$DIST"/*.AppImage "$DIST"/*.deb "$DIST/install.sh" "$DIST/pith-setup.exe" "$DIST"/*.nupkg "$DIST"/*.json "$DIST/SHA256SUMS"; do
             gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-ref "refs/tags/v$VERSION"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -166,7 +179,7 @@ jobs:
           path: ${{ env.DIST }}/SHA256SUMS
 
   publish:
-    needs: [build, linux, attest]
+    needs: [build, linux, velopack, attest]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
@@ -183,6 +196,10 @@ jobs:
           name: pith-linux-packages
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
+          name: velopack
+          path: velopack
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
           name: sums
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -195,4 +212,4 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           sed -e "s|{{repo}}|$GITHUB_REPOSITORY|g" -e "s|{{tag}}|$TAG|g" -e "s|{{version}}|${TAG#v}|g" source/packaging/release-notes.md > notes.md
-          gh release create "$TAG" pith.exe pith-*-portable.zip pith-linux-x86_64.tar.gz pith-x86_64.AppImage pith_amd64.deb install.sh SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "Pith $TAG" --notes-file notes.md --generate-notes
+          gh release create "$TAG" pith.exe pith-*-portable.zip pith-linux-x86_64.tar.gz pith-x86_64.AppImage pith_amd64.deb install.sh velopack/* SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "Pith $TAG" --notes-file notes.md --generate-notes
