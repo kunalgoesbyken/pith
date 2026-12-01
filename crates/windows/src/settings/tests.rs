@@ -16,7 +16,7 @@ use windows::Win32::System::SystemServices::MK_LBUTTON;
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{AccessibleObjectFromWindow, IAccessible};
 use windows::Win32::UI::Controls::{BST_CHECKED, WM_MOUSELEAVE};
-use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, ReleaseCapture, VK_F9};
+use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, ReleaseCapture, VK_F9, VK_SPACE};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::Interface;
@@ -1284,7 +1284,7 @@ fn picture_of(control: HWND) -> Vec<u32> {
     picture
 }
 
-const NATIVE_DRAWERS: [&str; 12] = [
+const NATIVE_DRAWERS: [&str; 14] = [
     "BM_SETCHECK",
     "WM_SETTEXT",
     "WM_ENABLE",
@@ -1297,6 +1297,8 @@ const NATIVE_DRAWERS: [&str; 12] = [
     "WM_MOUSELEAVE",
     "WM_THEMECHANGED",
     "SetWindowPos",
+    "WM_KEYDOWN",
+    "WM_KEYUP",
 ];
 
 fn poke(control: HWND, message: &str) {
@@ -1323,6 +1325,17 @@ fn poke(control: HWND, message: &str) {
             }
             "WM_LBUTTONUP" => {
                 send(control, WM_LBUTTONUP, 0, BUTTON_POINT);
+            }
+            "WM_KEYDOWN" => {
+                send(control, WM_KEYDOWN, VK_SPACE.0 as usize, 0);
+            }
+            "WM_KEYUP" => {
+                send(
+                    control,
+                    WM_KEYUP,
+                    VK_SPACE.0 as usize,
+                    0xC000_0001u32 as isize,
+                );
             }
             "WM_KILLFOCUS" => {
                 send(control, WM_KILLFOCUS, 0, 0);

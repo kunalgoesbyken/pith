@@ -21,7 +21,7 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP,
     KEYEVENTF_UNICODE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
-    MOUSEEVENTF_WHEEL, MOUSEINPUT, SendInput, VIRTUAL_KEY,
+    MOUSEEVENTF_WHEEL, MOUSEINPUT, SendInput, VIRTUAL_KEY, VK_DOWN, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumChildWindows, FindWindowW, GetClassNameW, GetDlgCtrlID, HWND_TOPMOST, PostMessageW,
@@ -934,8 +934,60 @@ fn raw_resize(session: &Session) -> Vec<Row> {
     rows
 }
 
+fn tap(key: VIRTUAL_KEY) {
+    let input = |flags| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: key,
+                wScan: 0,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    };
+    send(&[input(KEYBD_EVENT_FLAGS(0)), input(KEYEVENTF_KEYUP)]);
+}
+
+fn raw_sidebar(session: &Session) -> Vec<Row> {
+    session.go(ALL_PAGES[0].1);
+    let items: Vec<HWND> = (0..8)
+        .filter_map(|index| nav_control(session, NAV_FIRST_ID + index))
+        .collect();
+    let mut rows = Vec::new();
+    rows.push(session.watch("raw-sidebar-mouse-down-hold-up", |_| {
+        for _ in 0..3 {
+            for item in &items {
+                let (x, y) = center(window_rect(*item));
+                move_to(x, y);
+                std::thread::sleep(Duration::from_millis(100));
+                press();
+                std::thread::sleep(Duration::from_millis(150));
+                release();
+                std::thread::sleep(Duration::from_millis(300));
+            }
+        }
+        park();
+    }));
+    rows.push(session.watch("raw-sidebar-arrow-keys", |_| {
+        if let Some(first) = items.first() {
+            click_at(center(window_rect(*first)));
+            park();
+        }
+        for key in [VK_DOWN, VK_UP] {
+            for _ in 0..items.len() {
+                tap(key);
+                std::thread::sleep(Duration::from_millis(250));
+            }
+        }
+    }));
+    rows
+}
+
 fn raw(session: &Session) -> Vec<Row> {
-    let mut rows = raw_floods(session);
+    let mut rows = raw_sidebar(session);
+    rows.extend(raw_floods(session));
     rows.extend(raw_presses(session));
     rows.extend(raw_resize(session));
     rows
