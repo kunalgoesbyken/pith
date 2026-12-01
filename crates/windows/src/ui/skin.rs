@@ -7,10 +7,11 @@ use windows::Win32::UI::Controls::{
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, IsWindowEnabled};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    BM_GETSTATE, BST_PUSHED, GetDlgCtrlID, GetParent, SendMessageW, UISF_HIDEFOCUS, WM_DRAWITEM,
-    WM_ERASEBKGND, WM_NCDESTROY, WM_PAINT, WM_PRINTCLIENT, WM_QUERYUISTATE,
+    BM_GETSTATE, BST_PUSHED, GetDlgCtrlID, GetParent, SendMessageW, UISF_HIDEFOCUS, WM_CTLCOLORBTN,
+    WM_DRAWITEM, WM_ERASEBKGND, WM_NCDESTROY, WM_PAINT, WM_PRINTCLIENT, WM_QUERYUISTATE,
 };
 
+use super::backdrop::erase_as_parent_says;
 use super::window::client_rect;
 
 const SUBCLASS_ID: usize = 0x534B_494E;
@@ -93,7 +94,7 @@ unsafe extern "system" fn procedure(
             request_draw(hwnd, HDC(wparam.0 as _), is_pushed(hwnd));
             return LRESULT(0);
         }
-        WM_ERASEBKGND => return LRESULT(1),
+        WM_ERASEBKGND => return erase_as_parent_says(hwnd, HDC(wparam.0 as _), WM_CTLCOLORBTN),
         WM_NCDESTROY => unsafe {
             let _ = RemoveWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID);
         },

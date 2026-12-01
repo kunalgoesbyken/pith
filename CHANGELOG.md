@@ -9,6 +9,11 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - Pith 0.3.0 for Windows closed a moment after it started, on every PC, whether you installed it with `pith-setup.exe` or ran `pith.exe`. The update check was given an empty GitHub address and stopped the program. Pith now has the address, and if it is ever bad, updates switch off and Pith keeps running.
+- The Settings and welcome windows no longer flash white (or black after you restore a minimised window) and then fill in piece by piece when they open. The background is painted straight away and the controls are drawn with the software renderer, which is several times faster on a slow or busy PC.
+
+### Added
+
+- `flicker` workflow: run `Flicker` by hand in GitHub Actions to open the real Settings and welcome windows on a runner, drive them, and count white or blank frames of the composited window. It writes a table and the worst frames as an artifact.
 
 ### Changed
 
