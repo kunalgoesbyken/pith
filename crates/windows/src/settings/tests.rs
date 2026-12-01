@@ -20,7 +20,9 @@ use windows::Win32::UI::Accessibility::{
     UiaNodeFromHandle, UiaNodeRelease,
 };
 use windows::Win32::UI::Controls::{BST_CHECKED, WM_MOUSELEAVE};
-use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, ReleaseCapture, VK_F9, VK_SPACE};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    EnableWindow, ReleaseCapture, SetFocus, VK_F9, VK_SPACE,
+};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::w;
@@ -1418,6 +1420,27 @@ fn a_skinned_control_keeps_its_own_check_state_and_asks_for_the_radio_keys() {
     let wants = |control| send(control, WM_GETDLGCODE, 0, 0) as u32 & DLGC_RADIOBUTTON;
     assert_ne!(wants(radio), 0);
     assert_eq!(wants(toggle), 0);
+}
+
+fn tab_stop(control: HWND) -> bool {
+    unsafe { GetWindowLongPtrW(control, GWL_STYLE) } as u32 & WS_TABSTOP.0 != 0
+}
+
+#[test]
+fn only_the_chosen_radio_is_a_tab_stop_and_arrowing_onto_one_chooses_it() {
+    let _ui = ui::one_window_at_a_time();
+    let window = open(&Config::default());
+    assert!(checked(&window, "Home"));
+    assert!(tab_stop(control(&window, "Home")));
+    assert!(!tab_stop(control(&window, "General")));
+    unsafe {
+        let _ = SetFocus(Some(control(&window, "General")));
+    }
+    pump(&window);
+    assert!(checked(&window, "General"));
+    assert!(!checked(&window, "Home"));
+    assert!(tab_stop(control(&window, "General")));
+    assert!(!tab_stop(control(&window, "Home")));
 }
 
 const WHITE: u32 = 0x00FF_FFFF;

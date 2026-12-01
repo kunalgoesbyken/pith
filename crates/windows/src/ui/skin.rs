@@ -8,12 +8,13 @@ use windows::Win32::UI::Controls::{
     BST_CHECKED, DRAWITEMSTRUCT, ODA_DRAWENTIRE, ODS_DISABLED, ODS_FOCUS, ODS_NOFOCUSRECT,
     ODS_SELECTED, ODT_BUTTON,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, IsWindowEnabled};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetCapture, GetFocus, IsWindowEnabled};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    BM_GETCHECK, BM_GETSTATE, BM_SETCHECK, BST_PUSHED, DLGC_RADIOBUTTON, GetDlgCtrlID, GetParent,
-    SendMessageW, UISF_HIDEFOCUS, WM_CTLCOLORBTN, WM_DRAWITEM, WM_ERASEBKGND, WM_GETDLGCODE,
-    WM_GETOBJECT, WM_NCDESTROY, WM_PAINT, WM_PRINTCLIENT, WM_QUERYUISTATE,
+    BM_GETCHECK, BM_GETSTATE, BM_SETCHECK, BN_CLICKED, BST_PUSHED, DLGC_RADIOBUTTON, GWL_STYLE,
+    GetDlgCtrlID, GetParent, GetWindowLongPtrW, SendMessageW, SetWindowLongPtrW, UISF_HIDEFOCUS,
+    WM_COMMAND, WM_CTLCOLORBTN, WM_DRAWITEM, WM_ERASEBKGND, WM_GETDLGCODE, WM_GETOBJECT,
+    WM_NCDESTROY, WM_PAINT, WM_PRINTCLIENT, WM_QUERYUISTATE, WM_SETFOCUS, WS_TABSTOP,
 };
 
 use super::backdrop::{begin_paint, erase_as_parent_says};
@@ -47,6 +48,34 @@ fn set_checked(hwnd: HWND, on: bool) {
     });
     unsafe {
         let _ = InvalidateRect(Some(hwnd), None, false);
+    }
+}
+
+fn set_tab_stop(hwnd: HWND, on: bool) {
+    let style = unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) };
+    let wanted = if on {
+        style | WS_TABSTOP.0 as isize
+    } else {
+        style & !(WS_TABSTOP.0 as isize)
+    };
+    if wanted != style {
+        unsafe {
+            SetWindowLongPtrW(hwnd, GWL_STYLE, wanted);
+        }
+    }
+}
+
+fn notify_clicked(hwnd: HWND) {
+    let id = unsafe { GetDlgCtrlID(hwnd) } as u16 as usize;
+    if let Ok(parent) = unsafe { GetParent(hwnd) } {
+        unsafe {
+            SendMessageW(
+                parent,
+                WM_COMMAND,
+                Some(WPARAM(id | (BN_CLICKED as usize) << 16)),
+                Some(LPARAM(hwnd.0 as isize)),
+            );
+        }
     }
 }
 
@@ -122,8 +151,19 @@ unsafe extern "system" fn procedure(
     match message {
         BM_GETCHECK => return LRESULT(isize::from(is_checked(hwnd))),
         BM_SETCHECK => {
-            set_checked(hwnd, wparam.0 == BST_CHECKED.0 as usize);
+            let on = wparam.0 == BST_CHECKED.0 as usize;
+            if kind == Kind::Radio as usize {
+                set_tab_stop(hwnd, on);
+            }
+            set_checked(hwnd, on);
             return LRESULT(0);
+        }
+        WM_SETFOCUS if kind == Kind::Radio as usize => {
+            let result = unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
+            if !is_checked(hwnd) && unsafe { GetCapture() } != hwnd {
+                notify_clicked(hwnd);
+            }
+            return result;
         }
         WM_GETOBJECT if lparam.0 as i32 == UiaRootObjectId => {
             let kind = if kind == Kind::Radio as usize {
@@ -159,6 +199,9 @@ unsafe extern "system" fn procedure(
 }
 
 pub fn attach(hwnd: HWND, kind: Kind) {
+    if kind == Kind::Radio {
+        set_tab_stop(hwnd, false);
+    }
     unsafe {
         let _ = SetWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID, kind as usize);
     }

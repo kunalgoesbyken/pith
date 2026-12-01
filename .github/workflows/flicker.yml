@@ -213,9 +213,11 @@ jobs:
       - name: Flood the real window with wheel messages, presses and resizes
         shell: pwsh
         run: |
-          $scenario = @("--live", "./target/release/pith.exe", "--theme", "dark", "--scenario", "raw")
+          $scenario = @("--live", "./target/release/pith.exe", "--theme", "dark", "--scenario", "raw", "--no-native")
           ./target/release/examples/flicker.exe @scenario --out target/raw/idle | Tee-Object -FilePath target/raw-idle.log
+          $idle = $LASTEXITCODE
           ./target/release/examples/flicker.exe @scenario --load --out target/raw/loaded | Tee-Object -FilePath target/raw-loaded.log
+          if ($idle -ne 0 -or $LASTEXITCODE -ne 0) { exit 1 }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
