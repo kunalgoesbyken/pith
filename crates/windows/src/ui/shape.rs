@@ -1,10 +1,11 @@
 use windows::Win32::Foundation::RECT;
 
-use super::metrics::{RADIUS_BAR, RADIUS_CONTROL, Scale, height, inset, width};
+use super::metrics::{RADIUS_BAR, RADIUS_CONTROL, RADIUS_KEY, Scale, height, inset, width};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Corner {
     Control,
+    Key,
     Bar,
     Pill,
 }
@@ -13,6 +14,7 @@ impl Corner {
     fn logical(self) -> Option<i32> {
         match self {
             Corner::Control => Some(RADIUS_CONTROL),
+            Corner::Key => Some(RADIUS_KEY),
             Corner::Bar => Some(RADIUS_BAR),
             Corner::Pill => None,
         }

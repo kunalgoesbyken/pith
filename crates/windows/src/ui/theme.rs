@@ -12,12 +12,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 pub use pith_core::Rgb;
-use pith_core::{Scheme, blend};
+use pith_core::{CHANNEL_MAX, Scheme, blend};
 
 use crate::system::registry::{apps_use_dark_theme, system_uses_dark_theme};
 
-const INK_HOVER_ALPHA: u32 = 235;
-const INK_PRESSED_ALPHA: u32 = 204;
+pub const HOVER_ALPHA: u32 = 14;
+pub const SELECTED_ALPHA: u32 = 26;
+pub const PRESSED_ALPHA: u32 = 38;
+
+const KNOB_ON: Rgb = Rgb(0xFFF8EE);
 
 pub fn d2d(color: Rgb) -> D2D1_COLOR_F {
     let [r, g, b] = color.unit_channels();
@@ -32,6 +35,14 @@ fn system_color(index: SYS_COLOR_INDEX) -> Rgb {
     Rgb::from_bgr(unsafe { GetSysColor(index) })
 }
 
+pub fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
+    blend(
+        b,
+        a,
+        (t.clamp(0.0, 1.0) * CHANNEL_MAX as f32).round() as u32,
+    )
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Accent {
     pub base: Rgb,
@@ -41,14 +52,12 @@ pub struct Accent {
 }
 
 impl Accent {
-    fn ink(text: Rgb, page: Rgb) -> Self {
-        Self {
-            base: text,
-            hover: blend(text, page, INK_HOVER_ALPHA),
-            pressed: blend(text, page, INK_PRESSED_ALPHA),
-            on: page,
-        }
-    }
+    const ORANGE: Self = Self {
+        base: Rgb(0xDD6528),
+        hover: Rgb(0xE4743A),
+        pressed: Rgb(0xD4601F),
+        on: Rgb(0x1C1814),
+    };
 
     fn highlight() -> Self {
         let base = system_color(COLOR_HIGHLIGHT);
@@ -59,6 +68,12 @@ impl Accent {
             on: system_color(COLOR_HIGHLIGHTTEXT),
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Flat {
+    tint: Rgb,
+    track: Rgb,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,34 +88,42 @@ pub struct Palette {
     pub divider: Rgb,
     pub stroke: Rgb,
     pub stroke_strong: Rgb,
-    pub wash: Rgb,
-    pub selected: Rgb,
-    pub track: Rgb,
     pub bar: Rgb,
     pub accent: Accent,
+    pub knob_on: Rgb,
     pub danger: Rgb,
+    flat: Option<Flat>,
 }
 
 impl Palette {
+    pub fn tint(&self, backdrop: Rgb, alpha: u32) -> Rgb {
+        self.flat
+            .map_or_else(|| blend(self.text, backdrop, alpha), |flat| flat.tint)
+    }
+
+    pub fn track(&self, backdrop: Rgb) -> Rgb {
+        self.flat
+            .map_or_else(|| self.tint(backdrop, HOVER_ALPHA), |flat| flat.track)
+    }
+
     fn light() -> Self {
         let scheme = Scheme::LIGHT;
         Self {
             base: Rgb(0xF1ECE2),
             page: scheme.page,
-            field: Rgb::WHITE,
-            raised: Rgb::WHITE,
+            field: scheme.surface,
+            raised: scheme.surface,
             text: scheme.text,
-            text_secondary: scheme.text_secondary,
-            text_tertiary: Rgb(0x6A6256),
-            divider: Rgb(0xE7E1D4),
-            stroke: Rgb(0xBDB4A3),
-            stroke_strong: Rgb(0x8A8172),
-            wash: Rgb(0xF0EDE7),
-            selected: Rgb(0xE0DBD2),
-            track: Rgb(0xEEEBE5),
+            text_secondary: Rgb(0x52493D),
+            text_tertiary: Rgb(0x6B6457),
+            divider: Rgb(0xE6E0D3),
+            stroke: scheme.edge,
+            stroke_strong: Rgb(0x807767),
             bar: Rgb(0x938E86),
-            accent: Accent::ink(scheme.text, scheme.page),
+            accent: Accent::ORANGE,
+            knob_on: KNOB_ON,
             danger: Rgb(0xB42318),
+            flat: None,
         }
     }
 
@@ -109,27 +132,25 @@ impl Palette {
         Self {
             base: Rgb(0x1B1916),
             page: scheme.page,
-            field: Rgb(0x2C2925),
-            raised: Rgb(0x3A3631),
+            field: scheme.surface,
+            raised: Rgb(0x403C37),
             text: scheme.text,
             text_secondary: scheme.text_secondary,
-            text_tertiary: Rgb(0x8F887B),
+            text_tertiary: Rgb(0x9A9386),
             divider: Rgb(0x353129),
-            stroke: Rgb(0x4D473E),
-            stroke_strong: Rgb(0x8C8577),
-            wash: Rgb(0x2F2C28),
-            selected: Rgb(0x2C2A26),
-            track: Rgb(0x312E2A),
+            stroke: scheme.edge,
+            stroke_strong: Rgb(0x7D766A),
             bar: Rgb(0x77736C),
-            accent: Accent::ink(scheme.text, scheme.page),
+            accent: Accent::ORANGE,
+            knob_on: KNOB_ON,
             danger: Rgb(0xF4877B),
+            flat: None,
         }
     }
 
     fn contrast() -> Self {
         let window = system_color(COLOR_WINDOW);
         let text = system_color(COLOR_WINDOWTEXT);
-        let face = system_color(COLOR_BTNFACE);
         let accent = Accent::highlight();
         Self {
             base: window,
@@ -142,12 +163,14 @@ impl Palette {
             divider: text,
             stroke: system_color(COLOR_BTNTEXT),
             stroke_strong: text,
-            wash: accent.base,
-            selected: accent.base,
-            track: face,
             bar: text,
             accent,
+            knob_on: accent.on,
             danger: text,
+            flat: Some(Flat {
+                tint: accent.base,
+                track: system_color(COLOR_BTNFACE),
+            }),
         }
     }
 }
@@ -239,5 +262,91 @@ impl Theme {
 
     pub fn is_contrast(&self) -> bool {
         self.mode == Mode::Contrast
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pith_core::contrast;
+
+    const TEXT_CONTRAST: f32 = 4.5;
+    const NON_TEXT_CONTRAST: f32 = 3.0;
+
+    fn palettes() -> [(&'static str, Palette); 2] {
+        [("light", Palette::light()), ("dark", Palette::dark())]
+    }
+
+    #[test]
+    fn text_tokens_reach_aa_on_every_surface() {
+        for (name, palette) in palettes() {
+            for surface in [palette.page, palette.base, palette.field] {
+                for (token, color) in [
+                    ("text", palette.text),
+                    ("text_secondary", palette.text_secondary),
+                    ("text_tertiary", palette.text_tertiary),
+                    ("danger", palette.danger),
+                ] {
+                    let ratio = contrast(color, surface);
+                    assert!(
+                        ratio >= TEXT_CONTRAST,
+                        "{name} {token} on {surface:?}: {ratio}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn strokes_and_accent_reach_non_text_contrast() {
+        for (name, palette) in palettes() {
+            for surface in [palette.page, palette.base, palette.field] {
+                let ratio = contrast(palette.stroke_strong, surface);
+                assert!(
+                    ratio >= NON_TEXT_CONTRAST,
+                    "{name} stroke_strong on {surface:?}: {ratio}"
+                );
+            }
+            for surface in [palette.page, palette.field] {
+                let ratio = contrast(palette.accent.base, surface);
+                assert!(
+                    ratio >= NON_TEXT_CONTRAST,
+                    "{name} accent on {surface:?}: {ratio}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn labels_on_accent_reach_aa() {
+        for (name, palette) in palettes() {
+            let accent = palette.accent;
+            for fill in [accent.base, accent.hover, accent.pressed] {
+                let ratio = contrast(accent.on, fill);
+                assert!(ratio >= TEXT_CONTRAST, "{name} {fill:?}: {ratio}");
+            }
+            let knob = contrast(palette.knob_on, accent.base);
+            assert!(knob >= NON_TEXT_CONTRAST, "{name} knob: {knob}");
+        }
+    }
+
+    #[test]
+    fn mix_hits_both_ends_and_clamps() {
+        let (a, b) = (Rgb(0x25221E), Rgb(0xDD6528));
+        assert_eq!(mix(a, b, 0.0), a);
+        assert_eq!(mix(a, b, 1.0), b);
+        assert_eq!(mix(a, b, -3.0), a);
+        assert_eq!(mix(a, b, 7.0), b);
+    }
+
+    #[test]
+    fn tints_follow_ink_over_any_backdrop() {
+        let palette = Palette::dark();
+        for backdrop in [palette.page, palette.base, palette.field] {
+            let hover = palette.tint(backdrop, HOVER_ALPHA);
+            let pressed = palette.tint(backdrop, PRESSED_ALPHA);
+            assert!(contrast(hover, backdrop) > 1.0);
+            assert!(contrast(pressed, backdrop) > contrast(hover, backdrop));
+        }
     }
 }

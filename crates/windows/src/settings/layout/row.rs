@@ -102,6 +102,7 @@ pub struct KeyGroup {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlacedSample {
+    pub card: RECT,
     pub area: RECT,
     pub caret: RECT,
     pub sample: Sample,

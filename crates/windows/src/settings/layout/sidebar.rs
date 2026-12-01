@@ -2,13 +2,13 @@ use windows::Win32::Foundation::RECT;
 
 use super::grid::{
     BRAND_GAP, BRAND_MARK, GROUP_LABEL_BOTTOM, GROUP_LABEL_TOP, GROUP_RULE_GAP, GROUP_RULE_INSET,
-    NAV_GAP, NAV_HEIGHT, SIDEBAR_BOTTOM, SIDEBAR_INSET, SIDEBAR_TOP, SIDEBAR_WIDTH, WORDMARK_GAP,
+    NAV_HEIGHT, SIDEBAR_BOTTOM, SIDEBAR_INSET, SIDEBAR_TOP, SIDEBAR_WIDTH, WORDMARK_GAP,
 };
 use super::{NAV_ID, Placed};
 use crate::settings::layout::Item;
 use crate::settings::model::Model;
 use crate::settings::page::Page;
-use crate::ui::{NAV_PAD, Role, STROKE, rect};
+use crate::ui::{FOCUS_MARGIN, NAV_PAD, Role, STROKE, expand, rect};
 
 const GROUP_LABEL: &str = "Settings";
 const WORDMARK: &str = "Pith";
@@ -39,7 +39,8 @@ pub fn build(model: &Model) -> Sidebar {
         width - inset - word_left,
         scale.px(Role::Wordmark.line()),
     );
-    let stride = scale.px(NAV_HEIGHT) + scale.px(NAV_GAP);
+    let nav_gap = 2 * scale.px(FOCUS_MARGIN);
+    let stride = scale.px(NAV_HEIGHT) + nav_gap;
     let backdrop = model.theme.palette.base;
     let mut y = top + row + scale.px(BRAND_GAP);
     let mut rule = RECT::default();
@@ -48,13 +49,16 @@ pub fn build(model: &Model) -> Sidebar {
     for (index, page) in Page::ALL.into_iter().enumerate() {
         controls.push(Placed {
             id: NAV_ID + index as i32,
-            bounds: rect(inset, y, width - 2 * inset, scale.px(NAV_HEIGHT)),
+            bounds: expand(
+                rect(inset, y, width - 2 * inset, scale.px(NAV_HEIGHT)),
+                scale,
+            ),
             item: Item::nav(page, index == 0, page == model.page),
             backdrop,
         });
         y += stride;
         if index == 0 {
-            y += scale.px(GROUP_RULE_GAP) - scale.px(NAV_GAP);
+            y += scale.px(GROUP_RULE_GAP) - nav_gap;
             let rule_inset = scale.px(GROUP_RULE_INSET);
             rule = rect(rule_inset, y, width - 2 * rule_inset, scale.px(STROKE));
             y = rule.bottom + scale.px(GROUP_LABEL_TOP);

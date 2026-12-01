@@ -72,7 +72,10 @@ pub fn paint_page(canvas: &Canvas, model: &Model, layout: &Layout, focused: bool
 
 fn paint_progress(canvas: &Canvas, model: &Model, bounds: RECT) {
     let palette = &model.theme.palette;
-    canvas.fill_shape(canvas.shape(bounds, Corner::Bar), palette.track);
+    canvas.fill_shape(
+        canvas.shape(bounds, Corner::Bar),
+        palette.track(palette.page),
+    );
     let permille = model.step.permille().unwrap_or(0) as i32;
     let filled = RECT {
         right: bounds.left + width(bounds) * permille / 1000,

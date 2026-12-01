@@ -44,8 +44,8 @@ pub fn keycap(
         bottom: bounds.bottom - scale.px(KEYCAP_LIP),
         ..bounds
     };
-    canvas.fill_shape(canvas.shape(bounds, Corner::Control), palette.stroke);
-    let key = canvas.shape(face, Corner::Control);
+    canvas.fill_shape(canvas.shape(bounds, Corner::Key), palette.stroke);
+    let key = canvas.shape(face, Corner::Key);
     canvas.card(key, palette.field, palette.stroke);
     canvas.text(face, label, style);
     width

@@ -14,15 +14,15 @@ use super::hover;
 use super::metrics::{
     FOCUS_GAP, FOCUS_RING, Role, S2, S3, S4, STROKE, Scale, height, inset, origin, width,
 };
+use super::phase::Phase;
 use super::shape::Corner;
 use super::skin;
-use super::theme::{Palette, Rgb, Theme};
+use super::theme::{HOVER_ALPHA, PRESSED_ALPHA, Palette, Rgb, Theme, mix};
 use super::widgets;
 use crate::system::wide::wide;
-use pith_core::blend;
 
 pub const TOGGLE_WIDTH: i32 = 40;
-pub const TOGGLE_HEIGHT: i32 = 20;
+pub const TOGGLE_HEIGHT: i32 = 22;
 pub const BUTTON_HEIGHT: i32 = 32;
 pub const SLIDER_WIDTH: i32 = 200;
 pub const FOCUS_MARGIN: i32 = FOCUS_RING + FOCUS_GAP;
@@ -30,7 +30,6 @@ pub const QUIET_PAD: i32 = S2;
 const BUTTON_PAD: i32 = S4;
 const BUTTON_MIN: i32 = 72;
 const SEGMENT_MIN: i32 = 72;
-const DANGER_OUTLINE_ALPHA: u32 = 190;
 const SS_OWNERDRAW: u32 = 0x0D;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,6 +102,16 @@ pub enum Look<'a> {
     },
 }
 
+impl Look<'_> {
+    fn on(&self) -> bool {
+        match *self {
+            Look::Toggle { on } => on,
+            Look::Segment { selected, .. } | Look::Nav { selected, .. } => selected,
+            Look::Button { .. } | Look::Chip { .. } | Look::Slider { .. } => false,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Surface {
     pub theme: Theme,
@@ -116,45 +125,43 @@ pub(super) struct Interaction {
     pub pressed: bool,
     pub focused: bool,
     pub disabled: bool,
+    pub phase: Phase,
 }
 
 impl Interaction {
-    fn of(item: &DRAWITEMSTRUCT) -> Self {
+    fn of(item: &DRAWITEMSTRUCT, on: bool) -> Self {
+        let hot = hover::is_hot(item.hwndItem);
         Self {
-            hot: hover::is_hot(item.hwndItem),
+            hot,
             pressed: item.itemState.0 & ODS_SELECTED.0 != 0,
             focused: item.itemState.0 & ODS_FOCUS.0 != 0
                 && item.itemState.0 & ODS_NOFOCUSRECT.0 == 0,
             disabled: item.itemState.0 & ODS_DISABLED.0 != 0,
+            phase: Phase::settled(hot, on),
         }
     }
 }
 
 struct Fill {
-    fill: Option<Rgb>,
+    fill: Rgb,
     stroke: Option<Rgb>,
     text: Rgb,
 }
 
-pub(super) fn pick(state: Interaction, rest: Rgb, hot: Rgb, pressed: Rgb) -> Rgb {
-    match (state.pressed, state.hot) {
-        (true, _) => pressed,
-        (false, true) => hot,
-        (false, false) => rest,
+pub(super) fn tint_fill(palette: &Palette, backdrop: Rgb, state: Interaction) -> Rgb {
+    if state.pressed {
+        return palette.tint(backdrop, PRESSED_ALPHA);
     }
-}
-
-pub(super) fn wash_fill(palette: &Palette, state: Interaction) -> Option<Rgb> {
-    match (state.pressed, state.hot) {
-        (true, _) => Some(palette.selected),
-        (false, true) => Some(palette.wash),
-        (false, false) => None,
-    }
+    let hovered = palette.tint(backdrop, HOVER_ALPHA);
+    mix(backdrop, hovered, state.phase.hot)
 }
 
 pub(super) fn accent_fill(palette: &Palette, state: Interaction) -> Rgb {
     let accent = &palette.accent;
-    pick(state, accent.base, accent.hover, accent.pressed)
+    if state.pressed {
+        return accent.pressed;
+    }
+    mix(accent.base, accent.hover, state.phase.hot)
 }
 
 fn appearance(surface: &Surface, tone: Tone, state: Interaction) -> Fill {
@@ -163,15 +170,15 @@ fn appearance(surface: &Surface, tone: Tone, state: Interaction) -> Fill {
     let engaged = theme.is_contrast() && (state.hot || state.pressed);
     if engaged && !state.disabled {
         return Fill {
-            fill: Some(palette.accent.base),
+            fill: palette.accent.base,
             stroke: None,
             text: palette.accent.on,
         };
     }
     let fill = if state.disabled {
-        None
+        surface.backdrop
     } else {
-        wash_fill(palette, state)
+        tint_fill(palette, surface.backdrop, state)
     };
     let text = if state.disabled {
         palette.text_secondary
@@ -180,7 +187,7 @@ fn appearance(surface: &Surface, tone: Tone, state: Interaction) -> Fill {
     };
     match tone {
         Tone::Primary if !state.disabled => Fill {
-            fill: Some(accent_fill(palette, state)),
+            fill: accent_fill(palette, state),
             stroke: None,
             text: palette.accent.on,
         },
@@ -205,9 +212,10 @@ fn appearance(surface: &Surface, tone: Tone, state: Interaction) -> Fill {
 fn danger_outline(surface: &Surface) -> Rgb {
     let palette = &surface.theme.palette;
     if surface.theme.is_contrast() {
-        return palette.stroke;
+        palette.stroke
+    } else {
+        palette.danger
     }
-    blend(palette.danger, surface.backdrop, DANGER_OUTLINE_ALPHA)
 }
 
 pub(super) fn draw_button(
@@ -221,9 +229,7 @@ pub(super) fn draw_button(
     let body = inset(bounds, scale.px(FOCUS_MARGIN));
     let shape = canvas.shape(body, Corner::Control);
     let look = appearance(surface, tone, state);
-    if let Some(fill) = look.fill {
-        canvas.fill_shape(shape, fill);
-    }
+    canvas.fill_shape(shape, look.fill);
     if let Some(stroke) = look.stroke {
         canvas.stroke_shape(shape, stroke, scale.px(STROKE));
     }
@@ -236,7 +242,7 @@ pub(super) fn draw_button(
 }
 
 pub fn draw(item: &DRAWITEMSTRUCT, surface: &Surface, look: Look) {
-    let state = Interaction::of(item);
+    let state = Interaction::of(item, look.on());
     let local = origin(item.rcItem);
     paint(
         item.hDC,
@@ -246,7 +252,7 @@ pub fn draw(item: &DRAWITEMSTRUCT, surface: &Surface, look: Look) {
         |canvas| {
             canvas.clear(surface.backdrop);
             match look {
-                Look::Toggle { on } => widgets::draw_toggle(canvas, surface, local, on, state),
+                Look::Toggle { .. } => widgets::draw_toggle(canvas, surface, local, state),
                 Look::Segment {
                     selected,
                     label,
@@ -402,7 +408,34 @@ mod tests {
         pressed: false,
         focused: false,
         disabled: false,
+        phase: Phase { hot: 0.0, on: 0.0 },
     };
+
+    #[test]
+    fn settled_phase_gives_the_static_fills() {
+        for dark in [false, true] {
+            force_dark_theme(Some(dark));
+            let theme = Theme::detect();
+            let palette = theme.palette;
+            let surface = Surface {
+                theme,
+                scale: Scale(96),
+                backdrop: palette.page,
+            };
+            let rest = appearance(&surface, Tone::Standard, AT_REST);
+            assert_eq!(rest.fill, palette.page);
+            let hot = Interaction {
+                hot: true,
+                phase: Phase::settled(true, false),
+                ..AT_REST
+            };
+            let look = appearance(&surface, Tone::Standard, hot);
+            assert_eq!(look.fill, palette.tint(palette.page, HOVER_ALPHA));
+            let primary = appearance(&surface, Tone::Primary, hot);
+            assert_eq!(primary.fill, palette.accent.hover);
+        }
+        force_dark_theme(None);
+    }
 
     #[test]
     fn button_borders_reach_non_text_contrast_in_light_and_dark() {
@@ -410,7 +443,7 @@ mod tests {
             force_dark_theme(Some(dark));
             let theme = Theme::detect();
             let palette = theme.palette;
-            for backdrop in [palette.page, palette.field, palette.base, palette.raised] {
+            for backdrop in [palette.page, palette.field, palette.base] {
                 let surface = Surface {
                     theme,
                     scale: Scale(96),

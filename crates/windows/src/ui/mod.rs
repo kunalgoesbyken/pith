@@ -13,6 +13,7 @@ mod keycap;
 mod mark;
 mod metrics;
 mod opaque;
+mod phase;
 mod shape;
 mod skin;
 mod slot;

@@ -13,7 +13,8 @@ pub const S7: i32 = 48;
 pub const FOCUS_RING: i32 = 2;
 pub const FOCUS_GAP: i32 = 1;
 pub const STROKE: i32 = 1;
-pub const RADIUS_CONTROL: i32 = 4;
+pub const RADIUS_CONTROL: i32 = 8;
+pub const RADIUS_KEY: i32 = 6;
 pub const RADIUS_BAR: i32 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

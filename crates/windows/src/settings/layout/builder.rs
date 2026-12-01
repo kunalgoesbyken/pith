@@ -3,8 +3,8 @@ use windows::Win32::Foundation::RECT;
 use super::grid::{
     BANNER_HEIGHT, CAPTION_MAX, CARET_WIDTH, CONTROL_GAP, FIELD_GAP, FIELD_PAD, HEADING_GAP,
     ITEM_GAP, KEYS_PAD, MIN_TEXT_WIDTH, NOTE_GAP, PLOT_HEIGHT, ROW_MIN, ROW_MIN_CAPTION, ROW_PAD_Y,
-    SAMPLE_HEIGHT, SECTION_GAP, STAT_HEIGHT, STAT_PAD_X, STAT_PAD_Y, STRIP_GAP, TITLE_GAP,
-    VALUE_WIDTH,
+    SAMPLE_HEIGHT, SAMPLE_PAD, SECTION_GAP, STAT_HEIGHT, STAT_PAD_X, STAT_PAD_Y, STRIP_GAP,
+    TITLE_GAP, VALUE_WIDTH,
 };
 use super::item::{Face, Field, Item};
 use super::row::{KeyGroup, PlacedRow, PlacedSample, Row, Sample, Voice};
@@ -393,14 +393,18 @@ impl Sheet {
     fn place_sample(&self, sample: Sample, bounds: RECT) -> PlacedSample {
         let line = self.px(Role::Body.line());
         let typed = text_width(self.scale, Role::Body, &sample.typed);
-        let caret = rect(
-            bounds.left + typed,
-            bounds.top + (height(bounds) - line) / 2,
-            self.px(CARET_WIDTH),
-            line,
+        let pad = self.px(SAMPLE_PAD);
+        let card = rect(
+            bounds.left,
+            bounds.top + (height(bounds) - line - 2 * pad) / 2,
+            width(bounds),
+            line + 2 * pad,
         );
+        let area = rect(card.left + pad, card.top + pad, width(card) - 2 * pad, line);
+        let caret = rect(area.left + typed, area.top, self.px(CARET_WIDTH), line);
         PlacedSample {
-            area: bounds,
+            card,
+            area,
             caret,
             sample,
         }

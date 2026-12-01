@@ -24,18 +24,23 @@ fn paint_sample(canvas: &Canvas, model: &Model, placed: &PlacedSample) {
     let palette = &model.theme.palette;
     let scale = model.scale;
     let sample = &placed.sample;
+    canvas.card(
+        canvas.shape(placed.card, Corner::Control),
+        palette.field,
+        palette.stroke,
+    );
     canvas.text(
         placed.area,
         &sample.typed,
         Text::new(Role::Body, palette.text),
     );
-    canvas.fill(placed.caret, palette.text);
-    let ghost = ink(Some(palette.text), palette.page, sample.opacity);
+    canvas.fill(placed.caret, palette.accent.base);
+    let ghost = ink(Some(palette.text), palette.field, sample.opacity);
     let (first, rest) = sample.ghost.split_at(next_word(&sample.ghost).len());
     let first_alpha = u32::from(next_word_alpha(ghost.alpha));
     let mut left = placed.caret.left;
     for (text, alpha) in [(first, first_alpha), (rest, u32::from(ghost.alpha))] {
-        let style = Text::new(Role::Body, blend(ghost.color, palette.page, alpha));
+        let style = Text::new(Role::Body, blend(ghost.color, palette.field, alpha));
         let run = RECT {
             left,
             ..placed.area
