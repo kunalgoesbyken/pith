@@ -10,7 +10,7 @@ PackageUrl: https://github.com/kunalgoesbyken/pith
 License: GPL-3.0-only
 LicenseUrl: https://github.com/kunalgoesbyken/pith/blob/master/LICENSE
 ShortDescription: Local autocomplete for every text box on Windows.
-Description: Pith shows the rest of your sentence in grey at the caret while you type, using a small language model that runs on your CPU. No account, no telemetry, and no network use after the one-time model download.
+Description: Pith shows the rest of your sentence in grey at the caret while you type, using a small language model that runs on your CPU. No account and no telemetry. After the one-time model download, the only network use is a daily check for a newer release, which you can switch off.
 Moniker: pith
 Tags:
 - autocomplete

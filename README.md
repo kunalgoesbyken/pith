@@ -90,7 +90,7 @@ Releases are not signed yet, so Windows may still warn you. This is the policy f
 - Committers and reviewers: [Kunal Roy Choudhury](https://github.com/kunalgoesbyken)
 - Approvers: [Kunal Roy Choudhury](https://github.com/kunalgoesbyken)
 
-Privacy policy: [docs/privacy.md](https://github.com/kunalgoesbyken/pith/blob/master/docs/privacy.md). In short, Pith sends nothing about what you type anywhere. It only contacts Hugging Face to download the model, and GitHub to check for updates, which happens only when you click Check for updates or turn on the weekly check (off by default).
+Privacy policy: [docs/privacy.md](https://github.com/kunalgoesbyken/pith/blob/master/docs/privacy.md). In short, Pith sends nothing about what you type anywhere. It only contacts Hugging Face to download the model, and GitHub to check for updates: when you click Check for updates, when Pith starts and once a day (on by default, switch it off in Settings, General).
 
 ## Privacy
 
