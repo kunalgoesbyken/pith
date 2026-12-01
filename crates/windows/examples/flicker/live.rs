@@ -821,7 +821,22 @@ fn raw_floods(session: &Session) -> Vec<Row> {
         let roles: Vec<String> = controls(session.window)
             .into_iter()
             .filter(|control| control.id >= PAGE_FIRST_ID && control.class == BUTTON_CLASS)
-            .map(|control| format!("{}={:?}", control.id, announced_role(control.hwnd)))
+            .map(|control| {
+                let dialog_code = unsafe {
+                    windows::Win32::UI::WindowsAndMessaging::SendMessageW(
+                        control.hwnd,
+                        windows::Win32::UI::WindowsAndMessaging::WM_GETDLGCODE,
+                        None,
+                        None,
+                    )
+                }
+                .0;
+                format!(
+                    "{}={:?}/{dialog_code:#x}",
+                    control.id,
+                    announced_role(control.hwnd)
+                )
+            })
             .collect();
         println!("LIVE roles on {page}: {}", roles.join(" "));
         if let Some(nav) = sidebar {
