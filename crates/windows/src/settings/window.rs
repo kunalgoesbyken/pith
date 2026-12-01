@@ -20,6 +20,7 @@ use super::slider::{self, TBM_GETPOS};
 use super::view::{draw_item, paint_page};
 use super::{Overview, UiEvent, emit, picker};
 use crate::control::messages::{WM_CLICKED, WM_RECORDED, WM_RELAYOUT};
+use crate::system::appearance::{animations_enabled, is_animation_change};
 use crate::system::wide::wide;
 use crate::ui::field;
 use crate::ui::{self, BASE_DPI, Scale, Theme, height, rect, width};
@@ -81,10 +82,17 @@ fn activated(window: HWND, wparam: WPARAM) {
     }
 }
 
+fn refresh_motion() {
+    let contrast = read(|model| model.theme.is_contrast()).unwrap_or(false);
+    ui::motion::set_enabled(animations_enabled() && !contrast);
+}
+
 fn retheme(window: HWND) {
     let theme = Theme::detect();
     ui::apply_chrome(window, &theme);
     update(|model| model.theme = theme);
+    ui::motion::reset();
+    refresh_motion();
     refresh_icons(window);
     relayout(window);
     restyle_fields(window);
@@ -461,6 +469,7 @@ unsafe extern "system" fn procedure(
         }
         WM_RECORDED => recorded(window, lparam),
         WM_CLICKED => click(window, wparam.0 as i32),
+        WM_TIMER if wparam.0 == ui::motion::MOTION_TIMER => ui::motion::tick(),
         WM_RELAYOUT => relayout(window),
         WM_ERASEBKGND => {
             if !ui::painting() {
@@ -491,10 +500,17 @@ unsafe extern "system" fn procedure(
             activated(window, wparam);
             return unsafe { DefWindowProcW(window, message, wparam, lparam) };
         }
+        WM_SETTINGCHANGE if is_animation_change(message, wparam, lparam) => {
+            refresh_motion();
+            return unsafe { DefWindowProcW(window, message, wparam, lparam) };
+        }
         WM_CLOSE => unsafe {
             let _ = DestroyWindow(window);
         },
-        WM_DESTROY => emit(UiEvent::Closed),
+        WM_DESTROY => {
+            ui::motion::detach();
+            emit(UiEvent::Closed);
+        }
         WM_NCDESTROY => model::clear(),
         _ => return unsafe { DefWindowProcW(window, message, wparam, lparam) },
     }
@@ -573,6 +589,8 @@ pub fn create(
         (theme, scale),
         viewport,
     ));
+    ui::motion::attach(window);
+    refresh_motion();
     refresh_icons(window);
     place(window, scale);
     relayout(window);

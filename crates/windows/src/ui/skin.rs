@@ -20,6 +20,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use super::backdrop::{begin_paint, erase_as_parent_says};
 use super::choice::provider_for;
+use super::motion::{self, Channel};
 use super::window::client_rect;
 
 const SUBCLASS_ID: usize = 0x534B_494E;
@@ -39,7 +40,13 @@ fn is_checked(hwnd: HWND) -> bool {
     CHECKED.with(|checked| checked.borrow().contains(&(hwnd.0 as isize)))
 }
 
-fn set_checked(hwnd: HWND, on: bool) {
+fn set_checked(hwnd: HWND, on: bool, kind: usize) {
+    let channel = if kind == Kind::Radio as usize {
+        Channel::Choice
+    } else {
+        Channel::Check
+    };
+    motion::retarget(hwnd, channel, on);
     CHECKED.with(|checked| {
         let mut checked = checked.borrow_mut();
         if on {
@@ -196,7 +203,7 @@ unsafe extern "system" fn procedure(
         BM_GETCHECK => return LRESULT(isize::from(is_checked(hwnd))),
         BM_SETCHECK => {
             let on = wparam.0 == BST_CHECKED.0 as usize;
-            set_checked(hwnd, on);
+            set_checked(hwnd, on, kind);
             if kind == Kind::Radio as usize {
                 retab_group(hwnd);
             }
@@ -234,6 +241,7 @@ unsafe extern "system" fn procedure(
         WM_NCDESTROY => {
             CHECKED.with(|checked| checked.borrow_mut().remove(&(hwnd.0 as isize)));
             RADIOS.with(|radios| radios.borrow_mut().remove(&(hwnd.0 as isize)));
+            motion::forget(hwnd);
             unsafe {
                 let _ = RemoveWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID);
             }

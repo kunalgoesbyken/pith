@@ -7,6 +7,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, Tr
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{WM_MOUSEMOVE, WM_NCDESTROY};
 
+use super::motion::{self, Channel};
+
 const SUBCLASS_ID: usize = 0x5049_5448;
 
 thread_local! {
@@ -20,9 +22,14 @@ pub fn is_hot(hwnd: HWND) -> bool {
 fn set_hot(hwnd: HWND, hot: bool) {
     let next = if hot { hwnd.0 as isize } else { 0 };
     let previous = HOT.with(|cell| cell.replace(next));
-    for changed in [previous, next].into_iter().filter(|window| *window != 0) {
+    for (changed, now_hot) in [(previous, false), (next, true)]
+        .into_iter()
+        .filter(|(window, _)| *window != 0)
+    {
+        let window = HWND(changed as _);
+        motion::retarget(window, Channel::Hot, now_hot);
         unsafe {
-            let _ = InvalidateRect(Some(HWND(changed as _)), None, false);
+            let _ = InvalidateRect(Some(window), None, false);
         }
     }
 }
@@ -53,6 +60,7 @@ unsafe extern "system" fn procedure(
             if is_hot(hwnd) {
                 HOT.with(|cell| cell.set(0));
             }
+            motion::forget(hwnd);
             unsafe {
                 let _ = RemoveWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID);
             }

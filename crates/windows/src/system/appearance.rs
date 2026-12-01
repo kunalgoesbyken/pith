@@ -33,7 +33,7 @@ impl Appearance {
     }
 }
 
-fn animations_enabled() -> bool {
+pub fn animations_enabled() -> bool {
     let mut enabled = BOOL(1);
     let _ = unsafe {
         SystemParametersInfoW(
@@ -61,16 +61,37 @@ fn icon_px() -> u32 {
         .unwrap_or(DEFAULT_ICON_PX)
 }
 
+pub fn is_animation_change(message: u32, wparam: WPARAM, lparam: LPARAM) -> bool {
+    message == WM_SETTINGCHANGE
+        && lparam.0 == 0
+        && wparam.0 == SPI_SETCLIENTAREAANIMATION.0 as usize
+}
+
 pub fn is_appearance_change(message: u32, wparam: WPARAM, lparam: LPARAM) -> bool {
     match message {
         WM_SYSCOLORCHANGE | WM_THEMECHANGED | WM_DISPLAYCHANGE | WM_DPICHANGED => true,
         WM_SETTINGCHANGE => {
             is_theme_change(message, wparam, lparam)
-                || (lparam.0 == 0
-                    && [SPI_SETCLIENTAREAANIMATION, SPI_SETICONMETRICS]
-                        .iter()
-                        .any(|setting| setting.0 as usize == wparam.0))
+                || is_animation_change(message, wparam, lparam)
+                || (lparam.0 == 0 && wparam.0 == SPI_SETICONMETRICS.0 as usize)
         }
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_client_area_animation_setting_counts_as_an_animation_change() {
+        let animation = WPARAM(SPI_SETCLIENTAREAANIMATION.0 as usize);
+        let icons = WPARAM(SPI_SETICONMETRICS.0 as usize);
+        assert!(is_animation_change(WM_SETTINGCHANGE, animation, LPARAM(0)));
+        assert!(!is_animation_change(WM_SETTINGCHANGE, icons, LPARAM(0)));
+        assert!(!is_animation_change(WM_SETTINGCHANGE, animation, LPARAM(1)));
+        assert!(!is_animation_change(WM_THEMECHANGED, animation, LPARAM(0)));
+        assert!(is_appearance_change(WM_SETTINGCHANGE, animation, LPARAM(0)));
+        assert!(is_appearance_change(WM_SETTINGCHANGE, icons, LPARAM(0)));
     }
 }

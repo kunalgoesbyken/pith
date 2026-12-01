@@ -12,6 +12,7 @@ mod hover;
 mod keycap;
 mod mark;
 mod metrics;
+pub mod motion;
 mod opaque;
 mod phase;
 mod shape;
