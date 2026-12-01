@@ -1423,7 +1423,8 @@ fn a_skinned_control_keeps_its_own_check_state_and_asks_for_the_radio_keys() {
 }
 
 fn tab_stop(control: HWND) -> bool {
-    unsafe { GetWindowLongPtrW(control, GWL_STYLE) } as u32 & WS_TABSTOP.0 != 0
+    let style = unsafe { GetWindowLongPtrW(control, GWL_STYLE) };
+    style as u32 & WS_TABSTOP.0 != 0
 }
 
 #[test]

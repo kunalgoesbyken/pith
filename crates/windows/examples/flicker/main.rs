@@ -255,7 +255,10 @@ fn main() {
             load.stop();
         }
         let flashes = report::publish(&rows, &out);
-        let native = rows.iter().map(|row| row.report.native_frames).sum::<usize>();
+        let native = rows
+            .iter()
+            .map(|row| row.report.native_frames)
+            .sum::<usize>();
         let no_native = std::env::args().any(|argument| argument == "--no-native");
         if (strict && flashes > 0) || (no_native && native > 0) {
             std::process::exit(1);
