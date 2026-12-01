@@ -36,8 +36,6 @@ const DRAWING: [u32; 23] = [
     WM_WINDOWPOSCHANGED,
 ];
 
-pub static LAST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-
 thread_local! {
     static QUIET: RefCell<Vec<isize>> = const { RefCell::new(Vec::new()) };
 }
@@ -48,19 +46,15 @@ fn draws_itself(message: u32) -> bool {
 
 pub fn without_native_paint(hwnd: HWND, message: u32, handle: impl FnOnce() -> LRESULT) -> LRESULT {
     let key = hwnd.0 as isize;
-    LAST.store(message << 8, std::sync::atomic::Ordering::Relaxed);
     let nested = QUIET.with(|quiet| quiet.borrow().contains(&key));
     if nested || !draws_itself(message) {
         return handle();
     }
     QUIET.with(|quiet| quiet.borrow_mut().push(key));
-    LAST.store(message << 8 | 1, std::sync::atomic::Ordering::Relaxed);
     unsafe {
         SendMessageW(hwnd, WM_SETREDRAW, Some(WPARAM(0)), None);
     }
-    LAST.store(message << 8 | 2, std::sync::atomic::Ordering::Relaxed);
     let result = handle();
-    LAST.store(message << 8 | 3, std::sync::atomic::Ordering::Relaxed);
     QUIET.with(|quiet| quiet.borrow_mut().retain(|held| *held != key));
     if unsafe { IsWindow(Some(hwnd)) }.as_bool() {
         unsafe {
