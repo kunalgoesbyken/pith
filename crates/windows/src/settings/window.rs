@@ -20,7 +20,7 @@ use super::recorder::{Recorded, interpret};
 use super::slider::{self, TBM_GETPOS};
 use super::view::{draw_item, paint_page};
 use super::{Overview, UiEvent, emit, picker};
-use crate::control::messages::{WM_RECORDED, WM_RELAYOUT};
+use crate::control::messages::{WM_CLICKED, WM_RECORDED, WM_RELAYOUT};
 use crate::system::wide::wide;
 use crate::ui::field;
 use crate::ui::{self, BASE_DPI, Scale, Theme, height, rect, width};
@@ -164,6 +164,12 @@ fn click(window: HWND, id: i32) {
                 apply(window, setting);
             }
         }
+    }
+}
+
+fn defer_click(window: HWND, id: i32) {
+    unsafe {
+        let _ = PostMessageW(Some(window), WM_CLICKED, WPARAM(id as usize), LPARAM(0));
     }
 }
 
@@ -363,7 +369,7 @@ fn command(window: HWND, wparam: WPARAM, lparam: LPARAM) {
         _ if id == IDCANCEL.0 && lparam.0 == 0 && !typing_in_field() => unsafe {
             let _ = DestroyWindow(window);
         },
-        BN_CLICKED => click(window, id),
+        BN_CLICKED => defer_click(window, id),
         EN_SETFOCUS if (FIELD_ID..PAGE_ID).contains(&id) => reveal(window, control),
         BN_SETFOCUS => reveal(window, control),
         EN_CHANGE if id == Field::Search.id() => search_changed(window),
@@ -428,6 +434,7 @@ unsafe extern "system" fn procedure(
             return LRESULT(1);
         }
         WM_RECORDED => recorded(window, lparam),
+        WM_CLICKED => click(window, wparam.0 as i32),
         WM_RELAYOUT => relayout(window),
         WM_ERASEBKGND => return LRESULT(1),
         WM_PAINT => {

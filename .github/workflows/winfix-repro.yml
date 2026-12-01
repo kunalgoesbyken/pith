@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [plain, pageheap]
+        mode: [default, single, pageheap]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -27,7 +27,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ steps.image.outputs.version }}
-      - name: new test
+      - name: loop
         shell: pwsh
         env:
           MODE: ${{ matrix.mode }}
@@ -37,13 +37,28 @@ jobs:
           $exe = $lines | Where-Object { $_ -match '"executable":"' } | ForEach-Object { ($_ | ConvertFrom-Json).executable } | Select-Object -Last 1
           $dbg = "C:\Program Files (x86)\Windows Kits\10\Debuggers\x64"
           $name = Split-Path $exe -Leaf
-          $filter = 'a_clicked_control_outlives_its_own_click'
-          if ($env:MODE -eq 'plain') {
-            & $exe $filter --test-threads=1 *> plain.log
-            Write-Host "exit $LASTEXITCODE"
-            Get-Content plain.log | Select-Object -Last 40
-          } else {
+          $runs = 40
+          if ($env:MODE -eq 'pageheap') {
             & "$dbg\gflags.exe" /p /enable $name /full
-            & "$dbg\cdb.exe" -c "g;.echo ===EXCEPTION===;.exr -1;kv 30;q" $exe $filter *> ph.log
-            Get-Content ph.log | Select-String -Pattern '===EXCEPTION===|test result|FAILED|panicked' -Context 0,40 | ForEach-Object { $_.Line; $_.Context.PostContext } | Where-Object { $_ -notmatch 'Inline Function|natvis' } | ForEach-Object { if ($_.Length -gt 200) { $_.Substring(0,200) } else { $_ } }
+            $runs = 5
           }
+          $fails = 0
+          for ($i = 1; $i -le $runs; $i++) {
+            $log = "run-$i.log"
+            if ($env:MODE -eq 'single') {
+              & $exe --test-threads=1 *> $log
+            } elseif ($env:MODE -eq 'pageheap') {
+              & "$dbg\cdb.exe" -g -G -c "g;.echo ===EXCEPTION===;.exr -1;kv 30;q" $exe *> $log
+            } else {
+              & $exe *> $log
+            }
+            $code = $LASTEXITCODE
+            $ok = Select-String -Path $log -Pattern 'test result: ok\. 4[0-9] passed; 0 failed' -Quiet
+            if (-not $ok) {
+              $fails++
+              Write-Host "run ${i}: exit $code, not a clean pass"
+              Get-Content $log | Select-Object -Last 60 | ForEach-Object { if ($_.Length -gt 200) { $_.Substring(0,200) } else { $_ } }
+            }
+          }
+          Write-Host "RESULT mode=$env:MODE runs=$runs not_clean=$fails"
+          if ($fails -ne 0) { exit 1 }
