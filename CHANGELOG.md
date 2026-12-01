@@ -4,6 +4,15 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- The Settings window no longer shows its switches, sidebar items and choices in the plain Windows style for a moment when you click, scroll or resize. Those controls were drawn by Windows itself on every press, focus change and state change, outside Pith's own drawing. They are now drawn only by Pith. Screen readers still hear them as check boxes and radio buttons with their state, and the arrow keys still move inside a group of choices.
+- Scrolling a page now only moves its controls. It used to also set the text of every moved control again.
+
+### Added
+
+- `flicker` workflow: the live probe can flood the real Settings window with wheel messages 6 ms apart, press and release a switch, and resize it, and it counts the frames that show the native button grey.
+
 ## [0.3.2] - 2026-12-01
 
 ### Fixed
