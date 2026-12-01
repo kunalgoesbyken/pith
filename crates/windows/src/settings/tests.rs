@@ -434,6 +434,35 @@ fn forgetting_one_about_line_saves_the_rest_and_the_last_one_saves_nothing() {
 }
 
 #[test]
+fn forgetting_a_line_keeps_facts_typed_but_not_saved_yet() {
+    let _ui = ui::one_window_at_a_time();
+    let window = open(&Config::default());
+    window.show_page(Page::About);
+    about_lines(&window, &["I live in Bengaluru", "My manager is Priya"]);
+    take_events();
+    typed_in(
+        &window,
+        "Your facts",
+        "I live in Bengaluru\r\nMy manager is Priya\r\nI like tea",
+    );
+    click(&window, "Forget My manager is Priya");
+    assert_eq!(
+        take_events(),
+        [UiEvent::SaveAbout("I live in Bengaluru".to_string())]
+    );
+    let shown = typed_text(&window, "Your facts");
+    let lines: Vec<&str> = shown
+        .split(['\r', '\n'])
+        .filter(|line| !line.is_empty())
+        .collect();
+    assert_eq!(lines, ["I live in Bengaluru", "I like tea"]);
+    about_lines(&window, &["I live in Bengaluru"]);
+    typed_in(&window, "Your facts", "I live in Bengaluru");
+    click(&window, "Forget I live in Bengaluru");
+    assert_eq!(typed_text(&window, "Your facts"), "");
+}
+
+#[test]
 fn the_sidebar_wordmark_sits_beside_the_mark_and_above_the_pages() {
     let _ui = ui::one_window_at_a_time();
     let _window = open(&Config::default());

@@ -200,16 +200,42 @@ fn save_about(window: HWND) {
     dispatch(window, UiEvent::SaveAbout(text));
 }
 
+fn unsaved_without(typed: &str, saved: &[String], removed: &str) -> Option<String> {
+    if Tidied::typed(typed).lines == saved {
+        return None;
+    }
+    let kept: Vec<&str> = typed
+        .split(['\r', '\n'])
+        .filter(|line| !line.is_empty() && Tidied::typed(line).lines != [removed])
+        .collect();
+    Some(kept.join(
+        "
+",
+    ))
+}
+
 fn forget_line(window: HWND, index: usize) {
-    let Some(mut lines) = read(|model| model.overview.about.lines.clone()) else {
+    let Some(saved) = read(|model| model.overview.about.lines.clone()) else {
         return;
     };
-    if index >= lines.len() {
+    let Some(removed) = saved.get(index) else {
         return;
-    }
+    };
+    let typed = field::text(field_control(window, Field::Facts));
+    let unsaved = unsaved_without(&typed, &saved, removed);
+    let mut lines = saved.clone();
     lines.remove(index);
     update(|model| model.notice = None);
-    dispatch(window, UiEvent::SaveAbout(lines.join("\n")));
+    dispatch(
+        window,
+        UiEvent::SaveAbout(lines.join(
+            "
+",
+        )),
+    );
+    if let Some(text) = unsaved {
+        set_field_text(window, Field::Facts, &text);
+    }
 }
 
 fn search_changed(window: HWND) {
