@@ -872,7 +872,18 @@ fn erasing_paints_the_page_colour_for_the_window_and_each_kind_of_control() {
     let _ui = ui::one_window_at_a_time();
     for dark in [false, true] {
         force_dark_theme(Some(dark));
-        let window = open(&Config::default());
+        let overview = Overview {
+            stats: StatsView {
+                today: pith_core::Counts {
+                    shown: 1,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            ..Overview::default()
+        };
+        let window =
+            SettingsWindow::open(&Config::default(), ModelPreset::Standard, &overview).unwrap();
         let palette = Theme::detect().palette;
         assert_eq!(erased_color(window.hwnd), ui::colorref(palette.page).0);
         assert_eq!(
