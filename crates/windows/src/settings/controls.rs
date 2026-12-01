@@ -88,7 +88,11 @@ fn create(parent: &Parent, spec: &Spec) -> windows::core::Result<HWND> {
                     ..
                 }
             );
-            let edit = field::create(parent, spec.id, spec.bounds, single)?;
+            let hint = match &spec.face {
+                Face::Field { field, .. } => field.hint(),
+                _ => None,
+            };
+            let edit = field::create(parent, spec.id, spec.bounds, (single, hint))?;
             if let Some((theme, scale)) = read(|model| (model.theme, model.scale)) {
                 field::style(edit, &theme, scale);
             }

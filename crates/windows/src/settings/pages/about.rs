@@ -54,11 +54,22 @@ fn review_caption(review: &Tidied) -> String {
     }
 }
 
-fn candidate_row(index: usize, line: &str) -> Row {
+fn line_row(line: &str, label: &str, action: Action) -> Row {
     let title = clipped(line);
-    let skip = Item::button("Skip", Tone::Standard, Action::SkipImport(index))
-        .named(&format!("Skip {title}"));
-    Row::titled(&title).control(skip)
+    let button = Item::button(label, Tone::Standard, action).named(&format!("{label} {title}"));
+    Row::titled(&title).control(button)
+}
+
+fn candidate_row(index: usize, line: &str) -> Row {
+    line_row(line, "Skip", Action::SkipImport(index))
+}
+
+fn forget_rows(lines: &[String]) -> Vec<Row> {
+    lines
+        .iter()
+        .enumerate()
+        .map(|(index, line)| line_row(line, "Forget", Action::ForgetLine(index)))
+        .collect()
 }
 
 fn add_label(count: usize) -> String {
@@ -158,10 +169,12 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
     sheet.heading("Pith noticed");
     sheet.list(noticed_rows(&about.noticed));
     sheet.heading("Forget");
-    sheet.list(vec![event_row(
+    let mut forget = forget_rows(&about.lines);
+    forget.push(event_row(
         "Forget everything",
         "Removes every fact above and the saved file.",
         ("Forget all", Tone::Danger),
         UiEvent::ForgetAbout,
-    )]);
+    ));
+    sheet.list(forget);
 }

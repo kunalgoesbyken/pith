@@ -89,7 +89,7 @@ When you turn on Use what Pith knows about me in Settings, About you (Windows on
 - A fact goes into the prompt only when it matches what you are writing, with the same word matching as Recent work (at least two shared words, one of them rare, so `My manager is Priya` helps when you write both manager and Priya), and the suggestion shows `from About you` when it used one. If nothing matches, the prompt is the same as without it.
 - Sign-off: save a line like `Sign-off: Thanks, Kunal`. When you type a closing line such as `Thanks,` after some text, the name comes next. A closing needs the comma, is on its own line and follows text.
 - Pith noticed: with the switch on, if you end three messages with the same closing and name, Settings shows `You sign off with "Best, Kunal"` with Keep and Not now, and a tray notice tells you. Pith only looks at what you type, never at what you read, and saves nothing unless you press Keep.
-- The facts are encrypted with your Windows account in `about.bin`, never sent, never in the log. Forget all removes them. With `remote_url` pointing to another computer they are not used (a server on this PC still counts as this PC). Linux has no About you screen yet.
+- The facts are encrypted with your Windows account in `about.bin`, never sent, never in the log. Under Forget, each saved line has its own Forget button, and Forget all removes them all. With `remote_url` pointing to another computer they are not used (a server on this PC still counts as this PC). Linux has no About you screen yet.
 
 ## Memory
 

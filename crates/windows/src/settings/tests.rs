@@ -383,6 +383,74 @@ fn a_save_that_would_drop_a_line_is_refused_and_keeps_the_text_until_it_is_fixed
     assert_eq!(read(|model| model.notice.clone()).flatten(), None);
 }
 
+fn about_lines(window: &SettingsWindow, lines: &[&str]) {
+    let overview = Overview {
+        about: AboutView {
+            lines: lines.iter().map(|line| line.to_string()).collect(),
+            noticed: Vec::new(),
+        },
+        ..Overview::default()
+    };
+    window.refresh(&Config::default(), &overview);
+}
+
+#[test]
+fn forgetting_one_about_line_saves_the_rest_and_the_last_one_saves_nothing() {
+    let _ui = ui::one_window_at_a_time();
+    let window = open(&Config::default());
+    window.show_page(Page::About);
+    about_lines(
+        &window,
+        &[
+            "I live in Bengaluru",
+            "Save & Forget",
+            "My manager is Priya",
+        ],
+    );
+    take_events();
+    click(&window, "Forget Save & Forget");
+    assert_eq!(
+        take_events(),
+        [UiEvent::SaveAbout(
+            "I live in Bengaluru\nMy manager is Priya".to_string()
+        )]
+    );
+    assert_eq!(
+        read(|model| model.overview.about.lines.clone()),
+        Some(vec![
+            "I live in Bengaluru".to_string(),
+            "My manager is Priya".to_string()
+        ])
+    );
+    click(&window, "Forget I live in Bengaluru");
+    click(&window, "Forget My manager is Priya");
+    assert_eq!(
+        take_events(),
+        [
+            UiEvent::SaveAbout("My manager is Priya".to_string()),
+            UiEvent::SaveAbout(String::new())
+        ]
+    );
+}
+
+#[test]
+fn the_sidebar_wordmark_sits_beside_the_mark_and_above_the_pages() {
+    let _ui = ui::one_window_at_a_time();
+    let _window = open(&Config::default());
+    let home = id_of("Home");
+    let (mark, (name, text), sidebar, first) = read(|model| {
+        let layout = &model.layout;
+        let first = layout.control(home).map(|placed| placed.bounds.top);
+        (layout.brand, layout.wordmark.clone(), layout.sidebar, first)
+    })
+    .unwrap();
+    assert_eq!(text, "Pith");
+    assert!(mark.right <= name.left && name.right <= sidebar.right);
+    assert!(name.bottom <= first.unwrap());
+    let centers = (mark.top + mark.bottom, name.top + name.bottom);
+    assert!((centers.0 - centers.1).abs() <= 1, "{mark:?} {name:?}");
+}
+
 const MAX_CAPTION_CHARS: usize = 220;
 const BANNED_WORDS: [&str; 6] = [
     "logprob",

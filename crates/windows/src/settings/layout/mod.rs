@@ -49,6 +49,7 @@ pub enum Block {
 pub struct Layout {
     pub sidebar: RECT,
     pub brand: RECT,
+    pub wordmark: (RECT, String),
     pub group: (RECT, String),
     pub group_rule: RECT,
     pub version: (RECT, String),
@@ -111,6 +112,7 @@ pub fn build(model: &Model) -> Layout {
     Layout {
         sidebar: side.bounds,
         brand: side.brand,
+        wordmark: side.wordmark,
         group: side.group,
         group_rule: side.rule,
         version: side.version,

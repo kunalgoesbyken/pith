@@ -5,6 +5,7 @@ pub const SIDEBAR_INSET: i32 = S2;
 pub const SIDEBAR_TOP: i32 = S4;
 pub const BRAND_MARK: i32 = S5;
 pub const BRAND_GAP: i32 = S4;
+pub const WORDMARK_GAP: i32 = S2;
 pub const NAV_HEIGHT: i32 = S6 + S1;
 pub const NAV_GAP: i32 = S1;
 pub const SIDEBAR_BOTTOM: i32 = S4;

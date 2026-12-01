@@ -3,8 +3,8 @@ use windows::Win32::Foundation::RECT;
 
 use super::model::Model;
 use crate::ui::{
-    BUTTON_HEIGHT, KeyHint, Role, S1, S2, S3, S4, S5, S6, S7, STROKE, Text, expand,
-    key_columns_height, measure, rect,
+    BUTTON_HEIGHT, KeyHint, Role, S1, S2, S3, S4, S6, S7, STROKE, Text, expand, key_columns_height,
+    measure, rect,
 };
 
 pub const TITLE: &str = "Welcome to Pith";
@@ -39,11 +39,13 @@ const WIDTH: i32 = 560;
 const MARGIN: i32 = S6;
 const MARK: i32 = S6;
 const BAR: i32 = S1;
-const STATUS_MIN: i32 = S7 + S5;
-const EDIT_HEIGHT: i32 = S7 + S5;
+const SECTION_GAP: i32 = S4;
+const STATUS_PAD: i32 = S3;
+const STATUS_MIN: i32 = S7 + S3;
+const EDIT_HEIGHT: i32 = S7 + S4;
 const EDIT_INSET_TOP: i32 = S3;
 const EDIT_INSET_BOTTOM: i32 = S2;
-const FOOTER: i32 = S7 + S4;
+const FOOTER: i32 = S6 + S4;
 pub const DONE_WIDTH: i32 = 96;
 
 #[derive(Clone, Copy, Debug)]
@@ -106,10 +108,16 @@ pub fn build(model: &Model) -> Layout {
     let left = px(MARGIN);
     let inner = px(WIDTH) - 2 * left;
     let mut y = px(MARGIN) - model.scroll;
-    let mark = rect(left, y, px(MARK), px(MARK));
-    y = mark.bottom + px(S4);
-    let title = rect(left, y, inner, px(Role::Title.line()));
-    y = title.bottom + px(S2);
+    let heading = px(Role::Title.line()).max(px(MARK));
+    let mark = rect(left, y + (heading - px(MARK)) / 2, px(MARK), px(MARK));
+    let title_left = mark.right + px(S3);
+    let title = rect(
+        title_left,
+        y + (heading - px(Role::Title.line())) / 2,
+        left + inner - title_left,
+        px(Role::Title.line()),
+    );
+    y += heading + px(S2);
     let (_, promise_height) = measure(
         scale,
         &model.promise,
@@ -117,7 +125,7 @@ pub fn build(model: &Model) -> Layout {
         inner,
     );
     let promise = rect(left, y, inner, promise_height);
-    y = promise.bottom + px(S5);
+    y = promise.bottom + px(SECTION_GAP);
     let rule_promise = rect(left, y, inner, stroke);
     y = rule_promise.bottom;
 
@@ -130,7 +138,7 @@ pub fn build(model: &Model) -> Layout {
         0
     };
     let content = headline_height + bar_extra + detail;
-    let block = (2 * px(S4) + content).max(px(STATUS_MIN));
+    let block = (2 * px(STATUS_PAD) + content).max(px(STATUS_MIN));
     let status = rect(left, y + (block - content) / 2, inner, content);
     let progress = rect(
         left,
@@ -140,7 +148,7 @@ pub fn build(model: &Model) -> Layout {
     );
     y += block;
     let rule_status = rect(left, y, inner, stroke);
-    y = rule_status.bottom + px(S5);
+    y = rule_status.bottom + px(SECTION_GAP);
 
     let keys = rect(left, y, inner, key_columns_height(scale));
     y = keys.bottom;
@@ -149,9 +157,9 @@ pub fn build(model: &Model) -> Layout {
     } else {
         rect(left, y, inner, 0)
     };
-    y = note.bottom + px(S5);
+    y = note.bottom + px(SECTION_GAP);
     let rule_keys = rect(left, y, inner, stroke);
-    y = rule_keys.bottom + px(S5);
+    y = rule_keys.bottom + px(SECTION_GAP);
 
     let try_label = rect(left, y, inner, px(Role::BodyStrong.line()));
     let hint = rect(left, try_label.bottom, inner, wrapped(model, HINT, inner));
@@ -169,7 +177,7 @@ pub fn build(model: &Model) -> Layout {
     } else {
         rect(left, y, inner, 0)
     };
-    y = clash.bottom + px(S5);
+    y = clash.bottom + px(SECTION_GAP);
 
     let rule_footer = rect(0, y, px(WIDTH), stroke);
     let footer = rect(0, rule_footer.bottom, px(WIDTH), px(FOOTER));

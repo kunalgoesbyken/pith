@@ -2,7 +2,7 @@ use windows::Win32::Foundation::RECT;
 
 use super::grid::{
     BRAND_GAP, BRAND_MARK, GROUP_LABEL_BOTTOM, GROUP_LABEL_TOP, GROUP_RULE_GAP, GROUP_RULE_INSET,
-    NAV_GAP, NAV_HEIGHT, SIDEBAR_BOTTOM, SIDEBAR_INSET, SIDEBAR_TOP, SIDEBAR_WIDTH,
+    NAV_GAP, NAV_HEIGHT, SIDEBAR_BOTTOM, SIDEBAR_INSET, SIDEBAR_TOP, SIDEBAR_WIDTH, WORDMARK_GAP,
 };
 use super::{NAV_ID, Placed};
 use crate::settings::layout::Item;
@@ -11,10 +11,12 @@ use crate::settings::page::Page;
 use crate::ui::{NAV_PAD, Role, STROKE, rect};
 
 const GROUP_LABEL: &str = "Settings";
+const WORDMARK: &str = "Pith";
 
 pub struct Sidebar {
     pub bounds: RECT,
     pub brand: RECT,
+    pub wordmark: (RECT, String),
     pub group: (RECT, String),
     pub rule: RECT,
     pub version: (RECT, String),
@@ -27,10 +29,19 @@ pub fn build(model: &Model) -> Sidebar {
     let inset = scale.px(SIDEBAR_INSET);
     let top = scale.px(SIDEBAR_TOP);
     let text_left = inset + scale.px(NAV_PAD);
-    let brand = rect(text_left, top, scale.px(BRAND_MARK), scale.px(BRAND_MARK));
+    let row = scale.px(Role::Wordmark.line()).max(scale.px(BRAND_MARK));
+    let mark = scale.px(BRAND_MARK);
+    let brand = rect(text_left, top + (row - mark) / 2, mark, mark);
+    let word_left = brand.right + scale.px(WORDMARK_GAP);
+    let wordmark = rect(
+        word_left,
+        top + (row - scale.px(Role::Wordmark.line())) / 2,
+        width - inset - word_left,
+        scale.px(Role::Wordmark.line()),
+    );
     let stride = scale.px(NAV_HEIGHT) + scale.px(NAV_GAP);
     let backdrop = model.theme.palette.base;
-    let mut y = brand.bottom + scale.px(BRAND_GAP);
+    let mut y = top + row + scale.px(BRAND_GAP);
     let mut rule = RECT::default();
     let mut group = (RECT::default(), GROUP_LABEL.to_string());
     let mut controls = Vec::new();
@@ -62,6 +73,7 @@ pub fn build(model: &Model) -> Sidebar {
     Sidebar {
         bounds: rect(0, 0, width, model.viewport.1),
         brand,
+        wordmark: (wordmark, WORDMARK.to_string()),
         group,
         rule,
         version: (version, format!("Pith {}", env!("CARGO_PKG_VERSION"))),

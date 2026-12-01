@@ -30,6 +30,7 @@ impl Typeface {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
+    Wordmark,
     Title,
     BodyStrong,
     Body,
@@ -40,7 +41,7 @@ pub enum Role {
 impl Role {
     pub fn typeface(self) -> Typeface {
         match self {
-            Role::Title => Typeface::Serif,
+            Role::Title | Role::Wordmark => Typeface::Serif,
             Role::Icon => Typeface::Icons,
             Role::Caption => Typeface::Small,
             Role::BodyStrong | Role::Body => Typeface::Sans,
@@ -49,6 +50,7 @@ impl Role {
 
     pub fn size(self) -> f32 {
         match self {
+            Role::Wordmark => 22.0,
             Role::Title => 28.0,
             Role::BodyStrong | Role::Body => 14.0,
             Role::Caption => 12.0,
@@ -59,12 +61,13 @@ impl Role {
     pub fn weight(self) -> i32 {
         match self {
             Role::BodyStrong => 600,
-            Role::Title | Role::Body | Role::Caption | Role::Icon => 400,
+            Role::Wordmark | Role::Title | Role::Body | Role::Caption | Role::Icon => 400,
         }
     }
 
     pub fn line(self) -> i32 {
         match self {
+            Role::Wordmark => 28,
             Role::Title => 36,
             Role::BodyStrong | Role::Body => 20,
             Role::Caption | Role::Icon => 16,

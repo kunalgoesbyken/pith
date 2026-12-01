@@ -32,6 +32,11 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - When a kept phrase cannot be pasted (the clipboard was busy or changed, or the app did not take the paste), Pith hides what was left of the suggestion instead of inserting it out of order on the next Tab. While a kept phrase is still landing, the rest of the suggestion shows in a pill below the caret and moves back inline once the text is in.
 - While the last bytes are checked, the welcome window reads "Checking the download" instead of jumping straight to "Loading the model".
 - Every settings page and the welcome window got a polish pass. Wording is shorter and plainer (no more dots between phrases, no repeated page titles, captions of at most three lines), the same thing has the same name everywhere (Home says Shortcuts like the page does), the ghost text slider shows a percent, a long status on Home wraps instead of being cut off, a failed start tells you to press Retry and what to check, the Change button lines up with the column edge, the fields on About you have even spacing, and the bars in the last 14 days chart are easier to see.
+- The Settings sidebar shows the word Pith next to the mark. The empty boxes in About you show example lines in grey.
+- About you lists each saved fact under Forget with its own Forget button, so you can remove one line without touching the rest. It saves through the same path as Save, so a line is never lost by accident.
+- Button outlines are darker, at least 3 to 1 against the page in light and dark, so buttons are easier to see.
+- The welcome window is shorter and fits on a 1366 by 768 screen at 100%, 150% and 200% scale without scrolling.
+- The Pith program icon (the exe) uses the cream mark, so Pith is easier to see on a dark taskbar and in dark Explorer.
 
 ## [0.2.0] - 2026-11-30
 

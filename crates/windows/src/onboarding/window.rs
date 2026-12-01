@@ -30,7 +30,7 @@ const WINDOW: WINDOW_STYLE =
 const CLASS: PCWSTR = w!("PithOnboarding");
 const EDIT_STYLE: u32 = (ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN) as u32 | WS_TABSTOP.0;
 const SCREEN_TOP_DIVISOR: i32 = 3;
-const SCREEN_SHARE_PERCENT: i32 = 90;
+pub(super) const SCREEN_SHARE_PERCENT: i32 = 90;
 const WHEEL_STEP: i32 = 120;
 const PAGE_STEP: i32 = 96;
 const PRACTICE_SUBCLASS_ID: usize = 0x5052_4143;
@@ -169,11 +169,15 @@ fn arrange(window: HWND, layout: &Layout, step: &Step, shown: i32, scale: Scale)
     }
 }
 
+pub(super) fn frame_extra(natural: RECT, scale: Scale) -> i32 {
+    ui::frame_size(natural, WINDOW, scale.0).1 - height(natural)
+}
+
 pub fn relayout(window: HWND) {
     let Some((natural, scale)) = read(|model| (build(model).client, model.scale)) else {
         return;
     };
-    let extra = ui::frame_size(natural, WINDOW, scale.0).1 - height(natural);
+    let extra = frame_extra(natural, scale);
     let Some(shown) = update(|model| model.fit(natural.bottom, extra)) else {
         return;
     };

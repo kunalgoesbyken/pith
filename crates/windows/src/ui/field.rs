@@ -16,7 +16,7 @@ use windows::core::w;
 use super::control::Parent;
 use super::font::gdi_font;
 use super::metrics::{Role, Scale};
-use super::opaque::make_opaque;
+use super::opaque::{make_opaque, set_hint, set_hint_color};
 use super::theme::{Theme, colorref};
 
 const BOX_STYLE: u32 = (ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN) as u32 | WS_TABSTOP.0;
@@ -49,7 +49,7 @@ pub fn create(
     parent: &Parent,
     id: i32,
     bounds: windows::Win32::Foundation::RECT,
-    single_line: bool,
+    (single_line, hint): (bool, Option<&str>),
 ) -> windows::core::Result<HWND> {
     unsafe {
         let _ = LoadLibraryW(w!("Msftedit.dll"));
@@ -57,6 +57,9 @@ pub fn create(
     let style = if single_line { LINE_STYLE } else { BOX_STYLE };
     let edit = parent.child(w!("RICHEDIT50W"), "", style, id, bounds)?;
     make_opaque(edit);
+    if let Some(hint) = hint {
+        set_hint(edit, hint);
+    }
     unsafe {
         SendMessageW(
             edit,
@@ -91,6 +94,7 @@ pub fn style(edit: HWND, theme: &Theme, scale: Scale) {
         },
         ..Default::default()
     };
+    set_hint_color(edit, palette.text_secondary);
     unsafe {
         if let Some(font) = font_for(scale) {
             SendMessageW(
@@ -116,6 +120,8 @@ pub fn style(edit: HWND, theme: &Theme, scale: Scale) {
         }
     }
 }
+
+pub use super::opaque::refresh;
 
 pub fn text(edit: HWND) -> String {
     let length = unsafe { GetWindowTextLengthW(edit) }.max(0) as usize;
