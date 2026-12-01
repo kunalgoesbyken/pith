@@ -1354,6 +1354,18 @@ fn a_skinned_control_never_paints_itself_in_the_native_style() {
     let window = open(&Config::default());
     show_on_screen(&window);
     let mut painted = Vec::new();
+    let finished = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    {
+        let finished = finished.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(120));
+            if !finished.load(std::sync::atomic::Ordering::Relaxed) {
+                std::process::exit(
+                    crate::ui::native::MARK.load(std::sync::atomic::Ordering::Relaxed) as i32,
+                );
+            }
+        });
+    }
     for name in ["General", "Suggest as I type"] {
         let control = control(&window, name);
         let rest = picture_of(control);
@@ -1380,6 +1392,7 @@ fn a_skinned_control_never_paints_itself_in_the_native_style() {
             let _ = ReleaseCapture();
         }
     }
+    finished.store(true, std::sync::atomic::Ordering::Relaxed);
     force_dark_theme(None);
     assert!(painted.is_empty(), "painted natively: {painted:?}");
 }

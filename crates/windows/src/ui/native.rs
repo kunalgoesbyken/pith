@@ -43,6 +43,12 @@ fn draws_itself(message: u32) -> bool {
     DRAWING.contains(&message)
 }
 
+pub static MARK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+fn mark(message: u32, phase: u32) {
+    MARK.store(message * 10 + phase, std::sync::atomic::Ordering::Relaxed);
+}
+
 pub fn without_native_paint(hwnd: HWND, message: u32, handle: impl FnOnce() -> LRESULT) -> LRESULT {
     let key = hwnd.0 as isize;
     let nested = QUIET.with(|quiet| quiet.borrow().contains(&key));
@@ -50,16 +56,21 @@ pub fn without_native_paint(hwnd: HWND, message: u32, handle: impl FnOnce() -> L
         return handle();
     }
     QUIET.with(|quiet| quiet.borrow_mut().push(key));
+    mark(message, 1);
     unsafe {
         SendMessageW(hwnd, WM_SETREDRAW, Some(WPARAM(0)), None);
     }
+    mark(message, 2);
     let result = handle();
+    mark(message, 3);
     QUIET.with(|quiet| quiet.borrow_mut().retain(|held| *held != key));
     if unsafe { IsWindow(Some(hwnd)) }.as_bool() {
         unsafe {
             SendMessageW(hwnd, WM_SETREDRAW, Some(WPARAM(1)), None);
+            mark(message, 4);
             let _ = InvalidateRect(Some(hwnd), None, false);
         }
     }
+    mark(message, 5);
     result
 }
