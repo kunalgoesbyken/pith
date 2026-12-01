@@ -4,6 +4,21 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-01
+
+### Fixed
+
+- Pith 0.3.0 for Windows closed a moment after it started, on every PC, whether you installed it with `pith-setup.exe` or ran `pith.exe`. The update check was given an empty GitHub address and stopped the program. Pith now has the address, and if it is ever bad, updates switch off and Pith keeps running.
+- The Settings and welcome windows no longer flash white (or black after you restore a minimised window) and then fill in piece by piece when they open. The background is painted straight away and the controls are drawn with the software renderer, which is several times faster on a slow or busy PC.
+
+### Added
+
+- `flicker` workflow: run `Flicker` by hand in GitHub Actions to open the real Settings and welcome windows on a runner, drive them, and count white or blank frames of the composited window. It writes a table and the worst frames as an artifact.
+
+### Changed
+
+- A release is no longer published unless the built `pith.exe`, and a copy installed from `pith-setup.exe`, are still running 15 seconds after they start. The `Install test` workflow installs a published release on a clean Windows machine and checks it end to end.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
@@ -136,7 +151,8 @@ First release. Windows first, with an experimental Linux build.
 - Every release has `pith.exe`, a portable zip, the Linux tarball and a `SHA256SUMS` file, each with a GitHub build attestation. See [docs/verify.md](docs/verify.md).
 - `pith.exe` is not code-signed yet.
 
-[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/kunalgoesbyken/pith/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/kunalgoesbyken/pith/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kunalgoesbyken/pith/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/kunalgoesbyken/pith/releases/tag/v0.1.0

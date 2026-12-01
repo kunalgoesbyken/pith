@@ -12,10 +12,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     BN_SETFOCUS, CreateWindowExW, DLGC_WANTARROWS, DefWindowProcW, GetDlgCtrlID, GetParent, HMENU,
-    SendMessageW, WINDOW_EX_STYLE, WM_CANCELMODE, WM_CAPTURECHANGED, WM_COMMAND, WM_ERASEBKGND,
-    WM_GETDLGCODE, WM_GETOBJECT, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP,
-    WM_MOUSEMOVE, WM_NCDESTROY, WM_PAINT, WM_PRINTCLIENT, WM_SETFOCUS, WM_SETTEXT, WM_USER,
-    WNDCLASSW, WS_CHILD, WS_TABSTOP, WS_VISIBLE,
+    SendMessageW, WINDOW_EX_STYLE, WM_CANCELMODE, WM_CAPTURECHANGED, WM_COMMAND, WM_CTLCOLORBTN,
+    WM_ERASEBKGND, WM_GETDLGCODE, WM_GETOBJECT, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCDESTROY, WM_PAINT, WM_PRINTCLIENT, WM_SETFOCUS, WM_SETTEXT,
+    WM_USER, WNDCLASSW, WS_CHILD, WS_TABSTOP, WS_VISIBLE,
 };
 use windows::core::{PCWSTR, w};
 
@@ -23,8 +23,8 @@ use super::accessible::provider_for;
 use crate::control::messages::WM_SLIDE_TO;
 use crate::system::wide::wide;
 use crate::ui::{
-    BASE_DPI, Scale, arrow_cursor, client_rect, height, register_class, request_draw,
-    slider_fraction_at, track_hover, width, window_class,
+    BASE_DPI, Scale, arrow_cursor, client_rect, erase_as_parent_says, height, register_class,
+    request_draw, slider_fraction_at, track_hover, width, window_class,
 };
 
 pub const TBM_GETPOS: u32 = WM_USER;
@@ -168,7 +168,9 @@ unsafe extern "system" fn procedure(
     match message {
         WM_PAINT => paint(hwnd),
         WM_PRINTCLIENT => request_draw(hwnd, HDC(wparam.0 as _), false),
-        WM_ERASEBKGND => return LRESULT(1),
+        WM_ERASEBKGND => {
+            return erase_as_parent_says(hwnd, HDC(wparam.0 as _), WM_CTLCOLORBTN);
+        }
         WM_GETDLGCODE => return LRESULT(DLGC_WANTARROWS as isize),
         WM_GETOBJECT if lparam.0 as i32 == UiaRootObjectId => {
             return provider_for(hwnd, wparam, lparam);

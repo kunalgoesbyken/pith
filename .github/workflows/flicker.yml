@@ -1,0 +1,66 @@
+name: Flicker
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      strict:
+        description: Fail the run when a flash is found
+        type: boolean
+        default: false
+      args:
+        description: Probe options, for example --pass dark-loaded --scenario open-close --frames 40
+        type: string
+        default: ""
+
+env:
+  CARGO_TERM_COLOR: always
+  LIBCLANG_PATH: C:\Program Files\LLVM\bin
+
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - id: image
+        shell: pwsh
+        run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ steps.image.outputs.version }}
+      - name: Describe the session
+        shell: pwsh
+        run: |
+          "interactive: $([Environment]::UserInteractive)"
+          "session id: $((Get-Process -Id $PID).SessionId)"
+          Add-Type -AssemblyName System.Windows.Forms
+          "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+      - name: Probe the real window
+        shell: pwsh
+        env:
+          PROBE_ARGS: ${{ inputs.args }}
+          PROBE_STRICT: ${{ inputs.strict }}
+        run: |
+          $flags = @("--pass", "--scenario", "--frames")
+          $extra = @()
+          $wantsValue = $false
+          foreach ($token in ($env:PROBE_ARGS -split "\s+" | Where-Object { $_ })) {
+            if ($wantsValue -and $token -match "^[a-z0-9,-]+$") { $wantsValue = $false }
+            elseif (-not $wantsValue -and $flags -contains $token) { $wantsValue = $true }
+            else { throw "option not allowed: $token" }
+            $extra += $token
+          }
+          if ($wantsValue) { throw "option needs a value" }
+          if ($env:PROBE_STRICT -eq "true") { $extra += "--strict" }
+          cargo run --locked --release -p pith-windows --example flicker -- @extra
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: flicker
+          path: target/flicker

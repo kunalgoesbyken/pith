@@ -3,10 +3,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use pith_core::log;
 use pith_infer::{Release, UpdateCheck, UpdateFailure, Updater};
 use pith_windows::{BACKGROUND_FLAG, set_start_with_windows};
+use url::Url;
 use velopack::sources::GithubSource;
 use velopack::{Error, UpdateCheck as Found, UpdateInfo, UpdateManager, VelopackApp};
 
 const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
+const _: () = assert!(
+    !REPOSITORY.is_empty(),
+    "set repository.workspace = true in crates/app/Cargo.toml"
+);
 
 static RESTARTED: AtomicBool = AtomicBool::new(false);
 
@@ -38,11 +43,18 @@ fn release_of(update: &UpdateInfo) -> Release {
     }
 }
 
+fn source(repository: &str) -> Option<GithubSource> {
+    Url::parse(repository.trim_end_matches('/')).ok()?;
+    Some(GithubSource::new(repository, None, false))
+}
+
 impl Installed {
     pub fn open() -> Option<Self> {
-        UpdateManager::new(GithubSource::new(REPOSITORY, None, false), None, None)
-            .ok()
-            .map(Self)
+        let Some(source) = source(REPOSITORY) else {
+            log(&format!("updates off, bad repository url: {REPOSITORY}"));
+            return None;
+        };
+        UpdateManager::new(source, None, None).ok().map(Self)
     }
 
     pub fn apply_pending(&self, allowed: bool) {
@@ -87,5 +99,33 @@ impl Updater for Installed {
         self.0
             .wait_exit_then_apply_updates(&pending, true, true, [BACKGROUND_FLAG])
             .map_err(|error| error.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_package_repository_is_accepted() {
+        assert!(source(REPOSITORY).is_some());
+    }
+
+    #[test]
+    fn a_trailing_slash_is_accepted() {
+        assert!(source("https://github.com/kunalgoesbyken/pith/").is_some());
+    }
+
+    #[test]
+    fn a_bad_repository_turns_updates_off_instead_of_panicking() {
+        for bad in [
+            "",
+            "/",
+            "pith",
+            "github.com/kunalgoesbyken/pith",
+            "https://",
+        ] {
+            assert!(source(bad).is_none(), "{bad:?}");
+        }
     }
 }

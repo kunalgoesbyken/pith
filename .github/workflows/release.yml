@@ -30,6 +30,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - run: cargo test --locked --workspace
       - run: cargo build --locked --release
+      - name: Start the built exe and make sure it stays up
+        shell: pwsh
+        run: ./.github/scripts/smoke-start.ps1 -Exe target/release/pith.exe
       - name: Version
         id: version
         shell: pwsh

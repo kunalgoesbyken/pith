@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod sample;
+
 use std::ffi::c_void;
 use std::path::Path;
 

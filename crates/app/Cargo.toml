@@ -3,6 +3,7 @@ name = "pith"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [features]
 e2e = ["pith-linux/e2e", "dep:serde_json"]
@@ -15,6 +16,7 @@ directories.workspace = true
 [target.'cfg(windows)'.dependencies]
 pith-windows.workspace = true
 velopack.workspace = true
+url.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 pith-linux.workspace = true
