@@ -1445,6 +1445,16 @@ fn only_the_chosen_radio_is_a_tab_stop_and_arrowing_onto_one_chooses_it() {
     assert!(!tab_stop(control(&window, "Home")));
 }
 
+#[test]
+fn a_choice_group_with_nothing_chosen_keeps_its_first_option_reachable_by_tab() {
+    let _ui = ui::one_window_at_a_time();
+    let window = open(&Config::default());
+    let home = control(&window, "Home");
+    send(home, BM_SETCHECK, 0, 0);
+    assert!(tab_stop(home));
+    assert!(!tab_stop(control(&window, "General")));
+}
+
 const WHITE: u32 = 0x00FF_FFFF;
 
 #[test]
