@@ -38,8 +38,9 @@ function Test-Portable($label, $exe) {
 }
 
 Step '7' {
-    $reg = Join-Path $env:SystemRoot 'System32\reg.exe'
-    $probeCode = [Win]::RunLimited($reg, 'add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v PithProbe /d probe /f', $env:TEMP, 15000)
+    $script = Join-Path $env:TEMP 'probe.vbs'
+    Set-Content $script 'CreateObject("WScript.Shell").RegWrite "HKCU\Software\Microsoft\Windows\CurrentVersion\Run\PithProbe", "probe", "REG_SZ"'
+    $probeCode = [Win]::RunLimited((Join-Path $env:SystemRoot 'System32\wscript.exe'), "//B //Nologo `"$script`"", $env:TEMP, 15000)
     $probe = (Get-ItemProperty $RunKey -Name PithProbe -ErrorAction SilentlyContinue).PithProbe
     Note '7.harness-probe' "a restricted-token process wrote HKCU Run (exit $probeCode); the elevated shell sees it: $([bool]$probe)"
     Remove-ItemProperty $RunKey -Name PithProbe -ErrorAction SilentlyContinue
@@ -52,8 +53,10 @@ Step '7' {
     $runningBefore = @(Pith-Processes | ForEach-Object { $_.ProcessId })
     Shot '7-before-uninstall' $null
 
-    $code = [Win]::RunLimited($UpdateExe, '--uninstall --silent', $env:TEMP, ($UninstallWaitSeconds * 1000))
-    Check '7.uninstall.exit' ($code -eq 0) "Update.exe --uninstall --silent exit code $code, with Pith running (pids $($runningBefore -join ','))"
+    $uninstall = Start-Process $UpdateExe -ArgumentList '--uninstall', '--silent' -WorkingDirectory $env:TEMP -PassThru
+    $uninstall.WaitForExit($UninstallWaitSeconds * 1000) | Out-Null
+    $code = $uninstall.ExitCode
+    Check '7.uninstall.exit' ($code -eq 0) "Update.exe --uninstall --silent (full runner token) exit code $code, with Pith running (pids $($runningBefore -join ','))"
     Wait-Until { -not (Test-Path $InstalledExe) } $UninstallWaitSeconds 1 | Out-Null
     Wait-Until { -not (Test-Path $InstallRoot) } 30 1 | Out-Null
     $left = @(Leftovers)
