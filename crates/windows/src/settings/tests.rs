@@ -1159,7 +1159,7 @@ fn a_changed_tile_is_repainted_and_the_rest_of_the_page_is_not_asked_to_be() {
     let stats = |words| StatsView {
         today: pith_core::Counts {
             shown: 1,
-            accepted_words: words,
+            words,
             ..Default::default()
         },
         ..Default::default()
