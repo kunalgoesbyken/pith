@@ -26,7 +26,17 @@ Step '2' {
     $uninstallEntry = Test-Path $UninstallKey
     Check '2.apps-entry' $uninstallEntry "Settings, Apps entry (HKCU Uninstall\PithApp) exists: $uninstallEntry"
 
-    $running = Wait-Until { $p = Pith-Processes; if ($p.Count -gt 0) { $p } } 60
+    $running = Wait-Until { $p = Pith-Processes; if ($p.Count -gt 0) { $p } } 40
+    Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, CommandLine, CreationDate | Format-Table -AutoSize -Wrap | Out-String -Width 400 | Set-Content (Join-Path $Out '2-processes.txt')
+    foreach ($dialog in @([Win]::TopWindows() | Where-Object { $_ -match '\|#32770\|' })) {
+        $handle = [IntPtr][int64]($dialog -split '\|')[0]
+        Shot '2-dialog' $handle
+        Note '2.dialog' "$dialog; texts: $((Controls $handle | ForEach-Object { $_.Text }) -join ' / ')"
+    }
+    foreach ($place in $InstallRoot, $env:TEMP, "$env:LOCALAPPDATA\Velopack") {
+        Get-ChildItem $place -Filter '*.log' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $started } | ForEach-Object { Copy-Item $_.FullName (Join-Path $Out ("2-" + $_.Name)) }
+    }
+    Shot '2-desktop-before-check' $null
     Check '2.started' ([bool]$running) "pith process after setup: $(if ($running) { ($running | ForEach-Object { "$($_.ProcessId) $($_.ExecutablePath) [$($_.CommandLine)]" }) -join '; ' } else { 'none' })"
     if ($running) {
         $paths = @($running | ForEach-Object { $_.ExecutablePath })
