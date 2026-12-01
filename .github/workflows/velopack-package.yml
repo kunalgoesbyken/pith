@@ -78,6 +78,7 @@ jobs:
           $shortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$env:PACK_TITLE.lnk"
           New-Item -ItemType Directory -Force $data | Out-Null
           Set-Content (Join-Path $data "sentinel") "keep"
+          New-Item $runKey -Force | Out-Null
           Set-ItemProperty $runKey -Name Pith -Value "`"$root\current\pith.exe`" --background"
           $setup = Start-Process (Join-Path $env:UPLOAD_DIR $env:SETUP_NAME) -ArgumentList "--silent" -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw "setup exited with $($setup.ExitCode)" }
