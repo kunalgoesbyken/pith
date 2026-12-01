@@ -38,6 +38,11 @@ function Test-Portable($label, $exe) {
 }
 
 Step '7' {
+    $reg = Join-Path $env:SystemRoot 'System32\reg.exe'
+    $probeCode = [Win]::RunLimited($reg, 'add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v PithProbe /d probe /f', $env:TEMP, 15000)
+    $probe = (Get-ItemProperty $RunKey -Name PithProbe -ErrorAction SilentlyContinue).PithProbe
+    Note '7.harness-probe' "a restricted-token process wrote HKCU Run (exit $probeCode); the elevated shell sees it: $([bool]$probe)"
+    Remove-ItemProperty $RunKey -Name PithProbe -ErrorAction SilentlyContinue
     $window = Home-Window
     $state = Set-Toggle $window 'General' $AutostartToggle $true
     $value = Wait-Until { Autostart-Value } 10
