@@ -1,8 +1,7 @@
 use pith_core::{KeyAction, Setting, Tidied};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, EndPaint, HDC, MapWindowPoints, PAINTSTRUCT, RDW_ALLCHILDREN, RDW_INVALIDATE,
-    RedrawWindow,
+    EndPaint, HDC, MapWindowPoints, PAINTSTRUCT, RDW_ALLCHILDREN, RDW_INVALIDATE, RedrawWindow,
 };
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -46,6 +45,12 @@ fn redraw(window: HWND) {
     }
 }
 
+fn repaint_page(window: HWND) {
+    unsafe {
+        let _ = RedrawWindow(Some(window), None, None, RDW_INVALIDATE);
+    }
+}
+
 pub fn relayout(window: HWND) {
     let Some(mut built) = read(layout::build) else {
         return;
@@ -53,11 +58,14 @@ pub fn relayout(window: HWND) {
     if update(|model| model.fit(built.content_height)) == Some(true) {
         built = read(layout::build).unwrap_or(built);
     }
-    if update(|model| model.layout = built).is_none() {
+    let Some(changed) = update(|model| std::mem::replace(&mut model.layout, built) != model.layout)
+    else {
         return;
-    }
+    };
     reconcile(window, ui::instance().unwrap_or_default(), &plan());
-    redraw(window);
+    if changed {
+        repaint_page(window);
+    }
 }
 
 fn refresh_icons(window: HWND) {
@@ -80,13 +88,20 @@ fn retheme(window: HWND) {
     refresh_icons(window);
     relayout(window);
     restyle_fields(window);
+    redraw(window);
 }
 
 fn paint_client(window: HWND, hdc: HDC) {
     read(|model| {
-        ui::paint(hdc, ui::client_rect(window), model.scale, |canvas| {
-            paint_page(canvas, model);
-        });
+        ui::paint(
+            hdc,
+            ui::client_rect(window),
+            model.scale,
+            model.theme.palette.page,
+            |canvas| {
+                paint_page(canvas, model);
+            },
+        );
     });
 }
 
@@ -387,6 +402,7 @@ fn dpi_changed(window: HWND, wparam: WPARAM, lparam: LPARAM) {
     refresh_icons(window);
     relayout(window);
     restyle_fields(window);
+    redraw(window);
 }
 
 fn resized(window: HWND, lparam: LPARAM) {
@@ -460,7 +476,7 @@ unsafe extern "system" fn procedure(
         }
         WM_PAINT => {
             let mut paint = PAINTSTRUCT::default();
-            let hdc = unsafe { BeginPaint(window, &mut paint) };
+            let hdc = ui::begin_paint(window, &mut paint);
             paint_client(window, hdc);
             unsafe {
                 let _ = EndPaint(window, &paint);

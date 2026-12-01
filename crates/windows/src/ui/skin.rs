@@ -1,5 +1,5 @@
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, HDC, PAINTSTRUCT};
+use windows::Win32::Graphics::Gdi::{EndPaint, HDC, PAINTSTRUCT};
 use windows::Win32::UI::Controls::{
     DRAWITEMSTRUCT, ODA_DRAWENTIRE, ODS_DISABLED, ODS_FOCUS, ODS_NOFOCUSRECT, ODS_SELECTED,
     ODT_BUTTON,
@@ -11,7 +11,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_DRAWITEM, WM_ERASEBKGND, WM_NCDESTROY, WM_PAINT, WM_PRINTCLIENT, WM_QUERYUISTATE,
 };
 
-use super::backdrop::erase_as_parent_says;
+use super::backdrop::{begin_paint, erase_as_parent_says};
 use super::window::client_rect;
 
 const SUBCLASS_ID: usize = 0x534B_494E;
@@ -70,7 +70,7 @@ fn is_pushed(hwnd: HWND) -> bool {
 
 fn paint(hwnd: HWND) {
     let mut paint = PAINTSTRUCT::default();
-    let hdc = unsafe { BeginPaint(hwnd, &mut paint) };
+    let hdc = begin_paint(hwnd, &mut paint);
     request_draw(hwnd, hdc, is_pushed(hwnd));
     unsafe {
         let _ = EndPaint(hwnd, &paint);

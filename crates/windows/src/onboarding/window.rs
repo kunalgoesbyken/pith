@@ -3,7 +3,7 @@ use std::cell::Cell;
 use pith_core::Keymap;
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, DeleteObject, EndPaint, HDC, HFONT, InvalidateRect, MapWindowPoints, PAINTSTRUCT,
+    DeleteObject, EndPaint, HDC, HFONT, InvalidateRect, MapWindowPoints, PAINTSTRUCT,
     RDW_ALLCHILDREN, RDW_INVALIDATE, RedrawWindow,
 };
 use windows::Win32::System::LibraryLoader::LoadLibraryW;
@@ -352,9 +352,15 @@ fn paint_client(window: HWND, hdc: HDC) {
     let focused = practice_focused(window);
     read(|model| {
         let layout = build(model);
-        ui::paint(hdc, ui::client_rect(window), model.scale, |canvas| {
-            paint_page(canvas, model, &layout, focused);
-        });
+        ui::paint(
+            hdc,
+            ui::client_rect(window),
+            model.scale,
+            model.theme.palette.page,
+            |canvas| {
+                paint_page(canvas, model, &layout, focused);
+            },
+        );
     });
 }
 
@@ -401,7 +407,7 @@ unsafe extern "system" fn procedure(
         }
         WM_PAINT => {
             let mut paint = PAINTSTRUCT::default();
-            let hdc = unsafe { BeginPaint(window, &mut paint) };
+            let hdc = ui::begin_paint(window, &mut paint);
             paint_client(window, hdc);
             unsafe {
                 let _ = EndPaint(window, &paint);

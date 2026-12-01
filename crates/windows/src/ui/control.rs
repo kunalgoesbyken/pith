@@ -239,39 +239,51 @@ pub(super) fn draw_button(
 pub fn draw(item: &DRAWITEMSTRUCT, surface: &Surface, look: Look) {
     let state = Interaction::of(item);
     let local = origin(item.rcItem);
-    paint(item.hDC, item.rcItem, surface.scale, |canvas| {
-        canvas.clear(surface.backdrop);
-        match look {
-            Look::Toggle { on } => widgets::draw_toggle(canvas, surface, local, on, state),
-            Look::Segment {
-                selected,
-                label,
-                seam,
-            } => widgets::draw_segment(canvas, surface, local, (selected, label, seam), state),
-            Look::Button { tone, label } => {
-                draw_button(canvas, surface, local, (tone, label), state);
+    paint(
+        item.hDC,
+        item.rcItem,
+        surface.scale,
+        surface.backdrop,
+        |canvas| {
+            canvas.clear(surface.backdrop);
+            match look {
+                Look::Toggle { on } => widgets::draw_toggle(canvas, surface, local, on, state),
+                Look::Segment {
+                    selected,
+                    label,
+                    seam,
+                } => widgets::draw_segment(canvas, surface, local, (selected, label, seam), state),
+                Look::Button { tone, label } => {
+                    draw_button(canvas, surface, local, (tone, label), state);
+                }
+                Look::Nav {
+                    selected,
+                    label,
+                    icon,
+                } => widgets::draw_nav(canvas, surface, local, (selected, label, icon), state),
+                Look::Chip { state: chip, label } => {
+                    widgets::draw_chip(canvas, surface, local, (chip, label), state);
+                }
+                Look::Slider { fraction } => {
+                    widgets::draw_slider(canvas, surface, local, fraction, state);
+                }
             }
-            Look::Nav {
-                selected,
-                label,
-                icon,
-            } => widgets::draw_nav(canvas, surface, local, (selected, label, icon), state),
-            Look::Chip { state: chip, label } => {
-                widgets::draw_chip(canvas, surface, local, (chip, label), state);
-            }
-            Look::Slider { fraction } => {
-                widgets::draw_slider(canvas, surface, local, fraction, state);
-            }
-        }
-    });
+        },
+    );
 }
 
 pub fn paint_backdrop(item: &DRAWITEMSTRUCT, surface: &Surface, draw: impl FnOnce(&Canvas, RECT)) {
     let local = origin(item.rcItem);
-    paint(item.hDC, item.rcItem, surface.scale, |canvas| {
-        canvas.clear(surface.backdrop);
-        draw(canvas, local);
-    });
+    paint(
+        item.hDC,
+        item.rcItem,
+        surface.scale,
+        surface.backdrop,
+        |canvas| {
+            canvas.clear(surface.backdrop);
+            draw(canvas, local);
+        },
+    );
 }
 
 pub fn toggle_width(scale: Scale) -> i32 {

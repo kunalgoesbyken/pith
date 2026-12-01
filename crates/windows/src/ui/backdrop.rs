@@ -1,11 +1,13 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Graphics::Gdi::{CreateSolidBrush, FillRect, HBRUSH, HDC};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::{
+    BeginPaint, CreateSolidBrush, FillRect, HBRUSH, HDC, PAINTSTRUCT,
+};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetParent, SendMessageW, WM_ERASEBKGND, WM_NCDESTROY,
+    GetParent, SendMessageW, WM_ERASEBKGND, WM_NCDESTROY, WM_PAINT,
 };
 
 use super::theme::{Rgb, colorref};
@@ -16,6 +18,18 @@ const SUBCLASS_ID: usize = 0x4241_434B;
 
 thread_local! {
     static BRUSHES: RefCell<HashMap<u32, HBRUSH>> = RefCell::new(HashMap::new());
+    static PAINTING: Cell<bool> = const { Cell::new(false) };
+}
+
+pub fn while_painting<R>(paint: impl FnOnce() -> R) -> R {
+    let before = PAINTING.replace(true);
+    let result = paint();
+    PAINTING.set(before);
+    result
+}
+
+pub fn begin_paint(hwnd: HWND, paint: &mut PAINTSTRUCT) -> HDC {
+    while_painting(|| unsafe { BeginPaint(hwnd, paint) })
 }
 
 fn brush(color: Rgb) -> HBRUSH {
@@ -27,11 +41,20 @@ fn brush(color: Rgb) -> HBRUSH {
     })
 }
 
+pub fn fill(hdc: HDC, area: RECT, color: Rgb) {
+    unsafe {
+        FillRect(hdc, &area, brush(color));
+    }
+}
+
 pub fn brush_reply(color: Rgb) -> LRESULT {
     LRESULT(brush(color).0 as isize)
 }
 
 pub fn erase(hwnd: HWND, hdc: HDC, color: Rgb) -> LRESULT {
+    if PAINTING.get() {
+        return HANDLED;
+    }
     unsafe {
         FillRect(hdc, &client_rect(hwnd), brush(color));
     }
@@ -39,6 +62,9 @@ pub fn erase(hwnd: HWND, hdc: HDC, color: Rgb) -> LRESULT {
 }
 
 pub fn erase_as_parent_says(hwnd: HWND, hdc: HDC, ask: u32) -> LRESULT {
+    if PAINTING.get() {
+        return HANDLED;
+    }
     let Ok(parent) = (unsafe { GetParent(hwnd) }) else {
         return HANDLED;
     };
@@ -68,6 +94,9 @@ unsafe extern "system" fn procedure(
 ) -> LRESULT {
     match message {
         WM_ERASEBKGND => return erase_as_parent_says(hwnd, HDC(wparam.0 as _), ask as u32),
+        WM_PAINT => {
+            return while_painting(|| unsafe { DefSubclassProc(hwnd, message, wparam, lparam) });
+        }
         WM_NCDESTROY => unsafe {
             let _ = RemoveWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID);
         },

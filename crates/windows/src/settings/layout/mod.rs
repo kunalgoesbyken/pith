@@ -25,7 +25,7 @@ pub const NAV_ID: i32 = 100;
 pub const FIELD_ID: i32 = 160;
 pub const PAGE_ID: i32 = 200;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Placed {
     pub id: i32,
     pub bounds: RECT,
@@ -33,7 +33,7 @@ pub struct Placed {
     pub backdrop: Rgb,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Block {
     Title(RECT, String),
     Heading(RECT, String),
@@ -45,7 +45,7 @@ pub enum Block {
     Keys(RECT, Vec<(Vec<String>, String)>),
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Layout {
     pub sidebar: RECT,
     pub brand: RECT,

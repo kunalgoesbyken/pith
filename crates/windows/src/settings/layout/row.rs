@@ -94,20 +94,20 @@ impl Row {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct KeyGroup {
     pub origin: (i32, i32),
     pub chord: String,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PlacedSample {
     pub area: RECT,
     pub caret: RECT,
     pub sample: Sample,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PlacedRow {
     pub divider: RECT,
     pub title: Option<(RECT, String)>,

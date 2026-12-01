@@ -3,8 +3,8 @@ use std::collections::HashMap;
 
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, DT_EDITCONTROL, DT_NOPREFIX, DT_WORDBREAK, DrawTextW, EndPaint, HDC, HFONT,
-    InvalidateRect, PAINTSTRUCT, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
+    DT_EDITCONTROL, DT_NOPREFIX, DT_WORDBREAK, DrawTextW, EndPaint, HDC, HFONT, InvalidateRect,
+    PAINTSTRUCT, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
 };
 use windows::Win32::UI::Controls::EM_GETRECT;
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
@@ -13,7 +13,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_NCDESTROY, WM_PAINT, WM_PRINTCLIENT,
 };
 
-use super::backdrop::erase_as_parent_says;
+use super::backdrop::{begin_paint, erase_as_parent_says};
 use super::buffer::Buffer;
 use super::metrics::{height, width};
 use super::theme::{Rgb, colorref};
@@ -96,7 +96,7 @@ fn paint_hint(hwnd: HWND, buffer: &Buffer) {
 
 fn paint(hwnd: HWND) {
     let mut paint = PAINTSTRUCT::default();
-    let hdc = unsafe { BeginPaint(hwnd, &mut paint) };
+    let hdc = begin_paint(hwnd, &mut paint);
     let area = client_rect(hwnd);
     if let Some(buffer) = Buffer::new((width(area), height(area))) {
         unsafe {

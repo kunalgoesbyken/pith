@@ -1,5 +1,7 @@
 use std::cell::RefCell;
+use std::sync::atomic::{AtomicU32, Ordering};
 
+use pith_core::log;
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Direct2D::Common::{
     D2D_RECT_F, D2D_SIZE_U, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT,
@@ -411,17 +413,17 @@ pub fn measure(scale: Scale, text: &str, style: Text, max_width: i32) -> (i32, i
     }
 }
 
-pub fn paint(hdc: HDC, bounds: RECT, scale: Scale, draw: impl FnOnce(&Canvas)) {
+static FAILED_PAINTS: AtomicU32 = AtomicU32::new(0);
+
+fn try_paint(
+    hdc: HDC,
+    bounds: RECT,
+    scale: Scale,
+    draw: impl FnOnce(&Canvas),
+) -> Result<(), &'static str> {
     let size = (width(bounds), height(bounds));
-    if size.0 <= 0 || size.1 <= 0 {
-        return;
-    }
-    let Some(buffer) = Buffer::new(size) else {
-        return;
-    };
-    let Some(resources) = resources() else {
-        return;
-    };
+    let buffer = Buffer::new(size).ok_or("no bitmap for the paint")?;
+    let resources = resources().ok_or("no drawing resources")?;
     unsafe {
         let area = RECT {
             left: 0,
@@ -429,12 +431,14 @@ pub fn paint(hdc: HDC, bounds: RECT, scale: Scale, draw: impl FnOnce(&Canvas)) {
             right: size.0,
             bottom: size.1,
         };
-        if resources.target.BindDC(buffer.memory, &area).is_err() {
-            return;
-        }
-        let Ok(brush) = resources.target.CreateSolidColorBrush(&TRANSPARENT, None) else {
-            return;
-        };
+        resources
+            .target
+            .BindDC(buffer.memory, &area)
+            .map_err(|_| "the drawing target could not use the bitmap")?;
+        let brush = resources
+            .target
+            .CreateSolidColorBrush(&TRANSPARENT, None)
+            .map_err(|_| "no brush")?;
         resources.target.BeginDraw();
         let target = resources.target.clone();
         draw(&Canvas {
@@ -442,8 +446,56 @@ pub fn paint(hdc: HDC, bounds: RECT, scale: Scale, draw: impl FnOnce(&Canvas)) {
             brush,
             scale,
         });
-        if target.EndDraw(None, None).is_ok() {
-            buffer.copy_to(hdc, (bounds.left, bounds.top));
-        }
+        target
+            .EndDraw(None, None)
+            .map_err(|_| "the drawing did not finish")?;
+    }
+    buffer.copy_to(hdc, (bounds.left, bounds.top));
+    Ok(())
+}
+
+pub fn paint(hdc: HDC, bounds: RECT, scale: Scale, backdrop: Rgb, draw: impl FnOnce(&Canvas)) {
+    if width(bounds) <= 0 || height(bounds) <= 0 {
+        return;
+    }
+    let Err(reason) = try_paint(hdc, bounds, scale, draw) else {
+        return;
+    };
+    release_resources();
+    super::backdrop::fill(hdc, bounds, backdrop);
+    let failures = FAILED_PAINTS.fetch_add(1, Ordering::Relaxed) + 1;
+    if failures.is_power_of_two() {
+        log(&format!(
+            "a paint failed and was filled flat: {reason} (failure {failures})"
+        ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use windows::Win32::Graphics::Gdi::GetPixel;
+
+    use super::*;
+    use crate::ui::theme::colorref;
+
+    const IMPOSSIBLE_SIDE: i32 = 40_000;
+
+    #[test]
+    fn a_paint_that_cannot_get_its_bitmap_fills_the_backdrop_and_never_runs_the_drawing() {
+        let target = Buffer::new((8, 8)).unwrap();
+        let backdrop = Rgb(0x25221E);
+        let area = RECT {
+            left: 0,
+            top: 0,
+            right: IMPOSSIBLE_SIDE,
+            bottom: IMPOSSIBLE_SIDE,
+        };
+        paint(target.memory, area, Scale(BASE_DPI), backdrop, |_| {
+            panic!("the drawing must not run without a bitmap")
+        });
+        assert_eq!(
+            unsafe { GetPixel(target.memory, 1, 1) }.0,
+            colorref(backdrop).0
+        );
     }
 }

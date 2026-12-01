@@ -1,5 +1,6 @@
 use pith_core::{Config, KeyAction, ModelPreset, Tidied, available_cores};
 
+use super::controls::Spec;
 use super::layout::{Class, Layout};
 use super::page::Page;
 use super::{Overview, UiEvent};
@@ -34,6 +35,7 @@ pub struct Live {
     pub page: Page,
     pub controls: Vec<(i32, Class)>,
     pub texts: Vec<(i32, String)>,
+    pub specs: Vec<Spec>,
 }
 
 thread_local! {

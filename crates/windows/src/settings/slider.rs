@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
-use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, HDC, InvalidateRect, PAINTSTRUCT};
+use windows::Win32::Graphics::Gdi::{EndPaint, HDC, InvalidateRect, PAINTSTRUCT};
 use windows::Win32::UI::Accessibility::UiaRootObjectId;
 use windows::Win32::UI::Controls::{TBM_SETPOS, TBM_SETRANGEMAX, TBM_SETRANGEMIN};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -23,8 +23,8 @@ use super::accessible::provider_for;
 use crate::control::messages::WM_SLIDE_TO;
 use crate::system::wide::wide;
 use crate::ui::{
-    BASE_DPI, Scale, arrow_cursor, client_rect, erase_as_parent_says, height, register_class,
-    request_draw, slider_fraction_at, track_hover, width, window_class,
+    BASE_DPI, Scale, arrow_cursor, begin_paint, client_rect, erase_as_parent_says, height,
+    register_class, request_draw, slider_fraction_at, track_hover, width, window_class,
 };
 
 pub const TBM_GETPOS: u32 = WM_USER;
@@ -124,7 +124,7 @@ fn stepped(hwnd: HWND, key: u16) -> Option<i32> {
 
 fn paint(hwnd: HWND) {
     let mut paint = PAINTSTRUCT::default();
-    let hdc = unsafe { BeginPaint(hwnd, &mut paint) };
+    let hdc = begin_paint(hwnd, &mut paint);
     request_draw(hwnd, hdc, is_dragging(hwnd));
     unsafe {
         let _ = EndPaint(hwnd, &paint);

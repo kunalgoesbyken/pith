@@ -1191,3 +1191,18 @@ fn a_changed_tile_is_repainted_and_the_rest_of_the_page_is_not_asked_to_be() {
     let nav = control(&window, "General");
     assert!(!waiting_to_paint(nav));
 }
+
+#[test]
+fn an_erase_from_inside_our_own_paint_is_skipped_and_one_from_outside_fills() {
+    let _ui = ui::one_window_at_a_time();
+    for dark in [false, true] {
+        force_dark_theme(Some(dark));
+        let window = open(&Config::default());
+        let palette = Theme::detect().palette;
+        for hwnd in [window.hwnd, control(&window, "General")] {
+            assert_eq!(ui::while_painting(|| erased_color(hwnd)), 0);
+        }
+        assert_eq!(erased_color(window.hwnd), ui::colorref(palette.page).0);
+    }
+    force_dark_theme(None);
+}

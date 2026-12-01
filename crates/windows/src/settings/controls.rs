@@ -1,9 +1,10 @@
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::InvalidateRect;
 use windows::Win32::UI::Controls::{TBM_SETPOS, TBM_SETRANGEMAX, TBM_SETRANGEMIN};
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetFocus, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::{
-    BM_SETCHECK, DestroyWindow, GetDlgCtrlID, GetDlgItem, SWP_NOACTIVATE, SWP_NOZORDER,
-    SendMessageW, SetWindowPos, SetWindowTextW,
+    BM_GETCHECK, BM_SETCHECK, DestroyWindow, GetDlgCtrlID, GetDlgItem, SWP_NOACTIVATE,
+    SWP_NOZORDER, SendMessageW, SetWindowPos, SetWindowTextW,
 };
 use windows::core::PCWSTR;
 
@@ -12,12 +13,12 @@ use super::model::{Live, read, update};
 use super::{recorder, slider};
 use crate::system::wide::wide;
 use crate::ui::field;
-use crate::ui::{Parent, height, width};
+use crate::ui::{Parent, Rgb, height, width};
 
 const CHECKED: usize = 1;
 const UNCHECKED: usize = 0;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Spec {
     id: i32,
     bounds: RECT,
@@ -26,6 +27,7 @@ pub struct Spec {
     checked: bool,
     enabled: bool,
     face: Face,
+    backdrop: Rgb,
 }
 
 impl Spec {
@@ -46,6 +48,7 @@ impl Spec {
             checked: item.checked,
             enabled: item.enabled,
             face,
+            backdrop: placed.backdrop,
         }
     }
 }
@@ -108,7 +111,24 @@ fn set_text(control: HWND, text: &str) {
     }
 }
 
-fn sync(control: HWND, spec: &Spec, applied: bool) {
+fn keep_check(control: HWND, spec: &Spec) {
+    if !matches!(spec.face.class(), Class::Check | Class::Radio { .. }) {
+        return;
+    }
+    let state = if spec.checked { CHECKED } else { UNCHECKED };
+    let shown = unsafe { SendMessageW(control, BM_GETCHECK, None, None) };
+    if shown.0 != state as isize {
+        unsafe {
+            SendMessageW(control, BM_SETCHECK, Some(WPARAM(state)), None);
+        }
+    }
+}
+
+fn sync(control: HWND, spec: &Spec, applied: bool, before: Option<&Spec>) {
+    keep_check(control, spec);
+    if before == Some(spec) {
+        return;
+    }
     unsafe {
         let _ = SetWindowPos(
             control,
@@ -129,17 +149,13 @@ fn sync(control: HWND, spec: &Spec, applied: bool) {
         }
         _ => set_text(control, &spec.name),
     }
-    match (spec.face.class(), &spec.face) {
-        (Class::Check | Class::Radio { .. }, _) => {
-            let state = if spec.checked { CHECKED } else { UNCHECKED };
-            unsafe {
-                SendMessageW(control, BM_SETCHECK, Some(WPARAM(state)), None);
-            }
+    if let (Class::Slider, &Face::Slider { value, low, high }) = (spec.face.class(), &spec.face) {
+        set_range(control, (value, low, high));
+    }
+    if before.is_some() {
+        unsafe {
+            let _ = InvalidateRect(Some(control), None, false);
         }
-        (Class::Slider, &Face::Slider { value, low, high }) => {
-            set_range(control, (value, low, high));
-        }
-        _ => {}
     }
 }
 
@@ -181,9 +197,14 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) {
         page,
         controls: signature.clone(),
         texts,
+        specs: specs.to_vec(),
     };
     let previous = update(|model| std::mem::replace(&mut model.live, live)).unwrap_or_default();
     let rebuilt = previous.controls != signature;
+    let survives = |spec: &Spec| {
+        !rebuilt
+            || (!is_page_control(spec.id) && previous.controls.iter().any(|(id, _)| *id == spec.id))
+    };
     let focused = focused_id(window);
     let parent = Parent {
         hwnd: window,
@@ -200,16 +221,17 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) {
             }
         }
         for spec in specs {
-            let kept =
-                !is_page_control(spec.id) && previous.controls.iter().any(|(id, _)| *id == spec.id);
-            if !kept {
+            if !survives(spec) {
                 let _ = create(&parent, spec);
             }
         }
     }
     for spec in specs {
         let applied = previous.texts.contains(&(spec.id, spec.text.clone()));
-        sync(item(window, spec.id), spec, applied);
+        let before = survives(spec)
+            .then(|| previous.specs.iter().find(|earlier| earlier.id == spec.id))
+            .flatten();
+        sync(item(window, spec.id), spec, applied, before);
     }
     let first_page = specs.iter().find(|spec| is_page_control(spec.id));
     let target = focused.map(|id| {
