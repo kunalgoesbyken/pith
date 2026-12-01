@@ -4,6 +4,8 @@ permissions:
   contents: read
 
 on:
+  push:
+    branches: [install-test]
   workflow_dispatch:
     inputs:
       tag:
@@ -12,7 +14,7 @@ on:
         required: true
 
 env:
-  PITH_TAG: ${{ inputs.tag }}
+  PITH_TAG: ${{ inputs.tag || 'v0.3.0' }}
   GH_TOKEN: ${{ github.token }}
   SCRIPTS: .\.github\install-test
 
