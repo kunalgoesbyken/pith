@@ -21,12 +21,15 @@ const COLLAPSE: f32 = 0.4;
 const WINDOW: usize = 3;
 const KEPT_FLASHES: usize = 3;
 const THIRD: f32 = 0.3;
+const BUTTON_FACE: u32 = 0x00F0_F0F0;
+const NATIVE_SHARE: f32 = 0.02;
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Stats {
     pub white: f32,
+    pub face: f32,
     pub page: f32,
     pub solid: f32,
     hash: u64,
@@ -54,6 +57,7 @@ pub struct Report {
     pub flashes: usize,
     pub white_frames: usize,
     pub bare_frames: usize,
+    pub native_frames: usize,
     pub worst_white: f32,
     pub worst_score: f32,
     pub worst_index: usize,
@@ -156,7 +160,7 @@ fn masked(mask: Option<RECT>, column: usize, row: usize) -> bool {
 
 fn measure(pixels: &[u8], size: (i32, i32), page: u32, mask: Option<RECT>) -> Stats {
     let (width, height) = (size.0 as usize, size.1 as usize);
-    let (mut white, mut on_page, mut total) = (0usize, 0usize, 0usize);
+    let (mut white, mut on_page, mut face, mut total) = (0usize, 0usize, 0usize, 0usize);
     let mut colors: HashMap<u32, usize> = HashMap::new();
     let mut hash = FNV_OFFSET;
     for row in (0..height).step_by(STRIDE) {
@@ -171,6 +175,7 @@ fn measure(pixels: &[u8], size: (i32, i32), page: u32, mask: Option<RECT>) -> St
             total += 1;
             white += usize::from(red >= WHITE_MIN && green >= WHITE_MIN && blue >= WHITE_MIN);
             on_page += usize::from(color == page);
+            face += usize::from(color == BUTTON_FACE);
             *colors.entry(color).or_default() += 1;
             hash = (hash ^ u64::from(color)).wrapping_mul(FNV_PRIME);
         }
@@ -183,6 +188,7 @@ fn measure(pixels: &[u8], size: (i32, i32), page: u32, mask: Option<RECT>) -> St
         .fold(0.0, f32::max);
     Stats {
         white: share(white),
+        face: share(face),
         page: share(on_page),
         solid,
         hash,
@@ -249,7 +255,8 @@ fn settle(
     let mostly_white = now.stats.white >= THIRD;
     report.white_frames += usize::from(mostly_white);
     report.bare_frames += usize::from(rule == Some(Rule::Bare));
-    let wanted = if rule.is_some() || mostly_white {
+    report.native_frames += usize::from(now.stats.face >= NATIVE_SHARE);
+    let wanted = if rule.is_some() || mostly_white || now.stats.face >= NATIVE_SHARE {
         KEPT_FLASHES
     } else {
         0
