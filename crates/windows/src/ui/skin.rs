@@ -9,9 +9,7 @@ use windows::Win32::UI::Controls::{
     ODS_SELECTED, ODT_BUTTON,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetCapture, GetFocus, IsWindowEnabled};
-use windows::Win32::UI::Shell::{
-    DefSubclassProc, GetWindowSubclass, RemoveWindowSubclass, SetWindowSubclass,
-};
+use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_GETSTATE, BM_SETCHECK, BN_CLICKED, BST_PUSHED, DLGC_RADIOBUTTON, GW_HWNDNEXT,
     GW_HWNDPREV, GWL_STYLE, GetDlgCtrlID, GetParent, GetWindow, GetWindowLongPtrW, SendMessageW,
@@ -34,6 +32,7 @@ pub enum Kind {
 
 thread_local! {
     static CHECKED: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
+    static RADIOS: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
 }
 
 fn is_checked(hwnd: HWND) -> bool {
@@ -69,9 +68,7 @@ fn set_tab_stop(hwnd: HWND, on: bool) {
 }
 
 fn is_radio(hwnd: HWND) -> bool {
-    let mut kind = 0;
-    unsafe { GetWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID, Some(&mut kind)) }.as_bool()
-        && kind == Kind::Radio as usize
+    RADIOS.with(|radios| radios.borrow().contains(&(hwnd.0 as isize)))
 }
 
 fn starts_group(hwnd: HWND) -> bool {
@@ -236,6 +233,7 @@ unsafe extern "system" fn procedure(
         WM_ERASEBKGND => return erase_as_parent_says(hwnd, HDC(wparam.0 as _), WM_CTLCOLORBTN),
         WM_NCDESTROY => {
             CHECKED.with(|checked| checked.borrow_mut().remove(&(hwnd.0 as isize)));
+            RADIOS.with(|radios| radios.borrow_mut().remove(&(hwnd.0 as isize)));
             unsafe {
                 let _ = RemoveWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID);
             }
@@ -250,6 +248,7 @@ pub fn attach(hwnd: HWND, kind: Kind) {
         let _ = SetWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID, kind as usize);
     }
     if kind == Kind::Radio {
+        RADIOS.with(|radios| radios.borrow_mut().insert(hwnd.0 as isize));
         retab_group(hwnd);
     }
 }
