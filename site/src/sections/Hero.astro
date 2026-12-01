@@ -1,5 +1,6 @@
 ---
 import TryField from '../components/TryField.astro';
+import linux from '../assets/apps/linux.svg?raw';
 import { links } from '../content/links';
 
 const typed = 'The rest of your sentence,'.split(' ');
@@ -15,7 +16,7 @@ const ghost = 'in grey.'.split(' ');
         <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1 2.3 6.6 1.5v5.4H1zm6.4-.9L15 .3v6.6H7.4zM1 7.7h5.6v5.4L1 12.3zm6.4 0H15v6.6l-7.6-1.1z" /></svg>
         Download for Windows
       </a>
-      <a class="btn btn--quiet" href={links.get} data-os="linux">Download for Linux</a>
+      <a class="btn btn--quiet" href={links.get} data-os="linux"><span class="btn__mark" set:html={linux} />Download for Linux</a>
     </div>
     <p class="hero__source"><a href={links.repo}>See the code on GitHub</a></p>
     <TryField />
@@ -37,6 +38,8 @@ const ghost = 'in grey.'.split(' ');
 </script>
 
 <style>
+  .btn__mark { display: inline-flex; }
+  .btn__mark :global(svg) { fill: currentColor; }
   .hero { padding: calc(var(--space-4xl) + var(--space-md)) 0 calc(var(--space-3xl) + var(--radius-band)); }
   .hero__inner { display: grid; justify-items: center; text-align: center; }
   .hero__head { max-width: 14ch; font-size: var(--text-display); }
