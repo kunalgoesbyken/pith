@@ -1476,3 +1476,47 @@ fn a_skinned_control_is_announced_as_a_radio_button_or_a_check_box_with_its_stat
     send(toggle, BM_SETCHECK, 0, 0);
     assert_eq!(announced(toggle).1 & 0x10, 0);
 }
+
+#[test]
+fn every_check_and_radio_on_every_page_is_announced_with_its_role() {
+    let _ui = ui::one_window_at_a_time();
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+    }
+    let overview = Overview {
+        stats: StatsView {
+            today: pith_core::Counts {
+                shown: 1,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        ..Overview::default()
+    };
+    let window =
+        SettingsWindow::open(&Config::default(), ModelPreset::Standard, &overview).unwrap();
+    let mut wrong = Vec::new();
+    for page in Page::ALL {
+        window.show_page(page);
+        let wanted: Vec<(i32, i32)> = read(|model| {
+            model
+                .layout
+                .controls
+                .iter()
+                .filter_map(|placed| match placed.item.face.class() {
+                    layout::Class::Check => Some((placed.id, 44)),
+                    layout::Class::Radio { .. } => Some((placed.id, 45)),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap();
+        for (id, role) in wanted {
+            let control = unsafe { GetDlgItem(Some(window.hwnd), id) }.unwrap();
+            if announced(control).0 != role {
+                wrong.push(format!("{page:?} {id}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "not announced: {wrong:?}");
+}

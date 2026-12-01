@@ -818,6 +818,12 @@ fn raw_floods(session: &Session) -> Vec<Row> {
     let sidebar = nav_control(session, ALL_PAGES[1].1);
     for (page, id) in ALL_PAGES {
         session.go(id);
+        let roles: Vec<String> = controls(session.window)
+            .into_iter()
+            .filter(|control| control.id >= PAGE_FIRST_ID && control.class == BUTTON_CLASS)
+            .map(|control| format!("{}={:?}", control.id, announced_role(control.hwnd)))
+            .collect();
+        println!("LIVE roles on {page}: {}", roles.join(" "));
         if let Some(nav) = sidebar {
             rows.push(watching(
                 session,
@@ -845,6 +851,9 @@ fn raw_floods(session: &Session) -> Vec<Row> {
                 let items: Vec<HWND> = (0..8)
                     .filter_map(|index| nav_control(session, NAV_FIRST_ID + index))
                     .collect();
+                if items.is_empty() {
+                    return;
+                }
                 for post_number in 0..FLOOD_POSTS {
                     let direction = flood_direction(post_number);
                     post(
