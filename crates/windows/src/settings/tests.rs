@@ -887,11 +887,18 @@ fn erasing_paints_the_page_colour_for_the_window_and_each_kind_of_control() {
             erased_color(control(&window, "Pause for 15 min")),
             backdrop_of(id_of("Pause for 15 min"))
         );
-        let tile = child_of_class(&window, "Static");
-        assert_eq!(
-            erased_color(tile),
-            backdrop_of(unsafe { GetDlgCtrlID(tile) })
-        );
+        let tile_id = read(|model| {
+            let tile = model
+                .layout
+                .controls
+                .iter()
+                .find(|placed| matches!(placed.item.face, layout::Face::Tile(_)));
+            tile.map(|placed| placed.id)
+        })
+        .flatten()
+        .unwrap();
+        let tile = unsafe { GetDlgItem(Some(window.hwnd), tile_id) }.unwrap();
+        assert_eq!(erased_color(tile), backdrop_of(tile_id));
         window.show_page(Page::Shortcuts);
         assert_eq!(
             erased_color(control(&window, "Keep the suggestion: Tab")),
