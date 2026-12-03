@@ -2,6 +2,7 @@ use pith_windows::Page;
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Gdi::GetUpdateRect;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
     GetClientRect, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
 };
@@ -24,10 +25,12 @@ const FAST_GAP: u64 = 8;
 const FAST_NOTCHES: i32 = 40;
 const WHEEL_DELTA: i32 = 120;
 const HOVER_GAP: u64 = 30;
-const THUMB_INSET: isize = 6;
-const THUMB_TOP: isize = 90;
+const THUMB_EDGE: isize = 6;
+const THUMB_GRAB: isize = 20;
 const THUMB_STEPS: isize = 30;
-const THUMB_PIXELS: isize = 240;
+const THUMB_LOGICAL_TRAVEL: isize = 240;
+const LOGICAL_DPI: isize = 96;
+const THUMB_HOVER: u64 = 200;
 const THUMB_GAP: u64 = 16;
 const MK_LBUTTON: usize = 1;
 const SWITCH_ROUNDS: usize = 3;
@@ -86,23 +89,30 @@ fn scroll(rig: &mut Rig, page: Page, (notches, gap): (i32, u64)) {
 
 fn thumb(rig: &mut Rig, page: Page) {
     go(rig, page);
+    let dpi = unsafe { GetDpiForWindow(rig.hwnd) } as isize;
+    let px = |logical: isize| (logical * dpi + LOGICAL_DPI / 2) / LOGICAL_DPI;
     let mut client = RECT::default();
     unsafe {
         let _ = GetClientRect(rig.hwnd, &mut client);
     }
-    let x = client.right as isize - THUMB_INSET;
-    let at = |y: isize| (y << 16) | x;
-    send(rig.hwnd, WM_LBUTTONDOWN, MK_LBUTTON, at(THUMB_TOP));
+    let x = client.right as isize - px(THUMB_EDGE);
+    let at = |y: isize| (y << 16) | (x & 0xFFFF);
+    let (grab, travel) = (px(THUMB_GRAB), px(THUMB_LOGICAL_TRAVEL));
+    send(rig.hwnd, WM_MOUSEMOVE, 0, at(grab));
+    wait(THUMB_HOVER);
+    send(rig.hwnd, WM_LBUTTONDOWN, MK_LBUTTON, at(grab));
     for round in 0..2 {
         for step in 0..=THUMB_STEPS {
             let along = if round == 0 { step } else { THUMB_STEPS - step };
-            let y = THUMB_TOP + THUMB_PIXELS * along / THUMB_STEPS;
+            let y = grab + travel * along / THUMB_STEPS;
             send(rig.hwnd, WM_MOUSEMOVE, MK_LBUTTON, at(y));
             wait(THUMB_GAP);
         }
     }
-    send(rig.hwnd, WM_LBUTTONUP, 0, at(THUMB_TOP));
-    wait(THUMB_GAP);
+    send(rig.hwnd, WM_LBUTTONUP, 0, at(grab));
+    wait(THUMB_HOVER);
+    send(rig.hwnd, WM_MOUSELEAVE, 0, 0);
+    wait(THUMB_HOVER);
 }
 
 fn hover(rig: &mut Rig, page: Page) {

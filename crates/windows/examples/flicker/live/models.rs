@@ -1,18 +1,25 @@
 use pith_core::ModelPreset;
 
 use super::*;
+use windows::Win32::Foundation::POINT;
+use windows::Win32::Graphics::Gdi::ClientToScreen;
+use windows::Win32::UI::WindowsAndMessaging::GetClientRect;
+
 use crate::common::{screenshot, window_title};
 
 const MODEL_PAGE: i32 = NAV_FIRST_ID + 4;
 const HOME_PAGE: i32 = NAV_FIRST_ID;
 const MEMORY_PAGE: i32 = NAV_FIRST_ID + 6;
+const GENERAL_PAGE: i32 = NAV_FIRST_ID + 1;
 const SLOW_GAP: Duration = Duration::from_millis(250);
 const SLOW_NOTCHES: i32 = 20;
 const FAST_GAP: Duration = Duration::from_millis(15);
 const FAST_NOTCHES: i32 = 30;
-const THUMB_INSET: i32 = 6;
-const THUMB_TOP: i32 = 90;
-const THUMB_PIXELS: i32 = 240;
+const THUMB_EDGE: i32 = 6;
+const THUMB_GRAB: i32 = 20;
+const THUMB_TRAVEL: i32 = 240;
+const LOGICAL_DPI: i32 = 96;
+const THUMB_DWELL: Duration = Duration::from_millis(300);
 const THUMB_STEPS: i32 = 30;
 const SWITCH_ROUNDS: usize = 10;
 const SWITCH_PAUSE: Duration = Duration::from_millis(300);
@@ -97,16 +104,47 @@ fn wheel_run(session: &Session, (notches, gap): (i32, Duration), mid: &str) {
     park();
 }
 
+fn client_area(window: HWND) -> RECT {
+    let mut area = RECT::default();
+    let mut origin = POINT::default();
+    unsafe {
+        let _ = GetClientRect(window, &mut area);
+        let _ = ClientToScreen(window, &mut origin);
+    }
+    RECT {
+        left: origin.x,
+        top: origin.y,
+        right: origin.x + area.right,
+        bottom: origin.y + area.bottom,
+    }
+}
+
+fn thumb_spot(session: &Session) -> ((i32, i32), (i32, i32)) {
+    let dpi = unsafe { GetDpiForWindow(session.window) } as i32;
+    let px = |logical: i32| (logical * dpi + LOGICAL_DPI / 2) / LOGICAL_DPI;
+    let area = client_area(session.window);
+    let from = (area.right - px(THUMB_EDGE), area.top + px(THUMB_GRAB));
+    (from, (from.0, from.1 + px(THUMB_TRAVEL)))
+}
+
 fn thumb_drag(session: &Session) {
-    let area = window_rect(session.window);
-    let from = (area.right - THUMB_INSET, area.top + THUMB_TOP);
-    let to = (from.0, from.1 + THUMB_PIXELS);
+    let (from, to) = thumb_spot(session);
     move_to(from.0, from.1);
+    std::thread::sleep(THUMB_DWELL);
     press();
     ease(from, to, THUMB_STEPS);
     ease(to, from, THUMB_STEPS);
     release();
+    std::thread::sleep(THUMB_DWELL);
     park();
+}
+
+fn thumb_hover(session: &Session) {
+    let (from, _) = thumb_spot(session);
+    move_to(from.0, from.1);
+    std::thread::sleep(THUMB_DWELL);
+    park();
+    std::thread::sleep(THUMB_DWELL);
 }
 
 fn flip_pages(session: &Session) {
@@ -130,8 +168,19 @@ pub fn page(session: &Session) -> Vec<Row> {
     rows.push(session.watch("model-wheel-fast", |_| {
         wheel_run(session, (FAST_NOTCHES, FAST_GAP), "model-wheel-fast-midway");
     }));
+    for (id, label) in [
+        (MODEL_PAGE, "model"),
+        (GENERAL_PAGE, "general"),
+        (MEMORY_PAGE, "memory"),
+    ] {
+        session.go(id);
+        rows.push(session.watch(&format!("{label}-scrollbar-hover"), |_| {
+            thumb_hover(session)
+        }));
+        session.go(id);
+        rows.push(session.watch(&format!("{label}-scrollbar-drag"), |_| thumb_drag(session)));
+    }
     session.go(MODEL_PAGE);
-    rows.push(session.watch("model-scrollbar-drag", |_| thumb_drag(session)));
     rows.extend(hover_on(session, MODEL_PAGE, "model-hover"));
     rows.push(session.watch("model-page-switch", |_| flip_pages(session)));
     rows

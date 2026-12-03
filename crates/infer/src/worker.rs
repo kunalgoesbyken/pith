@@ -94,6 +94,7 @@ impl Worker {
 
     pub fn shutdown(self, wait: Duration) -> bool {
         self.latest.store(0, Ordering::SeqCst);
+        self.reloads.fetch_add(1, Ordering::SeqCst);
         drop(self.jobs);
         matches!(
             self.exited.recv_timeout(wait),
@@ -479,5 +480,56 @@ mod tests {
             }));
             assert_eq!(worker.shutdown(wait), released, "{row:?}");
         }
+    }
+
+    const DOWNLOAD_LIMIT: Duration = Duration::from_secs(3);
+
+    fn download_that_watches(started: Sender<()>, seen: Sender<bool>) -> Prepare {
+        let calls = Arc::new(AtomicU64::new(0));
+        Box::new(move |_, superseded| {
+            if calls.fetch_add(1, Ordering::SeqCst) > 0 {
+                return Err("no model".into());
+            }
+            let _ = started.send(());
+            let until = Instant::now() + DOWNLOAD_LIMIT;
+            while !superseded() && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let _ = seen.send(superseded());
+            Err(Failure::once("download cancelled"))
+        })
+    }
+
+    #[test]
+    fn picking_another_model_cancels_the_download_that_is_running() {
+        let (started, running) = channel();
+        let (seen, outcome) = channel();
+        let worker = worker(download_that_watches(started, seen));
+        running.recv_timeout(DOWNLOAD_LIMIT).unwrap();
+        worker.reload(Config::default());
+        assert_eq!(outcome.recv_timeout(DOWNLOAD_LIMIT), Ok(true));
+        assert!(worker.shutdown(DOWNLOAD_LIMIT));
+    }
+
+    #[test]
+    fn erasing_the_data_cancels_the_download_that_is_running_before_the_files_go() {
+        let (started, running) = channel();
+        let (seen, outcome) = channel();
+        let worker = worker(download_that_watches(started, seen));
+        running.recv_timeout(DOWNLOAD_LIMIT).unwrap();
+        assert!(worker.shutdown(DOWNLOAD_LIMIT));
+        assert_eq!(outcome.recv_timeout(DOWNLOAD_LIMIT), Ok(true));
+    }
+
+    #[test]
+    fn a_download_that_nobody_cancelled_is_not_reported_as_cancelled() {
+        let (started, running) = channel();
+        let (seen, outcome) = channel();
+        let worker = worker(download_that_watches(started, seen));
+        running.recv_timeout(DOWNLOAD_LIMIT).unwrap();
+        worker.cancel();
+        worker.unload();
+        assert_eq!(outcome.recv_timeout(DOWNLOAD_LIMIT * 2), Ok(false));
+        assert!(worker.shutdown(DOWNLOAD_LIMIT));
     }
 }

@@ -30,7 +30,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, w};
 
-use crate::common::{announced_role, window_rect};
+use crate::common::{announced_role, window_rect, window_title};
 use crate::report::Row;
 use crate::sampler::Sampler;
 
@@ -406,6 +406,15 @@ fn hover_on(session: &Session, page: i32, label: &str) -> Vec<Row> {
         park();
         std::thread::sleep(HOVER_DWELL);
         let report = sampler.finish();
+        let size = window_rect(button.hwnd);
+        println!(
+            "LIVE hover {label} control {:?} {}x{} captures {} distinct {}",
+            window_title(button.hwnd),
+            size.right - size.left,
+            size.bottom - size.top,
+            report.captures,
+            report.distinct
+        );
         worst.flashes += report.flashes;
         worst.captures += report.captures;
         if report.distinct > worst.distinct {

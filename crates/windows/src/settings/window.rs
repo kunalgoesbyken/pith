@@ -19,7 +19,7 @@ use super::pages::refused_note;
 use super::recorder::{Recorded, interpret};
 use super::slider::{self, TBM_GETPOS};
 use super::view::{draw_item, paint_page};
-use super::{Overview, UiEvent, emit, picker};
+use super::{Overview, UiEvent, emit, picker, scrollbar};
 use crate::control::messages::{WM_CLICKED, WM_RECORDED, WM_RELAYOUT};
 use crate::system::appearance::{animations_enabled, is_animation_change};
 use crate::system::wide::wide;
@@ -54,7 +54,7 @@ fn repaint_page(window: HWND) {
     }
 }
 
-fn repaint_area(window: HWND, area: RECT) {
+pub(super) fn repaint_area(window: HWND, area: RECT) {
     let wider = RECT {
         left: area.left - TEXT_BLEED,
         top: area.top - TEXT_BLEED,
@@ -510,6 +510,10 @@ unsafe extern "system" fn procedure(
             }
         }
         WM_PRINTCLIENT => paint_client(window, HDC(wparam.0 as _)),
+        message if scrollbar::handles(message) => {
+            scrollbar::handle(window, message, lparam);
+            return unsafe { DefWindowProcW(window, message, wparam, lparam) };
+        }
         WM_MOUSEWHEEL => scroll(window, ((wparam.0 >> 16) as u16 as i16).into()),
         WM_SIZE if wparam.0 as u32 != SIZE_MINIMIZED => resized(window, lparam),
         WM_GETMINMAXINFO => limit_size(window, lparam),

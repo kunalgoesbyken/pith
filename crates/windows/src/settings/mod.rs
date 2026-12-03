@@ -7,6 +7,7 @@ mod page;
 mod pages;
 mod picker;
 mod recorder;
+mod scrollbar;
 mod slider;
 #[cfg(test)]
 mod tests;

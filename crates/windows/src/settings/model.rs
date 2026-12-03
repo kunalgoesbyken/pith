@@ -1,11 +1,20 @@
 use pith_core::{Config, KeyAction, ModelPreset, Tidied, available_cores};
+use windows::Win32::Foundation::POINT;
 
 use super::controls::Spec;
-use super::layout::{Class, Layout};
+use super::layout::{Bar, Class, Grip, Hit, Layout};
 use super::page::Page;
 use super::{Overview, UiEvent};
 use crate::system::rival::Rival;
 use crate::ui::{Rgb, Scale, Slot, Surface, Theme};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Effect {
+    Idle,
+    Scrolled,
+    Restyled,
+    Grabbed,
+}
 
 #[derive(Debug)]
 pub struct Model {
@@ -19,6 +28,7 @@ pub struct Model {
     pub page: Page,
     pub scroll: i32,
     pub room: i32,
+    pub grip: Grip,
     pub recording: Option<(KeyAction, usize)>,
     pub notice: Option<String>,
     pub list_page: usize,
@@ -76,6 +86,7 @@ impl Model {
             page: Page::Home,
             scroll: 0,
             room: 0,
+            grip: Grip::Rest,
             recording: None,
             notice: None,
             list_page: 0,
@@ -126,6 +137,76 @@ impl Model {
         let moved = next != self.scroll;
         self.scroll = next;
         moved
+    }
+
+    pub fn scroll_to(&mut self, offset: i32) -> bool {
+        self.scroll_by(offset.saturating_sub(self.scroll))
+    }
+
+    pub fn bar(&self) -> Option<Bar> {
+        Bar::new(self.scale, self.viewport, self.room + self.viewport.1)
+    }
+
+    fn set_grip(&mut self, grip: Grip) -> Effect {
+        if self.grip == grip {
+            return Effect::Idle;
+        }
+        self.grip = grip;
+        Effect::Restyled
+    }
+
+    fn scrolled(moved: bool) -> Effect {
+        if moved {
+            Effect::Scrolled
+        } else {
+            Effect::Idle
+        }
+    }
+
+    pub fn pointer_moved(&mut self, at: POINT) -> Effect {
+        let Some(bar) = self.bar() else {
+            return self.set_grip(Grip::Rest);
+        };
+        match self.grip {
+            Grip::Held(grab) => Self::scrolled(self.scroll_to(bar.scroll_for(at.y - grab))),
+            _ => {
+                let over = bar.hit(self.scroll, at) == Some(Hit::Thumb);
+                self.set_grip(if over { Grip::Hot } else { Grip::Rest })
+            }
+        }
+    }
+
+    pub fn pointer_left(&mut self) -> Effect {
+        if self.grip.is_held() {
+            return Effect::Idle;
+        }
+        self.set_grip(Grip::Rest)
+    }
+
+    pub fn pressed(&mut self, at: POINT) -> Effect {
+        let Some(bar) = self.bar() else {
+            return Effect::Idle;
+        };
+        match bar.hit(self.scroll, at) {
+            Some(Hit::Thumb) => {
+                self.grip = Grip::Held(at.y - bar.thumb(self.scroll).top);
+                Effect::Grabbed
+            }
+            Some(Hit::Above) => Self::scrolled(self.scroll_by(-bar.page())),
+            Some(Hit::Below) => Self::scrolled(self.scroll_by(bar.page())),
+            None => Effect::Idle,
+        }
+    }
+
+    pub fn released(&mut self, at: Option<POINT>) -> bool {
+        if !self.grip.is_held() {
+            return false;
+        }
+        self.grip = Grip::Rest;
+        if let Some(at) = at {
+            self.pointer_moved(at);
+        }
+        true
     }
 
     pub fn fit(&mut self, content_height: i32) -> bool {

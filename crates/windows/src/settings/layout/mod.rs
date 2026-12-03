@@ -4,12 +4,13 @@ mod item;
 mod panel;
 mod row;
 mod sidebar;
+mod thumb;
 
 use windows::Win32::Foundation::RECT;
 
 use super::model::Model;
 use super::pages;
-use crate::ui::{Rgb, Scale, rect};
+use crate::ui::{Rgb, Scale};
 
 pub use builder::{SEPARATOR, Sheet, Start};
 pub use grid::{DEFAULT_CLIENT, MIN_CLIENT};
@@ -18,10 +19,9 @@ pub use row::{PlacedRow, PlacedSample, Row, Sample, Voice};
 
 use row::union;
 
-use grid::{
-    COLUMN_MAX, MIN_THUMB, PANE_BOTTOM, PANE_PAD, PANE_TOP, SIDEBAR_WIDTH, THUMB_INSET, THUMB_WIDTH,
-};
+use grid::{COLUMN_MAX, PANE_BOTTOM, PANE_PAD, PANE_TOP, SIDEBAR_WIDTH};
 pub use panel::{strip_rects, tile_rects};
+pub use thumb::{Bar, Grip, Hit};
 
 pub const NAV_ID: i32 = 100;
 pub const FIELD_ID: i32 = 160;
@@ -111,24 +111,6 @@ fn pane_size(scale: Scale, client_width: i32) -> (i32, i32) {
     (left, span)
 }
 
-fn scroll_thumb(
-    scale: Scale,
-    viewport: (i32, i32),
-    content_height: i32,
-    scroll: i32,
-) -> Option<RECT> {
-    let room = content_height - viewport.1;
-    if room <= 0 {
-        return None;
-    }
-    let inset = scale.px(THUMB_INSET);
-    let track = viewport.1 - 2 * inset;
-    let length = (track * viewport.1 / content_height).max(scale.px(MIN_THUMB));
-    let top = inset + (track - length) * scroll / room;
-    let left = viewport.0 - inset - scale.px(THUMB_WIDTH);
-    Some(rect(left, top, scale.px(THUMB_WIDTH), length))
-}
-
 pub fn build(model: &Model) -> Layout {
     let scale = model.scale;
     let viewport = model.viewport;
@@ -158,6 +140,6 @@ pub fn build(model: &Model) -> Layout {
         blocks: built.blocks,
         controls,
         content_height,
-        thumb: scroll_thumb(scale, viewport, content_height, model.scroll),
+        thumb: Bar::new(scale, viewport, content_height).map(|bar| bar.thumb(model.scroll)),
     }
 }

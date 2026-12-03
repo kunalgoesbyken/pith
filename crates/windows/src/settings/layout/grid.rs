@@ -47,6 +47,8 @@ pub const FIELD_GAP: i32 = S3;
 pub const THUMB_INSET: i32 = S1;
 pub const THUMB_WIDTH: i32 = S1;
 pub const MIN_THUMB: i32 = S6;
+pub const THUMB_ZONE: i32 = S4;
+pub const PAGE_OVERLAP: i32 = S6;
 
 pub const CARET_WIDTH: i32 = 2;
 pub const SAMPLE_PAD: i32 = S3;

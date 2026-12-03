@@ -3,7 +3,8 @@ use windows::Win32::Foundation::RECT;
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 
 use super::layout::{
-    Block, Face, Layout, Placed, PlacedRow, PlacedSample, SEPARATOR, Voice, strip_rects, tile_rects,
+    Block, Face, Grip, Layout, Placed, PlacedRow, PlacedSample, SEPARATOR, Voice, strip_rects,
+    tile_rects,
 };
 use super::model::Model;
 use crate::text::format::number;
@@ -166,7 +167,12 @@ pub fn paint_page(canvas: &Canvas, model: &Model) {
     }
     paint_sidebar(canvas, model, layout);
     if let Some(thumb) = layout.thumb {
-        canvas.fill_shape(canvas.shape(thumb, Corner::Pill), palette.stroke_strong);
+        let color = match model.grip {
+            Grip::Rest => palette.stroke_strong,
+            Grip::Hot => palette.text_secondary,
+            Grip::Held(_) => palette.text,
+        };
+        canvas.fill_shape(canvas.shape(thumb, Corner::Pill), color);
     }
 }
 
