@@ -1,7 +1,9 @@
 use pith_windows::Page;
+use windows::Win32::Foundation::RECT;
+use windows::Win32::Graphics::Gdi::GetUpdateRect;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::WindowsAndMessaging::{
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+    GetClientRect, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
 };
 
 use crate::drive::{Child, children, send, wait};
@@ -14,6 +16,7 @@ const COMPARED: [(&str, Page); 4] = [
     ("model", Page::Model),
 ];
 const IDLE_TICKS: u32 = 12;
+const IDLE_SETTLE: u64 = 700;
 const IDLE_GAP: u64 = 250;
 const SLOW_GAP: u64 = 120;
 const SLOW_NOTCHES: i32 = 20;
@@ -45,10 +48,29 @@ fn notch(rig: &Rig, direction: i32, gap: u64) {
     wait(gap);
 }
 
-fn idle(rig: &mut Rig, page: Page) {
+pub fn repaint_request(rig: &Rig, label: &str, tick: u64) {
+    let mut wanted = RECT::default();
+    let mut client = RECT::default();
+    let asked = unsafe { GetUpdateRect(rig.hwnd, Some(&mut wanted), false) }.as_bool();
+    unsafe {
+        let _ = GetClientRect(rig.hwnd, &mut client);
+    }
+    let share =
+        |inner: RECT| i64::from(inner.right - inner.left) * i64::from(inner.bottom - inner.top);
+    let percent = if asked {
+        share(wanted) * 100 / share(client).max(1)
+    } else {
+        0
+    };
+    println!("REPAINT {label} tick {tick} asked {asked} percent of the window {percent}");
+}
+
+fn idle(rig: &mut Rig, page: Page, label: &str) {
     go(rig, page);
-    for _ in 0..IDLE_TICKS {
+    wait(IDLE_SETTLE);
+    for tick in 0..IDLE_TICKS {
         rig.window.refresh(&rig.config, &rig.overview);
+        repaint_request(rig, label, u64::from(tick));
         wait(IDLE_GAP);
     }
 }
@@ -64,9 +86,9 @@ fn scroll(rig: &mut Rig, page: Page, (notches, gap): (i32, u64)) {
 
 fn thumb(rig: &mut Rig, page: Page) {
     go(rig, page);
-    let mut client = windows::Win32::Foundation::RECT::default();
+    let mut client = RECT::default();
     unsafe {
-        let _ = windows::Win32::UI::WindowsAndMessaging::GetClientRect(rig.hwnd, &mut client);
+        let _ = GetClientRect(rig.hwnd, &mut client);
     }
     let x = client.right as isize - THUMB_INSET;
     let at = |y: isize| (y << 16) | x;
@@ -108,7 +130,10 @@ fn boxed(run: impl Fn(&mut Rig) + 'static) -> Box<dyn Fn(&mut Rig)> {
 pub fn scenarios() -> Vec<Named> {
     let mut found: Vec<Named> = Vec::new();
     for (label, page) in COMPARED {
-        found.push((format!("idle-{label}"), boxed(move |rig| idle(rig, page))));
+        found.push((
+            format!("idle-{label}"),
+            boxed(move |rig| idle(rig, page, &format!("idle-{label}"))),
+        ));
         found.push((
             format!("scroll-slow-{label}"),
             boxed(move |rig| scroll(rig, page, (SLOW_NOTCHES, SLOW_GAP))),

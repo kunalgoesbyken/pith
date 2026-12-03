@@ -1,11 +1,8 @@
 use pith_core::{Model, ModelPreset, Transfer};
 use pith_windows::{ModelsView, Page};
-use windows::Win32::Foundation::RECT;
-use windows::Win32::Graphics::Gdi::GetUpdateRect;
-use windows::Win32::UI::WindowsAndMessaging::GetClientRect;
 
 use crate::drive::{click, wait};
-use crate::pages::Named;
+use crate::pages::{Named, repaint_request};
 use crate::scenarios::{Rig, find, go};
 
 const TICK_GAP: u64 = 250;
@@ -39,23 +36,6 @@ fn show(rig: &mut Rig, stage: Model) {
     rig.window.refresh(&rig.config, &rig.overview);
 }
 
-fn requested_area(rig: &Rig, label: &str, tick: u64) {
-    let mut wanted = RECT::default();
-    let mut client = RECT::default();
-    let asked = unsafe { GetUpdateRect(rig.hwnd, Some(&mut wanted), false) }.as_bool();
-    unsafe {
-        let _ = GetClientRect(rig.hwnd, &mut client);
-    }
-    let share =
-        |inner: RECT| i64::from(inner.right - inner.left) * i64::from(inner.bottom - inner.top);
-    let percent = if asked {
-        share(wanted) * 100 / share(client).max(1)
-    } else {
-        0
-    };
-    println!("MODELAREA {label} tick {tick} asked {asked} percent of the window {percent}");
-}
-
 fn start(rig: &mut Rig) {
     rig.overview.models.downloaded = DOWNLOADED.to_vec();
     rig.overview.models.stage = Model::Ready;
@@ -75,7 +55,7 @@ fn ticks(rig: &mut Rig, preset: ModelPreset, label: &str, range: std::ops::Range
     for tick in range {
         let transfer = progress(preset, tick);
         show(rig, Model::Downloading(transfer));
-        requested_area(rig, label, tick);
+        repaint_request(rig, label, tick);
         wait(TICK_GAP);
     }
 }
