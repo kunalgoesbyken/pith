@@ -2,6 +2,9 @@ use pith_core::{
     Config, Counts, KeyAction, MODEL_READY_NOTICE, Preferences, Standing, TrayView, log,
     model_failed_notice,
 };
+use std::path::PathBuf;
+
+use pith_infer::{downloaded, models_dir};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{IsDialogMessageW, MSG};
 use windows::core::w;
@@ -10,7 +13,9 @@ use super::stats::Records;
 use super::{App, Options, Start};
 use crate::field::foreground::Foreground;
 use crate::onboarding::{Event as OnboardingEvent, Onboarding, Outcome};
-use crate::settings::{AboutView, MemoryView, Overview, PersonLine, SettingsWindow, StyleLine};
+use crate::settings::{
+    AboutView, MemoryView, ModelsView, Overview, PersonLine, SettingsWindow, StyleLine,
+};
 use crate::system::appearance::Appearance;
 use crate::system::registry;
 use crate::system::rival;
@@ -31,6 +36,7 @@ pub struct Presenter {
     about: AboutView,
     memory: MemoryView,
     people: Vec<PersonLine>,
+    models: Option<PathBuf>,
 }
 
 impl Presenter {
@@ -61,6 +67,7 @@ impl Presenter {
             about: AboutView::default(),
             memory: MemoryView::default(),
             people: Vec::new(),
+            models: options.data_dir.as_deref().map(models_dir),
         }
     }
 
@@ -208,6 +215,10 @@ impl Presenter {
             style: self.style.clone(),
             about: self.about.clone(),
             memory: self.memory.clone(),
+            models: ModelsView {
+                downloaded: self.models.as_deref().map(downloaded).unwrap_or_default(),
+                stage: self.standing.model().clone(),
+            },
             people: self.people.clone(),
         }
     }

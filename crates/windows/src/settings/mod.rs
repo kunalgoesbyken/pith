@@ -17,8 +17,8 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use pith_core::{
-    Config, Counts, ForegroundApp, HISTORY_DAYS, MemoryKind, ModelPreset, Pause, Setting, Transfer,
-    TrayCommand,
+    Config, Counts, ForegroundApp, HISTORY_DAYS, MemoryKind, Model as ModelStage, ModelPreset,
+    Pause, Setting, Transfer, TrayCommand,
 };
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -80,6 +80,21 @@ pub struct PersonLine {
     pub count: usize,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModelsView {
+    pub downloaded: Vec<ModelPreset>,
+    pub stage: ModelStage,
+}
+
+impl Default for ModelsView {
+    fn default() -> Self {
+        Self {
+            downloaded: Vec::new(),
+            stage: ModelStage::Loading,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Overview {
     pub status: String,
@@ -90,6 +105,7 @@ pub struct Overview {
     pub style: Vec<StyleLine>,
     pub about: AboutView,
     pub memory: MemoryView,
+    pub models: ModelsView,
     pub people: Vec<PersonLine>,
 }
 
@@ -101,6 +117,7 @@ pub enum UiEvent {
     OpenConfigFile,
     CopyDiagnostics,
     DeleteData,
+    DeleteModel(ModelPreset),
     StartWithWindows(bool),
     ResetStats,
     ForgetSentence { app: String, text: String },

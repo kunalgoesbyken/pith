@@ -3,6 +3,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+pub use pith_core::ModelSpec;
 use pith_core::{Meter, ModelPreset, Transfer, log};
 use sha2::{Digest, Sha256};
 use ureq::http::Response;
@@ -25,6 +26,7 @@ const TOO_MANY_REQUESTS: u16 = 429;
 const SERVER_ERRORS: std::ops::RangeInclusive<u16> = 500..=599;
 const PARTIAL_SUFFIX: &str = ".part";
 const MODEL_MARK: &str = ".gguf.";
+const MODELS_FOLDER: &str = "models";
 const OVERRUN_PROBE_BYTES: u64 = 1;
 const RANGE_NOT_SATISFIABLE: u16 = 416;
 const OFFLINE: &str = "Could not reach Hugging Face. Check your internet connection, then retry.";
@@ -44,40 +46,8 @@ const NOT_ALLOWED: &str = "Pith is not allowed to save the model file. Check the
 const BUSY_SERVER: &str = "Hugging Face is busy or down";
 const CANCELLED: &str = "download cancelled";
 
-pub struct ModelSpec {
-    pub file: &'static str,
-    pub url: &'static str,
-    pub bytes: u64,
-    pub sha256: &'static str,
-}
-
-pub const STANDARD_MODEL: ModelSpec = ModelSpec {
-    file: "Qwen3-0.6B-Base.Q4_K_M.gguf",
-    url: "https://huggingface.co/mradermacher/Qwen3-0.6B-Base-GGUF/resolve/b8b11a6dbbb14c739e25018f3f77abac860c28f4/Qwen3-0.6B-Base.Q4_K_M.gguf",
-    bytes: 396_704_960,
-    sha256: "1c728e4fe4abb28cde33b59cd66396e62b2ef755f53db44cdb54e9655b863782",
-};
-
-pub const SMALL_MODEL: ModelSpec = ModelSpec {
-    file: "SmolLM2-360M.Q4_K_M.gguf",
-    url: "https://huggingface.co/QuantFactory/SmolLM2-360M-GGUF/resolve/38cd16bc62ab1b1f0d320be8b518ac2fd80faa88/SmolLM2-360M.Q4_K_M.gguf",
-    bytes: 270_589_952,
-    sha256: "be3035f2b21abe1038dbb1b9212791353715020bbc71265bde00da129ec320e6",
-};
-
-pub const LARGE_MODEL: ModelSpec = ModelSpec {
-    file: "Qwen3-1.7B-Base.Q4_K_M.gguf",
-    url: "https://huggingface.co/mradermacher/Qwen3-1.7B-Base-GGUF/resolve/7b0494b4ddf6e7aa1ca2da0b2f398be382dd0ea8/Qwen3-1.7B-Base.Q4_K_M.gguf",
-    bytes: 1_107_409_024,
-    sha256: "8b5d946a169e62dd49444be8858c8a7f06067573de990b2bc19380d3a260b5fa",
-};
-
-pub fn preset(model: ModelPreset) -> &'static ModelSpec {
-    match model {
-        ModelPreset::Small => &SMALL_MODEL,
-        ModelPreset::Standard => &STANDARD_MODEL,
-        ModelPreset::Large => &LARGE_MODEL,
-    }
+pub fn models_dir(data_dir: &Path) -> PathBuf {
+    data_dir.join(MODELS_FOLDER)
 }
 
 pub fn find_local(dir: &Path, spec: &ModelSpec) -> Option<PathBuf> {
@@ -85,6 +55,23 @@ pub fn find_local(dir: &Path, spec: &ModelSpec) -> Option<PathBuf> {
     fs::metadata(&path)
         .is_ok_and(|m| m.len() == spec.bytes)
         .then_some(path)
+}
+
+pub fn downloaded(dir: &Path) -> Vec<ModelPreset> {
+    ModelPreset::ALL
+        .into_iter()
+        .filter(|preset| find_local(dir, preset.spec()).is_some())
+        .collect()
+}
+
+pub fn remove_model(dir: &Path, spec: &ModelSpec) -> io::Result<()> {
+    for path in [dir.join(spec.file), partial_path(spec, dir)] {
+        match fs::remove_file(path) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 pub fn partial_path(spec: &ModelSpec, dir: &Path) -> PathBuf {
@@ -450,5 +437,61 @@ mod tests {
     fn a_damaged_download_is_never_retried_by_itself() {
         assert!(!Failure::from(Fault::damaged("x")).retry_automatically);
         assert!(Failure::from(Fault::resumable("x")).retry_automatically);
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("pith-models-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write_complete(dir: &Path, preset: ModelPreset) {
+        let spec = preset.spec();
+        let file = File::create(dir.join(spec.file)).unwrap();
+        file.set_len(spec.bytes).unwrap();
+    }
+
+    #[test]
+    fn only_complete_files_count_as_downloaded() {
+        let dir = scratch("listed");
+        assert!(downloaded(&dir).is_empty());
+        write_complete(&dir, ModelPreset::Standard);
+        write_complete(&dir, ModelPreset::Qwen35Large);
+        fs::write(dir.join(ModelPreset::Small.spec().file), b"cut short").unwrap();
+        fs::write(partial_path(ModelPreset::Large.spec(), &dir), b"part").unwrap();
+        assert_eq!(
+            downloaded(&dir),
+            [ModelPreset::Standard, ModelPreset::Qwen35Large]
+        );
+        assert!(downloaded(&dir.join("absent")).is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn removing_a_model_takes_its_file_and_partial_and_nothing_else() {
+        let dir = scratch("removed");
+        let (gone, kept) = (ModelPreset::Lfm25Small, ModelPreset::Granite4);
+        for preset in [gone, kept] {
+            write_complete(&dir, preset);
+            fs::write(partial_path(preset.spec(), &dir), b"part").unwrap();
+        }
+        remove_model(&dir, gone.spec()).unwrap();
+        assert!(!dir.join(gone.spec().file).exists());
+        assert!(!partial_path(gone.spec(), &dir).exists());
+        assert!(dir.join(kept.spec().file).exists());
+        assert!(partial_path(kept.spec(), &dir).exists());
+        remove_model(&dir, gone.spec()).unwrap();
+        remove_model(&dir.join("absent"), gone.spec()).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_model_that_cannot_be_removed_reports_the_error() {
+        let dir = scratch("stuck");
+        let spec = ModelPreset::Small.spec();
+        fs::create_dir(dir.join(spec.file)).unwrap();
+        assert!(remove_model(&dir, spec).is_err());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -1574,3 +1574,235 @@ fn every_check_and_radio_on_every_page_is_announced_with_its_control_type() {
     }
     assert!(wrong.is_empty(), "not announced: {wrong:?}");
 }
+
+fn models_overview(downloaded: &[ModelPreset], stage: ModelStage) -> Overview {
+    Overview {
+        models: ModelsView {
+            downloaded: downloaded.to_vec(),
+            stage,
+        },
+        ..Overview::default()
+    }
+}
+
+fn list_rows(layout: &layout::Layout) -> Vec<&layout::PlacedRow> {
+    layout
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            layout::Block::List(rows) => Some(rows),
+            _ => None,
+        })
+        .flatten()
+        .collect()
+}
+
+fn control_names(layout: &layout::Layout) -> Vec<String> {
+    layout
+        .controls
+        .iter()
+        .map(|placed| placed.item.name.clone())
+        .collect()
+}
+
+fn row_of<'a>(layout: &'a layout::Layout, title: &str) -> &'a layout::PlacedRow {
+    list_rows(layout)
+        .into_iter()
+        .find(|row| row.title.as_ref().is_some_and(|(_, text)| text == title))
+        .unwrap_or_else(|| panic!("no row titled {title}"))
+}
+
+const CATALOG_DOWNLOADED: [ModelPreset; 3] = [
+    ModelPreset::Small,
+    ModelPreset::Standard,
+    ModelPreset::Granite4,
+];
+
+#[test]
+fn the_model_page_has_a_row_per_catalog_entry_with_the_buttons_its_state_allows() {
+    let _ui = ui::one_window_at_a_time();
+    let overview = models_overview(&CATALOG_DOWNLOADED, ModelStage::Ready);
+    let layout = built(Page::Model, &Config::default(), &overview);
+    let names = control_names(&layout);
+    let has = |name: &str| names.iter().any(|known| known == name);
+    for preset in ModelPreset::ALL {
+        let label = preset.label();
+        let row = row_of(&layout, label);
+        let caption = &row.caption.as_ref().unwrap().1;
+        let entry = preset.entry();
+        assert!(caption.contains(entry.maker), "{label}: {caption}");
+        assert!(caption.contains(entry.about), "{label}: {caption}");
+        assert!(caption.contains("MB download"), "{label}: {caption}");
+        assert!(caption.contains("of memory"), "{label}: {caption}");
+        let in_use = preset == ModelPreset::Standard;
+        let downloaded = CATALOG_DOWNLOADED.contains(&preset);
+        assert_eq!(
+            row.status.as_ref().map(|(_, text)| text.as_str()),
+            in_use.then_some("\u{2713} In use"),
+            "{label}"
+        );
+        assert_eq!(has(&format!("Use: {label} model")), downloaded && !in_use);
+        assert_eq!(
+            has(&format!("Delete: {label} model")),
+            downloaded && !in_use
+        );
+        assert_eq!(
+            has(&format!("Download and use: {label} model")),
+            !downloaded
+        );
+    }
+    let recommended = list_rows(&layout)
+        .into_iter()
+        .filter(|row| {
+            row.caption
+                .as_ref()
+                .is_some_and(|(_, text, _)| text.ends_with("Recommended for this PC."))
+        })
+        .count();
+    assert_eq!(recommended, 1);
+}
+
+#[test]
+fn the_model_page_shows_a_download_a_load_and_a_failure_above_the_list() {
+    let _ui = ui::one_window_at_a_time();
+    let config = Config {
+        model: Some(ModelPreset::Lfm25Large),
+        ..Config::default()
+    };
+    let transfer = Transfer::new(100_000_000, 730_894_528);
+    let rows = [
+        (ModelStage::Downloading(transfer), "Downloading LFM2.5 1.2B"),
+        (ModelStage::Loading, "Loading LFM2.5 1.2B"),
+        (
+            ModelStage::Failed("No internet.".into()),
+            "LFM2.5 1.2B could not start",
+        ),
+    ];
+    for (stage, title) in rows {
+        let layout = built(Page::Model, &config, &models_overview(&[], stage.clone()));
+        let first = list_rows(&layout)[0];
+        assert_eq!(first.title.as_ref().unwrap().1, title);
+        let selected = row_of(&layout, "LFM2.5 1.2B");
+        assert_eq!(selected.status.as_ref().unwrap().1, "Selected");
+        assert_eq!(
+            control_names(&layout).contains(&"Retry".to_string()),
+            matches!(stage, ModelStage::Failed(_))
+        );
+    }
+    let ready = built(
+        Page::Model,
+        &config,
+        &models_overview(&[], ModelStage::Ready),
+    );
+    assert_ne!(
+        list_rows(&ready)[0].title.as_ref().unwrap().1,
+        "Loading LFM2.5 1.2B"
+    );
+    assert_eq!(
+        row_of(&ready, "LFM2.5 1.2B").status.as_ref().unwrap().1,
+        "\u{2713} In use"
+    );
+}
+
+#[test]
+fn the_picker_gives_way_to_the_external_row_for_a_server_or_a_file() {
+    let _ui = ui::one_window_at_a_time();
+    let remote = Config {
+        remote_url: Some("https://api.example.com/v1".into()),
+        model: Some(ModelPreset::Granite4),
+        ..Config::default()
+    };
+    let overview = models_overview(&CATALOG_DOWNLOADED, ModelStage::Ready);
+    let layout = built(Page::Model, &remote, &overview);
+    let titles: Vec<String> = list_rows(&layout)
+        .iter()
+        .filter_map(|row| row.title.as_ref().map(|(_, text)| text.clone()))
+        .collect();
+    for preset in ModelPreset::ALL {
+        assert!(!titles.iter().any(|title| title == preset.label()));
+    }
+    assert!(control_names(&layout).contains(&"Open settings file".to_string()));
+}
+
+#[test]
+fn use_delete_and_download_send_the_events_the_app_acts_on() {
+    let _ui = ui::one_window_at_a_time();
+    let overview = models_overview(&CATALOG_DOWNLOADED, ModelStage::Ready);
+    let window =
+        SettingsWindow::open(&Config::default(), ModelPreset::Standard, &overview).unwrap();
+    window.show_page(Page::Model);
+    take_events();
+    click(&window, "Delete: SmolLM2 360M model");
+    assert_eq!(take_events(), [UiEvent::DeleteModel(ModelPreset::Small)]);
+    click(&window, "Use: SmolLM2 360M model");
+    assert_eq!(
+        take_events(),
+        [UiEvent::Apply(Setting::Model(ModelPreset::Small))]
+    );
+    assert!(!has_control("Use: SmolLM2 360M model"));
+    click(&window, "Download and use: Qwen3 1.7B model");
+    assert_eq!(
+        take_events(),
+        [UiEvent::Apply(Setting::Model(ModelPreset::Large))]
+    );
+}
+
+fn downloading(done: u64) -> Overview {
+    let transfer = Transfer::new(done, 397_000_000);
+    models_overview(&[], ModelStage::Downloading(transfer))
+}
+
+#[test]
+fn a_progress_tick_changes_only_the_status_row_and_a_new_stage_changes_the_page() {
+    let _ui = ui::one_window_at_a_time();
+    let config = Config::default();
+    let at = |overview: &Overview| built(Page::Model, &config, overview);
+    let first = at(&downloading(10_000_000));
+    let second = at(&downloading(20_000_000));
+    assert_ne!(first, second);
+    assert_eq!(first.controls, second.controls);
+    let area = first.repaint_area(&second).expect("a row sized area");
+    let rows = list_rows(&first);
+    let (status, next) = (rows[0], rows[1]);
+    assert!(area.top >= status.divider.top - 4, "{area:?}");
+    assert!(area.bottom <= next.divider.top + 4, "{area:?}");
+    let ready = at(&models_overview(&[], ModelStage::Ready));
+    assert_eq!(first.repaint_area(&ready), None);
+    assert_eq!(ready.repaint_area(&first), None);
+    let loading = at(&models_overview(&[], ModelStage::Loading));
+    assert_eq!(first.repaint_area(&loading), None);
+    let failed = at(&models_overview(&[], ModelStage::Failed("x".into())));
+    assert_eq!(first.repaint_area(&failed), None);
+    let deleted = at(&models_overview(&[ModelPreset::Small], ModelStage::Ready));
+    let kept = at(&models_overview(&[], ModelStage::Ready));
+    assert_eq!(deleted.repaint_area(&kept), None);
+    assert_eq!(first.repaint_area(&first), None);
+}
+
+#[test]
+fn a_progress_tick_on_the_open_window_touches_no_control_and_asks_for_one_row_only() {
+    let _ui = ui::one_window_at_a_time();
+    let touches = Touches::default();
+    let config = Config::default();
+    let window =
+        SettingsWindow::open(&config, ModelPreset::Standard, &downloading(10_000_000)).unwrap();
+    window.show_page(Page::Model);
+    show_parked(&window);
+    watch_every_control(&window, &touches);
+    window.refresh(&config, &downloading(20_000_000));
+    assert_eq!(touches.total(), 0);
+    let mut wanted = RECT::default();
+    assert!(unsafe { GetUpdateRect(window.hwnd, Some(&mut wanted), false) }.as_bool());
+    let mut client = RECT::default();
+    unsafe {
+        let _ = GetClientRect(window.hwnd, &mut client);
+    }
+    assert!(
+        wanted.bottom - wanted.top < (client.bottom - client.top) / 4,
+        "{wanted:?}"
+    );
+    assert!(
+        wanted.right - wanted.left < client.right - client.left,
+        "{wanted:?}"
+    );
+}

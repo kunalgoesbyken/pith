@@ -1,7 +1,8 @@
 use pith_core::{KeyAction, Setting, Tidied};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    EndPaint, HDC, MapWindowPoints, PAINTSTRUCT, RDW_ALLCHILDREN, RDW_INVALIDATE, RedrawWindow,
+    EndPaint, HDC, InvalidateRect, MapWindowPoints, PAINTSTRUCT, RDW_ALLCHILDREN, RDW_INVALIDATE,
+    RedrawWindow,
 };
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -33,6 +34,7 @@ const WHEEL_STEP: i32 = 120;
 const PAGE_STEP: i32 = 96;
 const REVEAL_MARGIN: i32 = 16;
 const SCREEN_SHARE_PERCENT: i32 = 90;
+const TEXT_BLEED: i32 = 2;
 const UNUSABLE_KEY: &str = "That key can not be used for a shortcut.";
 
 fn frame_for(scale: Scale, logical: (i32, i32)) -> (i32, i32) {
@@ -52,6 +54,18 @@ fn repaint_page(window: HWND) {
     }
 }
 
+fn repaint_area(window: HWND, area: RECT) {
+    let wider = RECT {
+        left: area.left - TEXT_BLEED,
+        top: area.top - TEXT_BLEED,
+        right: area.right + TEXT_BLEED,
+        bottom: area.bottom + TEXT_BLEED,
+    };
+    unsafe {
+        let _ = InvalidateRect(Some(window), Some(&wider), false);
+    }
+}
+
 pub fn relayout(window: HWND) {
     let Some(mut built) = read(layout::build) else {
         return;
@@ -59,13 +73,17 @@ pub fn relayout(window: HWND) {
     if update(|model| model.fit(built.content_height)) == Some(true) {
         built = read(layout::build).unwrap_or(built);
     }
-    let Some(changed) = update(|model| std::mem::replace(&mut model.layout, built) != model.layout)
-    else {
+    let Some((changed, area)) = update(|model| {
+        let before = std::mem::replace(&mut model.layout, built);
+        (before != model.layout, before.repaint_area(&model.layout))
+    }) else {
         return;
     };
     reconcile(window, ui::instance().unwrap_or_default(), &plan());
-    if changed {
-        repaint_page(window);
+    match (changed, area) {
+        (false, _) => {}
+        (true, Some(area)) => repaint_area(window, area),
+        (true, None) => repaint_page(window),
     }
 }
 

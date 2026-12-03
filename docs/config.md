@@ -5,7 +5,7 @@ Every setting lives in `%APPDATA%\Pith\config\config.toml`. An invalid value is 
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | true | suggest at all |
-| `model` | recommended for your PC | `small`, `standard` or `large`; absent until you choose one in Settings |
+| `model` | recommended for your PC | one of `small`, `standard`, `large`, `qwen3.5-0.8b`, `lfm2.5-350m`, `granite4-350m`, `lfm2.5-1.2b` or `qwen3.5-2b` (the list is in [README.md](../README.md#models)); absent until you choose one in Settings. A name that is not on the list makes Pith ignore the settings file and say so, like any other bad value |
 | `model_path` | none | any GGUF file; overrides `model` |
 | `threads` | 0 | 0 = half the logical cores, at most 4 |
 | `context_tokens` | 1024 | model context; at most 16384 and at least `max_tokens` + 64 |

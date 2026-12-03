@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
-use pith_core::{Access, Counts, ForegroundApp, MemoryKind, Setting};
-use pith_windows::{AboutView, MeaningView, MemoryLine, MemoryView, Overview, StatsView};
+use pith_core::{Access, Counts, ForegroundApp, MemoryKind, Model, ModelPreset, Setting};
+use pith_windows::{
+    AboutView, MeaningView, MemoryLine, MemoryView, ModelsView, Overview, StatsView,
+};
 
 fn memory_line(kind: MemoryKind, text: &str, (app, title): (&str, &str), when: &str) -> MemoryLine {
     MemoryLine {
@@ -81,6 +83,14 @@ pub fn sample_overview() -> Overview {
             noticed: vec!["Sign-off: Best, Kunal".to_string()],
         },
         people: Vec::new(),
+        models: ModelsView {
+            downloaded: vec![
+                ModelPreset::Lfm25Small,
+                ModelPreset::Small,
+                ModelPreset::Standard,
+            ],
+            stage: Model::Ready,
+        },
         status: "Ready".into(),
         stats: StatsView {
             today: Counts {

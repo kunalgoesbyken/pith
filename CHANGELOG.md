@@ -4,14 +4,21 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- Settings, Model is now a list of ready-made models: SmolLM2 360M, Qwen3 0.6B and Qwen3 1.7B as before, plus Qwen3.5 0.8B and 2B, LFM2.5 350M and 1.2B, and Granite 4.0 350M. Each row shows the name, who made it, a line on what it suits, the download size and the memory it needs, and whether it is in use, downloaded (Use, Delete) or not downloaded yet (Download and use). The model recommended for your PC is still marked and is still picked from the same three as before. Downloads use the same resumable, checksum-checked download as the first run, and the progress or the error shows above the list. You cannot delete the model in use. Delete model and data still removes every model and every half-finished download. Liquid AI's LFM models use the LFM Open License.
+- New `model` values in `config.toml`: `qwen3.5-0.8b`, `lfm2.5-350m`, `granite4-350m`, `lfm2.5-1.2b` and `qwen3.5-2b`. `small`, `standard` and `large` mean what they did.
+- `flicker` workflow: the live probe can flood the real Settings window with wheel messages 6 ms apart, press and release a switch, and resize it, and it counts the frames that show the native button grey.
+- `flicker` probe: scenarios for the Model page (idle, scroll, hover, switch, download, delete).
+
+### Changed
+
+- When only the text of a row changes, such as the download progress, the Settings window repaints just that row instead of the whole page.
+
 ### Fixed
 
 - The Settings window no longer shows its switches, sidebar items and choices in the plain Windows style for a moment when you click, scroll or resize. Those controls were drawn by Windows itself on every press, focus change and state change, outside Pith's own drawing. They are now drawn only by Pith. Screen readers still hear them as check boxes and radio buttons with their state, and the arrow keys still move inside a group of choices.
 - Scrolling a page now only moves its controls. It used to also set the text of every moved control again.
-
-### Added
-
-- `flicker` workflow: the live probe can flood the real Settings window with wheel messages 6 ms apart, press and release a switch, and resize it, and it counts the frames that show the native button grey.
 
 ## [0.3.2] - 2026-12-01
 

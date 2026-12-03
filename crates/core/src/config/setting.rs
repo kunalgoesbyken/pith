@@ -232,6 +232,10 @@ impl Config {
         }
     }
 
+    pub fn uses_preset(&self, recommended: ModelPreset, preset: ModelPreset) -> bool {
+        self.backend(recommended) == Backend::Preset(preset)
+    }
+
     pub fn same_backend(&self, other: &Self, recommended: ModelPreset) -> bool {
         self.backend(recommended) == other.backend(recommended)
             && self.threads == other.threads
@@ -280,6 +284,64 @@ mod tests {
             ..Config::default()
         };
         assert_eq!(Length::of(&custom), None);
+    }
+
+    #[test]
+    fn a_preset_is_in_use_only_when_it_is_the_preset_backend() {
+        let recommended = ModelPreset::Standard;
+        let default = Config::default();
+        assert!(default.uses_preset(recommended, ModelPreset::Standard));
+        assert!(!default.uses_preset(recommended, ModelPreset::Small));
+        let mut chosen = Config::default();
+        Setting::Model(ModelPreset::Granite4).apply(&mut chosen);
+        for preset in ModelPreset::ALL {
+            assert_eq!(
+                chosen.uses_preset(recommended, preset),
+                preset == ModelPreset::Granite4,
+                "{preset:?}"
+            );
+        }
+        let remote = Config {
+            remote_url: Some("https://example.com/v1".into()),
+            model: Some(ModelPreset::Granite4),
+            ..Config::default()
+        };
+        let own_file = Config {
+            model_path: Some(PathBuf::from("own.gguf")),
+            ..Config::default()
+        };
+        for external in [remote, own_file] {
+            for preset in ModelPreset::ALL {
+                assert!(!external.uses_preset(recommended, preset), "{preset:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn choosing_a_model_is_saved_by_id_and_other_lines_stay() {
+        let dir = scratch("choose");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(
+            &path,
+            "# mine
+max_words = 9
+model = \"large\"
+",
+        )
+        .unwrap();
+        Setting::Model(ModelPreset::Lfm25Large)
+            .persist(&path, &AppCatalog::EMPTY)
+            .unwrap();
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            saved,
+            "# mine
+max_words = 9
+model = \"lfm2.5-1.2b\"
+"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

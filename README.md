@@ -111,7 +111,20 @@ The full table is in [docs/privacy.md](docs/privacy.md). To check it on your own
 | Standard, many languages | 397 MB | ~590 MB | 83 ms | 43% |
 | Large, saves the most | 1107 MB | ~1270 MB | 221 ms | 48% |
 
-Pith picks one from your RAM and cores, and you can switch in Settings. Median on one 8-core PC; more in [docs/benchmarks.md](docs/benchmarks.md).
+Pith picks one of these from your RAM and cores. Settings, Model lists them and five more ready-made models, and you can download, switch and delete them there. Median on one 8-core PC; more in [docs/benchmarks.md](docs/benchmarks.md).
+
+| In Settings | `model` in `config.toml` | Made by | Download | Memory | License |
+|---|---|---|---|---|---|
+| LFM2.5 350M | `lfm2.5-350m` | Liquid AI | 229 MB | ~340 MB | LFM Open License |
+| Granite 4.0 350M | `granite4-350m` | IBM | 237 MB | ~430 MB | Apache 2.0 |
+| SmolLM2 360M | `small` | Hugging Face | 271 MB | ~370 MB | Apache 2.0 |
+| Qwen3 0.6B | `standard` | Alibaba Qwen | 397 MB | ~590 MB | Apache 2.0 |
+| Qwen3.5 0.8B | `qwen3.5-0.8b` | Alibaba Qwen | 529 MB | ~1200 MB | Apache 2.0 |
+| LFM2.5 1.2B | `lfm2.5-1.2b` | Liquid AI | 731 MB | ~830 MB | LFM Open License |
+| Qwen3 1.7B | `large` | Alibaba Qwen | 1107 MB | ~1270 MB | Apache 2.0 |
+| Qwen3.5 2B | `qwen3.5-2b` | Alibaba Qwen | 1274 MB | ~1910 MB | Apache 2.0 |
+
+The five newer models were checked to load and finish a sentence in Pith, but they are not in the benchmark above, so there is no keystroke number for them. The memory for them is the peak private memory of Pith while the model is loaded and answering. The LFM Open License is Liquid AI's own; read it at [huggingface.co/LiquidAI](https://huggingface.co/LiquidAI) before commercial use.
 
 ## How Pith compares
 

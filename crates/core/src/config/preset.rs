@@ -1,11 +1,25 @@
 use serde::{Deserialize, Serialize};
 
+use super::catalog::{self, ModelEntry, ModelSpec};
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
 pub enum ModelPreset {
+    #[serde(rename = "small")]
     Small,
+    #[serde(rename = "standard")]
     Standard,
+    #[serde(rename = "large")]
     Large,
+    #[serde(rename = "qwen3.5-0.8b")]
+    Qwen35Small,
+    #[serde(rename = "lfm2.5-350m")]
+    Lfm25Small,
+    #[serde(rename = "granite4-350m")]
+    Granite4,
+    #[serde(rename = "lfm2.5-1.2b")]
+    Lfm25Large,
+    #[serde(rename = "qwen3.5-2b")]
+    Qwen35Large,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,57 +28,49 @@ pub struct Hardware {
     pub cores: usize,
 }
 
-struct Profile {
-    label: &'static str,
-    loaded_mib: u64,
-    other_apps_mib: u64,
-    min_cores: usize,
-}
-
-const SMALL: Profile = Profile {
-    label: "Small",
-    loaded_mib: 370,
-    other_apps_mib: 0,
-    min_cores: 0,
-};
-
-const STANDARD: Profile = Profile {
-    label: "Standard",
-    loaded_mib: 590,
-    other_apps_mib: 5 * 1024,
-    min_cores: 4,
-};
-
-const LARGE: Profile = Profile {
-    label: "Large",
-    loaded_mib: 1270,
-    other_apps_mib: 12 * 1024,
-    min_cores: 12,
-};
-
 impl ModelPreset {
-    pub const ALL: [Self; 3] = [Self::Small, Self::Standard, Self::Large];
+    pub const ALL: [Self; 8] = [
+        Self::Lfm25Small,
+        Self::Granite4,
+        Self::Small,
+        Self::Standard,
+        Self::Qwen35Small,
+        Self::Lfm25Large,
+        Self::Large,
+        Self::Qwen35Large,
+    ];
 
-    fn profile(self) -> &'static Profile {
+    pub fn entry(self) -> &'static ModelEntry {
         match self {
-            Self::Small => &SMALL,
-            Self::Standard => &STANDARD,
-            Self::Large => &LARGE,
+            Self::Small => &catalog::SMALL,
+            Self::Standard => &catalog::STANDARD,
+            Self::Large => &catalog::LARGE,
+            Self::Qwen35Small => &catalog::QWEN35_0_8B,
+            Self::Lfm25Small => &catalog::LFM25_350M,
+            Self::Granite4 => &catalog::GRANITE4_350M,
+            Self::Lfm25Large => &catalog::LFM25_1_2B,
+            Self::Qwen35Large => &catalog::QWEN35_2B,
         }
     }
 
     pub fn label(self) -> &'static str {
-        self.profile().label
+        self.entry().name
     }
 
     pub fn loaded_mib(self) -> u64 {
-        self.profile().loaded_mib
+        self.entry().loaded_mib
+    }
+
+    pub fn spec(self) -> &'static ModelSpec {
+        &self.entry().spec
     }
 
     fn fits(self, hardware: Hardware) -> bool {
-        let profile = self.profile();
-        hardware.ram_mib >= profile.loaded_mib + profile.other_apps_mib
-            && hardware.cores >= profile.min_cores
+        let entry = self.entry();
+        entry.fit.as_ref().is_some_and(|fit| {
+            hardware.ram_mib >= entry.loaded_mib + fit.other_apps_mib
+                && hardware.cores >= fit.min_cores
+        })
     }
 }
 
@@ -86,5 +92,144 @@ impl Hardware {
             .rev()
             .find(|preset| preset.fits(self))
             .unwrap_or(ModelPreset::Small)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HEX_REVISION: usize = 40;
+    const HEX_CHECKSUM: usize = 64;
+    const PARTIAL_TAG: usize = 8;
+    const HOST: &str = "https://huggingface.co/";
+    const OLD_IDS: [(&str, ModelPreset); 3] = [
+        ("small", ModelPreset::Small),
+        ("standard", ModelPreset::Standard),
+        ("large", ModelPreset::Large),
+    ];
+    const NEW_IDS: [(&str, ModelPreset); 5] = [
+        ("qwen3.5-0.8b", ModelPreset::Qwen35Small),
+        ("lfm2.5-350m", ModelPreset::Lfm25Small),
+        ("granite4-350m", ModelPreset::Granite4),
+        ("lfm2.5-1.2b", ModelPreset::Lfm25Large),
+        ("qwen3.5-2b", ModelPreset::Qwen35Large),
+    ];
+
+    #[derive(Deserialize, Serialize)]
+    struct Holder {
+        model: ModelPreset,
+    }
+
+    fn parse(id: &str) -> Result<ModelPreset, String> {
+        toml_edit::de::from_str::<Holder>(&format!("model = \"{id}\""))
+            .map(|holder| holder.model)
+            .map_err(|error| error.to_string())
+    }
+
+    #[test]
+    fn the_old_ids_keep_their_meaning_and_the_new_ones_round_trip() {
+        for (id, preset) in OLD_IDS.into_iter().chain(NEW_IDS) {
+            assert_eq!(parse(id), Ok(preset), "{id}");
+            let written = toml_edit::ser::to_string(&Holder { model: preset }).unwrap();
+            assert_eq!(written.trim(), format!("model = \"{id}\""));
+        }
+        assert_eq!(
+            OLD_IDS.len() + NEW_IDS.len(),
+            ModelPreset::ALL.len(),
+            "every preset has an id row"
+        );
+    }
+
+    #[test]
+    fn an_unknown_id_is_an_error_that_lists_the_known_ones() {
+        for id in ["lite", "Small", "", "qwen3.5", "qwen3.5-0.8B", " small"] {
+            let error = parse(id).unwrap_err();
+            assert!(error.contains("unknown variant"), "{id}: {error}");
+            assert!(error.contains("lfm2.5-350m"), "{id}: {error}");
+        }
+    }
+
+    #[test]
+    fn the_catalog_has_no_duplicates_and_every_file_is_pinned() {
+        let specs: Vec<&ModelSpec> = ModelPreset::ALL
+            .into_iter()
+            .map(ModelPreset::spec)
+            .collect();
+        for (index, spec) in specs.iter().enumerate() {
+            let name = ModelPreset::ALL[index].label();
+            let rest = spec.url.strip_prefix(HOST).unwrap_or_default();
+            let parts: Vec<&str> = rest.split('/').collect();
+            assert_eq!(parts.len(), 5, "{name} {}", spec.url);
+            assert_eq!(parts[2], "resolve", "{name}");
+            assert_eq!(parts[3].len(), HEX_REVISION, "{name} pinned revision");
+            assert!(parts[3].bytes().all(|b| b.is_ascii_hexdigit()), "{name}");
+            assert_eq!(parts[4], spec.file, "{name}");
+            assert!(spec.file.ends_with(".gguf"), "{name}");
+            assert_eq!(spec.sha256.len(), HEX_CHECKSUM, "{name}");
+            assert!(spec.sha256.bytes().all(|b| b.is_ascii_hexdigit()), "{name}");
+            assert!(spec.bytes > 0, "{name}");
+            for other in &specs[index + 1..] {
+                assert_ne!(spec.file, other.file, "{name}");
+                assert_ne!(spec.url, other.url, "{name}");
+                assert_ne!(
+                    spec.sha256[..PARTIAL_TAG],
+                    other.sha256[..PARTIAL_TAG],
+                    "{name}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_catalog_is_listed_smallest_download_first_with_every_field_filled() {
+        let sizes: Vec<u64> = ModelPreset::ALL.iter().map(|p| p.spec().bytes).collect();
+        assert!(sizes.windows(2).all(|pair| pair[0] < pair[1]), "{sizes:?}");
+        for preset in ModelPreset::ALL {
+            let entry = preset.entry();
+            assert!(
+                !entry.name.is_empty() && !entry.maker.is_empty(),
+                "{preset:?}"
+            );
+            assert!(entry.about.ends_with('.'), "{preset:?}");
+            assert!(
+                entry.loaded_mib * 1024 * 1024 > entry.spec.bytes,
+                "{preset:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_the_original_three_can_be_recommended_and_the_choice_is_unchanged() {
+        let with_fit: Vec<ModelPreset> = ModelPreset::ALL
+            .into_iter()
+            .filter(|preset| preset.entry().fit.is_some())
+            .collect();
+        assert_eq!(
+            with_fit,
+            [
+                ModelPreset::Small,
+                ModelPreset::Standard,
+                ModelPreset::Large
+            ]
+        );
+        let gib = 1024;
+        for (ram_mib, cores, expected) in [
+            (0, 0, ModelPreset::Small),
+            (1024, 1, ModelPreset::Small),
+            (2 * gib, 8, ModelPreset::Small),
+            (5 * gib + 589, 8, ModelPreset::Small),
+            (5 * gib + 590, 4, ModelPreset::Standard),
+            (5 * gib + 590, 3, ModelPreset::Small),
+            (16 * gib, 4, ModelPreset::Standard),
+            (16 * gib, 11, ModelPreset::Standard),
+            (12 * gib + 1269, 12, ModelPreset::Standard),
+            (12 * gib + 1270, 12, ModelPreset::Large),
+            (12 * gib + 1270, 11, ModelPreset::Standard),
+            (64 * gib, 64, ModelPreset::Large),
+        ] {
+            let hardware = Hardware { ram_mib, cores };
+            assert_eq!(hardware.recommended_model(), expected, "{ram_mib} {cores}");
+        }
     }
 }

@@ -16,6 +16,8 @@ pub use grid::{DEFAULT_CLIENT, MIN_CLIENT};
 pub use item::{Class, Face, Field, Item};
 pub use row::{PlacedRow, PlacedSample, Row, Sample, Voice};
 
+use row::union;
+
 use grid::{
     COLUMN_MAX, MIN_THUMB, PANE_BOTTOM, PANE_PAD, PANE_TOP, SIDEBAR_WIDTH, THUMB_INSET, THUMB_WIDTH,
 };
@@ -60,6 +62,43 @@ pub struct Layout {
 }
 
 impl Layout {
+    fn same_frame(&self, next: &Self) -> bool {
+        self.sidebar == next.sidebar
+            && self.brand == next.brand
+            && self.wordmark == next.wordmark
+            && self.group == next.group
+            && self.group_rule == next.group_rule
+            && self.version == next.version
+            && self.controls == next.controls
+            && self.content_height == next.content_height
+            && self.thumb == next.thumb
+            && self.blocks.len() == next.blocks.len()
+    }
+
+    pub fn repaint_area(&self, next: &Self) -> Option<RECT> {
+        if !self.same_frame(next) {
+            return None;
+        }
+        let mut area = None;
+        for (old, new) in self.blocks.iter().zip(&next.blocks) {
+            if old == new {
+                continue;
+            }
+            let (Block::List(old), Block::List(new)) = (old, new) else {
+                return None;
+            };
+            if old.len() != new.len() {
+                return None;
+            }
+            for (before, after) in old.iter().zip(new) {
+                if let Some(changed) = before.text_change(after)? {
+                    area = Some(union(area, changed));
+                }
+            }
+        }
+        area
+    }
+
     pub fn control(&self, id: i32) -> Option<&Placed> {
         self.controls.iter().find(|placed| placed.id == id)
     }

@@ -1,4 +1,5 @@
 pub(crate) mod access;
+pub(crate) mod catalog;
 pub(crate) mod preset;
 pub(crate) mod reach;
 pub(crate) mod setting;
@@ -82,6 +83,16 @@ force_trigger_key = \"WIN+shift+Space\"",
         for (toml, ok) in [
             ("", true),
             ("model = \"small\"", true),
+            ("model = \"standard\"", true),
+            ("model = \"large\"", true),
+            ("model = \"qwen3.5-0.8b\"", true),
+            ("model = \"lfm2.5-350m\"", true),
+            ("model = \"granite4-350m\"", true),
+            ("model = \"lfm2.5-1.2b\"", true),
+            ("model = \"qwen3.5-2b\"", true),
+            ("model = \"Small\"", false),
+            ("model = \"\"", false),
+            ("model = 3", false),
             ("model = \"lite\"", false),
             ("model = \"huge\"", false),
             ("max_words = 0", false),

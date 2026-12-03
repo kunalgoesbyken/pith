@@ -81,7 +81,7 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: pith-data/pith/models
-          key: linux-model-${{ hashFiles('crates/infer/src/models.rs') }}
+          key: linux-model-${{ hashFiles('crates/core/src/config/catalog.rs') }}
       - run: >
           sudo apt-get install -y --no-install-recommends
           libclang-18-dev xvfb xdotool x11-utils openbox xcompmgr imagemagick

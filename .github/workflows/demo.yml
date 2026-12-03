@@ -30,7 +30,7 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}\pith-model
-          key: model-${{ hashFiles('crates/infer/src/models.rs') }}
+          key: model-${{ hashFiles('crates/core/src/config/catalog.rs') }}
       - name: Build the harness
         run: cargo build --locked --release --example apps
       - name: Find ffmpeg

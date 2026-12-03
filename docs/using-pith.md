@@ -8,7 +8,7 @@ Settings changes apply at once:
 
 - Enabled, fix typos, and how often suggestions appear (Fewer, Normal, More)
 - Suggestion length (Short, Normal, Long)
-- The model (Small, Standard or Large, with the recommended one marked). Choosing one downloads it if needed and switches without a restart; downloaded models are kept
+- The model, from a list of ready-made models. Each row shows the name, who made it, what it suits, its download size and the memory it needs; the one recommended for your PC is marked. Use switches to a downloaded model, Download and use downloads one first (the same checked, resumable download as the first run, with the progress shown at the top of the list), and Delete removes a downloaded model you are not using. Pith does not train models; it runs these. Switching needs no restart. Downloaded models stay until you delete them or choose Delete model and data. Liquid AI's LFM models use the LFM Open License; read it before commercial use
 - Ghost text opacity
 - Your stats: suggestions seen and accepted today and in total, and the time they saved you
 - The apps with their own setting: where Pith is turned off, and the code editors where you turned it on

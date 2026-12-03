@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use directories::ProjectDirs;
 use pith_core::{AppCatalog, Completion, Config, Hardware, ModelPreset, log};
-use pith_infer::{Stage, Worker, resolve_backend};
+use pith_infer::{Stage, Worker, models_dir, resolve_backend};
 
 const MODEL_FLAG: &str = "--model";
 const THREADS_FLAG: &str = "--threads";
@@ -23,7 +23,7 @@ impl Paths {
     pub fn of(dirs: &ProjectDirs) -> Self {
         Self {
             config: dirs.config_dir().join("config.toml"),
-            models: dirs.data_local_dir().join("models"),
+            models: models_dir(dirs.data_local_dir()),
             log: dirs.data_local_dir().join("pith.log"),
             onboarded: dirs.data_local_dir().join(ONBOARDED_MARKER),
         }

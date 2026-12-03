@@ -36,6 +36,7 @@ impl App {
                     return true;
                 }
             }
+            UiEvent::DeleteModel(preset) => self.delete_model(preset),
             UiEvent::Command(command) => return self.command(command),
             UiEvent::CopyDiagnostics => self.copy_diagnostics(),
             UiEvent::OpenConfigFile => {

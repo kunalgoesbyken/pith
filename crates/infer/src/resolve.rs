@@ -3,7 +3,7 @@ use std::path::Path;
 use pith_core::{Config, Model, ModelPreset, Transfer, available_cores};
 
 use crate::Failure;
-use crate::models::{download, find_local, preset};
+use crate::models::{download, find_local};
 use crate::worker::{Backend, cpu_supported};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,7 +37,7 @@ pub fn resolve_backend(
     cpu_supported().map_err(|missing| {
         Failure::once(format!("this CPU lacks {missing}, which the built-in model needs; set remote_url in settings to use a server instead"))
     })?;
-    let spec = preset(config.preset(recommended));
+    let spec = config.preset(recommended).spec();
     let model_path = match config
         .model_path
         .clone()

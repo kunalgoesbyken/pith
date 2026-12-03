@@ -156,4 +156,6 @@ Off twice gave the same numbers, so the replay is repeatable. The control played
 
 Measured with `typing_bench warm=true` on the same laptop (4 threads, 8 logical cores, 16 GB; 1,400 to 1,500 keystrokes over 12 samples). RAM is the peak private memory of the process while loaded. Latency depends on your CPU, so read the milliseconds as relative.
 
+These three are the only models measured here. Settings, Model also offers five more (see the table in the README); they were not benchmarked, and Pith never recommends them on its own.
+
 Pith recommends a model from the memory and logical cores it finds: `large` with at least 13.2 GB of RAM and 12 cores, `standard` with at least 5.6 GB and 4 cores, `small` otherwise. Until you choose one in Settings, Pith uses the recommendation.

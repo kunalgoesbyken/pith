@@ -19,8 +19,8 @@ pub use failure::Failure;
 #[cfg(feature = "llama")]
 pub use llama::{LlamaModelHandle, LlamaSession};
 pub use models::{
-    LARGE_MODEL, ModelSpec, SMALL_MODEL, STANDARD_MODEL, download, download_with_idle_limit,
-    find_local, partial_path, preset,
+    ModelSpec, download, download_with_idle_limit, downloaded, find_local, models_dir,
+    partial_path, remove_model,
 };
 pub use remote::RemoteCompleter;
 pub use resolve::{Stage, resolve_backend};

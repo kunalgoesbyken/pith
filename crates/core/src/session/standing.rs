@@ -50,6 +50,10 @@ impl Standing {
         fresh
     }
 
+    pub fn model(&self) -> &Model {
+        &self.model
+    }
+
     pub fn can_retry(&self) -> bool {
         matches!(self.model, Model::Failed(_))
     }

@@ -1,6 +1,7 @@
 use std::time::SystemTime;
 
-use pith_core::{Event, PauseSpan, Preferences, Setting};
+use pith_core::{Event, ModelPreset, PauseSpan, Preferences, Setting, log};
+use pith_infer::{models_dir, remove_model};
 
 use super::App;
 use crate::onboarding::Event as OnboardingEvent;
@@ -52,6 +53,29 @@ impl App {
         }
         self.presenter.onboard(OnboardingEvent::Retry);
         self.reload_model();
+    }
+
+    pub(super) fn delete_model(&mut self, preset: ModelPreset) {
+        let in_use = self
+            .prefs
+            .saved()
+            .uses_preset(self.prefs.recommended(), preset);
+        let dir = self.data_dir.as_deref().map(models_dir);
+        let Some(dir) = dir.filter(|_| !in_use) else {
+            log(&format!("model not deleted: {} is in use", preset.label()));
+            return;
+        };
+        match remove_model(&dir, preset.spec()) {
+            Ok(()) => log(&format!("deleted model {}", preset.label())),
+            Err(error) => {
+                log(&format!("model {} not deleted: {error}", preset.label()));
+                self.presenter.notify(&format!(
+                    "Pith could not delete {}: {error}",
+                    preset.label()
+                ));
+            }
+        }
+        self.presenter.refresh_settings(&self.prefs);
     }
 
     fn reload_model(&mut self) {

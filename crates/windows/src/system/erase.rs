@@ -94,6 +94,8 @@ fn leftovers(dir: &Path) -> Vec<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    use pith_infer::{models_dir, partial_path};
+
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
@@ -113,6 +115,22 @@ mod tests {
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
         let absent = dir.join("absent");
         assert!(remove_contents(&absent, 3, Duration::ZERO).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn every_catalog_model_and_every_half_finished_download_is_removed() {
+        let dir = scratch("catalog");
+        let models = models_dir(&dir);
+        std::fs::create_dir_all(&models).unwrap();
+        for preset in pith_core::ModelPreset::ALL {
+            let spec = preset.spec();
+            std::fs::write(models.join(spec.file), "x").unwrap();
+            std::fs::write(partial_path(spec, &models), "x").unwrap();
+        }
+        std::fs::write(models.join("Old-Model.gguf.part"), "x").unwrap();
+        assert!(remove_contents(&dir, 1, Duration::ZERO).is_empty());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
