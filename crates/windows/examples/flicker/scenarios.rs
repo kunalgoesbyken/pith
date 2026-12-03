@@ -67,7 +67,7 @@ pub fn open() -> Rig {
     }
 }
 
-fn go(rig: &Rig, page: Page) {
+pub fn go(rig: &Rig, page: Page) {
     let nav = children(rig.hwnd)
         .into_iter()
         .find(|child| child.id < NAV_LIMIT && child.title == page.label());
@@ -77,7 +77,7 @@ fn go(rig: &Rig, page: Page) {
     wait(PAGE_SETTLE);
 }
 
-fn find(rig: &Rig, wanted: impl Fn(&Child) -> bool) -> Option<Child> {
+pub fn find(rig: &Rig, wanted: impl Fn(&Child) -> bool) -> Option<Child> {
     children(rig.hwnd).into_iter().find(wanted)
 }
 

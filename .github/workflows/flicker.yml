@@ -14,6 +14,14 @@ on:
         description: Probe options, for example --pass dark-loaded --scenario open-close --frames 40
         type: string
         default: ""
+      jobs:
+        description: Jobs to run, separated by commas
+        type: string
+        default: probe,live,sweep,raw,model-page
+      model_scenarios:
+        description: Live scenarios of the model-page job
+        type: string
+        default: modelpage,models
 
 env:
   CARGO_TERM_COLOR: always
@@ -21,6 +29,7 @@ env:
 
 jobs:
   probe:
+    if: ${{ contains(format(',{0},', inputs.jobs), ',probe,') }}
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -66,6 +75,7 @@ jobs:
           path: target/flicker
 
   live:
+    if: ${{ contains(format(',{0},', inputs.jobs), ',live,') }}
     runs-on: windows-2025
     timeout-minutes: 75
     steps:
@@ -109,6 +119,7 @@ jobs:
           path: target/flicker-live
 
   sweep:
+    if: ${{ contains(format(',{0},', inputs.jobs), ',sweep,') }}
     runs-on: windows-2025
     timeout-minutes: 120
     steps:
@@ -178,6 +189,7 @@ jobs:
           path: target/sweep
 
   raw:
+    if: ${{ contains(format(',{0},', inputs.jobs), ',raw,') }}
     runs-on: windows-2025
     timeout-minutes: 90
     steps:
@@ -226,3 +238,65 @@ jobs:
             target/raw
             target/raw-idle.log
             target/raw-loaded.log
+
+  model-page:
+    if: ${{ contains(format(',{0},', inputs.jobs), ',model-page,') }}
+    runs-on: windows-2025
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - id: image
+        shell: pwsh
+        run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ steps.image.outputs.version }}
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}\pith-model
+          key: model-${{ hashFiles('crates/core/src/config/catalog.rs') }}
+      - name: Build the app and the probe
+        run: |
+          cargo build --locked --release -p pith
+          cargo build --locked --release -p pith-windows --example flicker
+      - name: Prepare the machine
+        shell: pwsh
+        run: |
+          ./.github/scripts/full-hd.ps1
+          $data = "$env:LOCALAPPDATA\Pith\data"
+          New-Item -ItemType Directory -Force $data, "$env:RUNNER_TEMP\pith-model" | Out-Null
+          New-Item -ItemType Junction -Path "$data\models" -Target "$env:RUNNER_TEMP\pith-model" | Out-Null
+      - name: Watch the real Model page in both themes at 100% and 150%
+        shell: pwsh
+        env:
+          LIVE_SCENARIOS: ${{ inputs.model_scenarios }}
+        run: |
+          $themes = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+          New-Item -Path $themes -Force | Out-Null
+          $variants = @(
+            @{ name = "dark-100"; theme = "dark"; scale = 100 },
+            @{ name = "light-100"; theme = "light"; scale = 100 },
+            @{ name = "dark-150"; theme = "dark"; scale = 150 },
+            @{ name = "light-150"; theme = "light"; scale = 150 }
+          )
+          foreach ($variant in $variants) {
+            $light = if ($variant.theme -eq "light") { 1 } else { 0 }
+            Set-ItemProperty -Path $themes -Name AppsUseLightTheme -Value $light -Type DWord
+            Set-ItemProperty -Path $themes -Name SystemUsesLightTheme -Value $light -Type DWord
+            $out = "target/model-page/$($variant.name)"
+            New-Item -ItemType Directory -Force $out | Out-Null
+            "=== $($variant.name)"
+            & ./target/release/examples/flicker.exe --live ./target/release/pith.exe --theme $variant.theme --scale $variant.scale --scenario $env:LIVE_SCENARIOS --out $out | Tee-Object -FilePath "$out/probe.log"
+          }
+      - name: Keep only finished models in the cache
+        if: always()
+        shell: pwsh
+        run: Remove-Item "$env:RUNNER_TEMP\pith-model\*.part" -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: flicker-model-page
+          path: target/model-page

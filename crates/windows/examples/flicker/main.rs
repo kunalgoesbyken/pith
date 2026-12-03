@@ -17,6 +17,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 mod common;
 mod drive;
 mod live;
+mod model_page;
+mod pages;
 mod report;
 mod sampler;
 mod scenarios;
@@ -24,7 +26,7 @@ mod scenarios;
 use drive::{send, wait};
 use report::Row;
 use sampler::Sampler;
-use scenarios::SETTINGS;
+use scenarios::{Rig, SETTINGS};
 
 const OUT_DIR: &str = "target/flicker";
 const LEAD: u64 = 300;
@@ -147,7 +149,18 @@ fn aim(target: &AtomicIsize, hwnd: HWND) {
 
 fn settings_rows(pass: Pass, target: &Arc<AtomicIsize>) -> Vec<Row> {
     let mut rows = Vec::new();
-    for (name, scenario) in SETTINGS
+    let mut every: Vec<pages::Named> = SETTINGS
+        .into_iter()
+        .map(|(name, scenario)| {
+            (
+                name.to_string(),
+                Box::new(scenario) as Box<dyn Fn(&mut Rig)>,
+            )
+        })
+        .collect();
+    every.extend(pages::scenarios());
+    every.extend(model_page::scenarios());
+    for (name, scenario) in every
         .into_iter()
         .filter(|(name, _)| wanted("--scenario", name))
     {
@@ -156,7 +169,7 @@ fn settings_rows(pass: Pass, target: &Arc<AtomicIsize>) -> Vec<Row> {
         aim(target, rig.hwnd);
         rig.window.show();
         wait(SETTLE);
-        rows.push(watch(pass, name, target, || scenario(&mut rig)));
+        rows.push(watch(pass, &name, target, || scenario(&mut rig)));
         target.store(0, Ordering::Relaxed);
         drop(rig);
         wait(OPEN_GAP);

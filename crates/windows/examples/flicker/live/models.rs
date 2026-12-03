@@ -1,0 +1,241 @@
+use pith_core::ModelPreset;
+
+use super::*;
+use crate::common::{screenshot, window_title};
+
+const MODEL_PAGE: i32 = NAV_FIRST_ID + 4;
+const HOME_PAGE: i32 = NAV_FIRST_ID;
+const MEMORY_PAGE: i32 = NAV_FIRST_ID + 6;
+const SLOW_GAP: Duration = Duration::from_millis(250);
+const SLOW_NOTCHES: i32 = 20;
+const FAST_GAP: Duration = Duration::from_millis(15);
+const FAST_NOTCHES: i32 = 30;
+const THUMB_INSET: i32 = 6;
+const THUMB_TOP: i32 = 90;
+const THUMB_PIXELS: i32 = 240;
+const THUMB_STEPS: i32 = 30;
+const SWITCH_ROUNDS: usize = 10;
+const SWITCH_PAUSE: Duration = Duration::from_millis(300);
+const TITLE_GUARD: i32 = 70;
+const EDGE_GUARD: i32 = 24;
+const REVEAL_TRIES: usize = 60;
+const DOWNLOAD_WAIT: Duration = Duration::from_secs(900);
+const SWITCH_WAIT: Duration = Duration::from_secs(180);
+const CANCEL_AFTER: Duration = Duration::from_secs(3);
+const POLL: Duration = Duration::from_secs(1);
+const FLIP_EVERY: Duration = Duration::from_millis(1200);
+const SNAP_DIRECTORY: &str = "snaps";
+
+fn titled(session: &Session, title: &str) -> Option<RECT> {
+    controls(session.window)
+        .into_iter()
+        .find(|control| window_title(control.hwnd) == title)
+        .map(|control| window_rect(control.hwnd))
+}
+
+fn reveal_and_click(session: &Session, title: &str) -> bool {
+    let frame = window_rect(session.window);
+    for _ in 0..REVEAL_TRIES {
+        let Some(area) = titled(session, title) else {
+            return false;
+        };
+        let above = area.top < frame.top + TITLE_GUARD;
+        let below = area.bottom > frame.bottom - EDGE_GUARD;
+        if !above && !below {
+            click_at(center(area));
+            park();
+            return true;
+        }
+        let (x, y) = center(frame);
+        move_to(x, y);
+        wheel(if above { 1 } else { -1 });
+        std::thread::sleep(WHEEL_GAP);
+    }
+    false
+}
+
+fn ready_lines(preset: ModelPreset) -> usize {
+    let needle = format!("ready ({})", preset.spec().file);
+    std::fs::read_to_string(log_path()).map_or(0, |text| {
+        text.lines().filter(|line| line.contains(&needle)).count()
+    })
+}
+
+fn wait_for_ready(preset: ModelPreset, before: usize, limit: Duration) -> bool {
+    let until = Instant::now() + limit;
+    while Instant::now() < until {
+        if ready_lines(preset) > before {
+            return true;
+        }
+        std::thread::sleep(POLL);
+    }
+    println!("LIVE {} was not ready after {limit:?}", preset.label());
+    false
+}
+
+fn snap(session: &Session, name: &str) {
+    let directory = format!("{}/{SNAP_DIRECTORY}", crate::option("--out"));
+    let _ = std::fs::create_dir_all(&directory);
+    screenshot(
+        window_rect(session.window),
+        Path::new(&format!("{directory}/{name}.png")),
+    );
+}
+
+fn wheel_run(session: &Session, (notches, gap): (i32, Duration), mid: &str) {
+    let (x, y) = center(window_rect(session.window));
+    move_to(x, y);
+    for step in [-1, 1] {
+        for notch in 0..notches {
+            wheel(step);
+            std::thread::sleep(gap);
+            if step == -1 && notch == notches / 2 {
+                snap(session, mid);
+            }
+        }
+    }
+    park();
+}
+
+fn thumb_drag(session: &Session) {
+    let area = window_rect(session.window);
+    let from = (area.right - THUMB_INSET, area.top + THUMB_TOP);
+    let to = (from.0, from.1 + THUMB_PIXELS);
+    move_to(from.0, from.1);
+    press();
+    ease(from, to, THUMB_STEPS);
+    ease(to, from, THUMB_STEPS);
+    release();
+    park();
+}
+
+fn flip_pages(session: &Session) {
+    for _ in 0..SWITCH_ROUNDS {
+        for id in [MODEL_PAGE, HOME_PAGE, MODEL_PAGE, MEMORY_PAGE] {
+            session.go(id);
+            std::thread::sleep(SWITCH_PAUSE);
+        }
+    }
+}
+
+pub fn page(session: &Session) -> Vec<Row> {
+    let mut rows = Vec::new();
+    session.go(MODEL_PAGE);
+    rows.push(session.watch("model-idle", |_| std::thread::sleep(IDLE_FOR)));
+    session.go(MODEL_PAGE);
+    rows.push(session.watch("model-wheel-slow", |_| {
+        wheel_run(session, (SLOW_NOTCHES, SLOW_GAP), "model-wheel-slow-midway");
+    }));
+    session.go(MODEL_PAGE);
+    rows.push(session.watch("model-wheel-fast", |_| {
+        wheel_run(session, (FAST_NOTCHES, FAST_GAP), "model-wheel-fast-midway");
+    }));
+    session.go(MODEL_PAGE);
+    rows.push(session.watch("model-scrollbar-drag", |_| thumb_drag(session)));
+    rows.extend(hover_on(session, MODEL_PAGE, "model-hover"));
+    rows.push(session.watch("model-page-switch", |_| flip_pages(session)));
+    rows
+}
+
+fn choose(session: &Session, title: &str, preset: ModelPreset, limit: Duration) -> bool {
+    let before = ready_lines(preset);
+    reveal_and_click(session, title) && wait_for_ready(preset, before, limit)
+}
+
+fn switch_models(session: &Session, back: ModelPreset) -> Row {
+    session.go(MODEL_PAGE);
+    session.watch("model-switch-use", |_| {
+        let small = ModelPreset::Small;
+        choose(
+            session,
+            &format!("Use: {} model", small.label()),
+            small,
+            SWITCH_WAIT,
+        );
+        snap(session, "model-after-switch");
+        choose(
+            session,
+            &format!("Use: {} model", back.label()),
+            back,
+            SWITCH_WAIT,
+        );
+    })
+}
+
+fn download_one(session: &Session, preset: ModelPreset, name: &str) -> Row {
+    session.go(MODEL_PAGE);
+    session.watch(name, |_| {
+        let before = ready_lines(preset);
+        reveal_and_click(
+            session,
+            &format!("Download and use: {} model", preset.label()),
+        );
+        std::thread::sleep(Duration::from_secs(4));
+        snap(session, &format!("{name}-in-progress"));
+        wait_for_ready(preset, before, DOWNLOAD_WAIT);
+    })
+}
+
+fn download_across_pages(session: &Session, preset: ModelPreset) -> Row {
+    session.go(MODEL_PAGE);
+    session.watch("model-download-across-pages", |_| {
+        let before = ready_lines(preset);
+        reveal_and_click(
+            session,
+            &format!("Download and use: {} model", preset.label()),
+        );
+        let until = Instant::now() + DOWNLOAD_WAIT;
+        let mut id = HOME_PAGE;
+        while Instant::now() < until && ready_lines(preset) <= before {
+            session.go(id);
+            id = if id == HOME_PAGE {
+                MODEL_PAGE
+            } else {
+                HOME_PAGE
+            };
+            std::thread::sleep(FLIP_EVERY);
+        }
+        session.go(MODEL_PAGE);
+    })
+}
+
+fn cancel_download(session: &Session, big: ModelPreset, back: ModelPreset) -> Row {
+    session.go(MODEL_PAGE);
+    session.watch("model-cancel-download", |_| {
+        reveal_and_click(session, &format!("Download and use: {} model", big.label()));
+        std::thread::sleep(CANCEL_AFTER);
+        snap(session, "model-cancel-in-progress");
+        choose(
+            session,
+            &format!("Use: {} model", back.label()),
+            back,
+            SWITCH_WAIT,
+        );
+    })
+}
+
+fn delete_models(session: &Session, doomed: &[ModelPreset]) -> Row {
+    session.go(MODEL_PAGE);
+    session.watch("model-delete", |_| {
+        for preset in doomed {
+            reveal_and_click(session, &format!("Delete: {} model", preset.label()));
+            std::thread::sleep(SETTLE);
+        }
+        snap(session, "model-after-delete");
+    })
+}
+
+pub fn picker(session: &Session) -> Vec<Row> {
+    let small = ModelPreset::Small;
+    let (lfm, granite, big) = (
+        ModelPreset::Lfm25Small,
+        ModelPreset::Granite4,
+        ModelPreset::Qwen35Large,
+    );
+    let mut rows = vec![download_one(session, lfm, "model-download")];
+    rows.push(switch_models(session, lfm));
+    rows.push(download_across_pages(session, granite));
+    rows.push(cancel_download(session, big, small));
+    rows.push(delete_models(session, &[lfm, granite]));
+    rows
+}

@@ -34,6 +34,8 @@ use crate::common::{announced_role, window_rect};
 use crate::report::Row;
 use crate::sampler::Sampler;
 
+mod models;
+
 const HOME_CLASS: windows::core::PCWSTR = w!("PithHome");
 const NOTEPAD_CLASS: windows::core::PCWSTR = w!("Notepad");
 const READY_WAIT: Duration = Duration::from_secs(600);
@@ -372,12 +374,16 @@ fn idle(session: &Session) -> Vec<Row> {
 }
 
 fn hover(session: &Session) -> Vec<Row> {
-    session.go(PAGES[0].1);
+    hover_on(session, PAGES[0].1, "hover")
+}
+
+fn hover_on(session: &Session, page: i32, label: &str) -> Vec<Row> {
+    session.go(page);
     let buttons: Vec<Control> = controls(session.window)
         .into_iter()
         .filter(|control| control.id >= PAGE_FIRST_ID && control.class == BUTTON_CLASS)
         .collect();
-    let mut outside = session.watch("hover-outside-the-control", |sampler| {
+    let mut outside = session.watch(&format!("{label}-outside-the-control"), |sampler| {
         for button in &buttons {
             let area = window_rect(button.hwnd);
             sampler.ignore(Some(area));
@@ -413,8 +419,9 @@ fn hover(session: &Session) -> Vec<Row> {
     }
     let control = Row {
         pass: "live".to_string(),
-        name: "hover-one-control (max distinct frames of any control; 3 is a clean in and out)"
-            .to_string(),
+        name: format!(
+            "{label}-one-control (max distinct frames of any control; 3 is a clean in and out)"
+        ),
         report: worst,
     };
     vec![outside, control]
@@ -1120,6 +1127,12 @@ pub fn run(exe: &Path, page: u32, out: &str) -> Vec<Row> {
     }
     if crate::wanted("--scenario", "churn") {
         rows.push(churn(&session));
+    }
+    if crate::wanted("--scenario", "modelpage") {
+        rows.extend(models::page(&session));
+    }
+    if crate::wanted("--scenario", "models") {
+        rows.extend(models::picker(&session));
     }
     session.say("done");
     let Session {

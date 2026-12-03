@@ -1,0 +1,128 @@
+use pith_windows::Page;
+use windows::Win32::UI::Controls::WM_MOUSELEAVE;
+use windows::Win32::UI::WindowsAndMessaging::{
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+};
+
+use crate::drive::{Child, children, send, wait};
+use crate::scenarios::{Rig, go};
+
+const COMPARED: [(&str, Page); 4] = [
+    ("home", Page::Home),
+    ("general", Page::General),
+    ("memory", Page::Memory),
+    ("model", Page::Model),
+];
+const IDLE_TICKS: u32 = 12;
+const IDLE_GAP: u64 = 250;
+const SLOW_GAP: u64 = 120;
+const SLOW_NOTCHES: i32 = 20;
+const FAST_GAP: u64 = 8;
+const FAST_NOTCHES: i32 = 40;
+const WHEEL_DELTA: i32 = 120;
+const HOVER_GAP: u64 = 30;
+const THUMB_INSET: isize = 6;
+const THUMB_TOP: isize = 90;
+const THUMB_STEPS: isize = 30;
+const THUMB_PIXELS: isize = 240;
+const THUMB_GAP: u64 = 16;
+const MK_LBUTTON: usize = 1;
+const SWITCH_ROUNDS: usize = 3;
+const SWITCH_ORDER: [Option<Page>; 6] = [
+    Some(Page::Home),
+    None,
+    Some(Page::Memory),
+    None,
+    Some(Page::General),
+    None,
+];
+
+pub type Named = (String, Box<dyn Fn(&mut Rig)>);
+
+fn notch(rig: &Rig, direction: i32, gap: u64) {
+    let delta = (direction * WHEEL_DELTA) as i16 as u16 as usize;
+    send(rig.hwnd, WM_MOUSEWHEEL, delta << 16, 0);
+    wait(gap);
+}
+
+fn idle(rig: &mut Rig, page: Page) {
+    go(rig, page);
+    for _ in 0..IDLE_TICKS {
+        rig.window.refresh(&rig.config, &rig.overview);
+        wait(IDLE_GAP);
+    }
+}
+
+fn scroll(rig: &mut Rig, page: Page, (notches, gap): (i32, u64)) {
+    go(rig, page);
+    for direction in [-1, 1] {
+        for _ in 0..notches {
+            notch(rig, direction, gap);
+        }
+    }
+}
+
+fn thumb(rig: &mut Rig, page: Page) {
+    go(rig, page);
+    let mut client = windows::Win32::Foundation::RECT::default();
+    unsafe {
+        let _ = windows::Win32::UI::WindowsAndMessaging::GetClientRect(rig.hwnd, &mut client);
+    }
+    let x = client.right as isize - THUMB_INSET;
+    let at = |y: isize| (y << 16) | x;
+    send(rig.hwnd, WM_LBUTTONDOWN, MK_LBUTTON, at(THUMB_TOP));
+    for round in 0..2 {
+        for step in 0..=THUMB_STEPS {
+            let along = if round == 0 { step } else { THUMB_STEPS - step };
+            let y = THUMB_TOP + THUMB_PIXELS * along / THUMB_STEPS;
+            send(rig.hwnd, WM_MOUSEMOVE, MK_LBUTTON, at(y));
+            wait(THUMB_GAP);
+        }
+    }
+    send(rig.hwnd, WM_LBUTTONUP, 0, at(THUMB_TOP));
+    wait(THUMB_GAP);
+}
+
+fn hover(rig: &mut Rig, page: Page) {
+    go(rig, page);
+    for control in children(rig.hwnd).into_iter().filter(Child::is_hoverable) {
+        send(control.hwnd, WM_MOUSEMOVE, 0, 6);
+        wait(HOVER_GAP);
+        send(control.hwnd, WM_MOUSELEAVE, 0, 0);
+        wait(HOVER_GAP);
+    }
+}
+
+fn switch(rig: &mut Rig, page: Page) {
+    for _ in 0..SWITCH_ROUNDS {
+        for step in SWITCH_ORDER {
+            go(rig, step.unwrap_or(page));
+        }
+    }
+}
+
+fn boxed(run: impl Fn(&mut Rig) + 'static) -> Box<dyn Fn(&mut Rig)> {
+    Box::new(run)
+}
+
+pub fn scenarios() -> Vec<Named> {
+    let mut found: Vec<Named> = Vec::new();
+    for (label, page) in COMPARED {
+        found.push((format!("idle-{label}"), boxed(move |rig| idle(rig, page))));
+        found.push((
+            format!("scroll-slow-{label}"),
+            boxed(move |rig| scroll(rig, page, (SLOW_NOTCHES, SLOW_GAP))),
+        ));
+        found.push((
+            format!("scroll-fast-{label}"),
+            boxed(move |rig| scroll(rig, page, (FAST_NOTCHES, FAST_GAP))),
+        ));
+        found.push((format!("thumb-{label}"), boxed(move |rig| thumb(rig, page))));
+        found.push((format!("hover-{label}"), boxed(move |rig| hover(rig, page))));
+        found.push((
+            format!("switch-{label}"),
+            boxed(move |rig| switch(rig, page)),
+        ));
+    }
+    found
+}
