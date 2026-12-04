@@ -231,7 +231,7 @@ def drive(window, recorder):
     at("click:About you")
     click(centre(about))
     time.sleep(0.8)
-    fields = [kid for kid in children(window) if kid["kind"] == "Edit" and inside(window, kid)]
+    fields = [kid for kid in children(window) if "edit" in kid["kind"].lower() and inside(window, kid)]
     if fields:
         at("type")
         click(centre(fields[0]))
