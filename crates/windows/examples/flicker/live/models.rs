@@ -33,32 +33,41 @@ const POLL: Duration = Duration::from_secs(1);
 const FLIP_EVERY: Duration = Duration::from_millis(1200);
 const SNAP_DIRECTORY: &str = "snaps";
 
-fn titled(session: &Session, title: &str) -> Option<RECT> {
-    controls(session.window)
-        .into_iter()
-        .find(|control| window_title(control.hwnd) == title)
-        .map(|control| window_rect(control.hwnd))
-}
-
-fn reveal_and_click(session: &Session, title: &str) -> bool {
+pub(super) fn reveal(session: &Session, control: HWND) -> Option<RECT> {
     let frame = window_rect(session.window);
+    let mut last = None;
     for _ in 0..REVEAL_TRIES {
-        let Some(area) = titled(session, title) else {
-            return false;
-        };
+        let area = window_rect(control);
         let above = area.top < frame.top + TITLE_GUARD;
         let below = area.bottom > frame.bottom - EDGE_GUARD;
         if !above && !below {
-            click_at(center(area));
-            park();
-            return true;
+            return Some(area);
         }
+        if last == Some((area.top, area.bottom)) {
+            return None;
+        }
+        last = Some((area.top, area.bottom));
         let (x, y) = center(frame);
         move_to(x, y);
         wheel(if above { 1 } else { -1 });
         std::thread::sleep(WHEEL_GAP);
     }
-    false
+    None
+}
+
+fn reveal_and_click(session: &Session, title: &str) -> bool {
+    let Some(control) = controls(session.window)
+        .into_iter()
+        .find(|control| window_title(control.hwnd) == title)
+    else {
+        return false;
+    };
+    let Some(area) = reveal(session, control.hwnd) else {
+        return false;
+    };
+    click_at(center(area));
+    park();
+    true
 }
 
 fn ready_lines(preset: ModelPreset) -> usize {

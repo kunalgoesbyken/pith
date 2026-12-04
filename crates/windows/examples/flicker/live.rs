@@ -385,7 +385,9 @@ fn hover_on(session: &Session, page: i32, label: &str) -> Vec<Row> {
         .collect();
     let mut outside = session.watch(&format!("{label}-outside-the-control"), |sampler| {
         for button in &buttons {
-            let area = window_rect(button.hwnd);
+            let Some(area) = models::reveal(session, button.hwnd) else {
+                continue;
+            };
             sampler.ignore(Some(area));
             move_to(center(area).0, center(area).1);
             std::thread::sleep(HOVER_DWELL);
@@ -397,6 +399,13 @@ fn hover_on(session: &Session, page: i32, label: &str) -> Vec<Row> {
     outside.name = format!("{} ({} controls)", outside.name, buttons.len());
     let mut worst = crate::sampler::Report::default();
     for button in &buttons {
+        if models::reveal(session, button.hwnd).is_none() {
+            println!(
+                "LIVE hover {label} control {:?} could not be scrolled into view",
+                window_title(button.hwnd)
+            );
+            continue;
+        }
         let only = Arc::new(AtomicIsize::new(button.hwnd.0 as isize));
         let sampler = Sampler::start(only, session.page, 0);
         std::thread::sleep(HOVER_DWELL);
