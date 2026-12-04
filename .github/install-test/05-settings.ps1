@@ -10,14 +10,10 @@ $SearchText = 'pith install test'
 $AboutText = 'I am testing the installer on a clean runner.'
 $timings = New-Object System.Collections.Generic.List[string]
 
-function Find-Control($window, $text, $style) {
-    Controls $window | Where-Object { $_.Class -eq 'Button' -and $_.Style -eq $style -and $_.Text.Replace('&&', '&') -eq $text } | Sort-Object { $_.Rect[0] } | Select-Object -First 1
-}
-
 function Healthy($window) { (Pith-Responding) -and -not [Win]::Hung($window) }
 
 function Open-Page($window, $label) {
-    $nav = Find-Control $window $label $NavStyle
+    $nav = Find-Control $window $label $NavRole
     if (-not $nav) { return $null }
     $ms = [Win]::Click($nav.Hwnd)
     $timings.Add("nav $label,$ms")
@@ -55,20 +51,20 @@ function Visit-Page($window, $label) {
     Check "5.page.$safe.healthy" (Healthy $window) "pith.exe responding after opening $label"
     if ($ms -gt $SlowMs) { Note "5.slow" "opening $label took $ms ms" }
 
-    $names = @(Controls $window | Where-Object { $_.Class -eq 'Button' -and $_.Style -eq $ToggleStyle -and $_.Visible -and $_.Enabled } | ForEach-Object { $_.Text })
+    $names = @(Buttons-With-Role $window $ToggleRole | Where-Object { $_.Visible -and $_.Enabled } | ForEach-Object { $_.Text })
     Note "5.toggles.$safe" "toggles on $label : $($names -join ' | ')"
     foreach ($name in $names) {
-        $control = Find-Control $window $name $ToggleStyle
+        $control = Find-Control $window $name $ToggleRole
         if (-not $control) { Check "5.toggle.$safe.$name" $false 'control disappeared before the click'; continue }
         $first = [Win]::Checked($control.Hwnd)
         $ms1 = [Win]::Click($control.Hwnd)
         Start-Sleep -Milliseconds $ToggleSettleMs
         $dialogs = Close-Dialogs $control.Pid
-        $control = Find-Control $window $name $ToggleStyle
+        $control = Find-Control $window $name $ToggleRole
         $second = if ($control) { [Win]::Checked($control.Hwnd) } else { -2 }
         $ms2 = if ($control) { [Win]::Click($control.Hwnd) } else { -2 }
         Start-Sleep -Milliseconds $ToggleSettleMs
-        $control = Find-Control $window $name $ToggleStyle
+        $control = Find-Control $window $name $ToggleRole
         $third = if ($control) { [Win]::Checked($control.Hwnd) } else { -2 }
         $timings.Add("toggle $label/$name,$ms1,$ms2")
         $worked = ($first -ne $second) -and ($first -eq $third)

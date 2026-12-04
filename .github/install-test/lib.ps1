@@ -190,17 +190,28 @@ function Tray-Labels {
     return $labels
 }
 
-$NavStyle = 9
-$ToggleStyle = 2
+$NavRole = 'ControlType.RadioButton'
+$ToggleRole = 'ControlType.CheckBox'
+
+function Role-Of($control) {
+    try { $Automation::FromHandle($control.Hwnd).Current.ControlType.ProgrammaticName } catch { '' }
+}
+
+function Buttons-With-Role($window, $role) {
+    Controls $window | Where-Object { $_.Class -eq 'Button' -and (Role-Of $_) -eq $role }
+}
+
+function Find-Control($window, $text, $role) {
+    Controls $window | Where-Object { $_.Class -eq 'Button' -and $_.Text.Replace('&&', '&') -eq $text -and (Role-Of $_) -eq $role } | Sort-Object { $_.Rect[0] } | Select-Object -First 1
+}
 
 function Set-Toggle($window, $page, $text, $want) {
     [Win]::Focus($window, $false)
-    $find = { param($label, $style) Controls $window | Where-Object { $_.Class -eq 'Button' -and $_.Style -eq $style -and $_.Text.Replace('&&', '&') -eq $label } | Select-Object -First 1 }
-    $nav = & $find $page $NavStyle
+    $nav = Find-Control $window $page $NavRole
     [Win]::Click($nav.Hwnd) | Out-Null
     Start-Sleep -Milliseconds 800
-    $toggle = & $find $text $ToggleStyle
+    $toggle = Find-Control $window $text $ToggleRole
     if ($toggle -and ([Win]::Checked($toggle.Hwnd) -ne [int]$want)) { [Win]::Click($toggle.Hwnd) | Out-Null; Start-Sleep -Milliseconds 800 }
-    $toggle = & $find $text $ToggleStyle
+    $toggle = Find-Control $window $text $ToggleRole
     return [Win]::Checked($toggle.Hwnd)
 }
