@@ -2419,3 +2419,40 @@ fn a_button_that_goes_away_hands_focus_to_its_neighbour_without_moving_the_page(
     let id = unsafe { GetDlgCtrlID(focused) };
     assert!(id >= layout::PAGE_ID, "focus went to {id}");
 }
+
+fn pending_paint(window: &SettingsWindow) -> RECT {
+    let mut area = RECT::default();
+    unsafe {
+        let _ = GetUpdateRect(window.hwnd, Some(&mut area), false);
+    }
+    area
+}
+
+fn general_page_on_screen() -> SettingsWindow {
+    let window = open(&Config::default());
+    window.show_page(Page::General);
+    show_parked(&window);
+    window
+}
+
+#[test]
+fn a_click_that_scrolls_a_switch_into_view_still_repaints_the_whole_page() {
+    let _ui = ui::one_window_at_a_time();
+    let window = general_page_on_screen();
+    by_message(control(&window, "Start with Windows"));
+    pump(&window);
+    assert!(read(|model| model.scroll).unwrap() > 0);
+    assert!(checked(&window, "Start with Windows"));
+    assert_eq!(pending_paint(&window), ui::client_rect(window.hwnd));
+}
+
+#[test]
+fn a_second_scroll_before_a_paint_keeps_the_whole_page_waiting() {
+    let _ui = ui::one_window_at_a_time();
+    let window = general_page_on_screen();
+    let delta = (-120i16) as u16 as usize;
+    send(window.hwnd, WM_MOUSEWHEEL, delta << 16, 0);
+    click(&window, "Fix typos");
+    assert!(read(|model| model.scroll).unwrap() > 0);
+    assert_eq!(pending_paint(&window), ui::client_rect(window.hwnd));
+}

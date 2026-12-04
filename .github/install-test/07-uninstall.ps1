@@ -41,7 +41,7 @@ Step '7' {
     $window = Home-Window
     $state = Set-Toggle $window 'General' $AutostartToggle $true
     $value = Wait-Until { Autostart-Value } 10
-    Check '7.autostart-on' (($state -eq 1) -and $value) "Start with Windows on; Run value: $value; registry: $((reg.exe query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run') -join ' / '); log: $((Get-Content $Log -Tail 3) -join ' / ')"
+    Check '7.autostart-on' (($state -eq 1) -and $value) "switch state $state; Run value: $value; registry: $((reg.exe query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run') -join ' / '); log: $((Get-Content $Log -Tail 3) -join ' / ')"
     $runningBefore = @(Pith-Processes | ForEach-Object { $_.ProcessId })
     Shot '7-before-uninstall' $null
 

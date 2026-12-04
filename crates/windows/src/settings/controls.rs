@@ -2,7 +2,8 @@ use std::cell::{Cell, RefCell};
 
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    HDC, IntersectRect, InvalidateRect, RestoreDC, SaveDC, SetViewportOrgEx, ValidateRect,
+    CreateRectRgn, DeleteObject, GetUpdateRgn, HDC, HRGN, IntersectRect, InvalidateRect,
+    InvalidateRgn, RestoreDC, SaveDC, SetViewportOrgEx, ValidateRect,
 };
 use windows::Win32::UI::Controls::{TBM_SETPOS, TBM_SETRANGEMAX, TBM_SETRANGEMIN};
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetFocus};
@@ -267,6 +268,23 @@ fn allow_redraw(window: HWND, allowed: bool) {
     }
 }
 
+fn hold_redraw(window: HWND) -> HRGN {
+    let pending = unsafe { CreateRectRgn(0, 0, 0, 0) };
+    unsafe {
+        GetUpdateRgn(window, pending, false);
+    }
+    allow_redraw(window, false);
+    pending
+}
+
+fn release_redraw(window: HWND, pending: HRGN) {
+    allow_redraw(window, true);
+    unsafe {
+        let _ = InvalidateRgn(window, Some(pending), false);
+        let _ = DeleteObject(pending.into());
+    }
+}
+
 fn sync(control: HWND, spec: &Spec, applied: bool, before: Option<&Spec>) {
     keep_check(control, spec);
     if before == Some(spec) {
@@ -427,7 +445,7 @@ pub fn reconcile(
         instance,
     };
     let mut rebuilt = false;
-    allow_redraw(window, false);
+    let pending = hold_redraw(window);
     for (id, class) in &previous.controls {
         if !signature
             .iter()
@@ -473,7 +491,7 @@ pub fn reconcile(
     if !created.is_empty() {
         keep_order(window, specs, &created);
     }
-    allow_redraw(window, true);
+    release_redraw(window, pending);
     restore_focus(window, (&previous, specs), (focused, page));
     for control in touched {
         unsafe {
