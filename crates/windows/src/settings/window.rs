@@ -89,7 +89,8 @@ pub fn relayout(window: HWND) {
     }) else {
         return;
     };
-    let rebuilt = reconcile(window, ui::instance().unwrap_or_default(), &plan());
+    let rebuilt =
+        ui::while_painting(|| reconcile(window, ui::instance().unwrap_or_default(), &plan()));
     match (changed, area) {
         (false, _) => {}
         (true, Some(area)) => repaint_area(window, area),
