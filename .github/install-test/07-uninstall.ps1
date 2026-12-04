@@ -79,10 +79,9 @@ Step '7' {
         $unpacked = Join-Path $env:RUNNER_TEMP 'unpacked'
         New-Item -ItemType Directory -Force $unpacked | Out-Null
         Expand-Archive $zip -DestinationPath $unpacked -Force
-        $folder = Get-ChildItem $unpacked -Directory | Select-Object -First 1
-        $zipExe = Join-Path $folder.FullName 'pith.exe'
-        Check '7.zip.contents' (Test-Path $zipExe) "zip holds: $((Get-ChildItem $unpacked -Recurse -File | ForEach-Object { $_.FullName.Replace($unpacked, '') }) -join '; ')"
-        Step '7.portable-zip' { Test-Portable 'zip' $zipExe }
+        $zipExe = Get-ChildItem $unpacked -Recurse -File -Filter 'pith.exe' | Select-Object -First 1 -ExpandProperty FullName
+        Check '7.zip.contents' ([bool]$zipExe) "zip holds: $((Get-ChildItem $unpacked -Recurse -File | ForEach-Object { $_.FullName.Replace($unpacked, '') }) -join '; ')"
+        if ($zipExe) { Step '7.portable-zip' { Test-Portable 'zip' $zipExe } }
 
     }
 
