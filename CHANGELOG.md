@@ -13,7 +13,6 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - The scrollbar in Settings can now be dragged on every page that scrolls. It turns darker when the pointer is on it, also after you scroll with the wheel or the keyboard, and darker still while you hold it. Pressing it never moves the page until you move the mouse. Clicking the track above or below the thumb moves one page up or down.
 - `flicker` workflow: the live probe can flood the real Settings window with wheel messages 6 ms apart, press and release a switch, and resize it, and it counts the frames that show the native button grey.
 - `flicker` probe: scenarios for the Model page (idle, scroll, hover, switch, download, delete).
-- `Frames` workflow: on every pull request it records every frame the Settings window shows while a real mouse hovers, clicks each page, scrolls, presses buttons and types. It fails when it finds a short-lived frame that shows a half-drawn state.
 
 ### Changed
 
