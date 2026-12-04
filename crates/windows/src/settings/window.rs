@@ -50,8 +50,23 @@ fn redraw(window: HWND) {
 
 fn paint_now(window: HWND) {
     unsafe {
-        let _ = RedrawWindow(Some(window), None, None, RDW_UPDATENOW | RDW_ALLCHILDREN);
+        let _ = RedrawWindow(
+            Some(window),
+            None,
+            None,
+            RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN,
+        );
     }
+}
+
+fn unseen<R>(window: HWND, change: impl FnOnce() -> R) -> R {
+    let redraw = |on: usize| unsafe {
+        SendMessageW(window, WM_SETREDRAW, Some(WPARAM(on)), Some(LPARAM(0)));
+    };
+    redraw(0);
+    let result = change();
+    redraw(1);
+    result
 }
 
 fn repaint_page(window: HWND) {
@@ -89,8 +104,9 @@ pub fn relayout(window: HWND) {
     }) else {
         return;
     };
-    let rebuilt =
-        ui::while_painting(|| reconcile(window, ui::instance().unwrap_or_default(), &plan()));
+    let rebuilt = unseen(window, || {
+        reconcile(window, ui::instance().unwrap_or_default(), &plan())
+    });
     match (changed, area) {
         (false, _) => {}
         (true, Some(area)) => repaint_area(window, area),

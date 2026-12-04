@@ -66,22 +66,28 @@ impl Onboarding {
         keymap: &Keymap,
     ) -> windows::core::Result<Self> {
         let controls = window::create(reach.promise(), keymap)?;
-        if visible {
-            unsafe {
-                let _ = ShowWindow(controls.window, SW_SHOWNORMAL);
-            }
-        }
         let onboarding = Self {
             controls,
             marker,
             visible,
         };
         onboarding.render(false);
+        if visible {
+            onboarding.show();
+        }
         Ok(onboarding)
     }
 
     pub fn controls(&self) -> Controls {
         self.controls
+    }
+
+    #[doc(hidden)]
+    pub fn show(&self) {
+        unsafe {
+            let _ = ShowWindow(self.controls.window, SW_SHOWNORMAL);
+        }
+        window::paint_now(self.controls.window);
     }
 
     #[doc(hidden)]
@@ -203,9 +209,7 @@ mod tests {
     use crate::ui::{self, Scale, Theme, force_dark_theme, key_hints};
     use pith_core::{Config, Transfer};
     use windows::Win32::Foundation::RECT;
-    use windows::Win32::Graphics::Gdi::{
-        GetUpdateRect, RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow,
-    };
+    use windows::Win32::Graphics::Gdi::GetUpdateRect;
     use windows::Win32::UI::WindowsAndMessaging::{
         EnumChildWindows, GetClientRect, GetWindowRect, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
         SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, ShowWindow, WM_DPICHANGED, WM_SETTINGCHANGE,
@@ -351,14 +355,7 @@ mod tests {
             );
             let _ = ShowWindow(controls.window, SW_SHOWNOACTIVATE);
         }
-        let settle = || unsafe {
-            let _ = RedrawWindow(
-                Some(controls.window),
-                None,
-                None,
-                RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN,
-            );
-        };
+        let settle = || window::paint_now(controls.window);
         window.event(progress(10_000_000));
         settle();
         assert_eq!(pending_area(controls.window), 0);

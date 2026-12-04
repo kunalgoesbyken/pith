@@ -9,8 +9,7 @@ use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    HWND_TOPMOST, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos, ShowWindow,
-    WM_CHAR,
+    HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos, WM_CHAR,
 };
 
 #[path = "../common/mod.rs"]
@@ -138,7 +137,9 @@ fn on_top(hwnd: HWND) {
 }
 
 fn watch(pass: Pass, name: &str, target: &Arc<AtomicIsize>, body: impl FnOnce()) -> Row {
-    let sampler = if ACTION_SCENARIOS.contains(&name) {
+    let sampler = if name == "onboarding-open" {
+        Sampler::start_opening(target.clone(), pass.page())
+    } else if ACTION_SCENARIOS.contains(&name) {
         Sampler::start_checked(target.clone(), pass.page())
     } else {
         Sampler::start(
@@ -231,9 +232,7 @@ fn onboarding_rows(pass: Pass, target: &Arc<AtomicIsize>) -> Vec<Row> {
     on_top(controls.window);
     aim(target, controls.window);
     let mut rows = vec![watch(pass, "onboarding-open", target, || {
-        unsafe {
-            let _ = ShowWindow(controls.window, SW_SHOWNORMAL);
-        }
+        window.show();
         wait(OPEN_HOLD);
     })];
     rows.push(watch(pass, "onboarding-download", target, || {

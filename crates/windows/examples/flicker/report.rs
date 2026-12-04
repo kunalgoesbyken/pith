@@ -30,6 +30,9 @@ fn save(frame: &Frame, path: &Path) {
 
 fn save_frames(row: &Row, directory: &str) {
     let stem = format!("{directory}/{}-{}", row.pass, row.name);
+    if let Some(frame) = &row.report.unpresented_frame {
+        save(frame, Path::new(&format!("{stem}-unpresented.png")));
+    }
     if let Some((frame, earlier)) = &row.report.worst {
         save(frame, Path::new(&format!("{stem}-worst.png")));
         if let Some(earlier) = earlier {
@@ -112,6 +115,18 @@ fn line(row: &Row) -> String {
     )
 }
 
+fn say_opening(row: &Row) {
+    if let Some(after) = row.report.presented_after {
+        println!(
+            "OPEN {} {} visible-but-unpresented captures={} first-presented-after-ms={}",
+            row.pass,
+            row.name,
+            row.report.unpresented,
+            after.as_millis()
+        );
+    }
+}
+
 pub fn publish(rows: &[Row], directory: &str) -> usize {
     let mut table = String::from(
         "| pass | scenario | captures | distinct frames | flashes | frames over 30% white | frames with the UI gone | frames in the native button grey | worst white | worst score | worst frame | frames with moved rows | frames with a control gone | frames with a ghost button | frames with a mixed row state |
@@ -120,6 +135,7 @@ pub fn publish(rows: &[Row], directory: &str) -> usize {
     );
     for row in rows {
         save_frames(row, directory);
+        say_opening(row);
         say_segments(row);
         table.push_str(&line(row));
         table.push('\n');

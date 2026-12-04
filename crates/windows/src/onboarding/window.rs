@@ -4,7 +4,7 @@ use pith_core::Keymap;
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     DeleteObject, EndPaint, HDC, HFONT, InvalidateRect, MapWindowPoints, PAINTSTRUCT,
-    RDW_ALLCHILDREN, RDW_INVALIDATE, RedrawWindow,
+    RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow,
 };
 use windows::Win32::System::LibraryLoader::LoadLibraryW;
 use windows::Win32::UI::Controls::RichEdit::{
@@ -118,6 +118,17 @@ fn redraw_status(window: HWND) {
 pub fn redraw(control: HWND) {
     unsafe {
         let _ = RedrawWindow(Some(control), None, None, RDW_INVALIDATE);
+    }
+}
+
+pub fn paint_now(window: HWND) {
+    unsafe {
+        let _ = RedrawWindow(
+            Some(window),
+            None,
+            None,
+            RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN,
+        );
     }
 }
 

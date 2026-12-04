@@ -3,7 +3,7 @@ use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
@@ -20,6 +20,7 @@ const WHITE_MIN: u8 = 250;
 const BLANK: f32 = 0.9;
 const JUMP: f32 = 0.25;
 const COLLAPSE: f32 = 0.4;
+const PRESENTED: f32 = 0.5;
 const WINDOW: usize = 3;
 const KEPT_FLASHES: usize = 3;
 const THIRD: f32 = 0.3;
@@ -94,6 +95,9 @@ pub struct Report {
     pub flagged: Vec<(usize, Frame)>,
     pub checked: bool,
     pub segments: Vec<Segment>,
+    pub unpresented: usize,
+    pub unpresented_frame: Option<Frame>,
+    pub presented_after: Option<Duration>,
 }
 
 struct Grab {
@@ -300,10 +304,21 @@ fn settle(
 
 type Mask = Arc<Mutex<Option<RECT>>>;
 
-fn run(
-    (target, stop, mask): (&AtomicIsize, &AtomicBool, &Mask),
-    (page, record, checked): (u32, usize, bool),
-) -> Report {
+#[derive(Clone, Copy)]
+struct Options {
+    page: u32,
+    record: usize,
+    checked: bool,
+    opening: bool,
+}
+
+fn run((target, stop, mask): (&AtomicIsize, &AtomicBool, &Mask), options: Options) -> Report {
+    let Options {
+        page,
+        record,
+        checked,
+        opening,
+    } = options;
     let mut report = Report {
         checked,
         ..Report::default()
@@ -313,6 +328,7 @@ fn run(
     let mut window: VecDeque<Frame> = VecDeque::new();
     let mut grab: Option<Grab> = None;
     let mut settled = 0usize;
+    let mut first_capture: Option<Instant> = None;
     while !stop.load(Ordering::Relaxed) {
         let hwnd = HWND(target.load(Ordering::Relaxed) as _);
         let Some((left, top, width, height)) = client_on_screen(hwnd) else {
@@ -327,6 +343,7 @@ fn run(
         }
         let pixels = grab.as_ref().unwrap().read((left, top));
         report.captures += 1;
+        let started = *first_capture.get_or_insert_with(Instant::now);
         if checked {
             CAPTURED.store(report.captures, Ordering::Relaxed);
             if previous != pixels {
@@ -349,6 +366,18 @@ fn run(
             bottom: area.bottom - top,
         });
         let stats = measure(&pixels, (width, height), page, hole);
+        if opening && report.presented_after.is_none() {
+            if stats.page < PRESENTED {
+                report.unpresented += 1;
+                report.unpresented_frame.get_or_insert_with(|| Frame {
+                    stats,
+                    size: (width, height),
+                    pixels: pixels.clone(),
+                });
+                continue;
+            }
+            report.presented_after = Some(started.elapsed());
+        }
         if window
             .back()
             .is_some_and(|last| last.stats.hash == stats.hash)
@@ -388,16 +417,44 @@ pub struct Sampler {
 
 impl Sampler {
     pub fn start(target: Arc<AtomicIsize>, page: u32, record: usize) -> Self {
-        Self::begin(target, (page, record, false))
+        Self::begin(
+            target,
+            Options {
+                page,
+                record,
+                checked: false,
+                opening: false,
+            },
+        )
+    }
+
+    pub fn start_opening(target: Arc<AtomicIsize>, page: u32) -> Self {
+        Self::begin(
+            target,
+            Options {
+                page,
+                record: 1,
+                checked: false,
+                opening: true,
+            },
+        )
     }
 
     pub fn start_checked(target: Arc<AtomicIsize>, page: u32) -> Self {
         MARKS.lock().unwrap().clear();
         MARKED.store(false, Ordering::Relaxed);
-        Self::begin(target, (page, 0, true))
+        Self::begin(
+            target,
+            Options {
+                page,
+                record: 0,
+                checked: true,
+                opening: false,
+            },
+        )
     }
 
-    fn begin(target: Arc<AtomicIsize>, options: (u32, usize, bool)) -> Self {
+    fn begin(target: Arc<AtomicIsize>, options: Options) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let flag = stop.clone();
         let mask = Mask::default();
