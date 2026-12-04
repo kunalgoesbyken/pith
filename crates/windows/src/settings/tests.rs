@@ -22,7 +22,7 @@ use windows::Win32::UI::Accessibility::{
 };
 use windows::Win32::UI::Controls::{BST_CHECKED, WM_MOUSELEAVE};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    EnableWindow, GetCapture, ReleaseCapture, SetFocus, VK_F9, VK_SPACE,
+    EnableWindow, GetCapture, GetFocus, ReleaseCapture, SetFocus, VK_F9, VK_SPACE,
 };
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -2350,4 +2350,58 @@ fn id_in(layout: &layout::Layout, name: &str) -> Option<i32> {
         .iter()
         .find(|placed| placed.item.name == name)
         .map(|placed| placed.id)
+}
+
+#[test]
+fn the_page_changing_height_under_a_held_thumb_keeps_the_offset_until_the_pointer_moves() {
+    let mut model = scrolling_model(96);
+    let start = thumb_centre(&model);
+    model.pressed(start);
+    let at = moved_by(start, 120);
+    model.pointer_moved(at);
+    let offset = model.scroll;
+    assert!(offset > 0);
+    for change in [40, 400, -200, -300] {
+        model.room += change;
+        assert_eq!(model.pointer_moved(at), Effect::Idle, "{change}");
+        assert_eq!(model.scroll, offset, "{change}");
+    }
+    model.pointer_moved(moved_by(at, 30));
+    let below = model.scroll;
+    assert!(below > offset);
+    model.pointer_moved(moved_by(at, -30));
+    assert!(model.scroll < offset);
+}
+
+#[test]
+fn a_button_that_goes_away_hands_focus_to_its_neighbour_without_moving_the_page() {
+    let _ui = ui::one_window_at_a_time();
+    let downloaded = [ModelPreset::Small, ModelPreset::Standard];
+    let overview = models_overview(&downloaded, ModelStage::Ready);
+    let config = Config::default();
+    let window = SettingsWindow::open(&config, ModelPreset::Standard, &overview).unwrap();
+    window.show_page(Page::Model);
+    show_parked(&window);
+    let last = "Download and use: Qwen3 1.7B model";
+    unsafe {
+        let _ = SetFocus(Some(control(&window, last)));
+    }
+    paint_everything(&window);
+    let scrolled = read(|model| model.scroll).unwrap();
+    assert!(scrolled > 0);
+    let chosen = Config {
+        model: Some(ModelPreset::Large),
+        ..Config::default()
+    };
+    window.refresh(
+        &chosen,
+        &models_overview(&downloaded, ModelStage::Downloading(Transfer::new(1, 2))),
+    );
+    paint_everything(&window);
+    assert!(!has_control(last));
+    assert_eq!(read(|model| model.scroll), Some(scrolled));
+    let focused = unsafe { GetFocus() };
+    assert!(!focused.is_invalid());
+    let id = unsafe { GetDlgCtrlID(focused) };
+    assert!(id >= layout::PAGE_ID, "focus went to {id}");
 }

@@ -1,6 +1,7 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 pub use pith_core::ModelSpec;
@@ -46,6 +47,13 @@ const NOT_ALLOWED: &str = "Pith is not allowed to save the model file. Check the
 const BUSY_SERVER: &str = "Hugging Face is busy or down";
 const CANCELLED: &str = "download cancelled";
 
+static MODEL_FILES: Mutex<()> = Mutex::new(());
+
+fn exclusive<T>(work: impl FnOnce() -> T) -> T {
+    let _held = MODEL_FILES.lock().unwrap_or_else(PoisonError::into_inner);
+    work()
+}
+
 pub fn models_dir(data_dir: &Path) -> PathBuf {
     data_dir.join(MODELS_FOLDER)
 }
@@ -72,13 +80,15 @@ pub fn partly_downloaded(dir: &Path) -> Vec<ModelPreset> {
 }
 
 pub fn remove_model(dir: &Path, spec: &ModelSpec) -> io::Result<()> {
-    for path in [dir.join(spec.file), partial_path(spec, dir)] {
-        match fs::remove_file(path) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-            _ => {}
+    exclusive(|| {
+        for path in [dir.join(spec.file), partial_path(spec, dir)] {
+            match fs::remove_file(path) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                _ => {}
+            }
         }
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
 pub fn partial_path(spec: &ModelSpec, dir: &Path) -> PathBuf {
@@ -193,7 +203,7 @@ pub fn download_with_idle_limit(
     remove_other_partials(dir, &partial);
     let agent = agent(idle);
     let result = fetch(spec, &agent, &partial, cancelled, progress)
-        .and_then(|()| fs::rename(&partial, &target).map_err(disk_fault));
+        .and_then(|()| keep_unless_cancelled(&partial, &target, cancelled));
     match result {
         Ok(()) => Ok(target),
         Err(fault) => {
@@ -346,6 +356,32 @@ fn open_partial(partial: &Path, keep: u64) -> io::Result<File> {
     }
 }
 
+fn open_unless_cancelled(
+    partial: &Path,
+    keep: u64,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<File, Fault> {
+    exclusive(|| {
+        if cancelled() {
+            return Err(Fault::resumable(CANCELLED));
+        }
+        open_partial(partial, keep).map_err(disk_fault)
+    })
+}
+
+fn keep_unless_cancelled(
+    partial: &Path,
+    target: &Path,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(), Fault> {
+    exclusive(|| {
+        if cancelled() {
+            return Err(Fault::resumable(CANCELLED));
+        }
+        fs::rename(partial, target).map_err(disk_fault)
+    })
+}
+
 fn receive(
     spec: &ModelSpec,
     agent: &ureq::Agent,
@@ -360,7 +396,7 @@ fn receive(
     if start == 0 {
         *hasher = Sha256::new();
     }
-    let mut file = open_partial(partial, start).map_err(disk_fault)?;
+    let mut file = open_unless_cancelled(partial, start, cancelled)?;
     let mut reader = response
         .body_mut()
         .with_config()
@@ -507,6 +543,35 @@ mod tests {
         assert!(partial_path(kept.spec(), &dir).exists());
         remove_model(&dir, gone.spec()).unwrap();
         remove_model(&dir.join("absent"), gone.spec()).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_download_that_was_cancelled_never_brings_back_a_model_that_was_deleted() {
+        let dir = scratch("raced");
+        let spec = ModelPreset::Small.spec();
+        let (partial, target) = (partial_path(spec, &dir), dir.join(spec.file));
+        fs::write(&partial, b"part").unwrap();
+        remove_model(&dir, spec).unwrap();
+        assert!(open_unless_cancelled(&partial, 0, &|| true).is_err());
+        assert!(!partial.exists());
+        fs::write(&partial, b"whole").unwrap();
+        remove_model(&dir, spec).unwrap();
+        assert!(keep_unless_cancelled(&partial, &target, &|| true).is_err());
+        assert!(!partial.exists() && !target.exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_finished_download_that_was_cancelled_keeps_its_part_for_the_next_try() {
+        let dir = scratch("late");
+        let spec = ModelPreset::Small.spec();
+        let (partial, target) = (partial_path(spec, &dir), dir.join(spec.file));
+        fs::write(&partial, b"whole").unwrap();
+        assert!(keep_unless_cancelled(&partial, &target, &|| true).is_err());
+        assert!(partial.exists() && !target.exists());
+        assert!(keep_unless_cancelled(&partial, &target, &|| false).is_ok());
+        assert!(target.exists() && !partial.exists());
         let _ = fs::remove_dir_all(&dir);
     }
 

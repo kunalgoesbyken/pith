@@ -145,8 +145,12 @@ impl Model {
         self.scroll_by(offset.saturating_sub(self.scroll))
     }
 
+    fn extent(&self) -> i32 {
+        self.room + self.viewport.1
+    }
+
     pub fn bar(&self) -> Option<Bar> {
-        Bar::new(self.scale, self.viewport, self.room + self.viewport.1)
+        Bar::new(self.scale, self.viewport, self.extent())
     }
 
     fn set_grip(&mut self, grip: Grip) -> Effect {
@@ -170,7 +174,17 @@ impl Model {
             return self.set_grip(Grip::Rest);
         };
         match self.grip {
-            Grip::Held { grab, from } => {
+            Grip::Held { grab, from, extent } => {
+                let (grab, from) = if extent == self.extent() {
+                    (grab, from)
+                } else {
+                    (at.y - bar.thumb(self.scroll).top, self.scroll)
+                };
+                self.grip = Grip::Held {
+                    grab,
+                    from,
+                    extent: self.extent(),
+                };
                 Self::scrolled(self.scroll_to(bar.drag(from, at.y - grab)))
             }
             _ => self.hover_at(at),
@@ -203,6 +217,7 @@ impl Model {
                 self.grip = Grip::Held {
                     grab: at.y - bar.thumb(self.scroll).top,
                     from: self.scroll,
+                    extent: self.extent(),
                 };
                 Effect::Grabbed
             }

@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
+use windows::Win32::Foundation::RECT;
+
 const RUN_SHARE: f32 = 0.06;
 const RULE_SHARE: f32 = 0.45;
 const SIDEBAR_SHARE: f32 = 0.33;
@@ -9,6 +11,8 @@ const SHEET_WINDOW: Duration = Duration::from_secs(3);
 const SHEET_FRAMES: usize = 40;
 const TILE_WIDTH: i32 = 330;
 const MAX_SMALL: usize = 600;
+const PRESS_BLEED: i32 = 4;
+const DETAIL_ITEMS: usize = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Run {
@@ -36,10 +40,19 @@ pub struct Seen {
     pub small: Option<Small>,
 }
 
+#[derive(Clone, Copy)]
+pub struct Mark {
+    pub index: usize,
+    pub at: Instant,
+    pub judged: bool,
+    pub press: Option<RECT>,
+}
+
 #[derive(Default)]
 pub struct Recording {
     pub seen: Vec<Seen>,
-    pub marks: Vec<(usize, Instant)>,
+    pub marks: Vec<Mark>,
+    pub origin: (i32, i32),
     last: Option<Signature>,
     smalls: usize,
 }
@@ -53,6 +66,7 @@ pub struct Segment {
     pub ghosts: usize,
     pub mixed: usize,
     pub first_bad: Option<usize>,
+    pub detail: Option<String>,
     pub sheet: Vec<Small>,
 }
 
@@ -152,49 +166,134 @@ fn band(dividers: &[i32], y: i32) -> usize {
     dividers.partition_point(|divider| *divider <= y)
 }
 
-fn boxes(signature: &Signature, bands: &[i32]) -> BTreeSet<(usize, i32, i32)> {
-    signature
-        .runs
-        .iter()
-        .map(|run| (band(bands, run.y), run.x0 / QUANT, run.x1 / QUANT))
-        .collect()
+type Boxes = BTreeSet<(i32, i32)>;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    Old,
+    New,
+    Between,
 }
 
-fn judge(segment: &mut Segment, frame: &Seen, known: (&Signature, &Signature), bands: &[i32]) {
-    segment.frames += 1;
-    let (before, after) = known;
-    let mut bad = false;
-    if frame.signature.dividers != before.dividers && frame.signature.dividers != after.dividers {
-        segment.moved += 1;
-        bad = true;
+fn pressed(run: &Run, press: Option<RECT>) -> bool {
+    press.is_some_and(|area| {
+        run.y >= area.top - PRESS_BLEED
+            && run.y <= area.bottom + PRESS_BLEED
+            && run.x0 >= area.left - PRESS_BLEED
+            && run.x1 <= area.right + PRESS_BLEED
+    })
+}
+
+fn rows(signature: &Signature, bands: &[i32], press: Option<RECT>) -> Vec<Boxes> {
+    let mut found = vec![Boxes::new(); bands.len() + 1];
+    for run in signature.runs.iter().filter(|run| !pressed(run, press)) {
+        found[band(bands, run.y)].insert((run.x0 / QUANT, run.x1 / QUANT));
     }
+    found
+}
+
+fn render(boxes: &Boxes) -> String {
+    boxes
+        .iter()
+        .take(DETAIL_ITEMS)
+        .map(|(from, to)| format!("{}-{}", from * QUANT, to * QUANT))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+struct Verdict {
+    moved: bool,
+    gone: bool,
+    ghost: bool,
+    mixed: bool,
+    note: String,
+}
+
+fn verdict(
+    frame: &Signature,
+    (before, after): (&Signature, &Signature),
+    (bands, press): (&[i32], Option<RECT>),
+) -> Verdict {
+    let mut verdict = Verdict {
+        moved: frame.dividers != before.dividers && frame.dividers != after.dividers,
+        gone: false,
+        ghost: false,
+        mixed: false,
+        note: String::new(),
+    };
     let (was, will, now) = (
-        boxes(before, bands),
-        boxes(after, bands),
-        boxes(&frame.signature, bands),
+        rows(before, bands, press),
+        rows(after, bands, press),
+        rows(frame, bands, press),
     );
-    if now != was && now != will {
-        let kept: BTreeSet<_> = was.intersection(&will).copied().collect();
-        let allowed: BTreeSet<_> = was.union(&will).copied().collect();
-        if kept.iter().any(|item| !now.contains(item)) {
-            segment.gone += 1;
-        } else if now.iter().any(|item| !allowed.contains(item)) {
-            segment.ghosts += 1;
-        } else {
-            segment.mixed += 1;
+    let mut phases = Vec::new();
+    for (index, ((was, will), now)) in was.iter().zip(&will).zip(&now).enumerate() {
+        let kept: Boxes = was.intersection(will).copied().collect();
+        let missing: Boxes = kept.difference(now).copied().collect();
+        let steady = was == will;
+        let extra = steady && now != was && now.difference(was).next().is_some();
+        if !missing.is_empty() {
+            verdict.gone = true;
+            verdict
+                .note
+                .push_str(&format!(" row {index} missing [{}]", render(&missing)));
         }
-        bad = true;
+        if extra {
+            verdict.ghost = true;
+            let added: Boxes = now.difference(was).copied().collect();
+            verdict
+                .note
+                .push_str(&format!(" row {index} extra [{}]", render(&added)));
+        }
+        if !steady {
+            phases.push(if now == was {
+                Phase::Old
+            } else if now == will {
+                Phase::New
+            } else {
+                Phase::Between
+            });
+        }
     }
+    verdict.mixed = phases.contains(&Phase::Old) && phases.iter().any(|phase| *phase != Phase::Old);
+    if verdict.mixed {
+        verdict.note.push_str(" rows changed at different moments");
+    }
+    verdict
+}
+
+fn judge(
+    segment: &mut Segment,
+    frame: &Seen,
+    known: (&Signature, &Signature),
+    context: (&[i32], Option<RECT>),
+) {
+    segment.frames += 1;
+    let verdict = verdict(&frame.signature, known, context);
+    segment.moved += usize::from(verdict.moved);
+    segment.gone += usize::from(verdict.gone);
+    segment.ghosts += usize::from(verdict.ghost);
+    segment.mixed += usize::from(verdict.mixed);
+    let bad = verdict.moved || verdict.gone || verdict.ghost || verdict.mixed;
     if bad && segment.first_bad.is_none() {
         segment.first_bad = Some(frame.index);
+        segment.detail = Some(format!(
+            "frame {} dividers {:?} before {:?} after {:?}{}",
+            frame.index, frame.signature.dividers, known.0.dividers, known.1.dividers, verdict.note
+        ));
     }
 }
 
 pub fn segments(recording: &Recording) -> Vec<Segment> {
     let mut found = Vec::new();
     for (index, pair) in recording.marks.windows(2).enumerate() {
-        let ((from, began), (to, _)) = (pair[0], pair[1]);
-        let (Some(before), Some(after)) = (recording.current(from), recording.current(to)) else {
+        let (start, end) = (pair[0], pair[1]);
+        if !end.judged {
+            continue;
+        }
+        let (Some(before), Some(after)) =
+            (recording.current(start.index), recording.current(end.index))
+        else {
             continue;
         };
         let mut segment = Segment {
@@ -202,23 +301,29 @@ pub fn segments(recording: &Recording) -> Vec<Segment> {
             ..Segment::default()
         };
         let bands = before.signature.dividers.clone();
+        let press = start.press.map(|area| RECT {
+            left: area.left - recording.origin.0,
+            top: area.top - recording.origin.1,
+            right: area.right - recording.origin.0,
+            bottom: area.bottom - recording.origin.1,
+        });
         for frame in recording
             .seen
             .iter()
-            .filter(|seen| seen.index > from && seen.index <= to)
+            .filter(|seen| seen.index > start.index && seen.index <= end.index)
         {
             judge(
                 &mut segment,
                 frame,
                 (&before.signature, &after.signature),
-                &bands,
+                (&bands, press),
             );
         }
         let tiles = std::iter::once(before)
             .chain(recording.seen.iter().filter(|seen| {
-                seen.index > from
-                    && seen.index <= to
-                    && seen.at.duration_since(began) < SHEET_WINDOW
+                seen.index > start.index
+                    && seen.index <= end.index
+                    && seen.at.duration_since(start.at) < SHEET_WINDOW
             }))
             .filter_map(|seen| seen.small.clone())
             .take(SHEET_FRAMES);

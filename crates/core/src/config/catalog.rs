@@ -91,10 +91,10 @@ pub const LFM25_350M: ModelEntry = ModelEntry {
     loaded_mib: 340,
     fit: None,
     spec: ModelSpec {
-        file: "LFM2.5-350M-Base-Q4_K_M.gguf",
-        url: "https://huggingface.co/chartreuse-verte/LFM2.5-350M-Base-GGUF/resolve/b67520d572ab5d7caa2db719e541a3e1221dac73/LFM2.5-350M-Base-Q4_K_M.gguf",
-        bytes: 229_310_784,
-        sha256: "d258e2676d87fb0ffccdc1ccb94a8a84cf3662d31781ab7d99295735960c90c1",
+        file: "LFM2.5-350M-Q4_K_M.gguf",
+        url: "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-Q4_K_M.gguf",
+        bytes: 229_312_224,
+        sha256: "7e6f72643caafc9a68256686638c4d7916f2cec76d1df478d4c3ddcd95a6aed4",
     },
 };
 

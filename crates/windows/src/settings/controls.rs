@@ -11,7 +11,7 @@ use windows::core::PCWSTR;
 
 use super::layout::{Class, Face, Field, PAGE_ID, Placed};
 use super::model::{Live, read, update};
-use super::{recorder, slider};
+use super::{Page, recorder, slider};
 use crate::system::wide::wide;
 use crate::ui::field;
 use crate::ui::{Parent, Rgb, height, width};
@@ -254,7 +254,7 @@ fn keep_order(window: HWND, specs: &[Spec], created: &[i32]) {
     }
 }
 
-pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) {
+pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) -> bool {
     let page = read(|model| model.page).unwrap_or_default();
     let signature: Vec<(i32, Class)> = specs
         .iter()
@@ -281,12 +281,14 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) {
         hwnd: window,
         instance,
     };
+    let mut rebuilt = false;
     for (id, class) in &previous.controls {
         if !signature
             .iter()
             .any(|(next, now)| next == id && now == class)
             || !kept(*id, *class)
         {
+            rebuilt = true;
             unsafe {
                 let _ = DestroyWindow(item(window, *id));
             }
@@ -295,6 +297,7 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) {
     let mut created = Vec::new();
     for spec in specs {
         if !kept(spec.id, spec.face.class()) {
+            rebuilt = true;
             let _ = create(&parent, spec);
             created.push(spec.id);
         }
@@ -315,18 +318,42 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) {
     if !created.is_empty() {
         keep_order(window, specs, &created);
     }
-    let first_page = specs.iter().find(|spec| is_page_control(spec.id));
-    let target = focused.map(|id| {
-        let survives = specs.iter().any(|spec| spec.id == id);
-        let left_page = is_page_control(id) && previous.page != page;
-        match first_page {
-            Some(spec) if left_page || !survives => spec.id,
-            _ => id,
-        }
-    });
-    if let Some(id) = target {
-        unsafe {
-            let _ = SetFocus(Some(item(window, id)));
-        }
+    restore_focus(window, (&previous, specs), (focused, page));
+    rebuilt
+}
+
+fn nearest_kept(earlier: &[Spec], now: &[Spec], id: i32) -> Option<i32> {
+    let at = earlier.iter().position(|spec| spec.id == id)?;
+    let survives = |spec: &&Spec| now.iter().any(|next| next.id == spec.id);
+    let after = earlier[at + 1..].iter().find(survives);
+    let before = earlier[..at].iter().rev().find(survives);
+    after.or(before).map(|spec| spec.id)
+}
+
+fn restore_focus(
+    window: HWND,
+    (previous, specs): (&Live, &[Spec]),
+    (focused, page): (Option<i32>, Page),
+) {
+    let Some(id) = focused else {
+        return;
+    };
+    let survives = specs.iter().any(|spec| spec.id == id);
+    let left_page = is_page_control(id) && previous.page != page;
+    let first_page = || {
+        specs
+            .iter()
+            .find(|spec| is_page_control(spec.id))
+            .map(|spec| spec.id)
+    };
+    let target = match (survives, left_page) {
+        (true, false) => id,
+        (false, false) => nearest_kept(&previous.specs, specs, id)
+            .or_else(first_page)
+            .unwrap_or(id),
+        (_, true) => first_page().unwrap_or(id),
+    };
+    unsafe {
+        let _ = SetFocus(Some(item(window, target)));
     }
 }

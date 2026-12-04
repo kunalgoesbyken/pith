@@ -2,7 +2,7 @@ use pith_core::{KeyAction, Setting, Tidied};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     EndPaint, HDC, InvalidateRect, MapWindowPoints, PAINTSTRUCT, RDW_ALLCHILDREN, RDW_INVALIDATE,
-    RedrawWindow,
+    RDW_UPDATENOW, RedrawWindow,
 };
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -48,6 +48,12 @@ fn redraw(window: HWND) {
     }
 }
 
+fn paint_now(window: HWND) {
+    unsafe {
+        let _ = RedrawWindow(Some(window), None, None, RDW_UPDATENOW | RDW_ALLCHILDREN);
+    }
+}
+
 fn repaint_page(window: HWND) {
     unsafe {
         let _ = RedrawWindow(Some(window), None, None, RDW_INVALIDATE);
@@ -83,11 +89,14 @@ pub fn relayout(window: HWND) {
     }) else {
         return;
     };
-    reconcile(window, ui::instance().unwrap_or_default(), &plan());
+    let rebuilt = reconcile(window, ui::instance().unwrap_or_default(), &plan());
     match (changed, area) {
         (false, _) => {}
         (true, Some(area)) => repaint_area(window, area),
         (true, None) => repaint_page(window),
+    }
+    if rebuilt {
+        paint_now(window);
     }
     if thumb_moved {
         scrollbar::rehover(window);

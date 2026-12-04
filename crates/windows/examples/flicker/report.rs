@@ -83,6 +83,12 @@ fn say_segments(row: &Row) {
             segment.ghosts,
             segment.mixed,
         );
+        if let Some(detail) = &segment.detail {
+            println!(
+                "LAYOUT detail {} {} action {} {detail}",
+                row.pass, row.name, segment.index
+            );
+        }
     }
 }
 

@@ -13,7 +13,7 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, IsIconic, IsWindow, IsWindowVisible};
 
 use crate::common::bitmap_info;
-use crate::layout_check::{Recording, Segment, analyse, segments};
+use crate::layout_check::{Mark, Recording, Segment, analyse, segments};
 
 const STRIDE: usize = 3;
 const WHITE_MIN: u8 = 250;
@@ -29,15 +29,29 @@ const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
 static CAPTURED: AtomicUsize = AtomicUsize::new(0);
-static MARKS: Mutex<Vec<(usize, Instant)>> = Mutex::new(Vec::new());
+static MARKS: Mutex<Vec<Mark>> = Mutex::new(Vec::new());
 static MARKED: AtomicBool = AtomicBool::new(false);
 
-pub fn stable() {
-    MARKS
-        .lock()
-        .unwrap()
-        .push((CAPTURED.load(Ordering::Relaxed), Instant::now()));
+fn mark(judged: bool, press: Option<RECT>) {
+    MARKS.lock().unwrap().push(Mark {
+        index: CAPTURED.load(Ordering::Relaxed),
+        at: Instant::now(),
+        judged,
+        press,
+    });
     MARKED.store(true, Ordering::Relaxed);
+}
+
+pub fn stable() {
+    mark(true, None);
+}
+
+pub fn stable_before_press(control: RECT) {
+    mark(false, Some(control));
+}
+
+pub fn moved_on() {
+    mark(false, None);
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -315,6 +329,7 @@ fn run(
             CAPTURED.store(report.captures, Ordering::Relaxed);
             if previous != pixels {
                 let size = (width, height);
+                recording.origin = (left, top);
                 let marked = MARKED.load(Ordering::Relaxed);
                 recording.push(
                     report.captures,

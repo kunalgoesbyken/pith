@@ -48,7 +48,7 @@ const EDIT_INSET_BOTTOM: i32 = S2;
 const FOOTER: i32 = S6 + S4;
 pub const DONE_WIDTH: i32 = 96;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Layout {
     pub client: RECT,
     pub mark: RECT,

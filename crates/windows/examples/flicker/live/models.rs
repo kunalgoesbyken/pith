@@ -6,7 +6,7 @@ use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::WindowsAndMessaging::GetClientRect;
 
 use crate::common::{screenshot, window_title};
-use crate::sampler::stable;
+use crate::sampler::{moved_on, stable, stable_before_press};
 
 const MODEL_PAGE: i32 = NAV_FIRST_ID + 4;
 const HOME_PAGE: i32 = NAV_FIRST_ID;
@@ -63,7 +63,11 @@ fn reveal_and_click(session: &Session, title: &str) -> bool {
 }
 
 fn press_marked(session: &Session, title: &str) -> bool {
-    click_control(session, title, true)
+    let pressed = click_control(session, title, true);
+    if !pressed {
+        miss();
+    }
+    pressed
 }
 
 fn click_control(session: &Session, title: &str, marked: bool) -> bool {
@@ -80,7 +84,7 @@ fn click_control(session: &Session, title: &str, marked: bool) -> bool {
     };
     if marked {
         std::thread::sleep(QUIET);
-        stable();
+        stable_before_press(area);
     }
     click_at(center(area));
     park();
@@ -90,6 +94,11 @@ fn click_control(session: &Session, title: &str, marked: bool) -> bool {
 fn settled() {
     std::thread::sleep(SETTLE);
     stable();
+}
+
+fn moving_on() {
+    std::thread::sleep(SETTLE);
+    moved_on();
 }
 
 fn show_together(session: &Session, upper: &str, lower: &str) {
@@ -119,6 +128,7 @@ fn wait_for_ready(preset: ModelPreset, before: usize, limit: Duration) -> bool {
         std::thread::sleep(POLL);
     }
     println!("LIVE {} was not ready after {limit:?}", preset.label());
+    miss();
     false
 }
 
@@ -248,8 +258,10 @@ pub fn page(session: &Session) -> Vec<Row> {
 
 fn choose(session: &Session, title: &str, preset: ModelPreset, limit: Duration) -> bool {
     let before = ready_lines(preset);
-    let done = press_marked(session, title) && wait_for_ready(preset, before, limit);
+    let pressed = press_marked(session, title);
     settled();
+    let done = pressed && wait_for_ready(preset, before, limit);
+    moving_on();
     done
 }
 
@@ -281,11 +293,11 @@ fn download_one(session: &Session, preset: ModelPreset, name: &str) -> Row {
             session,
             &format!("Download and use: {} model", preset.label()),
         );
+        settled();
         std::thread::sleep(Duration::from_secs(4));
         snap(session, &format!("{name}-in-progress"));
-        settled();
         wait_for_ready(preset, before, DOWNLOAD_WAIT);
-        settled();
+        moving_on();
     })
 }
 
@@ -319,9 +331,10 @@ fn cancel_download(session: &Session, big: ModelPreset, back: ModelPreset) -> Ro
     show_together(session, &take_back, &download);
     session.watch_actions("model-cancel-download", |_| {
         press_marked(session, &download);
+        settled();
         std::thread::sleep(CANCEL_AFTER);
         snap(session, "model-cancel-in-progress");
-        settled();
+        moving_on();
         choose(session, &take_back, back, SWITCH_WAIT);
         snap(session, "model-cancelled-part-offers-delete");
         press_marked(session, &format!("Delete: {} model", big.label()));

@@ -44,6 +44,7 @@ thread_local! {
     static COMMAND: Cell<Option<Event>> = const { Cell::new(None) };
     static SUGGEST: Cell<bool> = const { Cell::new(false) };
     static FONT: Cell<Option<HFONT>> = const { Cell::new(None) };
+    static PLACED: Cell<Option<Placed>> = const { Cell::new(None) };
 }
 
 pub fn take_command() -> Option<Event> {
@@ -106,6 +107,14 @@ unsafe extern "system" fn practice_procedure(
     result
 }
 
+fn redraw_status(window: HWND) {
+    for id in [STATUS_ID, PROGRESS_ID] {
+        if let Ok(control) = unsafe { GetDlgItem(Some(window), id as i32) } {
+            redraw(control);
+        }
+    }
+}
+
 pub fn redraw(control: HWND) {
     unsafe {
         let _ = RedrawWindow(Some(control), None, None, RDW_INVALIDATE);
@@ -140,8 +149,26 @@ fn place(window: HWND, id: usize, bounds: RECT, visible: bool) {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+struct Placed {
+    layout: Layout,
+    shown: i32,
+    progress: bool,
+    practice: bool,
+}
+
 fn arrange(window: HWND, layout: &Layout, step: &Step, shown: i32, scale: Scale) {
     let practice = step.practice_enabled();
+    let placed = Placed {
+        layout: *layout,
+        shown,
+        progress: step.permille().is_some(),
+        practice,
+    };
+    if PLACED.with(|cell| cell.replace(Some(placed))) == Some(placed) {
+        redraw_status(window);
+        return;
+    }
     place(window, STATUS_ID, layout.status, true);
     place(
         window,
@@ -445,7 +472,10 @@ unsafe extern "system" fn procedure(
             dpi_changed(window, wparam, lparam);
             return LRESULT(0);
         }
-        WM_NCDESTROY => model::clear(),
+        WM_NCDESTROY => {
+            model::clear();
+            PLACED.with(|cell| cell.set(None));
+        }
         _ => {}
     }
     unsafe { DefWindowProcW(window, message, wparam, lparam) }

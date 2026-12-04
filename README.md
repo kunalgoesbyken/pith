@@ -124,7 +124,7 @@ Pith picks one of these from your RAM and cores. Settings, Model lists them and 
 | Qwen3 1.7B | `large` | Alibaba Qwen | 1107 MB | ~1270 MB | Apache 2.0 |
 | Qwen3.5 2B | `qwen3.5-2b` | Alibaba Qwen | 1274 MB | ~1910 MB | Apache 2.0 |
 
-The five newer models were checked to load and finish a sentence in Pith, but they are not in the benchmark above, so there is no keystroke number for them. The memory for them is the peak private memory of Pith while the model is loaded and answering. The LFM Open License is Liquid AI's own; read it at [huggingface.co/LiquidAI](https://huggingface.co/LiquidAI) before commercial use.
+The five newer models were checked to load and finish a sentence in Pith, but they are not in the benchmark above, so there is no keystroke number for them. The memory for them is the peak private memory of Pith while the model is loaded and answering. The LFM Open License is Liquid AI's own; read it at [huggingface.co/LiquidAI](https://huggingface.co/LiquidAI) before commercial use. Both Liquid AI files come from Liquid AI's own Hugging Face pages. For the 350M Liquid publishes only the tuned model as a llama.cpp file, so that is the one Pith uses; the other models are base models.
 
 ## How Pith compares
 

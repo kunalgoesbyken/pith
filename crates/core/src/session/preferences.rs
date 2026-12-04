@@ -2,7 +2,8 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use crate::{
-    Config, ForegroundApp, Model, ModelPreset, Pause, Pauses, Setting, SkipReason, Status, log,
+    Backend, Config, ForegroundApp, Model, ModelPreset, Pause, Pauses, Setting, SkipReason, Status,
+    log,
 };
 
 pub struct Preferences {
@@ -12,6 +13,7 @@ pub struct Preferences {
     config_path: Option<PathBuf>,
     recommended: ModelPreset,
     spelling: bool,
+    fallback: Option<ModelPreset>,
 }
 
 impl Preferences {
@@ -28,6 +30,7 @@ impl Preferences {
             config_path,
             recommended,
             spelling,
+            fallback: None,
         }
     }
 
@@ -139,6 +142,27 @@ impl Preferences {
         }
     }
 
+    pub fn keep_fallback(&mut self, before: &Config, was_ready: bool) {
+        let (old, now) = (
+            before.backend(self.recommended),
+            self.saved.backend(self.recommended),
+        );
+        if was_ready && old != now {
+            self.fallback = match old {
+                Backend::Preset(preset) => Some(preset),
+                _ => None,
+            };
+        }
+    }
+
+    pub fn settled(&mut self) {
+        self.fallback = None;
+    }
+
+    pub fn fall_back(&mut self) -> Option<ModelPreset> {
+        self.fallback.take()
+    }
+
     pub fn release_model(&mut self) -> bool {
         self.pauses.release_model(&self.saved)
     }
@@ -165,6 +189,66 @@ mod tests {
         assert_eq!(prefs.memory_state(), Some(true));
         assert!(!prefs.effective().uses_memory());
         assert!(prefs.saved().long_memory);
+    }
+
+    #[test]
+    fn a_pick_that_fails_falls_back_once_to_the_model_that_was_ready() {
+        let mut prefs = preferences(Config::default());
+        let before = prefs.saved().clone();
+        prefs.apply(&Setting::Model(ModelPreset::Large));
+        prefs.keep_fallback(&before, true);
+        assert_eq!(prefs.fall_back(), Some(ModelPreset::Standard));
+        assert_eq!(prefs.fall_back(), None);
+    }
+
+    #[test]
+    fn only_a_pick_made_while_a_model_was_ready_has_something_to_fall_back_to() {
+        let mut prefs = preferences(Config::default());
+        let before = prefs.saved().clone();
+        prefs.apply(&Setting::Model(ModelPreset::Large));
+        prefs.keep_fallback(&before, false);
+        assert_eq!(prefs.fall_back(), None);
+        let ready = prefs.saved().clone();
+        prefs.apply(&Setting::Model(ModelPreset::Small));
+        prefs.keep_fallback(&ready, true);
+        let downloading = prefs.saved().clone();
+        prefs.apply(&Setting::Model(ModelPreset::Granite4));
+        prefs.keep_fallback(&downloading, false);
+        assert_eq!(prefs.fall_back(), Some(ModelPreset::Large));
+    }
+
+    #[test]
+    fn a_setting_that_keeps_the_model_and_a_ready_model_leave_no_fallback() {
+        let mut prefs = preferences(Config::default());
+        let before = prefs.saved().clone();
+        prefs.apply(&Setting::Threads(2));
+        prefs.keep_fallback(&before, true);
+        assert_eq!(prefs.fall_back(), None);
+        let before = prefs.saved().clone();
+        prefs.apply(&Setting::Model(ModelPreset::Large));
+        prefs.keep_fallback(&before, true);
+        prefs.settled();
+        assert_eq!(prefs.fall_back(), None);
+    }
+
+    #[test]
+    fn a_file_or_a_server_in_use_is_never_a_fallback() {
+        let mut prefs = preferences(Config {
+            remote_url: Some("https://example.com/v1".into()),
+            ..Config::default()
+        });
+        let before = prefs.saved().clone();
+        prefs.apply(&Setting::Model(ModelPreset::Large));
+        prefs.keep_fallback(&before, true);
+        assert_eq!(prefs.fall_back(), None);
+        let mut file = preferences(Config {
+            model_path: Some("custom.gguf".into()),
+            ..Config::default()
+        });
+        let before = file.saved().clone();
+        file.apply(&Setting::Model(ModelPreset::Large));
+        file.keep_fallback(&before, true);
+        assert_eq!(file.fall_back(), None);
     }
 
     #[test]

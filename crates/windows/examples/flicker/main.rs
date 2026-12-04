@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
 
 use pith_core::{Config, Reach, Transfer};
@@ -37,6 +37,8 @@ const OPEN_HOLD: u64 = 700;
 const OPEN_GAP: u64 = 200;
 const DOWNLOAD_GAP: u64 = 250;
 const DOWNLOAD_EVENTS: u64 = 40;
+const TICK_REPAINT_LIMIT: f32 = 0.2;
+const FIRST_STEADY_TICK: u64 = 2;
 const MODEL_BYTES: u64 = 397_000_000;
 const PRACTICE_TEXT: &str = " the team on friday about the new plan";
 const TYPE_GAP: u64 = 55;
@@ -204,6 +206,23 @@ fn open_close(pass: Pass, target: &Arc<AtomicIsize>) -> Row {
     })
 }
 
+static OVERPAINTED: AtomicUsize = AtomicUsize::new(0);
+
+fn say_tick_repaints(pass: Pass, shares: &[f32]) {
+    let worst = shares.iter().copied().fold(0.0, f32::max);
+    let over = shares
+        .iter()
+        .filter(|share| **share > TICK_REPAINT_LIMIT)
+        .count();
+    println!(
+        "REPAINT {} onboarding-download ticks={} worst={:.3} limit={TICK_REPAINT_LIMIT} over={over}",
+        pass.label(),
+        shares.len(),
+        worst
+    );
+    OVERPAINTED.fetch_add(over, Ordering::Relaxed);
+}
+
 fn onboarding_rows(pass: Pass, target: &Arc<AtomicIsize>) -> Vec<Row> {
     let marker = std::env::temp_dir().join("pith-flicker-marker");
     let mut window =
@@ -218,6 +237,7 @@ fn onboarding_rows(pass: Pass, target: &Arc<AtomicIsize>) -> Vec<Row> {
         wait(OPEN_HOLD);
     })];
     rows.push(watch(pass, "onboarding-download", target, || {
+        let mut shares = Vec::new();
         for event in 0..DOWNLOAD_EVENTS {
             let done = MODEL_BYTES / DOWNLOAD_EVENTS * event;
             window.event(OnboardingEvent::Progress(Transfer {
@@ -225,10 +245,14 @@ fn onboarding_rows(pass: Pass, target: &Arc<AtomicIsize>) -> Vec<Row> {
                 total: MODEL_BYTES,
                 bytes_per_second: Some(4_100_000),
             }));
+            if event >= FIRST_STEADY_TICK {
+                shares.push(drive::pending_share(controls.window));
+            }
             wait(DOWNLOAD_GAP);
         }
         window.event(OnboardingEvent::Loading);
         wait(OPEN_HOLD);
+        say_tick_repaints(pass, &shares);
     }));
     rows.push(watch(pass, "onboarding-practice", target, || {
         window.event(OnboardingEvent::Ready);
@@ -286,7 +310,10 @@ fn main() {
             .map(|row| row.report.native_frames)
             .sum::<usize>();
         let no_native = std::env::args().any(|argument| argument == "--no-native");
-        let broken = layout_strict && report::layout_faults(&rows) > 0;
+        let broken = layout_strict
+            && (report::layout_faults(&rows) > 0
+                || live::missed() > 0
+                || OVERPAINTED.load(Ordering::Relaxed) > 0);
         if (strict && flashes > 0) || (no_native && native > 0) || broken {
             std::process::exit(1);
         }
@@ -313,7 +340,9 @@ fn main() {
     }
     pith_windows::release_resources();
     let flashes = report::publish(&rows, &out);
-    if (strict && flashes > 0) || (layout_strict && report::layout_faults(&rows) > 0) {
+    let broken = layout_strict
+        && (report::layout_faults(&rows) > 0 || OVERPAINTED.load(Ordering::Relaxed) > 0);
+    if (strict && flashes > 0) || broken {
         std::process::exit(1);
     }
 }

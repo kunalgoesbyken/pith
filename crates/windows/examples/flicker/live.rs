@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -39,6 +39,16 @@ mod models;
 const HOME_CLASS: windows::core::PCWSTR = w!("PithHome");
 const NOTEPAD_CLASS: windows::core::PCWSTR = w!("Notepad");
 const READY_WAIT: Duration = Duration::from_secs(600);
+
+static MISSED: AtomicUsize = AtomicUsize::new(0);
+
+fn miss() {
+    MISSED.fetch_add(1, Ordering::Relaxed);
+}
+
+pub fn missed() -> usize {
+    MISSED.load(Ordering::Relaxed)
+}
 const START_WAIT: Duration = Duration::from_secs(150);
 const SETTLE: Duration = Duration::from_millis(1500);
 const IDLE_FOR: Duration = Duration::from_secs(30);

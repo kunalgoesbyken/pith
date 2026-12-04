@@ -153,10 +153,14 @@ impl App {
         match status {
             Ok(name) => {
                 log(&format!("ready ({name})"));
+                self.prefs.settled();
                 self.model_changed(Model::Ready, OnboardingEvent::Ready);
             }
             Err(error) => {
                 log(&format!("error: {error}"));
+                if self.fall_back_from(&error) {
+                    return;
+                }
                 self.model_changed(
                     Model::Failed(error.clone()),
                     OnboardingEvent::Failed(error.clone()),

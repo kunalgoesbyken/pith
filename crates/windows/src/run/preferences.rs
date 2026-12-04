@@ -1,7 +1,7 @@
 use std::time::SystemTime;
 
-use pith_core::{Event, ModelPreset, PauseSpan, Preferences, Setting, log};
-use pith_infer::{models_dir, remove_model};
+use pith_core::{Event, Model, ModelPreset, PauseSpan, Preferences, Setting, log};
+use pith_infer::{find_local, models_dir, remove_model};
 
 use super::App;
 use crate::onboarding::Event as OnboardingEvent;
@@ -42,13 +42,33 @@ impl App {
         }
         let backend_changed = !before.same_backend(self.prefs.saved(), self.prefs.recommended());
         if backend_changed {
-            self.presenter.standing.reload();
+            let was_ready = *self.presenter.standing.model() == Model::Ready;
+            self.prefs.keep_fallback(&before, was_ready);
+            self.reload_model();
         }
         self.sync();
         self.sync_meaning();
-        if backend_changed {
-            self.reload_model();
+    }
+
+    pub(super) fn fall_back_from(&mut self, error: &str) -> bool {
+        let Some(previous) = self.prefs.fall_back() else {
+            return false;
+        };
+        let saved = self
+            .data_dir
+            .as_deref()
+            .is_some_and(|data| find_local(&models_dir(data), previous.spec()).is_some());
+        if !saved {
+            return false;
         }
+        let failed = self.prefs.saved().preset(self.prefs.recommended());
+        self.change(Setting::Model(previous));
+        self.presenter.notify(&format!(
+            "{} could not start: {error} Pith went back to {}.",
+            failed.label(),
+            previous.label()
+        ));
+        true
     }
 
     pub(super) fn retry_model(&mut self) {

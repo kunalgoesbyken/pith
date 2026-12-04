@@ -1,9 +1,10 @@
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::GetUpdateRect;
 use windows::Win32::UI::WindowsAndMessaging::{
-    BM_CLICK, DispatchMessageW, EnumChildWindows, GWL_STYLE, GetClassNameW, GetDlgCtrlID,
-    GetWindowLongW, MSG, PM_REMOVE, PeekMessageW, SendMessageW, TranslateMessage,
+    BM_CLICK, DispatchMessageW, EnumChildWindows, GWL_STYLE, GetClassNameW, GetClientRect,
+    GetDlgCtrlID, GetWindowLongW, MSG, PM_REMOVE, PeekMessageW, SendMessageW, TranslateMessage,
 };
 use windows::core::BOOL;
 
@@ -89,4 +90,27 @@ pub fn send(control: HWND, message: u32, wparam: usize, lparam: isize) {
     unsafe {
         SendMessageW(control, message, Some(WPARAM(wparam)), Some(LPARAM(lparam)));
     }
+}
+
+fn pending_area(hwnd: HWND) -> i64 {
+    let mut wanted = RECT::default();
+    if unsafe { GetUpdateRect(hwnd, Some(&mut wanted), false) }.as_bool() {
+        i64::from(wanted.right - wanted.left) * i64::from(wanted.bottom - wanted.top)
+    } else {
+        0
+    }
+}
+
+pub fn pending_share(window: HWND) -> f32 {
+    let mut client = RECT::default();
+    unsafe {
+        let _ = GetClientRect(window, &mut client);
+    }
+    let whole = i64::from(client.right - client.left) * i64::from(client.bottom - client.top);
+    let pending: i64 = pending_area(window)
+        + children(window)
+            .iter()
+            .map(|child| pending_area(child.hwnd))
+            .sum::<i64>();
+    pending as f32 / whole.max(1) as f32
 }

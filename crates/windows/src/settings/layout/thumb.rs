@@ -18,6 +18,7 @@ pub enum Grip {
     Held {
         grab: i32,
         from: i32,
+        extent: i32,
     },
 }
 
