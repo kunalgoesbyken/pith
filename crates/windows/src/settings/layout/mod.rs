@@ -69,7 +69,6 @@ impl Layout {
             && self.group == next.group
             && self.group_rule == next.group_rule
             && self.version == next.version
-            && self.controls == next.controls
             && self.content_height == next.content_height
             && self.thumb == next.thumb
             && self.blocks.len() == next.blocks.len()
@@ -96,7 +95,25 @@ impl Layout {
                 }
             }
         }
-        area
+        match (area, self.control_damage(next)) {
+            (Some(text), Some(controls)) => Some(union(Some(text), controls)),
+            (text, controls) => text.or(controls),
+        }
+    }
+
+    fn control_damage(&self, next: &Self) -> Option<RECT> {
+        let gone = self
+            .controls
+            .iter()
+            .filter(|placed| next.control(placed.id) != Some(*placed))
+            .map(|placed| placed.bounds);
+        let arrived = next
+            .controls
+            .iter()
+            .filter(|placed| self.control(placed.id) != Some(*placed))
+            .map(|placed| placed.bounds);
+        gone.chain(arrived)
+            .fold(None, |area, bounds| Some(union(area, bounds)))
     }
 
     pub fn control(&self, id: i32) -> Option<&Placed> {

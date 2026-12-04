@@ -1804,10 +1804,13 @@ fn a_progress_tick_or_a_new_stage_changes_only_the_selected_row_and_a_new_button
     let loading = at(&models_overview(&[], ModelStage::Loading));
     within_row(first.repaint_area(&loading));
     let failed = at(&models_overview(&[], ModelStage::Failed("x".into())));
-    assert_eq!(first.repaint_area(&failed), None);
+    within_row(first.repaint_area(&failed));
     let deleted = at(&models_overview(&[ModelPreset::Small], ModelStage::Ready));
     let kept = at(&models_overview(&[], ModelStage::Ready));
-    assert_eq!(deleted.repaint_area(&kept), None);
+    let small = row_of(&kept, ModelPreset::Small.label());
+    let area = deleted.repaint_area(&kept).expect("the Small row");
+    assert!(area.top >= small.divider.top - 4, "{area:?}");
+    assert!(area.bottom <= small.divider.top + 100, "{area:?}");
     assert_eq!(first.repaint_area(&first), None);
 }
 
