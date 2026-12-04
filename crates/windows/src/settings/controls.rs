@@ -1,14 +1,14 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, RECT, WPARAM};
-use windows::Win32::Graphics::Gdi::InvalidateRect;
+use windows::Win32::Graphics::Gdi::{HDC, InvalidateRect, SetViewportOrgEx, ValidateRect};
 use windows::Win32::UI::Controls::{TBM_SETPOS, TBM_SETRANGEMAX, TBM_SETRANGEMIN};
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetFocus, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BeginDeferWindowPos, DeferWindowPos, DestroyWindow,
-    EndDeferWindowPos, GetDlgCtrlID, GetDlgItem, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetWindowPos, SetWindowTextW,
-    WM_SETREDRAW,
+    EndDeferWindowPos, GetDlgCtrlID, GetDlgItem, HWND_TOP, SW_HIDE, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageW, SetWindowPos,
+    SetWindowTextW, ShowWindow, WM_SETREDRAW,
 };
 use windows::core::PCWSTR;
 
@@ -17,13 +17,74 @@ use super::model::{Live, read, update};
 use super::{Page, recorder, slider};
 use crate::system::wide::wide;
 use crate::ui::field;
-use crate::ui::{Parent, Rgb, height, width};
+use crate::ui::{Parent, Rgb, height, request_draw, width};
 
 const CHECKED: usize = 1;
 const UNCHECKED: usize = 0;
 
+struct Unrevealed {
+    control: HWND,
+    bounds: RECT,
+    drawn: bool,
+}
+
 thread_local! {
     static HANDING_FOCUS_OVER: Cell<bool> = const { Cell::new(false) };
+    static UNREVEALED: RefCell<Vec<Unrevealed>> = const { RefCell::new(Vec::new()) };
+}
+
+pub fn draw_unrevealed(hdc: HDC) {
+    UNREVEALED.with_borrow_mut(|held| {
+        for entry in held {
+            unsafe {
+                let _ = SetViewportOrgEx(hdc, entry.bounds.left, entry.bounds.top, None);
+            }
+            request_draw(entry.control, hdc, false);
+            unsafe {
+                let _ = SetViewportOrgEx(hdc, 0, 0, None);
+            }
+            entry.drawn = true;
+        }
+    });
+}
+
+fn hold_back(control: HWND, bounds: RECT) {
+    unsafe {
+        let _ = ShowWindow(control, SW_HIDE);
+    }
+    UNREVEALED.with_borrow_mut(|held| {
+        held.push(Unrevealed {
+            control,
+            bounds,
+            drawn: false,
+        });
+    });
+}
+
+fn reveal() {
+    for entry in UNREVEALED.take() {
+        unsafe {
+            let _ = SetWindowPos(
+                entry.control,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_SHOWWINDOW
+                    | SWP_NOMOVE
+                    | SWP_NOSIZE
+                    | SWP_NOZORDER
+                    | SWP_NOACTIVATE
+                    | SWP_NOREDRAW,
+            );
+            if entry.drawn {
+                let _ = ValidateRect(Some(entry.control), None);
+            } else {
+                let _ = InvalidateRect(Some(entry.control), None, false);
+            }
+        }
+    }
 }
 
 pub fn handing_focus_over() -> bool {
@@ -274,7 +335,12 @@ fn keep_order(window: HWND, specs: &[Spec], created: &[i32]) {
     }
 }
 
-pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) -> bool {
+pub fn reconcile(
+    window: HWND,
+    instance: HINSTANCE,
+    specs: &[Spec],
+    settle: impl FnOnce(bool),
+) -> bool {
     let page = read(|model| model.page).unwrap_or_default();
     let signature: Vec<(i32, Class)> = specs
         .iter()
@@ -319,7 +385,12 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) -> bool {
     for spec in specs {
         if !kept(spec.id, spec.face.class()) {
             rebuilt = true;
-            let _ = create(&parent, spec);
+            if let Ok(control) = create(&parent, spec)
+                && same_page
+                && spec.face.class() == Class::Push
+            {
+                hold_back(control, spec.bounds);
+            }
             created.push(spec.id);
         }
     }
@@ -350,6 +421,8 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) -> bool {
             let _ = InvalidateRect(Some(control), None, false);
         }
     }
+    settle(rebuilt);
+    reveal();
     rebuilt
 }
 

@@ -425,7 +425,7 @@ fn try_paint(
     hdc: HDC,
     bounds: RECT,
     scale: Scale,
-    draw: impl FnOnce(&Canvas),
+    (draw, then): (impl FnOnce(&Canvas), impl FnOnce(HDC)),
 ) -> Result<(), &'static str> {
     let size = (width(bounds), height(bounds));
     let buffer = Buffer::new(size).ok_or("no bitmap for the paint")?;
@@ -456,15 +456,26 @@ fn try_paint(
             .EndDraw(None, None)
             .map_err(|_| "the drawing did not finish")?;
     }
+    then(buffer.memory);
     buffer.copy_to(hdc, (bounds.left, bounds.top));
     Ok(())
 }
 
 pub fn paint(hdc: HDC, bounds: RECT, scale: Scale, backdrop: Rgb, draw: impl FnOnce(&Canvas)) {
+    paint_then(hdc, bounds, scale, backdrop, (draw, |_| {}));
+}
+
+pub fn paint_then(
+    hdc: HDC,
+    bounds: RECT,
+    scale: Scale,
+    backdrop: Rgb,
+    drawing: (impl FnOnce(&Canvas), impl FnOnce(HDC)),
+) {
     if width(bounds) <= 0 || height(bounds) <= 0 {
         return;
     }
-    let Err(reason) = try_paint(hdc, bounds, scale, draw) else {
+    let Err(reason) = try_paint(hdc, bounds, scale, drawing) else {
         IN_A_ROW.set(0);
         return;
     };

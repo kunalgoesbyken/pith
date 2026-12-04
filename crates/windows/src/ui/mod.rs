@@ -27,7 +27,7 @@ pub use backdrop::while_painting;
 pub use backdrop::{begin_paint, brush_reply, erase, erase_as_parent_says, painting};
 #[cfg(test)]
 pub use buffer::Buffer;
-pub use canvas::{Align, Canvas, Text, measure, paint, release_resources};
+pub use canvas::{Align, Canvas, Text, measure, paint, paint_then, release_resources};
 pub use chrome::{apply as apply_chrome, frame_size, set_caption_active};
 pub use control::{
     BUTTON_HEIGHT, ChipState, FOCUS_MARGIN, Look, Parent, QUIET_PAD, SLIDER_WIDTH, Seam, Surface,

@@ -11,7 +11,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
 use super::action::Action;
-use super::controls::{handing_focus_over, plan, reconcile};
+use super::controls::{draw_unrevealed, handing_focus_over, plan, reconcile};
 use super::layout::{self, DEFAULT_CLIENT, FIELD_ID, Field, MIN_CLIENT, NAV_ID, PAGE_ID};
 use super::model::{self, Model, read, update};
 use super::page::Page;
@@ -89,15 +89,21 @@ pub fn relayout(window: HWND) {
     }) else {
         return;
     };
-    let rebuilt = reconcile(window, ui::instance().unwrap_or_default(), &plan());
-    match (changed, area) {
-        (false, _) => {}
-        (true, Some(area)) => repaint_area(window, area),
-        (true, None) => repaint_page(window),
-    }
-    if rebuilt {
-        paint_now(window);
-    }
+    reconcile(
+        window,
+        ui::instance().unwrap_or_default(),
+        &plan(),
+        |rebuilt| {
+            match (changed, area) {
+                (false, _) => {}
+                (true, Some(area)) => repaint_area(window, area),
+                (true, None) => repaint_page(window),
+            }
+            if rebuilt {
+                paint_now(window);
+            }
+        },
+    );
     if thumb_moved {
         scrollbar::rehover(window);
     }
@@ -134,15 +140,22 @@ fn retheme(window: HWND) {
 }
 
 fn paint_client(window: HWND, hdc: HDC) {
+    paint_with(window, hdc, |_| {});
+}
+
+fn paint_with(window: HWND, hdc: HDC, then: impl FnOnce(HDC)) {
     read(|model| {
-        ui::paint(
+        ui::paint_then(
             hdc,
             ui::client_rect(window),
             model.scale,
             model.theme.palette.page,
-            |canvas| {
-                paint_page(canvas, model);
-            },
+            (
+                |canvas: &ui::Canvas| {
+                    paint_page(canvas, model);
+                },
+                then,
+            ),
         );
     });
 }
@@ -520,7 +533,7 @@ unsafe extern "system" fn procedure(
         WM_PAINT => {
             let mut paint = PAINTSTRUCT::default();
             let hdc = ui::begin_paint(window, &mut paint);
-            paint_client(window, hdc);
+            paint_with(window, hdc, draw_unrevealed);
             unsafe {
                 let _ = EndPaint(window, &paint);
             }
