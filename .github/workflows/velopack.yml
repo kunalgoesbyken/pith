@@ -44,3 +44,4 @@ jobs:
     uses: ./.github/workflows/velopack-package.yml
     with:
       exe-artifact: pith-exe
+      delta: false

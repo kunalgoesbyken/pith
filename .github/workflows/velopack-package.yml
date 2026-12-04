@@ -7,6 +7,10 @@ on:
         description: Artifact that holds the release pith.exe at its top level
         type: string
         required: true
+      delta:
+        description: Build on the last published release, so the package carries a delta from it
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -44,6 +48,7 @@ jobs:
         shell: pwsh
         run: dotnet tool install --global vpk --version $env:VPK_VERSION
       - name: Fetch the last release, so vpk can build a delta from it
+        if: inputs.delta
         shell: pwsh
         run: |
           vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN --outputDir $env:OUTPUT_DIR
