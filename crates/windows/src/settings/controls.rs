@@ -8,6 +8,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BeginDeferWindowPos, DeferWindowPos, DestroyWindow,
     EndDeferWindowPos, GetDlgCtrlID, GetDlgItem, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE,
     SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetWindowPos, SetWindowTextW,
+    WM_SETREDRAW,
 };
 use windows::core::PCWSTR;
 
@@ -135,6 +136,17 @@ fn keep_check(control: HWND, spec: &Spec) {
     }
 }
 
+fn allow_redraw(window: HWND, allowed: bool) {
+    unsafe {
+        SendMessageW(
+            window,
+            WM_SETREDRAW,
+            Some(WPARAM(usize::from(allowed))),
+            None,
+        );
+    }
+}
+
 fn sync(control: HWND, spec: &Spec, applied: bool, before: Option<&Spec>) {
     keep_check(control, spec);
     if before == Some(spec) {
@@ -160,11 +172,6 @@ fn sync(control: HWND, spec: &Spec, applied: bool, before: Option<&Spec>) {
         && changed(|earlier, now| earlier.face != now.face)
     {
         set_range(control, (value, low, high));
-    }
-    if before.is_some() {
-        unsafe {
-            let _ = InvalidateRect(Some(control), None, false);
-        }
     }
 }
 
@@ -295,6 +302,7 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) -> bool {
         instance,
     };
     let mut rebuilt = false;
+    allow_redraw(window, false);
     for (id, class) in &previous.controls {
         if !signature
             .iter()
@@ -316,6 +324,7 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) -> bool {
         }
     }
     let mut moves = Vec::new();
+    let mut touched = Vec::new();
     for spec in specs {
         let applied = previous.texts.contains(&(spec.id, spec.text.clone()));
         let before = kept(spec.id, spec.face.class())
@@ -325,13 +334,22 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) -> bool {
         if before.is_some_and(|earlier| earlier.bounds != spec.bounds) {
             moves.push((control, spec.bounds));
         }
+        if before != Some(spec) {
+            touched.push(control);
+        }
         sync(control, spec, applied, before);
     }
     move_together(&moves);
     if !created.is_empty() {
         keep_order(window, specs, &created);
     }
+    allow_redraw(window, true);
     restore_focus(window, (&previous, specs), (focused, page));
+    for control in touched {
+        unsafe {
+            let _ = InvalidateRect(Some(control), None, false);
+        }
+    }
     rebuilt
 }
 

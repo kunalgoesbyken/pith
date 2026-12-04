@@ -79,22 +79,20 @@ pub fn relayout(window: HWND) {
     if update(|model| model.fit(built.content_height)) == Some(true) {
         built = read(layout::build).unwrap_or(built);
     }
-    let Some((changed, areas, thumb_moved)) = update(|model| {
+    let Some((changed, area, thumb_moved)) = update(|model| {
         let before = std::mem::replace(&mut model.layout, built);
         (
             before != model.layout,
-            before.repaint_areas(&model.layout),
+            before.repaint_area(&model.layout),
             before.thumb != model.layout.thumb,
         )
     }) else {
         return;
     };
     let rebuilt = reconcile(window, ui::instance().unwrap_or_default(), &plan());
-    match (changed, areas) {
+    match (changed, area) {
         (false, _) => {}
-        (true, Some(areas)) => areas
-            .into_iter()
-            .for_each(|area| repaint_area(window, area)),
+        (true, Some(area)) => repaint_area(window, area),
         (true, None) => repaint_page(window),
     }
     if rebuilt {
