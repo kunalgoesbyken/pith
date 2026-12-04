@@ -1665,7 +1665,7 @@ fn the_model_page_has_a_row_per_catalog_entry_with_the_buttons_its_state_allows(
 }
 
 #[test]
-fn the_model_page_shows_a_download_a_load_and_a_failure_above_the_list() {
+fn the_model_page_shows_a_download_a_load_and_a_failure_inside_the_selected_row() {
     let _ui = ui::one_window_at_a_time();
     let config = Config {
         model: Some(ModelPreset::Lfm25Large),
@@ -1673,22 +1673,44 @@ fn the_model_page_shows_a_download_a_load_and_a_failure_above_the_list() {
     };
     let transfer = Transfer::new(100_000_000, 730_894_528);
     let rows = [
-        (ModelStage::Downloading(transfer), "Downloading LFM2.5 1.2B"),
-        (ModelStage::Loading, "Loading LFM2.5 1.2B"),
         (
-            ModelStage::Failed("No internet.".into()),
-            "LFM2.5 1.2B could not start",
+            ModelStage::Downloading(transfer),
+            "Downloading: 100 of 731 MB",
         ),
+        (ModelStage::Loading, "Getting the model ready."),
+        (ModelStage::Failed("No internet.".into()), "No internet."),
     ];
-    for (stage, title) in rows {
+    for (stage, caption) in rows {
         let layout = built(Page::Model, &config, &models_overview(&[], stage.clone()));
-        let first = list_rows(&layout)[0];
-        assert_eq!(first.title.as_ref().unwrap().1, title);
+        let titles: Vec<&str> = list_rows(&layout)
+            .iter()
+            .filter_map(|row| row.title.as_ref().map(|(_, text)| text.as_str()))
+            .collect();
+        assert!(
+            ModelPreset::ALL
+                .iter()
+                .all(|preset| titles.contains(&preset.label())),
+            "{stage:?}"
+        );
+        assert!(
+            !titles
+                .iter()
+                .any(|title| title.contains("Downloading") || title.contains("Loading")),
+            "{stage:?}"
+        );
         let selected = row_of(&layout, "LFM2.5 1.2B");
-        assert_eq!(selected.status.as_ref().unwrap().1, "Selected");
+        assert!(
+            selected.caption.as_ref().unwrap().1.starts_with(caption),
+            "{stage:?}"
+        );
+        let failed = matches!(stage, ModelStage::Failed(_));
+        assert_eq!(
+            selected.status.as_ref().map(|(_, text)| text.as_str()),
+            (!failed).then_some("Selected")
+        );
         assert_eq!(
             control_names(&layout).contains(&"Retry".to_string()),
-            matches!(stage, ModelStage::Failed(_))
+            failed
         );
     }
     let ready = built(
@@ -1696,13 +1718,15 @@ fn the_model_page_shows_a_download_a_load_and_a_failure_above_the_list() {
         &config,
         &models_overview(&[], ModelStage::Ready),
     );
-    assert_ne!(
-        list_rows(&ready)[0].title.as_ref().unwrap().1,
-        "Loading LFM2.5 1.2B"
-    );
-    assert_eq!(
-        row_of(&ready, "LFM2.5 1.2B").status.as_ref().unwrap().1,
-        "\u{2713} In use"
+    let selected = row_of(&ready, "LFM2.5 1.2B");
+    assert_eq!(selected.status.as_ref().unwrap().1, "\u{2713} In use");
+    assert!(
+        selected
+            .caption
+            .as_ref()
+            .unwrap()
+            .1
+            .starts_with("Liquid AI.")
     );
 }
 
@@ -1755,24 +1779,30 @@ fn downloading(done: u64) -> Overview {
 }
 
 #[test]
-fn a_progress_tick_changes_only_the_status_row_and_a_new_stage_changes_the_page() {
+fn a_progress_tick_or_a_new_stage_changes_only_the_selected_row_and_a_new_button_the_page() {
     let _ui = ui::one_window_at_a_time();
     let config = Config::default();
     let at = |overview: &Overview| built(Page::Model, &config, overview);
     let first = at(&downloading(10_000_000));
+    let rows = list_rows(&first);
+    let selected = rows
+        .iter()
+        .position(|row| row.status.is_some())
+        .expect("a selected row");
+    let (top, bottom) = (rows[selected].divider.top, rows[selected + 1].divider.top);
+    let within_row = |area: Option<RECT>| {
+        let area = area.expect("a row sized area");
+        assert!(area.top >= top - 4 && area.bottom <= bottom + 4, "{area:?}");
+    };
     let second = at(&downloading(20_000_000));
     assert_ne!(first, second);
     assert_eq!(first.controls, second.controls);
-    let area = first.repaint_area(&second).expect("a row sized area");
-    let rows = list_rows(&first);
-    let (status, next) = (rows[0], rows[1]);
-    assert!(area.top >= status.divider.top - 4, "{area:?}");
-    assert!(area.bottom <= next.divider.top + 4, "{area:?}");
+    within_row(first.repaint_area(&second));
     let ready = at(&models_overview(&[], ModelStage::Ready));
-    assert_eq!(first.repaint_area(&ready), None);
-    assert_eq!(ready.repaint_area(&first), None);
+    within_row(first.repaint_area(&ready));
+    within_row(ready.repaint_area(&first));
     let loading = at(&models_overview(&[], ModelStage::Loading));
-    assert_eq!(first.repaint_area(&loading), None);
+    within_row(first.repaint_area(&loading));
     let failed = at(&models_overview(&[], ModelStage::Failed("x".into())));
     assert_eq!(first.repaint_area(&failed), None);
     let deleted = at(&models_overview(&[ModelPreset::Small], ModelStage::Ready));

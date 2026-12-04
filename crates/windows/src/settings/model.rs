@@ -1,4 +1,6 @@
-use pith_core::{Config, KeyAction, ModelPreset, Tidied, available_cores};
+use pith_core::{
+    Config, KeyAction, Model as Stage, ModelPreset, Tidied, TrayCommand, available_cores,
+};
 use windows::Win32::Foundation::POINT;
 
 use super::controls::Spec;
@@ -236,7 +238,14 @@ impl Model {
 
     pub fn absorb(&mut self, event: &UiEvent) {
         match event {
-            UiEvent::Apply(setting) => setting.apply(&mut self.config),
+            UiEvent::Apply(setting) => {
+                let before = self.config.clone();
+                setting.apply(&mut self.config);
+                if !before.same_backend(&self.config, self.recommended) {
+                    self.overview.models.stage = Stage::Loading;
+                }
+            }
+            UiEvent::Command(TrayCommand::Retry) => self.overview.models.stage = Stage::Loading,
             UiEvent::StartWithWindows(on) => self.overview.start_with_windows = *on,
             UiEvent::SaveAbout(text) => self.overview.about.lines = Tidied::typed(text).lines,
             _ => {}

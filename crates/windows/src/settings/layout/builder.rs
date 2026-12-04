@@ -53,6 +53,14 @@ struct RowMetrics {
     height: i32,
 }
 
+struct ItemRun {
+    sizes: Vec<(i32, i32)>,
+    gap: i32,
+    all_chips: bool,
+    width: i32,
+    trailing: i32,
+}
+
 struct RowText {
     title: Option<(RECT, String)>,
     caption: Option<(RECT, String, Voice)>,
@@ -277,6 +285,11 @@ impl Sheet {
     }
 
     fn row(&mut self, mut row: Row) -> PlacedRow {
+        let first_id = self.next_id;
+        let slots = row
+            .reserve
+            .as_ref()
+            .map_or(0, |reserve| reserve.items.len());
         let metrics = self.measure_row(&row);
         let bounds = rect(self.left, self.y, self.span, metrics.height);
         self.y = bounds.bottom;
@@ -286,6 +299,7 @@ impl Sheet {
             .take()
             .map(|sample| self.place_sample(sample, bounds));
         let controls = self.place_controls(row, bounds, &metrics);
+        self.next_id = self.next_id.max(first_id + slots as i32);
         PlacedRow {
             divider: rect(bounds.left, bounds.top, width(bounds), self.px(STROKE)),
             title: text.title,
@@ -298,31 +312,50 @@ impl Sheet {
         }
     }
 
-    fn measure_row(&self, row: &Row) -> RowMetrics {
-        let segment = segment_width(self.scale, row.items.iter().map(|item| item.label.as_str()));
-        let sizes: Vec<(i32, i32)> = row
-            .items
+    fn run_of(&self, items: &[Item], joined: bool) -> ItemRun {
+        let segment = segment_width(self.scale, items.iter().map(|item| item.label.as_str()));
+        let sizes: Vec<(i32, i32)> = items
             .iter()
             .map(|item| self.item_size(item, segment))
             .collect();
-        let all_chips = row.items.len() > 1
-            && row
-                .items
-                .iter()
-                .all(|item| matches!(item.face, Face::Chip(_)));
-        let margins = row
-            .items
+        let all_chips =
+            items.len() > 1 && items.iter().all(|item| matches!(item.face, Face::Chip(_)));
+        let margins = items
             .first()
             .filter(|item| has_margin(item))
             .map_or(0, |_| 2 * self.px(FOCUS_MARGIN));
-        let visual_gap = match (row.joined, all_chips) {
+        let visual_gap = match (joined, all_chips) {
             (true, _) => 0,
             (false, true) => self.separator_width(),
             (false, false) => self.px(ITEM_GAP),
         };
         let gap = (visual_gap - margins).max(0);
-        let items_width = sizes.iter().map(|size| size.0).sum::<i32>()
+        let width = sizes.iter().map(|size| size.0).sum::<i32>()
             + gap * sizes.len().saturating_sub(1) as i32;
+        let trailing = items
+            .last()
+            .filter(|item| has_margin(item))
+            .map_or(0, |_| self.px(FOCUS_MARGIN));
+        ItemRun {
+            sizes,
+            gap,
+            all_chips,
+            width,
+            trailing,
+        }
+    }
+
+    fn text_span_for(&self, right_width: i32, trailing: i32) -> i32 {
+        let reserved = if right_width > 0 {
+            right_width - trailing + self.px(CONTROL_GAP)
+        } else {
+            0
+        };
+        (self.span - reserved).max(self.px(MIN_TEXT_WIDTH))
+    }
+
+    fn measure_row(&self, row: &Row) -> RowMetrics {
+        let run = self.run_of(&row.items, row.joined);
         let value_width = row
             .value
             .as_ref()
@@ -331,21 +364,29 @@ impl Sheet {
             .status
             .as_ref()
             .map_or(0, |text| text_width(self.scale, Role::Caption, text));
-        let right_width = items_width + value_width + status_width + self.keys_width(&row.keys);
+        let right_width = run.width + value_width + status_width + self.keys_width(&row.keys);
         let trailing = match (row.value.is_some(), row.items.last()) {
             (false, Some(item)) if has_margin(item) => self.px(FOCUS_MARGIN),
             _ => 0,
         };
-        let reserved = if right_width > 0 {
-            right_width - trailing + self.px(CONTROL_GAP)
-        } else {
-            0
-        };
-        let text_span = (self.span - reserved).max(self.px(MIN_TEXT_WIDTH));
+        let held = row
+            .reserve
+            .as_ref()
+            .map(|reserve| self.run_of(&reserve.items, false));
+        let text_span = held
+            .iter()
+            .fold(self.text_span_for(right_width, trailing), |span, held| {
+                span.min(self.text_span_for(held.width, held.trailing))
+            });
         let caption_span = text_span.min(self.px(CAPTION_MAX));
-        let caption_height = row.caption.as_ref().map_or(0, |(text, _)| {
-            wrapped_height(self.scale, text, caption_span, Role::Caption)
-        });
+        let caption_height = row
+            .caption
+            .iter()
+            .map(|(text, _)| text.as_str())
+            .chain(row.reserve.iter().map(|reserve| reserve.caption.as_str()))
+            .map(|text| wrapped_height(self.scale, text, caption_span, Role::Caption))
+            .max()
+            .unwrap_or(0);
         let title_line = if row.title.is_empty() {
             0
         } else {
@@ -358,9 +399,9 @@ impl Sheet {
         };
         let text_height = title_line + caption_height;
         RowMetrics {
-            sizes,
-            gap,
-            all_chips,
+            sizes: run.sizes,
+            gap: run.gap,
+            all_chips: run.all_chips,
             right_width,
             trailing,
             text_span,

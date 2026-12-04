@@ -3,8 +3,9 @@ use windows::Win32::Graphics::Gdi::InvalidateRect;
 use windows::Win32::UI::Controls::{TBM_SETPOS, TBM_SETRANGEMAX, TBM_SETRANGEMIN};
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetFocus, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::{
-    BM_GETCHECK, BM_SETCHECK, DestroyWindow, GetDlgCtrlID, GetDlgItem, SWP_NOACTIVATE,
-    SWP_NOZORDER, SendMessageW, SetWindowPos, SetWindowTextW,
+    BM_GETCHECK, BM_SETCHECK, BeginDeferWindowPos, DeferWindowPos, DestroyWindow,
+    EndDeferWindowPos, GetDlgCtrlID, GetDlgItem, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOREDRAW,
+    SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetWindowPos, SetWindowTextW,
 };
 use windows::core::PCWSTR;
 
@@ -131,19 +132,6 @@ fn sync(control: HWND, spec: &Spec, applied: bool, before: Option<&Spec>) {
     }
     let changed =
         |differs: fn(&Spec, &Spec) -> bool| before.is_none_or(|earlier| differs(earlier, spec));
-    if changed(|earlier, now| earlier.bounds != now.bounds) {
-        unsafe {
-            let _ = SetWindowPos(
-                control,
-                None,
-                spec.bounds.left,
-                spec.bounds.top,
-                width(spec.bounds),
-                height(spec.bounds),
-                SWP_NOZORDER | SWP_NOACTIVATE,
-            );
-        }
-    }
     if changed(|earlier, now| earlier.enabled != now.enabled) {
         unsafe {
             let _ = EnableWindow(control, spec.enabled);
@@ -193,6 +181,79 @@ fn focused_id(window: HWND) -> Option<i32> {
     (id != 0 && item(window, id) == focus).then_some(id)
 }
 
+fn place(control: HWND, bounds: RECT) {
+    unsafe {
+        let _ = SetWindowPos(
+            control,
+            None,
+            bounds.left,
+            bounds.top,
+            width(bounds),
+            height(bounds),
+            SWP_NOZORDER | SWP_NOACTIVATE,
+        );
+    }
+}
+
+fn move_together(moves: &[(HWND, RECT)]) {
+    if moves.is_empty() {
+        return;
+    }
+    let Ok(mut batch) = (unsafe { BeginDeferWindowPos(moves.len() as i32) }) else {
+        moves
+            .iter()
+            .for_each(|(control, bounds)| place(*control, *bounds));
+        return;
+    };
+    for (control, bounds) in moves {
+        let queued = unsafe {
+            DeferWindowPos(
+                batch,
+                *control,
+                None,
+                bounds.left,
+                bounds.top,
+                width(*bounds),
+                height(*bounds),
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+        };
+        match queued {
+            Ok(next) => batch = next,
+            Err(_) => {
+                moves
+                    .iter()
+                    .for_each(|(control, bounds)| place(*control, *bounds));
+                return;
+            }
+        }
+    }
+    unsafe {
+        let _ = EndDeferWindowPos(batch);
+    }
+}
+
+fn keep_order(window: HWND, specs: &[Spec], created: &[i32]) {
+    let mut above: Option<HWND> = None;
+    for spec in specs {
+        let control = item(window, spec.id);
+        if created.contains(&spec.id) && above.is_some() {
+            unsafe {
+                let _ = SetWindowPos(
+                    control,
+                    above,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOREDRAW,
+                );
+            }
+        }
+        above = Some(control);
+    }
+}
+
 pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) {
     let page = read(|model| model.page).unwrap_or_default();
     let signature: Vec<(i32, Class)> = specs
@@ -211,38 +272,48 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) {
         specs: specs.to_vec(),
     };
     let previous = update(|model| std::mem::replace(&mut model.live, live)).unwrap_or_default();
-    let rebuilt = previous.controls != signature;
-    let survives = |spec: &Spec| {
-        !rebuilt
-            || (!is_page_control(spec.id) && previous.controls.iter().any(|(id, _)| *id == spec.id))
+    let same_page = previous.page == page;
+    let kept = |id: i32, class: Class| {
+        (same_page || !is_page_control(id)) && previous.controls.contains(&(id, class))
     };
     let focused = focused_id(window);
     let parent = Parent {
         hwnd: window,
         instance,
     };
-    if rebuilt {
-        for (id, _) in previous
-            .controls
+    for (id, class) in &previous.controls {
+        if !signature
             .iter()
-            .filter(|(id, _)| is_page_control(*id) || !signature.iter().any(|(kept, _)| kept == id))
+            .any(|(next, now)| next == id && now == class)
+            || !kept(*id, *class)
         {
             unsafe {
                 let _ = DestroyWindow(item(window, *id));
             }
         }
-        for spec in specs {
-            if !survives(spec) {
-                let _ = create(&parent, spec);
-            }
+    }
+    let mut created = Vec::new();
+    for spec in specs {
+        if !kept(spec.id, spec.face.class()) {
+            let _ = create(&parent, spec);
+            created.push(spec.id);
         }
     }
+    let mut moves = Vec::new();
     for spec in specs {
         let applied = previous.texts.contains(&(spec.id, spec.text.clone()));
-        let before = survives(spec)
+        let before = kept(spec.id, spec.face.class())
             .then(|| previous.specs.iter().find(|earlier| earlier.id == spec.id))
             .flatten();
-        sync(item(window, spec.id), spec, applied, before);
+        let control = item(window, spec.id);
+        if before.is_some_and(|earlier| earlier.bounds != spec.bounds) {
+            moves.push((control, spec.bounds));
+        }
+        sync(control, spec, applied, before);
+    }
+    move_together(&moves);
+    if !created.is_empty() {
+        keep_order(window, specs, &created);
     }
     let first_page = specs.iter().find(|spec| is_page_control(spec.id));
     let target = focused.map(|id| {

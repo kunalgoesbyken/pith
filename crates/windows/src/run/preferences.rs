@@ -40,9 +40,13 @@ impl App {
             self.presenter.refresh_settings(&self.prefs);
             return;
         }
+        let backend_changed = !before.same_backend(self.prefs.saved(), self.prefs.recommended());
+        if backend_changed {
+            self.presenter.standing.reload();
+        }
         self.sync();
         self.sync_meaning();
-        if !before.same_backend(self.prefs.saved(), self.prefs.recommended()) {
+        if backend_changed {
             self.reload_model();
         }
     }

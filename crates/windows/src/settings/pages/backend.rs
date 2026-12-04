@@ -1,6 +1,6 @@
 use pith_core::{
     Backend, Config, IDLE_UNLOAD_CHOICES, Model as Stage, ModelPreset, RETRY_LABEL, Reach, Setting,
-    TrayCommand, thread_choices,
+    Transfer, TrayCommand, thread_choices,
 };
 
 use super::super::UiEvent;
@@ -13,6 +13,8 @@ use crate::ui::Tone;
 
 const BYTES_PER_MB: u64 = 1_000_000;
 const SELECTED: &str = "Selected";
+const LOADING: &str = "Getting the model ready.";
+const DOWNLOADING: &str = "Downloading:";
 const IN_USE: &str = "\u{2713} In use";
 const RECOMMENDED: &str = " Recommended for this PC.";
 const PARTLY: &str = " Part of it is already downloaded.";
@@ -44,54 +46,70 @@ fn button(label: &str, preset: ModelPreset, action: Action) -> Item {
     Item::button(label, Tone::Standard, action).named(&name)
 }
 
-fn preset_row(model: &Model, preset: ModelPreset) -> Row {
-    let recommended = preset == model.recommended;
+enum RowState {
+    InUse,
+    Loading,
+    Downloading(Transfer),
+    Failed(String),
+    Saved,
+    Partial,
+    Absent,
+}
+
+fn row_state(model: &Model, preset: ModelPreset) -> RowState {
     let models = &model.overview.models;
-    let in_use = model.config.uses_preset(model.recommended, preset);
-    let saved = models.downloaded.contains(&preset);
-    let partly = !in_use && !saved && models.partial.contains(&preset);
-    let row = Row::titled(preset.label()).caption(&caption(preset, recommended, partly));
-    if in_use {
-        let ready = models.stage == Stage::Ready;
-        return row.status(if ready { IN_USE } else { SELECTED });
+    if model.config.uses_preset(model.recommended, preset) {
+        return match &models.stage {
+            Stage::Ready => RowState::InUse,
+            Stage::Loading => RowState::Loading,
+            Stage::Downloading(transfer) => RowState::Downloading(*transfer),
+            Stage::Failed(error) => RowState::Failed(error.clone()),
+        };
     }
-    let choose = Action::Apply(Setting::Model(preset));
-    let delete = button("Delete", preset, Action::Emit(UiEvent::DeleteModel(preset)));
-    match (saved, partly) {
-        (true, _) => row.buttons(vec![button("Use", preset, choose), delete]),
-        (false, true) => row.buttons(vec![button("Download and use", preset, choose), delete]),
-        (false, false) => row.control(button("Download and use", preset, choose)),
+    if models.downloaded.contains(&preset) {
+        RowState::Saved
+    } else if models.partial.contains(&preset) {
+        RowState::Partial
+    } else {
+        RowState::Absent
     }
 }
 
-fn stage_row(model: &Model) -> Option<Row> {
-    let name = model.config.preset(model.recommended).label();
-    match &model.overview.models.stage {
-        Stage::Ready => None,
-        Stage::Loading => Some(Row::titled(&format!("Loading {name}"))),
-        Stage::Downloading(transfer) => {
-            Some(Row::titled(&format!("Downloading {name}")).caption(&transfer.describe()))
-        }
-        Stage::Failed(error) => Some(
-            Row::titled(&format!("{name} could not start"))
-                .voiced(error, Voice::Alert)
-                .control(Item::button(
-                    RETRY_LABEL,
-                    Tone::Primary,
-                    Action::Emit(UiEvent::Command(TrayCommand::Retry)),
-                )),
-        ),
+fn preset_row(model: &Model, preset: ModelPreset) -> Row {
+    let recommended = preset == model.recommended;
+    let choose = Action::Apply(Setting::Model(preset));
+    let delete = || button("Delete", preset, Action::Emit(UiEvent::DeleteModel(preset)));
+    let download = || button("Download and use", preset, choose.clone());
+    let row = Row::titled(preset.label()).reserving(
+        vec![download(), delete()],
+        &caption(preset, recommended, true),
+    );
+    let described = |partly| caption(preset, recommended, partly);
+    match row_state(model, preset) {
+        RowState::InUse => row.caption(&described(false)).status(IN_USE),
+        RowState::Loading => row.caption(LOADING).status(SELECTED),
+        RowState::Downloading(transfer) => row
+            .caption(&format!("{DOWNLOADING} {}", transfer.describe()))
+            .status(SELECTED),
+        RowState::Failed(error) => row.voiced(&error, Voice::Alert).control(Item::button(
+            RETRY_LABEL,
+            Tone::Primary,
+            Action::Emit(UiEvent::Command(TrayCommand::Retry)),
+        )),
+        RowState::Saved => row
+            .caption(&described(false))
+            .buttons(vec![button("Use", preset, choose.clone()), delete()]),
+        RowState::Partial => row
+            .caption(&described(true))
+            .buttons(vec![download(), delete()]),
+        RowState::Absent => row.caption(&described(false)).control(download()),
     }
 }
 
 fn picker_rows(model: &Model) -> Vec<Row> {
-    stage_row(model)
+    ModelPreset::ALL
         .into_iter()
-        .chain(
-            ModelPreset::ALL
-                .into_iter()
-                .map(|preset| preset_row(model, preset)),
-        )
+        .map(|preset| preset_row(model, preset))
         .collect()
 }
 

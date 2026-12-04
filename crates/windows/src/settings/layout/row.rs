@@ -15,6 +15,12 @@ pub struct Sample {
     pub opacity: u8,
 }
 
+#[derive(Clone, Debug)]
+pub struct Reserve {
+    pub items: Vec<Item>,
+    pub caption: String,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Row {
     pub title: String,
@@ -25,6 +31,7 @@ pub struct Row {
     pub value: Option<String>,
     pub status: Option<String>,
     pub sample: Option<Sample>,
+    pub reserve: Option<Reserve>,
 }
 
 impl Row {
@@ -56,6 +63,16 @@ impl Row {
     pub fn control(self, item: Item) -> Self {
         Self {
             items: vec![item],
+            ..self
+        }
+    }
+
+    pub fn reserving(self, items: Vec<Item>, caption: &str) -> Self {
+        Self {
+            reserve: Some(Reserve {
+                items,
+                caption: caption.to_string(),
+            }),
             ..self
         }
     }
