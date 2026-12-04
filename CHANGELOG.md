@@ -13,6 +13,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - The scrollbar in Settings can now be dragged on every page that scrolls. It turns darker when the pointer is on it, also after you scroll with the wheel or the keyboard, and darker still while you hold it. Pressing it never moves the page until you move the mouse. Clicking the track above or below the thumb moves one page up or down.
 - `flicker` workflow: the live probe can flood the real Settings window with wheel messages 6 ms apart, press and release a switch, and resize it, and it counts the frames that show the native button grey.
 - `flicker` probe: scenarios for the Model page (idle, scroll, hover, switch, download, delete).
+- `Frames` workflow: on every pull request it records every frame the Settings window shows while a real mouse hovers, clicks each page, scrolls, presses buttons and types. It fails when it finds a short-lived frame that shows a half-drawn state.
 
 ### Changed
 
@@ -32,6 +33,9 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Delete model and data now stops a model download that is still running before it deletes the files. Before, the half-finished file could still be open and was left behind.
 - The Settings window no longer shows its switches, sidebar items and choices in the plain Windows style for a moment when you click, scroll or resize. Those controls were drawn by Windows itself on every press, focus change and state change, outside Pith's own drawing. They are now drawn only by Pith. Screen readers still hear them as check boxes and radio buttons with their state, and the arrow keys still move inside a group of choices.
 - Scrolling a page now only moves its controls. It used to also set the text of every moved control again.
+- The Settings window no longer shows half-drawn frames. When you opened a page, its text could appear a frame before its buttons, and a sidebar item could go blank for a frame while its colour changed. The window now draws every control in the same pass as the page, so each frame it shows is complete.
+- A sidebar item you click goes straight to its selected colour. It used to darken on press, lighten on release, then fade in again.
+- When Settings moves focus by itself, for example after a button goes away, it can no longer open another page.
 
 ## [0.3.2] - 2026-12-01
 
