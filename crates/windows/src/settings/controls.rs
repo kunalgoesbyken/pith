@@ -4,8 +4,8 @@ use windows::Win32::UI::Controls::{TBM_SETPOS, TBM_SETRANGEMAX, TBM_SETRANGEMIN}
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetFocus, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BeginDeferWindowPos, DeferWindowPos, DestroyWindow,
-    EndDeferWindowPos, GetDlgCtrlID, GetDlgItem, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOREDRAW,
-    SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetWindowPos, SetWindowTextW,
+    EndDeferWindowPos, GetDlgCtrlID, GetDlgItem, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetWindowPos, SetWindowTextW,
 };
 use windows::core::PCWSTR;
 
@@ -237,11 +237,14 @@ fn keep_order(window: HWND, specs: &[Spec], created: &[i32]) {
     let mut above: Option<HWND> = None;
     for spec in specs {
         let control = item(window, spec.id);
-        if created.contains(&spec.id) && above.is_some() {
+        if control.is_invalid() {
+            continue;
+        }
+        if created.contains(&spec.id) {
             unsafe {
                 let _ = SetWindowPos(
                     control,
-                    above,
+                    Some(above.unwrap_or(HWND_TOP)),
                     0,
                     0,
                     0,
@@ -324,7 +327,7 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) -> bool {
 
 fn nearest_kept(earlier: &[Spec], now: &[Spec], id: i32) -> Option<i32> {
     let at = earlier.iter().position(|spec| spec.id == id)?;
-    let survives = |spec: &&Spec| now.iter().any(|next| next.id == spec.id);
+    let survives = |spec: &&Spec| now.iter().any(|next| next.id == spec.id && next.enabled);
     let after = earlier[at + 1..].iter().find(survives);
     let before = earlier[..at].iter().rev().find(survives);
     after.or(before).map(|spec| spec.id)

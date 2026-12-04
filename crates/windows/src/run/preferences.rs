@@ -64,8 +64,9 @@ impl App {
         let failed = self.prefs.saved().preset(self.prefs.recommended());
         self.change(Setting::Model(previous));
         self.presenter.notify(&format!(
-            "{} could not start: {error} Pith went back to {}.",
+            "{} could not start ({}). Pith went back to {}.",
             failed.label(),
+            error.trim_end_matches('.'),
             previous.label()
         ));
         true

@@ -147,12 +147,14 @@ impl Preferences {
             before.backend(self.recommended),
             self.saved.backend(self.recommended),
         );
-        if was_ready && old != now {
-            self.fallback = match old {
-                Backend::Preset(preset) => Some(preset),
-                _ => None,
-            };
+        if old == now {
+            return;
         }
+        self.fallback = match (was_ready, old, now) {
+            (true, Backend::Preset(preset), _) => Some(preset),
+            (false, _, Backend::Preset(_)) => self.fallback,
+            _ => None,
+        };
     }
 
     pub fn settled(&mut self) {

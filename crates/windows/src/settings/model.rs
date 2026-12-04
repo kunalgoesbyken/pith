@@ -260,7 +260,11 @@ impl Model {
                     self.overview.models.stage = Stage::Loading;
                 }
             }
-            UiEvent::Command(TrayCommand::Retry) => self.overview.models.stage = Stage::Loading,
+            UiEvent::Command(TrayCommand::Retry)
+                if matches!(self.overview.models.stage, Stage::Failed(_)) =>
+            {
+                self.overview.models.stage = Stage::Loading
+            }
             UiEvent::StartWithWindows(on) => self.overview.start_with_windows = *on,
             UiEvent::SaveAbout(text) => self.overview.about.lines = Tidied::typed(text).lines,
             _ => {}
