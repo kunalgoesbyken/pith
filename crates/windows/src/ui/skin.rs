@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
@@ -8,7 +8,9 @@ use windows::Win32::UI::Controls::{
     BST_CHECKED, DRAWITEMSTRUCT, ODA_DRAWENTIRE, ODS_DISABLED, ODS_FOCUS, ODS_NOFOCUSRECT,
     ODS_SELECTED, ODT_BUTTON,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetCapture, GetFocus, IsWindowEnabled};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetCapture, GetFocus, IsWindowEnabled, SetFocus,
+};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_GETSTATE, BM_SETCHECK, BN_CLICKED, BST_PUSHED, DLGC_RADIOBUTTON, GW_HWNDNEXT,
@@ -34,6 +36,15 @@ pub enum Kind {
 thread_local! {
     static CHECKED: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
     static RADIOS: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
+    static QUIET_FOCUS: Cell<bool> = const { Cell::new(false) };
+}
+
+pub fn focus_quietly(hwnd: HWND) {
+    QUIET_FOCUS.set(true);
+    unsafe {
+        let _ = SetFocus(Some(hwnd));
+    }
+    QUIET_FOCUS.set(false);
 }
 
 fn is_checked(hwnd: HWND) -> bool {
@@ -211,7 +222,7 @@ unsafe extern "system" fn procedure(
         }
         WM_SETFOCUS if kind == Kind::Radio as usize => {
             let result = unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
-            if !is_checked(hwnd) && unsafe { GetCapture() } != hwnd {
+            if !is_checked(hwnd) && !QUIET_FOCUS.get() && unsafe { GetCapture() } != hwnd {
                 notify_clicked(hwnd);
             }
             return result;

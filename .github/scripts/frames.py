@@ -2,10 +2,8 @@ import ctypes
 import ctypes.wintypes as wt
 import json
 import os
-import queue
 import subprocess
 import sys
-import threading
 import time
 
 import cv2
@@ -17,6 +15,7 @@ user.GetForegroundWindow.restype = wt.HWND
 user.GetParent.restype = wt.HWND
 
 MOVE, ABSOLUTE, VIRTUAL_DESK, LEFT_DOWN, LEFT_UP, WHEEL = 0x1, 0x8000, 0x4000, 0x2, 0x4, 0x800
+UNICODE, KEY_UP = 0x4, 0x2
 NOTCH = 120
 TILE = 8
 STRONG = 40
@@ -36,9 +35,19 @@ class MouseInput(ctypes.Structure):
     ]
 
 
+class KeyInput(ctypes.Structure):
+    _fields_ = [
+        ("wVk", wt.WORD),
+        ("wScan", wt.WORD),
+        ("dwFlags", wt.DWORD),
+        ("time", wt.DWORD),
+        ("dwExtraInfo", ctypes.c_size_t),
+    ]
+
+
 class Input(ctypes.Structure):
     class Union(ctypes.Union):
-        _fields_ = [("mi", MouseInput), ("padding", ctypes.c_byte * 32)]
+        _fields_ = [("mi", MouseInput), ("ki", KeyInput), ("padding", ctypes.c_byte * 32)]
 
     _anonymous_ = ("union",)
     _fields_ = [("type", wt.DWORD), ("union", Union)]
@@ -80,6 +89,15 @@ def click(point):
     send(LEFT_DOWN)
     time.sleep(0.09)
     send(LEFT_UP)
+
+
+def type_text(text):
+    for letter in text:
+        for flags in (UNICODE, UNICODE | KEY_UP):
+            event = Input(type=1)
+            event.ki = KeyInput(0, ord(letter), flags, 0, 0)
+            user.SendInput(1, ctypes.byref(event), ctypes.sizeof(Input))
+        time.sleep(0.06)
 
 
 def wheel(notches):
@@ -133,9 +151,8 @@ class Recorder:
         self.step = "start"
         self.count = 0
         self.log = []
-        self.pending = queue.Queue()
+        self.frames = []
         self.last = None
-        threading.Thread(target=self.write, daemon=True).start()
         capture = WindowsCapture(
             cursor_capture=False, draw_border=False, minimum_update_interval=1, window_hwnd=window
         )
@@ -149,7 +166,7 @@ class Recorder:
             name = f"{self.count:05d}.png"
             self.count += 1
             self.log.append({"file": name, "t": time.perf_counter(), "step": self.step})
-            self.pending.put((name, self.last))
+            self.frames.append(self.last)
 
         @capture.event
         def on_closed():
@@ -157,15 +174,10 @@ class Recorder:
 
         self.control = capture.start_free_threaded()
 
-    def write(self):
-        while True:
-            name, pixels = self.pending.get()
-            cv2.imwrite(os.path.join(self.out, name), pixels, [cv2.IMWRITE_PNG_COMPRESSION, 1])
-            self.pending.task_done()
-
     def stop(self):
         self.control.stop()
-        self.pending.join()
+        for entry, pixels in zip(self.log, self.frames):
+            cv2.imwrite(os.path.join(self.out, entry["file"]), pixels, [cv2.IMWRITE_PNG_COMPRESSION, 1])
         with open(os.path.join(self.out, "frames.json"), "w") as file:
             json.dump(self.log, file)
 
@@ -215,6 +227,17 @@ def drive(window, recorder):
         at(f"press:{kid['text'] or 'control'}")
         click(centre(kid))
         time.sleep(0.7)
+    about = next(item for item in nav if item["text"] == "About you")
+    at("click:About you")
+    click(centre(about))
+    time.sleep(0.8)
+    fields = [kid for kid in children(window) if kid["kind"] == "Edit" and inside(window, kid)]
+    if fields:
+        at("type")
+        click(centre(fields[0]))
+        time.sleep(0.3)
+        type_text(" Testing frames.")
+        time.sleep(0.8)
     at("end")
     time.sleep(0.4)
 
@@ -281,7 +304,8 @@ def detect(out):
     print(f"{len(found)} short-lived in-between frames out of {len(frames)}")
     for item in found:
         print(item)
-    return found
+    if found:
+        sys.exit(1)
 
 
 def sheets(out, log, found):

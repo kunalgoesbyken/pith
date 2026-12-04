@@ -1447,6 +1447,17 @@ fn only_the_chosen_radio_is_a_tab_stop_and_arrowing_onto_one_chooses_it() {
 }
 
 #[test]
+fn focus_moved_by_the_window_itself_never_chooses_a_page() {
+    let _ui = ui::one_window_at_a_time();
+    let window = open(&Config::default());
+    assert!(checked(&window, "Home"));
+    ui::focus_quietly(control(&window, "General"));
+    pump(&window);
+    assert!(checked(&window, "Home"));
+    assert!(!checked(&window, "General"));
+}
+
+#[test]
 fn a_choice_group_with_nothing_chosen_keeps_its_first_option_reachable_by_tab() {
     let _ui = ui::one_window_at_a_time();
     let window = open(&Config::default());

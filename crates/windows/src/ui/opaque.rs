@@ -94,17 +94,15 @@ fn paint_hint(hwnd: HWND, buffer: &Buffer) {
     }
 }
 
-fn paint(hwnd: HWND) {
-    let mut paint = PAINTSTRUCT::default();
-    let hdc = begin_paint(hwnd, &mut paint);
+fn print(hwnd: HWND, hdc: HDC) {
     let area = client_rect(hwnd);
     if let Some(buffer) = Buffer::new((width(area), height(area))) {
         unsafe {
-            SendMessageW(
+            DefSubclassProc(
                 hwnd,
                 WM_PRINTCLIENT,
-                Some(WPARAM(buffer.memory.0 as usize)),
-                Some(LPARAM((PRF_CLIENT | PRF_ERASEBKGND) as isize)),
+                WPARAM(buffer.memory.0 as usize),
+                LPARAM((PRF_CLIENT | PRF_ERASEBKGND) as isize),
             );
         }
         paint_hint(hwnd, &buffer);
@@ -113,6 +111,12 @@ fn paint(hwnd: HWND) {
     } else {
         erase_as_parent_says(hwnd, hdc, WM_CTLCOLOREDIT);
     }
+}
+
+fn paint(hwnd: HWND) {
+    let mut paint = PAINTSTRUCT::default();
+    let hdc = begin_paint(hwnd, &mut paint);
+    print(hwnd, hdc);
     unsafe {
         let _ = EndPaint(hwnd, &paint);
     }
@@ -129,6 +133,10 @@ unsafe extern "system" fn procedure(
     match message {
         WM_PAINT => {
             paint(hwnd);
+            return LRESULT(0);
+        }
+        WM_PRINTCLIENT => {
+            print(hwnd, HDC(wparam.0 as _));
             return LRESULT(0);
         }
         WM_ERASEBKGND => return erase_as_parent_says(hwnd, HDC(wparam.0 as _), WM_CTLCOLOREDIT),

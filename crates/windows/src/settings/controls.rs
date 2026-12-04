@@ -1,14 +1,17 @@
 use std::cell::{Cell, RefCell};
 
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, RECT, WPARAM};
-use windows::Win32::Graphics::Gdi::{HDC, InvalidateRect, SetViewportOrgEx, ValidateRect};
+use windows::Win32::Graphics::Gdi::{
+    HDC, IntersectRect, InvalidateRect, RestoreDC, SaveDC, SetViewportOrgEx, ValidateRect,
+};
 use windows::Win32::UI::Controls::{TBM_SETPOS, TBM_SETRANGEMAX, TBM_SETRANGEMIN};
-use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetFocus, SetFocus};
+use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetFocus};
 use windows::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BeginDeferWindowPos, DeferWindowPos, DestroyWindow,
-    EndDeferWindowPos, GetDlgCtrlID, GetDlgItem, HWND_TOP, SW_HIDE, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageW, SetWindowPos,
-    SetWindowTextW, ShowWindow, WM_SETREDRAW,
+    EndDeferWindowPos, GetDlgCtrlID, GetDlgItem, HWND_TOP, IsWindowVisible, PRF_CLIENT,
+    PRF_ERASEBKGND, SW_HIDE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER,
+    SWP_SHOWWINDOW, SendMessageW, SetWindowPos, SetWindowTextW, ShowWindow, WM_PRINTCLIENT,
+    WM_SETREDRAW,
 };
 use windows::core::PCWSTR;
 
@@ -33,7 +36,63 @@ thread_local! {
     static UNREVEALED: RefCell<Vec<Unrevealed>> = const { RefCell::new(Vec::new()) };
 }
 
-pub fn draw_unrevealed(hdc: HDC) {
+fn shown_controls(window: HWND) -> Vec<(HWND, RECT, bool)> {
+    read(|model| {
+        model
+            .live
+            .specs
+            .iter()
+            .map(|spec| {
+                (
+                    item(window, spec.id),
+                    spec.bounds,
+                    spec.face.class() == Class::Edit,
+                )
+            })
+            .filter(|(control, ..)| {
+                !control.is_invalid() && unsafe { IsWindowVisible(*control) }.as_bool()
+            })
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
+pub fn typing_in(window: HWND) -> Option<RECT> {
+    let focus = unsafe { GetFocus() };
+    shown_controls(window)
+        .into_iter()
+        .find(|(control, _, edit)| *edit && *control == focus)
+        .map(|(_, bounds, _)| bounds)
+}
+
+pub fn draw_controls(window: HWND, hdc: HDC, area: RECT) {
+    let typing = unsafe { GetFocus() };
+    let whole = area == crate::ui::client_rect(window);
+    for (control, bounds, edit) in shown_controls(window) {
+        let mut overlap = RECT::default();
+        let touches = unsafe { IntersectRect(&mut overlap, &bounds, &area) }.as_bool();
+        if !touches || (edit && control == typing) {
+            continue;
+        }
+        unsafe {
+            let saved = SaveDC(hdc);
+            let _ = SetViewportOrgEx(hdc, bounds.left, bounds.top, None);
+            SendMessageW(
+                control,
+                WM_PRINTCLIENT,
+                Some(WPARAM(hdc.0 as usize)),
+                Some(LPARAM((PRF_CLIENT | PRF_ERASEBKGND) as isize)),
+            );
+            let _ = RestoreDC(hdc, saved);
+            if whole {
+                let _ = ValidateRect(Some(control), None);
+            }
+        }
+    }
+    draw_unrevealed(hdc);
+}
+
+fn draw_unrevealed(hdc: HDC) {
     UNREVEALED.with_borrow_mut(|held| {
         for entry in held {
             unsafe {
@@ -468,8 +527,6 @@ fn restore_focus(
         (_, true) => first_page().unwrap_or(id),
     };
     HANDING_FOCUS_OVER.set(true);
-    unsafe {
-        let _ = SetFocus(Some(item(window, target)));
-    }
+    crate::ui::focus_quietly(item(window, target));
     HANDING_FOCUS_OVER.set(false);
 }

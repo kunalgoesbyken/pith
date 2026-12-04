@@ -146,9 +146,17 @@ pub fn draw_nav(
     let visual = inset(bounds, scale.px(FOCUS_MARGIN));
     let shape = canvas.shape(visual, Corner::Control);
     let hovered = state.hot || state.pressed;
-    let resting = tint_fill(palette, surface.backdrop, state);
     let chosen = palette.tint(surface.backdrop, SELECTED_ALPHA);
-    canvas.fill_shape(shape, mix(resting, chosen, state.phase.on));
+    let fill = if selected || state.pressed {
+        chosen
+    } else {
+        mix(
+            tint_fill(palette, surface.backdrop, state),
+            chosen,
+            state.phase.on,
+        )
+    };
+    canvas.fill_shape(shape, fill);
     let tick_height = lerp(0, scale.px(NAV_TICK_HEIGHT), state.phase.on);
     if tick_height > 0 {
         let tick = rect(

@@ -1,8 +1,8 @@
 use pith_core::{KeyAction, Setting, Tidied};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    EndPaint, HDC, InvalidateRect, MapWindowPoints, PAINTSTRUCT, RDW_ALLCHILDREN, RDW_INVALIDATE,
-    RDW_UPDATENOW, RedrawWindow,
+    EndPaint, ExcludeClipRect, HDC, InvalidateRect, MapWindowPoints, PAINTSTRUCT, RDW_ALLCHILDREN,
+    RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow,
 };
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -11,7 +11,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
 use super::action::Action;
-use super::controls::{draw_unrevealed, handing_focus_over, plan, reconcile};
+use super::controls::{draw_controls, handing_focus_over, plan, reconcile, typing_in};
 use super::layout::{self, DEFAULT_CLIENT, FIELD_ID, Field, MIN_CLIENT, NAV_ID, PAGE_ID};
 use super::model::{self, Model, read, update};
 use super::page::Page;
@@ -532,7 +532,13 @@ unsafe extern "system" fn procedure(
         WM_PAINT => {
             let mut paint = PAINTSTRUCT::default();
             let hdc = ui::begin_paint(window, &mut paint);
-            paint_with(window, hdc, draw_unrevealed);
+            if let Some(field) = typing_in(window) {
+                unsafe {
+                    ExcludeClipRect(hdc, field.left, field.top, field.right, field.bottom);
+                }
+            }
+            let area = paint.rcPaint;
+            paint_with(window, hdc, |buffer| draw_controls(window, buffer, area));
             unsafe {
                 let _ = EndPaint(window, &paint);
             }
@@ -615,7 +621,7 @@ pub fn create(
     slider::register(instance);
     let window = unsafe {
         CreateWindowExW(
-            WS_EX_COMPOSITED,
+            WINDOW_EX_STYLE(0),
             CLASS,
             TITLE,
             WINDOW,

@@ -47,7 +47,7 @@ pub use metrics::{
 };
 pub use opaque::make_opaque;
 pub use shape::Corner;
-pub use skin::request_draw;
+pub use skin::{focus_quietly, request_draw};
 pub use slot::Slot;
 pub use theme::{Mode, Rgb, Taskbar, Theme, colorref, force_dark_theme};
 pub use widgets::{NAV_PAD, chip_width, slider_fraction_at};
