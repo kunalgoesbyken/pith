@@ -230,8 +230,6 @@ fn measure(pixels: &[u8], size: (i32, i32), page: u32, mask: Option<RECT>) -> St
 }
 
 fn judge(before: Option<&Stats>, now: &Stats, after: Option<&Stats>) -> (f32, Option<Rule>) {
-    let framed = before.is_some() && after.is_some();
-    let relative = |value: f32| if framed { value } else { 0.0 };
     let neighbours = || before.into_iter().chain(after);
     let jump = now.white - neighbours().map(|stats| stats.white).fold(0.0, f32::max);
     let collapse = neighbours()
@@ -244,10 +242,10 @@ fn judge(before: Option<&Stats>, now: &Stats, after: Option<&Stats>) -> (f32, Op
         .map_or(0.0, |ceiling| now.page - ceiling);
     let candidates = [
         (now.white, BLANK, Rule::White),
-        (relative(bare), JUMP, Rule::Bare),
-        (relative(jump), JUMP, Rule::Jump),
+        (bare, JUMP, Rule::Bare),
+        (jump, JUMP, Rule::Jump),
         (now.solid, BLANK, Rule::Solid),
-        (relative(collapse), COLLAPSE, Rule::Collapse),
+        (collapse, COLLAPSE, Rule::Collapse),
     ];
     let score = candidates
         .iter()
