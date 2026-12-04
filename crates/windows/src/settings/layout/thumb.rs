@@ -15,12 +15,15 @@ pub enum Grip {
     #[default]
     Rest,
     Hot,
-    Held(i32),
+    Held {
+        grab: i32,
+        from: i32,
+    },
 }
 
 impl Grip {
     pub fn is_held(self) -> bool {
-        matches!(self, Self::Held(_))
+        matches!(self, Self::Held { .. })
     }
 
     pub fn is_hot(self) -> bool {
@@ -73,12 +76,28 @@ impl Bar {
         )
     }
 
-    pub fn scroll_for(&self, top: i32) -> i32 {
+    pub fn drag(&self, from: i32, top: i32) -> i32 {
         if self.travel == 0 {
+            return from.clamp(0, self.room);
+        }
+        let start = self.thumb(from).top;
+        if top == start {
+            return from.clamp(0, self.room);
+        }
+        if top <= self.inset {
             return 0;
         }
-        let along = (top - self.inset).clamp(0, self.travel);
-        (along * self.room + self.travel / 2) / self.travel
+        if top >= self.inset + self.travel {
+            return self.room;
+        }
+        let moved = i64::from(top - start) * i64::from(self.room);
+        let half = i64::from(self.travel / 2);
+        let step = if moved < 0 {
+            moved - half
+        } else {
+            moved + half
+        } / i64::from(self.travel);
+        (i64::from(from) + step).clamp(0, i64::from(self.room)) as i32
     }
 
     pub fn page(&self) -> i32 {
@@ -133,8 +152,8 @@ mod tests {
     fn the_top_and_bottom_edges_map_to_the_first_and_last_offset() {
         let (bar, _) = bar_at(96);
         let room = bar.room;
-        assert_eq!(bar.scroll_for(bar.thumb(0).top), 0);
-        assert_eq!(bar.scroll_for(bar.thumb(room).top), room);
+        assert_eq!(bar.drag(0, bar.inset + bar.travel), room);
+        assert_eq!(bar.drag(room, bar.inset), 0);
         assert_eq!(bar.thumb(room).bottom, bar.height - bar.inset);
         assert_eq!(bar.thumb(0).top, bar.inset);
     }
@@ -142,29 +161,53 @@ mod tests {
     #[test]
     fn a_pointer_past_either_end_is_clamped_to_the_content_range() {
         let (bar, _) = bar_at(96);
-        assert_eq!(bar.scroll_for(-5_000), 0);
-        assert_eq!(bar.scroll_for(i32::MIN / 2), 0);
-        assert_eq!(bar.scroll_for(5_000), bar.room);
-        assert_eq!(bar.scroll_for(i32::MAX / 2), bar.room);
+        for from in [0, bar.room / 2, bar.room] {
+            assert_eq!(bar.drag(from, -5_000), 0);
+            assert_eq!(bar.drag(from, i32::MIN / 2), 0);
+            assert_eq!(bar.drag(from, 5_000), bar.room);
+            assert_eq!(bar.drag(from, i32::MAX / 2), bar.room);
+        }
     }
 
     #[test]
     fn the_middle_of_the_travel_is_the_middle_of_the_content() {
         let (bar, _) = bar_at(96);
         let middle = bar.inset + bar.travel / 2;
-        assert!((bar.scroll_for(middle) - bar.room / 2).abs() <= 1);
+        assert!((bar.drag(0, middle) - bar.room / 2).abs() <= 1);
     }
 
     #[test]
-    fn every_offset_maps_back_to_itself_within_one_pixel_of_travel() {
+    fn pressing_and_not_moving_keeps_every_offset_exactly() {
+        for dpi in [96, 144, 192] {
+            let (bar, _) = bar_at(dpi);
+            let edges = [0, 1, 2, bar.room - 2, bar.room - 1, bar.room];
+            for from in (0..=bar.room).step_by(3).chain(edges) {
+                assert_eq!(
+                    bar.drag(from, bar.thumb(from).top),
+                    from,
+                    "{dpi} dpi, {from}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn moving_down_never_scrolls_up_and_moving_up_never_scrolls_down() {
         let (bar, _) = bar_at(96);
-        let one_pixel = bar.room / bar.travel + 1;
-        for scroll in (0..=bar.room).step_by(7) {
-            let back = bar.scroll_for(bar.thumb(scroll).top);
-            assert!(
-                (back - scroll).abs() <= one_pixel,
-                "{scroll} came back as {back}"
-            );
+        for from in (0..=bar.room).step_by(11) {
+            let start = bar.thumb(from).top;
+            let mut last = from;
+            for step in 1..=bar.travel {
+                let now = bar.drag(from, start + step);
+                assert!(now >= last, "{from} down {step}");
+                last = now;
+            }
+            let mut last = from;
+            for step in 1..=bar.travel {
+                let now = bar.drag(from, start - step);
+                assert!(now <= last, "{from} up {step}");
+                last = now;
+            }
         }
     }
 
@@ -176,8 +219,8 @@ mod tests {
         for share in [0, 25, 50, 75, 100] {
             let top_small = small.inset + small.travel * share / 100;
             let top_large = large.inset + large.travel * share / 100;
-            let found_small = i64::from(small.scroll_for(top_small)) * 100 / i64::from(small.room);
-            let found_large = i64::from(large.scroll_for(top_large)) * 100 / i64::from(large.room);
+            let found_small = i64::from(small.drag(0, top_small)) * 100 / i64::from(small.room);
+            let found_large = i64::from(large.drag(0, top_large)) * 100 / i64::from(large.room);
             assert!((found_small - found_large).abs() <= 1, "{share}%");
         }
     }
@@ -187,8 +230,8 @@ mod tests {
         let scale = Scale(96);
         let bar = Bar::new(scale, (880, 40), 4_000).unwrap();
         assert_eq!(bar.travel, 0);
-        assert_eq!(bar.scroll_for(0), 0);
-        assert_eq!(bar.scroll_for(1_000), 0);
+        assert_eq!(bar.drag(0, 1_000), 0);
+        assert_eq!(bar.drag(5, 1_000), 5);
         assert_eq!(bar.thumb(bar.room).top, bar.inset);
     }
 

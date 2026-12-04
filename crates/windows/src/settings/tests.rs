@@ -1580,6 +1580,7 @@ fn models_overview(downloaded: &[ModelPreset], stage: ModelStage) -> Overview {
     Overview {
         models: ModelsView {
             downloaded: downloaded.to_vec(),
+            partial: Vec::new(),
             stage,
         },
         ..Overview::default()
@@ -1876,7 +1877,7 @@ fn the_thumb_stays_under_the_pointer_where_it_was_grabbed() {
     let before = model.scroll;
     model.pressed(grab);
     model.pointer_moved(grab);
-    assert!((model.scroll - before).abs() <= 4);
+    assert_eq!(model.scroll, before);
     model.pointer_moved(moved_by(grab, 60));
     let after = model.bar().unwrap().thumb(model.scroll);
     assert!((after.top + 10 - (grab.y + 60)).abs() <= 2, "{after:?}");
@@ -2050,4 +2051,155 @@ fn leaving_the_model_page_or_closing_settings_does_not_touch_a_running_download(
     assert_eq!(take_events(), []);
     send(window.hwnd, WM_CLOSE, 0, 0);
     assert_eq!(take_events(), [UiEvent::Closed]);
+}
+
+#[test]
+fn pressing_the_thumb_and_not_moving_changes_nothing_at_any_offset_and_dpi() {
+    for dpi in [96, 144, 192] {
+        let model = scrolling_model(dpi);
+        let edges = [0, 1, 2, model.room - 2, model.room - 1, model.room];
+        for scroll in (0..=model.room).step_by(17).chain(edges) {
+            let mut model = scrolling_model(dpi);
+            model.scroll = scroll;
+            let thumb = model.bar().unwrap().thumb(scroll);
+            for offset in [
+                0,
+                1,
+                (thumb.bottom - thumb.top) / 2,
+                thumb.bottom - thumb.top - 1,
+            ] {
+                let grab = windows::Win32::Foundation::POINT {
+                    x: thumb.left + 1,
+                    y: thumb.top + offset,
+                };
+                model.scroll = scroll;
+                assert_eq!(model.pressed(grab), Effect::Grabbed, "{dpi} dpi, {scroll}");
+                assert_eq!(
+                    model.pointer_moved(grab),
+                    Effect::Idle,
+                    "{dpi} dpi, {scroll}"
+                );
+                assert_eq!(model.scroll, scroll, "{dpi} dpi, {scroll}, grab {offset}");
+                model.released(None);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_wheel_scroll_moves_the_thumb_from_under_a_still_pointer_and_hover_is_checked_again() {
+    let mut model = scrolling_model(96);
+    let on = thumb_centre(&model);
+    assert_eq!(model.pointer_moved(on), Effect::Restyled);
+    assert_eq!(model.grip, Grip::Hot);
+    assert_eq!(model.hover_at(on), Effect::Idle);
+    model.scroll_by(model.room / 2);
+    assert_eq!(model.hover_at(on), Effect::Restyled);
+    assert_eq!(model.grip, Grip::Rest);
+    let moved_under = thumb_centre(&model);
+    assert_eq!(model.hover_at(moved_under), Effect::Restyled);
+    assert_eq!(model.grip, Grip::Hot);
+    model.scroll_by(-model.room);
+    assert_eq!(model.hover_at(moved_under), Effect::Restyled);
+    assert_eq!(model.grip, Grip::Rest);
+}
+
+#[test]
+fn checking_hover_again_never_lets_go_of_a_held_thumb() {
+    let mut model = scrolling_model(96);
+    let on = thumb_centre(&model);
+    model.pressed(on);
+    model.scroll_by(40);
+    let elsewhere = windows::Win32::Foundation::POINT { x: 5, y: 5 };
+    assert_eq!(model.hover_at(elsewhere), Effect::Idle);
+    assert!(model.grip.is_held());
+}
+
+fn with_partial(mut overview: Overview, partial: &[ModelPreset]) -> Overview {
+    overview.models.partial = partial.to_vec();
+    overview
+}
+
+#[test]
+fn a_model_that_was_only_partly_downloaded_can_be_resumed_or_deleted() {
+    let _ui = ui::one_window_at_a_time();
+    let partial = [
+        ModelPreset::Large,
+        ModelPreset::Lfm25Small,
+        ModelPreset::Standard,
+        ModelPreset::Granite4,
+    ];
+    let overview = with_partial(
+        models_overview(&[ModelPreset::Lfm25Small], ModelStage::Ready),
+        &partial,
+    );
+    let layout = built(Page::Model, &Config::default(), &overview);
+    let names = control_names(&layout);
+    let has = |name: &str| names.iter().any(|known| known == name);
+    let caption = |preset: ModelPreset| row_of(&layout, preset.label()).caption.clone().unwrap().1;
+    assert!(has("Download and use: Qwen3 1.7B model"));
+    assert!(has("Delete: Qwen3 1.7B model"));
+    assert!(caption(ModelPreset::Large).contains("Part of it is already downloaded."));
+    assert!(has("Download and use: Granite 4.0 350M model"));
+    assert!(has("Delete: Granite 4.0 350M model"));
+    assert!(has("Use: LFM2.5 350M model"));
+    assert!(has("Delete: LFM2.5 350M model"));
+    assert!(!has("Download and use: LFM2.5 350M model"));
+    assert!(!caption(ModelPreset::Lfm25Small).contains("Part of it"));
+    assert!(!has("Delete: Qwen3 0.6B model"));
+    assert!(!has("Use: Qwen3 0.6B model"));
+    assert!(!has("Download and use: Qwen3 0.6B model"));
+    assert!(!caption(ModelPreset::Standard).contains("Part of it"));
+    assert!(has("Download and use: SmolLM2 360M model"));
+    assert!(!has("Delete: SmolLM2 360M model"));
+    assert!(!caption(ModelPreset::Small).contains("Part of it"));
+}
+
+#[test]
+fn the_model_being_downloaded_has_no_delete_even_though_its_part_is_on_disk() {
+    let _ui = ui::one_window_at_a_time();
+    let transfer = Transfer::new(10_000_000, 397_000_000);
+    let overview = with_partial(
+        models_overview(&[], ModelStage::Downloading(transfer)),
+        &[ModelPreset::Standard],
+    );
+    let layout = built(Page::Model, &Config::default(), &overview);
+    let names = control_names(&layout);
+    assert!(!names.iter().any(|name| name.contains("Qwen3 0.6B model")));
+}
+
+#[test]
+fn deleting_a_partly_downloaded_model_sends_the_event_the_app_acts_on() {
+    let _ui = ui::one_window_at_a_time();
+    let overview = with_partial(
+        models_overview(&[], ModelStage::Ready),
+        &[ModelPreset::Large],
+    );
+    let window =
+        SettingsWindow::open(&Config::default(), ModelPreset::Standard, &overview).unwrap();
+    window.show_page(Page::Model);
+    take_events();
+    click(&window, "Delete: Qwen3 1.7B model");
+    assert_eq!(take_events(), [UiEvent::DeleteModel(ModelPreset::Large)]);
+}
+
+#[test]
+fn a_wheel_scroll_over_a_real_window_drops_a_stale_hot_thumb() {
+    let _ui = ui::one_window_at_a_time();
+    let window = open(&Config::default());
+    window.show_page(Page::Model);
+    let on = read(thumb_centre).unwrap();
+    let at = |point: windows::Win32::Foundation::POINT| {
+        ((point.y as isize) << 16) | (point.x as isize & 0xFFFF)
+    };
+    send(window.hwnd, WM_MOUSEMOVE, 0, at(on));
+    assert_eq!(read(|model| model.grip), Some(Grip::Hot));
+    send(
+        window.hwnd,
+        WM_MOUSEWHEEL,
+        (-120i32 as u16 as usize) << 16,
+        0,
+    );
+    assert_ne!(read(|model| model.scroll), Some(0));
+    assert_eq!(read(|model| model.grip), Some(Grip::Rest));
 }

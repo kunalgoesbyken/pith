@@ -15,12 +15,13 @@ const BYTES_PER_MB: u64 = 1_000_000;
 const SELECTED: &str = "Selected";
 const IN_USE: &str = "\u{2713} In use";
 const RECOMMENDED: &str = " Recommended for this PC.";
+const PARTLY: &str = " Part of it is already downloaded.";
 
 fn megabytes(bytes: u64) -> u64 {
     (bytes + BYTES_PER_MB / 2) / BYTES_PER_MB
 }
 
-fn caption(preset: ModelPreset, recommended: bool) -> String {
+fn caption(preset: ModelPreset, recommended: bool, partly: bool) -> String {
     let entry = preset.entry();
     let mut text = format!(
         "{}. {} {} MB download, about {} MB of memory.",
@@ -29,6 +30,9 @@ fn caption(preset: ModelPreset, recommended: bool) -> String {
         number(megabytes(entry.spec.bytes)),
         number(entry.loaded_mib)
     );
+    if partly {
+        text.push_str(PARTLY);
+    }
     if recommended {
         text.push_str(RECOMMENDED);
     }
@@ -42,19 +46,22 @@ fn button(label: &str, preset: ModelPreset, action: Action) -> Item {
 
 fn preset_row(model: &Model, preset: ModelPreset) -> Row {
     let recommended = preset == model.recommended;
-    let row = Row::titled(preset.label()).caption(&caption(preset, recommended));
-    if model.config.uses_preset(model.recommended, preset) {
-        let ready = model.overview.models.stage == Stage::Ready;
+    let models = &model.overview.models;
+    let in_use = model.config.uses_preset(model.recommended, preset);
+    let saved = models.downloaded.contains(&preset);
+    let partly = !in_use && !saved && models.partial.contains(&preset);
+    let row = Row::titled(preset.label()).caption(&caption(preset, recommended, partly));
+    if in_use {
+        let ready = models.stage == Stage::Ready;
         return row.status(if ready { IN_USE } else { SELECTED });
     }
     let choose = Action::Apply(Setting::Model(preset));
-    if !model.overview.models.downloaded.contains(&preset) {
-        return row.control(button("Download and use", preset, choose));
+    let delete = button("Delete", preset, Action::Emit(UiEvent::DeleteModel(preset)));
+    match (saved, partly) {
+        (true, _) => row.buttons(vec![button("Use", preset, choose), delete]),
+        (false, true) => row.buttons(vec![button("Download and use", preset, choose), delete]),
+        (false, false) => row.control(button("Download and use", preset, choose)),
     }
-    row.buttons(vec![
-        button("Use", preset, choose),
-        button("Delete", preset, Action::Emit(UiEvent::DeleteModel(preset))),
-    ])
 }
 
 fn stage_row(model: &Model) -> Option<Row> {

@@ -168,12 +168,21 @@ impl Model {
             return self.set_grip(Grip::Rest);
         };
         match self.grip {
-            Grip::Held(grab) => Self::scrolled(self.scroll_to(bar.scroll_for(at.y - grab))),
-            _ => {
-                let over = bar.hit(self.scroll, at) == Some(Hit::Thumb);
-                self.set_grip(if over { Grip::Hot } else { Grip::Rest })
+            Grip::Held { grab, from } => {
+                Self::scrolled(self.scroll_to(bar.drag(from, at.y - grab)))
             }
+            _ => self.hover_at(at),
         }
+    }
+
+    pub fn hover_at(&mut self, at: POINT) -> Effect {
+        if self.grip.is_held() {
+            return Effect::Idle;
+        }
+        let over = self
+            .bar()
+            .is_some_and(|bar| bar.hit(self.scroll, at) == Some(Hit::Thumb));
+        self.set_grip(if over { Grip::Hot } else { Grip::Rest })
     }
 
     pub fn pointer_left(&mut self) -> Effect {
@@ -189,7 +198,10 @@ impl Model {
         };
         match bar.hit(self.scroll, at) {
             Some(Hit::Thumb) => {
-                self.grip = Grip::Held(at.y - bar.thumb(self.scroll).top);
+                self.grip = Grip::Held {
+                    grab: at.y - bar.thumb(self.scroll).top,
+                    from: self.scroll,
+                };
                 Effect::Grabbed
             }
             Some(Hit::Above) => Self::scrolled(self.scroll_by(-bar.page())),

@@ -84,6 +84,7 @@ pub struct PersonLine {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModelsView {
     pub downloaded: Vec<ModelPreset>,
+    pub partial: Vec<ModelPreset>,
     pub stage: ModelStage,
 }
 
@@ -91,6 +92,7 @@ impl Default for ModelsView {
     fn default() -> Self {
         Self {
             downloaded: Vec::new(),
+            partial: Vec::new(),
             stage: ModelStage::Loading,
         }
     }

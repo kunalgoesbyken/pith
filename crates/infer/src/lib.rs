@@ -20,7 +20,7 @@ pub use failure::Failure;
 pub use llama::{LlamaModelHandle, LlamaSession};
 pub use models::{
     ModelSpec, download, download_with_idle_limit, downloaded, find_local, models_dir,
-    partial_path, remove_model,
+    partial_path, partly_downloaded, remove_model,
 };
 pub use remote::RemoteCompleter;
 pub use resolve::{Stage, resolve_backend};

@@ -4,7 +4,7 @@ use pith_core::{
 };
 use std::path::PathBuf;
 
-use pith_infer::{downloaded, models_dir};
+use pith_infer::{downloaded, models_dir, partly_downloaded};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{IsDialogMessageW, MSG};
 use windows::core::w;
@@ -217,6 +217,11 @@ impl Presenter {
             memory: self.memory.clone(),
             models: ModelsView {
                 downloaded: self.models.as_deref().map(downloaded).unwrap_or_default(),
+                partial: self
+                    .models
+                    .as_deref()
+                    .map(partly_downloaded)
+                    .unwrap_or_default(),
                 stage: self.standing.model().clone(),
             },
             people: self.people.clone(),

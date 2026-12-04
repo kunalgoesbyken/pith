@@ -30,8 +30,8 @@ fn press(rig: &Rig, name: &str) {
 
 fn show(rig: &mut Rig, stage: Model) {
     rig.overview.models = ModelsView {
-        downloaded: rig.overview.models.downloaded.clone(),
         stage,
+        ..rig.overview.models.clone()
     };
     rig.window.refresh(&rig.config, &rig.overview);
 }
@@ -130,8 +130,13 @@ fn cancel(rig: &mut Rig) {
     ticks(rig, ModelPreset::Large, "cancel", 0..CANCEL_AFTER);
     press(rig, "Use: Qwen3 0.6B model");
     rig.config.model = Some(ModelPreset::Standard);
+    rig.overview.models.partial.push(ModelPreset::Large);
     show(rig, Model::Loading);
     wait(SHORT);
+    show(rig, Model::Ready);
+    wait(SETTLE);
+    press(rig, "Delete: Qwen3 1.7B model");
+    rig.overview.models.partial.clear();
     show(rig, Model::Ready);
     wait(SETTLE);
 }

@@ -21,6 +21,7 @@ const THUMB_TRAVEL: i32 = 240;
 const LOGICAL_DPI: i32 = 96;
 const THUMB_DWELL: Duration = Duration::from_millis(300);
 const THUMB_STEPS: i32 = 30;
+const WHEEL_WHILE_HOT: usize = 5;
 const SWITCH_ROUNDS: usize = 10;
 const SWITCH_PAUSE: Duration = Duration::from_millis(300);
 const TITLE_GUARD: i32 = 70;
@@ -156,6 +157,20 @@ fn thumb_hover(session: &Session) {
     std::thread::sleep(THUMB_DWELL);
 }
 
+fn thumb_wheel_while_hot(session: &Session) {
+    let (from, _) = thumb_spot(session);
+    move_to(from.0, from.1);
+    std::thread::sleep(THUMB_DWELL);
+    for _ in 0..WHEEL_WHILE_HOT {
+        wheel(-1);
+        std::thread::sleep(WHEEL_GAP);
+    }
+    std::thread::sleep(THUMB_DWELL);
+    snap(session, "model-scrollbar-pointer-still-after-wheel");
+    park();
+    std::thread::sleep(THUMB_DWELL);
+}
+
 fn flip_pages(session: &Session) {
     for _ in 0..SWITCH_ROUNDS {
         for id in [MODEL_PAGE, HOME_PAGE, MODEL_PAGE, MEMORY_PAGE] {
@@ -189,6 +204,10 @@ pub fn page(session: &Session) -> Vec<Row> {
         session.go(id);
         rows.push(session.watch(&format!("{label}-scrollbar-drag"), |_| thumb_drag(session)));
     }
+    session.go(MODEL_PAGE);
+    rows.push(session.watch("model-scrollbar-wheel-while-hot", |_| {
+        thumb_wheel_while_hot(session)
+    }));
     session.go(MODEL_PAGE);
     rows.extend(hover_on(session, MODEL_PAGE, "model-hover"));
     rows.push(session.watch("model-page-switch", |_| flip_pages(session)));
@@ -269,6 +288,10 @@ fn cancel_download(session: &Session, big: ModelPreset, back: ModelPreset) -> Ro
             back,
             SWITCH_WAIT,
         );
+        snap(session, "model-cancelled-part-offers-delete");
+        reveal_and_click(session, &format!("Delete: {} model", big.label()));
+        std::thread::sleep(SETTLE);
+        snap(session, "model-cancelled-part-deleted");
     })
 }
 

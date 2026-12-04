@@ -64,6 +64,13 @@ pub fn downloaded(dir: &Path) -> Vec<ModelPreset> {
         .collect()
 }
 
+pub fn partly_downloaded(dir: &Path) -> Vec<ModelPreset> {
+    ModelPreset::ALL
+        .into_iter()
+        .filter(|preset| partial_path(preset.spec(), dir).is_file())
+        .collect()
+}
+
 pub fn remove_model(dir: &Path, spec: &ModelSpec) -> io::Result<()> {
     for path in [dir.join(spec.file), partial_path(spec, dir)] {
         match fs::remove_file(path) {
@@ -465,6 +472,23 @@ mod tests {
             [ModelPreset::Standard, ModelPreset::Qwen35Large]
         );
         assert!(downloaded(&dir.join("absent")).is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_half_finished_download_is_listed_until_it_is_removed() {
+        let dir = scratch("partly");
+        assert!(partly_downloaded(&dir).is_empty());
+        let (cut, whole) = (ModelPreset::Large, ModelPreset::Standard);
+        fs::write(partial_path(cut.spec(), &dir), b"part").unwrap();
+        write_complete(&dir, whole);
+        fs::write(dir.join(ModelPreset::Small.spec().file), b"not a part").unwrap();
+        fs::write(dir.join("notes.part"), b"other").unwrap();
+        assert_eq!(partly_downloaded(&dir), [cut]);
+        assert!(partly_downloaded(&dir.join("absent")).is_empty());
+        remove_model(&dir, cut.spec()).unwrap();
+        assert!(partly_downloaded(&dir).is_empty());
+        assert!(dir.join(whole.spec().file).exists());
         let _ = fs::remove_dir_all(&dir);
     }
 

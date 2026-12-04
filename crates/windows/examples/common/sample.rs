@@ -89,6 +89,7 @@ pub fn sample_overview() -> Overview {
                 ModelPreset::Small,
                 ModelPreset::Standard,
             ],
+            partial: vec![ModelPreset::Large],
             stage: Model::Ready,
         },
         status: "Ready".into(),

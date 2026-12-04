@@ -1,10 +1,12 @@
 use windows::Win32::Foundation::{HWND, LPARAM, POINT};
+use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetCapture, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    WM_CANCELMODE, WM_CAPTURECHANGED, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+    GetCursorPos, WM_CANCELMODE, WM_CAPTURECHANGED, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+    WindowFromPoint,
 };
 
 use super::model::{Effect, read, update};
@@ -55,6 +57,21 @@ fn settle(window: HWND, effect: Option<Effect>) {
         }
         Some(Effect::Idle) | None => {}
     }
+}
+
+pub fn rehover(window: HWND) {
+    let mut at = POINT::default();
+    let over = unsafe { GetCursorPos(&mut at) }.is_ok()
+        && unsafe { WindowFromPoint(at) } == window
+        && unsafe { ScreenToClient(window, &mut at) }.as_bool();
+    let effect = update(|model| {
+        if over {
+            model.hover_at(at)
+        } else {
+            model.pointer_left()
+        }
+    });
+    settle(window, effect);
 }
 
 fn restyle(window: HWND) {

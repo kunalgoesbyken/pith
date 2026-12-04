@@ -170,7 +170,7 @@ pub fn paint_page(canvas: &Canvas, model: &Model) {
         let color = match model.grip {
             Grip::Rest => palette.stroke_strong,
             Grip::Hot => palette.text_secondary,
-            Grip::Held(_) => palette.text,
+            Grip::Held { .. } => palette.text,
         };
         canvas.fill_shape(canvas.shape(thumb, Corner::Pill), color);
     }

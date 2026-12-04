@@ -73,9 +73,13 @@ pub fn relayout(window: HWND) {
     if update(|model| model.fit(built.content_height)) == Some(true) {
         built = read(layout::build).unwrap_or(built);
     }
-    let Some((changed, area)) = update(|model| {
+    let Some((changed, area, thumb_moved)) = update(|model| {
         let before = std::mem::replace(&mut model.layout, built);
-        (before != model.layout, before.repaint_area(&model.layout))
+        (
+            before != model.layout,
+            before.repaint_area(&model.layout),
+            before.thumb != model.layout.thumb,
+        )
     }) else {
         return;
     };
@@ -84,6 +88,9 @@ pub fn relayout(window: HWND) {
         (false, _) => {}
         (true, Some(area)) => repaint_area(window, area),
         (true, None) => repaint_page(window),
+    }
+    if thumb_moved {
+        scrollbar::rehover(window);
     }
 }
 
