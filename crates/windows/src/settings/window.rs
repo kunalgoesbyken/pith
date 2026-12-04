@@ -11,7 +11,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
 use super::action::Action;
-use super::controls::{plan, reconcile};
+use super::controls::{handing_focus_over, plan, reconcile};
 use super::layout::{self, DEFAULT_CLIENT, FIELD_ID, Field, MIN_CLIENT, NAV_ID, PAGE_ID};
 use super::model::{self, Model, read, update};
 use super::page::Page;
@@ -430,7 +430,7 @@ fn command(window: HWND, wparam: WPARAM, lparam: LPARAM) {
         },
         BN_CLICKED => defer_click(window, id),
         EN_SETFOCUS if (FIELD_ID..PAGE_ID).contains(&id) => reveal(window, control),
-        BN_SETFOCUS => reveal(window, control),
+        BN_SETFOCUS if !handing_focus_over() => reveal(window, control),
         EN_CHANGE if id == Field::Search.id() => search_changed(window),
         EN_CHANGE if (FIELD_ID..PAGE_ID).contains(&id) => field::refresh(control),
         BN_KILLFOCUS => recorder_lost_focus(window),

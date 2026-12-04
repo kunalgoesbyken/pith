@@ -1,3 +1,5 @@
+use std::cell::Cell;
+
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::InvalidateRect;
 use windows::Win32::UI::Controls::{TBM_SETPOS, TBM_SETRANGEMAX, TBM_SETRANGEMIN};
@@ -18,6 +20,14 @@ use crate::ui::{Parent, Rgb, height, width};
 
 const CHECKED: usize = 1;
 const UNCHECKED: usize = 0;
+
+thread_local! {
+    static HANDING_FOCUS_OVER: Cell<bool> = const { Cell::new(false) };
+}
+
+pub fn handing_focus_over() -> bool {
+    HANDING_FOCUS_OVER.get()
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Spec {
@@ -366,7 +376,9 @@ fn restore_focus(
             .unwrap_or(id),
         (_, true) => first_page().unwrap_or(id),
     };
+    HANDING_FOCUS_OVER.set(true);
     unsafe {
         let _ = SetFocus(Some(item(window, target)));
     }
+    HANDING_FOCUS_OVER.set(false);
 }
