@@ -326,11 +326,21 @@ pub fn reconcile(window: HWND, instance: HINSTANCE, specs: &[Spec]) -> bool {
 }
 
 fn nearest_kept(earlier: &[Spec], now: &[Spec], id: i32) -> Option<i32> {
-    let at = earlier.iter().position(|spec| spec.id == id)?;
-    let survives = |spec: &&Spec| now.iter().any(|next| next.id == spec.id && next.enabled);
-    let after = earlier[at + 1..].iter().find(survives);
-    let before = earlier[..at].iter().rev().find(survives);
-    after.or(before).map(|spec| spec.id)
+    let centre = |spec: &Spec| {
+        (
+            (spec.bounds.left + spec.bounds.right) / 2,
+            (spec.bounds.top + spec.bounds.bottom) / 2,
+        )
+    };
+    let gone = centre(earlier.iter().find(|spec| spec.id == id)?);
+    earlier
+        .iter()
+        .filter(|spec| spec.id != id && now.iter().any(|next| next.id == spec.id && next.enabled))
+        .min_by_key(|spec| {
+            let (x, y) = centre(spec);
+            (x - gone.0).abs() + (y - gone.1).abs()
+        })
+        .map(|spec| spec.id)
 }
 
 fn restore_focus(

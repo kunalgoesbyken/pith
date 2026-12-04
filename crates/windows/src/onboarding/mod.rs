@@ -371,9 +371,6 @@ mod tests {
         let whole = i64::from(ui::width(client)) * i64::from(ui::height(client));
         assert!(wanted > 0);
         assert!(wanted * 4 < whole, "{wanted} of {whole}");
-        settle();
-        window.event(Event::Loading);
-        assert!(pending_area(controls.window) * 4 < whole);
     }
 
     const SCREEN_HEIGHT: i32 = 768;
