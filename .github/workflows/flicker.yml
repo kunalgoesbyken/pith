@@ -67,6 +67,7 @@ jobs:
           }
           if ($wantsValue) { throw "option needs a value" }
           if ($env:PROBE_STRICT -eq "true") { $extra += "--strict" }
+          $extra += "--layout-strict"
           cargo run --locked --release -p pith-windows --example flicker -- @extra
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
@@ -282,6 +283,7 @@ jobs:
             @{ name = "dark-150"; theme = "dark"; scale = 150 },
             @{ name = "light-150"; theme = "light"; scale = 150 }
           )
+          $failed = $false
           foreach ($variant in $variants) {
             $light = if ($variant.theme -eq "light") { 1 } else { 0 }
             Set-ItemProperty -Path $themes -Name AppsUseLightTheme -Value $light -Type DWord
@@ -289,8 +291,10 @@ jobs:
             $out = "target/model-page/$($variant.name)"
             New-Item -ItemType Directory -Force $out | Out-Null
             "=== $($variant.name)"
-            & ./target/release/examples/flicker.exe --live ./target/release/pith.exe --theme $variant.theme --scale $variant.scale --scenario $env:LIVE_SCENARIOS --out $out | Tee-Object -FilePath "$out/probe.log"
+            & ./target/release/examples/flicker.exe --live ./target/release/pith.exe --theme $variant.theme --scale $variant.scale --scenario $env:LIVE_SCENARIOS --layout-strict --out $out | Tee-Object -FilePath "$out/probe.log"
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
           }
+          if ($failed) { exit 1 }
       - name: Keep only finished models in the cache
         if: always()
         shell: pwsh

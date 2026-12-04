@@ -339,8 +339,20 @@ impl Session {
     }
 
     fn watch(&self, name: &str, body: impl FnOnce(&Sampler)) -> Row {
+        self.watch_with(name, false, body)
+    }
+
+    fn watch_actions(&self, name: &str, body: impl FnOnce(&Sampler)) -> Row {
+        self.watch_with(name, true, body)
+    }
+
+    fn watch_with(&self, name: &str, checked: bool, body: impl FnOnce(&Sampler)) -> Row {
         self.say(name);
-        let sampler = Sampler::start(self.target.clone(), self.page, 0);
+        let sampler = if checked {
+            Sampler::start_checked(self.target.clone(), self.page)
+        } else {
+            Sampler::start(self.target.clone(), self.page, 0)
+        };
         std::thread::sleep(SETTLE);
         body(&sampler);
         std::thread::sleep(SETTLE);

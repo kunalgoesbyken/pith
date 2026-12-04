@@ -6,6 +6,7 @@ use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::WindowsAndMessaging::GetClientRect;
 
 use crate::common::{screenshot, window_title};
+use crate::sampler::stable;
 
 const MODEL_PAGE: i32 = NAV_FIRST_ID + 4;
 const HOME_PAGE: i32 = NAV_FIRST_ID;
@@ -33,6 +34,7 @@ const CANCEL_AFTER: Duration = Duration::from_secs(3);
 const POLL: Duration = Duration::from_secs(1);
 const FLIP_EVERY: Duration = Duration::from_millis(1200);
 const SNAP_DIRECTORY: &str = "snaps";
+const QUIET: Duration = Duration::from_millis(500);
 
 pub(super) fn reveal(session: &Session, control: HWND) -> Option<RECT> {
     let frame = window_rect(session.window);
@@ -57,18 +59,48 @@ pub(super) fn reveal(session: &Session, control: HWND) -> Option<RECT> {
 }
 
 fn reveal_and_click(session: &Session, title: &str) -> bool {
+    click_control(session, title, false)
+}
+
+fn press_marked(session: &Session, title: &str) -> bool {
+    click_control(session, title, true)
+}
+
+fn click_control(session: &Session, title: &str, marked: bool) -> bool {
     let Some(control) = controls(session.window)
         .into_iter()
         .find(|control| window_title(control.hwnd) == title)
     else {
+        println!("LIVE no control named {title:?}");
         return false;
     };
     let Some(area) = reveal(session, control.hwnd) else {
+        println!("LIVE {title:?} could not be scrolled into view");
         return false;
     };
+    if marked {
+        std::thread::sleep(QUIET);
+        stable();
+    }
     click_at(center(area));
     park();
     true
+}
+
+fn settled() {
+    std::thread::sleep(SETTLE);
+    stable();
+}
+
+fn show_together(session: &Session, upper: &str, lower: &str) {
+    for title in [upper, lower, upper] {
+        if let Some(control) = controls(session.window)
+            .into_iter()
+            .find(|control| window_title(control.hwnd) == title)
+        {
+            reveal(session, control.hwnd);
+        }
+    }
 }
 
 fn ready_lines(preset: ModelPreset) -> usize {
@@ -216,12 +248,14 @@ pub fn page(session: &Session) -> Vec<Row> {
 
 fn choose(session: &Session, title: &str, preset: ModelPreset, limit: Duration) -> bool {
     let before = ready_lines(preset);
-    reveal_and_click(session, title) && wait_for_ready(preset, before, limit)
+    let done = press_marked(session, title) && wait_for_ready(preset, before, limit);
+    settled();
+    done
 }
 
 fn switch_models(session: &Session, back: ModelPreset) -> Row {
     session.go(MODEL_PAGE);
-    session.watch("model-switch-use", |_| {
+    session.watch_actions("model-switch-use", |_| {
         let small = ModelPreset::Small;
         choose(
             session,
@@ -241,15 +275,17 @@ fn switch_models(session: &Session, back: ModelPreset) -> Row {
 
 fn download_one(session: &Session, preset: ModelPreset, name: &str) -> Row {
     session.go(MODEL_PAGE);
-    session.watch(name, |_| {
+    session.watch_actions(name, |_| {
         let before = ready_lines(preset);
-        reveal_and_click(
+        press_marked(
             session,
             &format!("Download and use: {} model", preset.label()),
         );
         std::thread::sleep(Duration::from_secs(4));
         snap(session, &format!("{name}-in-progress"));
+        settled();
         wait_for_ready(preset, before, DOWNLOAD_WAIT);
+        settled();
     })
 }
 
@@ -278,29 +314,28 @@ fn download_across_pages(session: &Session, preset: ModelPreset) -> Row {
 
 fn cancel_download(session: &Session, big: ModelPreset, back: ModelPreset) -> Row {
     session.go(MODEL_PAGE);
-    session.watch("model-cancel-download", |_| {
-        reveal_and_click(session, &format!("Download and use: {} model", big.label()));
+    let download = format!("Download and use: {} model", big.label());
+    let take_back = format!("Use: {} model", back.label());
+    show_together(session, &take_back, &download);
+    session.watch_actions("model-cancel-download", |_| {
+        press_marked(session, &download);
         std::thread::sleep(CANCEL_AFTER);
         snap(session, "model-cancel-in-progress");
-        choose(
-            session,
-            &format!("Use: {} model", back.label()),
-            back,
-            SWITCH_WAIT,
-        );
+        settled();
+        choose(session, &take_back, back, SWITCH_WAIT);
         snap(session, "model-cancelled-part-offers-delete");
-        reveal_and_click(session, &format!("Delete: {} model", big.label()));
-        std::thread::sleep(SETTLE);
+        press_marked(session, &format!("Delete: {} model", big.label()));
+        settled();
         snap(session, "model-cancelled-part-deleted");
     })
 }
 
 fn delete_models(session: &Session, doomed: &[ModelPreset]) -> Row {
     session.go(MODEL_PAGE);
-    session.watch("model-delete", |_| {
+    session.watch_actions("model-delete", |_| {
         for preset in doomed {
-            reveal_and_click(session, &format!("Delete: {} model", preset.label()));
-            std::thread::sleep(SETTLE);
+            press_marked(session, &format!("Delete: {} model", preset.label()));
+            settled();
         }
         snap(session, "model-after-delete");
     })
@@ -311,7 +346,7 @@ pub fn picker(session: &Session) -> Vec<Row> {
     let (lfm, granite, big) = (
         ModelPreset::Lfm25Small,
         ModelPreset::Granite4,
-        ModelPreset::Qwen35Large,
+        ModelPreset::Large,
     );
     let mut rows = vec![download_one(session, lfm, "model-download")];
     rows.push(switch_models(session, lfm));

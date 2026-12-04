@@ -3,6 +3,7 @@ use pith_windows::{ModelsView, Page};
 
 use crate::drive::{click, wait};
 use crate::pages::{Named, repaint_request};
+use crate::sampler::stable;
 use crate::scenarios::{Rig, find, go};
 
 const TICK_GAP: u64 = 250;
@@ -36,10 +37,25 @@ fn show(rig: &mut Rig, stage: Model) {
     rig.window.refresh(&rig.config, &rig.overview);
 }
 
+fn settled() {
+    wait(SETTLE);
+    stable();
+}
+
 fn start(rig: &mut Rig) {
     rig.overview.models.downloaded = DOWNLOADED.to_vec();
     rig.overview.models.stage = Model::Ready;
     go(rig, Page::Model);
+    settled();
+}
+
+fn use_model(rig: &mut Rig, preset: ModelPreset) {
+    press(rig, &format!("Use: {} model", preset.label()));
+    rig.config.model = Some(preset);
+    show(rig, Model::Loading);
+    wait(SHORT);
+    show(rig, Model::Ready);
+    settled();
 }
 
 fn progress(preset: ModelPreset, tick: u64) -> Transfer {
@@ -78,10 +94,8 @@ fn begin(rig: &mut Rig, preset: ModelPreset, button: &str) {
 fn switch(rig: &mut Rig) {
     start(rig);
     for _ in 0..SWITCH_ROUNDS {
-        press(rig, "Use: SmolLM2 360M model");
-        wait(SETTLE);
-        press(rig, "Use: Qwen3 0.6B model");
-        wait(SETTLE);
+        use_model(rig, ModelPreset::Small);
+        use_model(rig, ModelPreset::Standard);
     }
 }
 
@@ -93,7 +107,9 @@ fn download(rig: &mut Rig) {
         "Download and use: Qwen3 1.7B model",
     );
     ticks(rig, ModelPreset::Large, "download", 0..TICKS);
+    settled();
     finish(rig, ModelPreset::Large);
+    stable();
 }
 
 fn download_across_pages(rig: &mut Rig) {
@@ -128,17 +144,13 @@ fn cancel(rig: &mut Rig) {
         "Download and use: Qwen3 1.7B model",
     );
     ticks(rig, ModelPreset::Large, "cancel", 0..CANCEL_AFTER);
-    press(rig, "Use: Qwen3 0.6B model");
-    rig.config.model = Some(ModelPreset::Standard);
+    settled();
     rig.overview.models.partial.push(ModelPreset::Large);
-    show(rig, Model::Loading);
-    wait(SHORT);
-    show(rig, Model::Ready);
-    wait(SETTLE);
+    use_model(rig, ModelPreset::Standard);
     press(rig, "Delete: Qwen3 1.7B model");
     rig.overview.models.partial.clear();
     show(rig, Model::Ready);
-    wait(SETTLE);
+    settled();
 }
 
 fn failure(rig: &mut Rig) {
@@ -149,13 +161,16 @@ fn failure(rig: &mut Rig) {
         "Download and use: Qwen3 1.7B model",
     );
     ticks(rig, ModelPreset::Large, "error", 0..CANCEL_AFTER);
+    settled();
     show(rig, Model::Failed(OFFLINE.to_string()));
-    wait(SETTLE);
+    settled();
     press(rig, "Retry");
     show(rig, Model::Loading);
     wait(SHORT);
     ticks(rig, ModelPreset::Large, "retry", 0..RETRY_TICKS);
+    settled();
     finish(rig, ModelPreset::Large);
+    stable();
 }
 
 fn delete(rig: &mut Rig) {
@@ -167,7 +182,7 @@ fn delete(rig: &mut Rig) {
             .downloaded
             .retain(|kept| *kept != preset);
         show(rig, Model::Ready);
-        wait(SETTLE);
+        settled();
     }
 }
 

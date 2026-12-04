@@ -16,6 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 #[path = "../common/mod.rs"]
 mod common;
 mod drive;
+mod layout_check;
 mod live;
 mod model_page;
 mod pages;
@@ -39,6 +40,13 @@ const DOWNLOAD_EVENTS: u64 = 40;
 const MODEL_BYTES: u64 = 397_000_000;
 const PRACTICE_TEXT: &str = " the team on friday about the new plan";
 const TYPE_GAP: u64 = 55;
+const ACTION_SCENARIOS: [&str; 5] = [
+    "model-switch",
+    "model-download",
+    "model-cancel",
+    "model-error",
+    "model-delete",
+];
 const LIGHT_PAGE: u32 = 0xFBF8F2;
 const DARK_PAGE: u32 = 0x25221E;
 
@@ -128,11 +136,15 @@ fn on_top(hwnd: HWND) {
 }
 
 fn watch(pass: Pass, name: &str, target: &Arc<AtomicIsize>, body: impl FnOnce()) -> Row {
-    let sampler = Sampler::start(
-        target.clone(),
-        pass.page(),
-        option("--frames").parse().unwrap_or(0),
-    );
+    let sampler = if ACTION_SCENARIOS.contains(&name) {
+        Sampler::start_checked(target.clone(), pass.page())
+    } else {
+        Sampler::start(
+            target.clone(),
+            pass.page(),
+            option("--frames").parse().unwrap_or(0),
+        )
+    };
     wait(LEAD);
     body();
     wait(LEAD);
@@ -250,6 +262,7 @@ fn main() {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
     let strict = std::env::args().any(|argument| argument == "--strict");
+    let layout_strict = std::env::args().any(|argument| argument == "--layout-strict");
     let out = Some(option("--out"))
         .filter(|out| !out.is_empty())
         .unwrap_or(OUT_DIR.to_string());
@@ -273,7 +286,8 @@ fn main() {
             .map(|row| row.report.native_frames)
             .sum::<usize>();
         let no_native = std::env::args().any(|argument| argument == "--no-native");
-        if (strict && flashes > 0) || (no_native && native > 0) {
+        let broken = layout_strict && report::layout_faults(&rows) > 0;
+        if (strict && flashes > 0) || (no_native && native > 0) || broken {
             std::process::exit(1);
         }
         return;
@@ -299,7 +313,7 @@ fn main() {
     }
     pith_windows::release_resources();
     let flashes = report::publish(&rows, &out);
-    if strict && flashes > 0 {
+    if (strict && flashes > 0) || (layout_strict && report::layout_faults(&rows) > 0) {
         std::process::exit(1);
     }
 }

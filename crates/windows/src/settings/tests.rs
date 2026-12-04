@@ -2203,3 +2203,121 @@ fn a_wheel_scroll_over_a_real_window_drops_a_stale_hot_thumb() {
     assert_ne!(read(|model| model.scroll), Some(0));
     assert_eq!(read(|model| model.grip), Some(Grip::Rest));
 }
+
+fn state_grid() -> Vec<(&'static str, Config, Overview)> {
+    let chosen = |preset: ModelPreset| Config {
+        model: Some(preset),
+        ..Config::default()
+    };
+    let transfer = Transfer::new(120_000_000, 397_000_000);
+    let on_disk = [ModelPreset::Small, ModelPreset::Lfm25Small];
+    let partial = |mut overview: Overview, parts: &[ModelPreset]| {
+        overview.models.partial = parts.to_vec();
+        overview
+    };
+    vec![
+        (
+            "ready",
+            Config::default(),
+            models_overview(&on_disk, ModelStage::Ready),
+        ),
+        (
+            "nothing downloaded",
+            Config::default(),
+            models_overview(&[], ModelStage::Ready),
+        ),
+        (
+            "loading",
+            Config::default(),
+            models_overview(&on_disk, ModelStage::Loading),
+        ),
+        (
+            "downloading",
+            chosen(ModelPreset::Large),
+            models_overview(&on_disk, ModelStage::Downloading(transfer)),
+        ),
+        (
+            "failed",
+            chosen(ModelPreset::Large),
+            models_overview(&on_disk, ModelStage::Failed("Offline.".into())),
+        ),
+        (
+            "use another",
+            chosen(ModelPreset::Small),
+            models_overview(&on_disk, ModelStage::Ready),
+        ),
+        (
+            "loading another",
+            chosen(ModelPreset::Lfm25Small),
+            models_overview(&on_disk, ModelStage::Loading),
+        ),
+        (
+            "parts",
+            Config::default(),
+            partial(
+                models_overview(&on_disk, ModelStage::Ready),
+                &[ModelPreset::Large, ModelPreset::Granite4],
+            ),
+        ),
+        (
+            "recommended row downloading",
+            chosen(ModelPreset::Standard),
+            partial(
+                models_overview(&[], ModelStage::Downloading(transfer)),
+                &[ModelPreset::Large],
+            ),
+        ),
+    ]
+}
+
+fn row_tops(layout: &layout::Layout) -> Vec<i32> {
+    list_rows(layout)
+        .iter()
+        .map(|row| row.divider.top)
+        .collect()
+}
+
+#[test]
+fn a_model_action_never_moves_a_row_or_renumbers_the_controls_after_it() {
+    let _ui = ui::one_window_at_a_time();
+    for scale in [96, 144, 192] {
+        let mut layouts = Vec::new();
+        for (name, config, overview) in state_grid() {
+            let mut model = Model::new(
+                (&config, ModelPreset::Standard),
+                &overview,
+                (Theme::detect(), ui::Scale(scale)),
+                layout::DEFAULT_CLIENT,
+            );
+            model.page = Page::Model;
+            layouts.push((name, layout::build(&model)));
+        }
+        let (first_name, first) = &layouts[0];
+        for (name, layout) in &layouts[1..] {
+            assert_eq!(
+                row_tops(layout),
+                row_tops(first),
+                "{name} against {first_name} at {scale} dpi"
+            );
+            assert_eq!(
+                layout.content_height, first.content_height,
+                "{name} against {first_name} at {scale} dpi"
+            );
+            for later in ["1 min", "Never", "Pause on battery saver", "Auto", "4"] {
+                assert_eq!(
+                    id_in(layout, later),
+                    id_in(first, later),
+                    "{later} in {name} at {scale} dpi"
+                );
+            }
+        }
+    }
+}
+
+fn id_in(layout: &layout::Layout, name: &str) -> Option<i32> {
+    layout
+        .controls
+        .iter()
+        .find(|placed| placed.item.name == name)
+        .map(|placed| placed.id)
+}
