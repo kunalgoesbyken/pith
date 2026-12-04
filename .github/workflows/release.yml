@@ -208,11 +208,14 @@ jobs:
         with:
           persist-credentials: false
           path: source
-          sparse-checkout: packaging/release-notes.md
+          sparse-checkout: |
+            packaging/release-notes.md
+            CHANGELOG.md
+            .github/scripts/release-body.sh
           sparse-checkout-cone-mode: false
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          sed -e "s|{{repo}}|$GITHUB_REPOSITORY|g" -e "s|{{tag}}|$TAG|g" -e "s|{{version}}|${TAG#v}|g" source/packaging/release-notes.md > notes.md
-          gh release create "$TAG" pith.exe pith-*-portable.zip pith-linux-x86_64.tar.gz pith-x86_64.AppImage pith_amd64.deb install.sh velopack/* SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "Pith $TAG" --notes-file notes.md --generate-notes
+          bash source/.github/scripts/release-body.sh "$TAG" "$GITHUB_REPOSITORY" source/CHANGELOG.md source/packaging/release-notes.md > notes.md
+          gh release create "$TAG" pith.exe pith-*-portable.zip pith-linux-x86_64.tar.gz pith-x86_64.AppImage pith_amd64.deb install.sh velopack/* SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "Pith $TAG" --notes-file notes.md
