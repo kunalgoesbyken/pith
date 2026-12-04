@@ -26,8 +26,7 @@ use crate::system::wide::wide;
 use crate::ui::field;
 use crate::ui::{self, BASE_DPI, Scale, Theme, height, rect, width};
 
-pub const WINDOW: WINDOW_STYLE =
-    WINDOW_STYLE(WS_OVERLAPPEDWINDOW.0 | WS_CLIPCHILDREN.0 | WS_CLIPSIBLINGS.0);
+pub const WINDOW: WINDOW_STYLE = WINDOW_STYLE(WS_OVERLAPPEDWINDOW.0 | WS_CLIPSIBLINGS.0);
 const CLASS: PCWSTR = w!("PithHome");
 const TITLE: PCWSTR = w!("Pith");
 const WHEEL_STEP: i32 = 120;
@@ -616,7 +615,7 @@ pub fn create(
     slider::register(instance);
     let window = unsafe {
         CreateWindowExW(
-            WINDOW_EX_STYLE(0),
+            WS_EX_COMPOSITED,
             CLASS,
             TITLE,
             WINDOW,
