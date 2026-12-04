@@ -173,7 +173,3 @@ impl PlacedRow {
         Some((self != next).then_some(area).flatten())
     }
 }
-
-pub fn union(area: Option<RECT>, next: RECT) -> RECT {
-    merged(area, next)
-}

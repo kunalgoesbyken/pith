@@ -17,8 +17,6 @@ pub use grid::{DEFAULT_CLIENT, MIN_CLIENT};
 pub use item::{Class, Face, Field, Item};
 pub use row::{PlacedRow, PlacedSample, Row, Sample, Voice};
 
-use row::union;
-
 use grid::{COLUMN_MAX, PANE_BOTTOM, PANE_PAD, PANE_TOP, SIDEBAR_WIDTH};
 pub use panel::{strip_rects, tile_rects};
 pub use thumb::{Bar, Grip, Hit};
@@ -74,11 +72,11 @@ impl Layout {
             && self.blocks.len() == next.blocks.len()
     }
 
-    pub fn repaint_area(&self, next: &Self) -> Option<RECT> {
+    pub fn repaint_areas(&self, next: &Self) -> Option<Vec<RECT>> {
         if !self.same_frame(next) {
             return None;
         }
-        let mut area = None;
+        let mut areas = Vec::new();
         for (old, new) in self.blocks.iter().zip(&next.blocks) {
             if old == new {
                 continue;
@@ -90,18 +88,14 @@ impl Layout {
                 return None;
             }
             for (before, after) in old.iter().zip(new) {
-                if let Some(changed) = before.text_change(after)? {
-                    area = Some(union(area, changed));
-                }
+                areas.extend(before.text_change(after)?);
             }
         }
-        match (area, self.control_damage(next)) {
-            (Some(text), Some(controls)) => Some(union(Some(text), controls)),
-            (text, controls) => text.or(controls),
-        }
+        areas.extend(self.control_damage(next));
+        (!areas.is_empty()).then_some(areas)
     }
 
-    fn control_damage(&self, next: &Self) -> Option<RECT> {
+    fn control_damage<'a>(&'a self, next: &'a Self) -> impl Iterator<Item = RECT> + 'a {
         let gone = self
             .controls
             .iter()
@@ -113,7 +107,6 @@ impl Layout {
             .filter(|placed| self.control(placed.id) != Some(*placed))
             .map(|placed| placed.bounds);
         gone.chain(arrived)
-            .fold(None, |area, bounds| Some(union(area, bounds)))
     }
 
     pub fn control(&self, id: i32) -> Option<&Placed> {

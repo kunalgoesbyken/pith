@@ -1790,28 +1790,68 @@ fn a_progress_tick_or_a_new_stage_changes_only_the_selected_row_and_a_new_button
         .position(|row| row.status.is_some())
         .expect("a selected row");
     let (top, bottom) = (rows[selected].divider.top, rows[selected + 1].divider.top);
-    let within_row = |area: Option<RECT>| {
-        let area = area.expect("a row sized area");
-        assert!(area.top >= top - 4 && area.bottom <= bottom + 4, "{area:?}");
+    let within_row = |areas: Option<Vec<RECT>>| {
+        for area in areas.expect("row sized areas") {
+            assert!(area.top >= top - 4 && area.bottom <= bottom + 4, "{area:?}");
+        }
     };
     let second = at(&downloading(20_000_000));
     assert_ne!(first, second);
     assert_eq!(first.controls, second.controls);
-    within_row(first.repaint_area(&second));
+    within_row(first.repaint_areas(&second));
     let ready = at(&models_overview(&[], ModelStage::Ready));
-    within_row(first.repaint_area(&ready));
-    within_row(ready.repaint_area(&first));
+    within_row(first.repaint_areas(&ready));
+    within_row(ready.repaint_areas(&first));
     let loading = at(&models_overview(&[], ModelStage::Loading));
-    within_row(first.repaint_area(&loading));
+    within_row(first.repaint_areas(&loading));
     let failed = at(&models_overview(&[], ModelStage::Failed("x".into())));
-    within_row(first.repaint_area(&failed));
+    within_row(first.repaint_areas(&failed));
     let deleted = at(&models_overview(&[ModelPreset::Small], ModelStage::Ready));
     let kept = at(&models_overview(&[], ModelStage::Ready));
     let small = row_of(&kept, ModelPreset::Small.label());
-    let area = deleted.repaint_area(&kept).expect("the Small row");
-    assert!(area.top >= small.divider.top - 4, "{area:?}");
-    assert!(area.bottom <= small.divider.top + 100, "{area:?}");
-    assert_eq!(first.repaint_area(&first), None);
+    for area in deleted.repaint_areas(&kept).expect("the Small row") {
+        assert!(area.top >= small.divider.top - 4, "{area:?}");
+        assert!(area.bottom <= small.divider.top + 100, "{area:?}");
+    }
+    assert_eq!(first.repaint_areas(&first), None);
+}
+
+#[test]
+fn switching_between_two_rows_invalidates_no_button_that_stays() {
+    let _ui = ui::one_window_at_a_time();
+    let picked = Config {
+        model: Some(ModelPreset::Large),
+        ..Config::default()
+    };
+    let before = built(
+        Page::Model,
+        &Config::default(),
+        &models_overview(&[], ModelStage::Ready),
+    );
+    let after = built(
+        Page::Model,
+        &picked,
+        &models_overview(&[ModelPreset::Standard], ModelStage::Loading),
+    );
+    let areas = before.repaint_areas(&after).expect("the changed spots");
+    assert!(areas.len() >= 2);
+    let staying: Vec<RECT> = before
+        .controls
+        .iter()
+        .filter(|placed| after.control(placed.id) == Some(*placed))
+        .map(|placed| placed.bounds)
+        .collect();
+    assert!(!staying.is_empty());
+    let margin = 2;
+    for area in &areas {
+        for button in &staying {
+            let apart = area.right + margin <= button.left
+                || button.right + margin <= area.left
+                || area.bottom + margin <= button.top
+                || button.bottom + margin <= area.top;
+            assert!(apart, "{area:?} reaches {button:?}");
+        }
+    }
 }
 
 #[test]

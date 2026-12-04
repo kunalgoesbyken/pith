@@ -50,23 +50,8 @@ fn redraw(window: HWND) {
 
 fn paint_now(window: HWND) {
     unsafe {
-        let _ = RedrawWindow(
-            Some(window),
-            None,
-            None,
-            RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN,
-        );
+        let _ = RedrawWindow(Some(window), None, None, RDW_UPDATENOW | RDW_ALLCHILDREN);
     }
-}
-
-fn unseen<R>(window: HWND, change: impl FnOnce() -> R) -> R {
-    let redraw = |on: usize| unsafe {
-        SendMessageW(window, WM_SETREDRAW, Some(WPARAM(on)), Some(LPARAM(0)));
-    };
-    redraw(0);
-    let result = change();
-    redraw(1);
-    result
 }
 
 fn repaint_page(window: HWND) {
@@ -94,22 +79,22 @@ pub fn relayout(window: HWND) {
     if update(|model| model.fit(built.content_height)) == Some(true) {
         built = read(layout::build).unwrap_or(built);
     }
-    let Some((changed, area, thumb_moved)) = update(|model| {
+    let Some((changed, areas, thumb_moved)) = update(|model| {
         let before = std::mem::replace(&mut model.layout, built);
         (
             before != model.layout,
-            before.repaint_area(&model.layout),
+            before.repaint_areas(&model.layout),
             before.thumb != model.layout.thumb,
         )
     }) else {
         return;
     };
-    let rebuilt = unseen(window, || {
-        reconcile(window, ui::instance().unwrap_or_default(), &plan())
-    });
-    match (changed, area) {
+    let rebuilt = reconcile(window, ui::instance().unwrap_or_default(), &plan());
+    match (changed, areas) {
         (false, _) => {}
-        (true, Some(area)) => repaint_area(window, area),
+        (true, Some(areas)) => areas
+            .into_iter()
+            .for_each(|area| repaint_area(window, area)),
         (true, None) => repaint_page(window),
     }
     if rebuilt {
