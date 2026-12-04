@@ -1,26 +1,25 @@
 <p align="center">
-  <img src="assets/icon.svg" width="72" height="72" alt="Pith logo">
+  <img src="assets/icon.svg" width="80" height="80" alt="Pith logo">
 </p>
 
 <h1 align="center">Pith</h1>
 
 <p align="center">
+  <b>The rest of your sentence, in grey.</b><br>
   Local autocomplete for every text box. Free, open source, and nothing you type leaves your PC.
 </p>
 
 <p align="center">
-  <a href="https://github.com/kunalgoesbyken/pith/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/kunalgoesbyken/pith?label=release&color=dd6528"></a>
-  <a href="https://github.com/kunalgoesbyken/pith/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/kunalgoesbyken/pith/total?color=1c1814"></a>
-  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/github/license/kunalgoesbyken/pith?color=1c1814"></a>
-  <img alt="Windows 10 and 11, Linux X11" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20X11-1c1814">
+  <a href="https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download_for_Windows-dd6528?style=for-the-badge"></a>
+  <a href="#linux-x11"><img alt="Install on Linux" src="https://img.shields.io/badge/Install_on_Linux-1c1814?style=for-the-badge"></a>
+  <a href="https://pith.kunalrc.xyz"><img alt="Website" src="https://img.shields.io/badge/Website-f4efe6?style=for-the-badge"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/kunalgoesbyken/pith/releases/latest/download/pith.exe"><b>Download for Windows</b></a>
-  &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="#linux-x11">Install on Linux</a>
-  &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="https://pith.kunalrc.xyz">Website</a>
+  <a href="https://github.com/kunalgoesbyken/pith/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/kunalgoesbyken/pith?label=release&color=dd6528"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/github/license/kunalgoesbyken/pith?color=1c1814"></a>
+  <img alt="Windows 10 and 11, Linux X11" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20X11-1c1814">
+  <img alt="No account, no telemetry" src="https://img.shields.io/badge/no_account-no_telemetry-1c1814">
 </p>
 
 <p align="center">
@@ -29,13 +28,39 @@
 
 <p align="center"><sub>A compose box in Chrome on Windows, typed at a normal pace. The grey words are Pith, and Tab keeps them. The text is made up, and the recording is made by an automated test on a GitHub Actions runner.</sub></p>
 
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>Stays on your PC</h3>
+      A small model runs on your CPU. What you type is never sent anywhere. No account and no telemetry.
+    </td>
+    <td width="33%" valign="top">
+      <h3>Light enough for any laptop</h3>
+      No GPU. 8 GB of RAM is enough, and the smallest model needs about 370 MB of it. One 8 MB exe.
+    </td>
+    <td width="33%" valign="top">
+      <h3>Tab to keep it</h3>
+      Pause while you type and the rest of your sentence shows in grey. Tab keeps the next phrase, Esc hides it.
+    </td>
+  </tr>
+</table>
+
+## How it works
+
 Pause while you type and Pith shows the rest of your sentence in grey at the caret.
 
 - **Tab** keeps the next phrase, up to a comma or full stop, and the rest stays in grey for the next Tab. **Ctrl+Right** or **Shift+Tab** keeps one word. **Esc** hides it.
 - **Ctrl+Shift+Space** asks for a suggestion right away. In an empty reply box with a message above it, it writes a short reply.
 - After a misspelled word it offers the fix instead (`teh → the`), and Tab applies it.
 
-A small model runs on your CPU: no account, no telemetry, no GPU, and 8 GB of RAM is enough.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/shots/home-dark.webp">
+    <img src="assets/shots/home-light.webp" width="720" alt="Pith Settings, Home page: Pith is on, pause buttons, today's words added and the last 14 days">
+  </picture>
+</p>
+
+<p align="center"><sub>Settings follows your Windows theme. The numbers here are sample data.</sub></p>
 
 ## Where it works
 
@@ -46,9 +71,11 @@ A small model runs on your CPU: no account, no telemetry, no GPU, and 8 GB of RA
 | **Not tested yet** | Word, Outlook, Slack, Teams, Discord. |
 | **Never** | Password fields, password managers and sign-in screens. |
 
-<img src="assets/demo/pith-notepad.webp" width="800" alt="Pith in Windows Notepad: grey words appear after the cursor and Tab keeps them">
+<p align="center">
+  <img src="assets/demo/pith-notepad.webp" width="800" alt="Pith in Windows Notepad: grey words appear after the cursor and Tab keeps them">
+</p>
 
-<sub>Windows Notepad, typed at a normal pace.</sub>
+<p align="center"><sub>Windows Notepad, typed at a normal pace.</sub></p>
 
 ## Install
 
@@ -81,16 +108,28 @@ Linux support is experimental and X11 only. Pith will not start in a Wayland ses
 
 Pith needs a CPU with AVX2 (most PCs since 2015).
 
-## Code signing policy
+## Settings
 
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/shots/general-dark.webp">
+        <img src="assets/shots/general-light.webp" alt="Settings, General: suggest as I type, when to suggest, how often, suggestion length">
+      </picture>
+      <p align="center"><b>General</b>: when, how often and how long</p>
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/shots/privacy-dark.webp">
+        <img src="assets/shots/privacy-light.webp" alt="Settings, Privacy and data: what Pith keeps and how to clear it">
+      </picture>
+      <p align="center"><b>Privacy &amp; data</b>: what Pith reads, with a switch for each source</p>
+    </td>
+  </tr>
+</table>
 
-Releases are not signed yet, so Windows may still warn you. This is the policy for when they are. Only `pith.exe`, built by GitHub Actions from this repository, is signed. Details are in [docs/code-signing.md](docs/code-signing.md).
-
-- Committers and reviewers: [Kunal Roy Choudhury](https://github.com/kunalgoesbyken)
-- Approvers: [Kunal Roy Choudhury](https://github.com/kunalgoesbyken)
-
-Privacy policy: [docs/privacy.md](https://github.com/kunalgoesbyken/pith/blob/master/docs/privacy.md). In short, Pith sends nothing about what you type anywhere. It only contacts Hugging Face to download the model, and GitHub to check for updates: when you click Check for updates, when Pith starts and once a day (on by default, switch it off in Settings, General).
+More in [Using Pith](docs/using-pith.md): the tray, the pill, typo fixes, nearby text and your style.
 
 ## Privacy
 
@@ -117,12 +156,19 @@ Pith picks one from your RAM and cores, and you can switch in Settings. Median o
 
 Checked on 30 November 2026. Prices and limits change, so check the links.
 
+<details>
+<summary><b>Pith, Cotypist, Lightkey, Windows text suggestions and Grammarly side by side</b></summary>
+
+<br>
+
 | | Pith | [Cotypist](https://cotypist.app/pricing) | [Lightkey](https://www.lightkey.io/editions) | [Windows text suggestions](https://support.microsoft.com/en-US/accessibility/windows/enable-text-suggestions-in-windows) | [Grammarly](https://www.grammarly.com/plans) |
 |---|---|---|---|---|---|
 | Price or cap | Free, no word cap, no account, GPL-3.0 | Free up to 100 accepted words a day. $6 a month or $72 a year to remove the cap | $49.95 a year or $229.95 once, after a 30-day trial | Free, part of Windows | Free plan with 100 AI prompts a month. Paid plan about $12 a month billed yearly |
 | Local or cloud | On your CPU. Nothing you type leaves the PC | On your Mac, not in the cloud | On your PC, offline, by its own description | Microsoft's page does not say | Cloud. It needs an internet connection |
 | Platforms | Windows. Linux on X11 is experimental | Mac only, Apple Silicon. Windows has a waitlist | Windows | Windows 10 and 11 | Windows, Mac, browsers, phones, Office, Google Docs |
 | Size | One 8 MB exe, a 271 MB to 1.1 GB model, about 370 MB to 1.3 GB of RAM | About 1 to 2 GB of memory | Not stated | Built in | Not stated |
+
+</details>
 
 What the others do better:
 
@@ -154,6 +200,19 @@ cargo test --workspace
 ```
 
 Needs Rust (MSVC toolchain), CMake and libclang. Details in [docs/architecture.md](docs/architecture.md#build-and-test).
+
+Found a bug or an app where Pith does not work? [Open an issue](https://github.com/kunalgoesbyken/pith/issues/new/choose).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+Releases are not signed yet, so Windows may still warn you. This is the policy for when they are. Only `pith.exe`, built by GitHub Actions from this repository, is signed. Details are in [docs/code-signing.md](docs/code-signing.md).
+
+- Committers and reviewers: [Kunal Roy Choudhury](https://github.com/kunalgoesbyken)
+- Approvers: [Kunal Roy Choudhury](https://github.com/kunalgoesbyken)
+
+Privacy policy: [docs/privacy.md](https://github.com/kunalgoesbyken/pith/blob/master/docs/privacy.md). In short, Pith sends nothing about what you type anywhere. It only contacts Hugging Face to download the model, and GitHub to check for updates: when you click Check for updates, when Pith starts and once a day (on by default, switch it off in Settings, General).
 
 ## License
 
