@@ -36,7 +36,7 @@
     </td>
     <td width="33%" valign="top">
       <h3>Light enough for any laptop</h3>
-      No GPU. 8 GB of RAM is enough, and the smallest model needs about 370 MB of it. One 8 MB exe.
+      No GPU. 8 GB of RAM is enough, and the smallest model needs about 340 MB of it. One 12 MB exe.
     </td>
     <td width="33%" valign="top">
       <h3>Tab to keep it</h3>
@@ -179,14 +179,14 @@ Checked on 30 November 2026. Prices and limits change, so check the links.
 | Price or cap | Free, no word cap, no account, GPL-3.0 | Free up to 100 accepted words a day. $6 a month or $72 a year to remove the cap | $49.95 a year or $229.95 once, after a 30-day trial | Free, part of Windows | Free plan with 100 AI prompts a month. Paid plan about $12 a month billed yearly |
 | Local or cloud | On your CPU. Nothing you type leaves the PC | On your Mac, not in the cloud | On your PC, offline, by its own description | Microsoft's page does not say | Cloud. It needs an internet connection |
 | Platforms | Windows. Linux on X11 is experimental | Mac only, Apple Silicon. Windows has a waitlist | Windows | Windows 10 and 11 | Windows, Mac, browsers, phones, Office, Google Docs |
-| Size | One 8 MB exe, a 271 MB to 1.1 GB model, about 370 MB to 1.3 GB of RAM | About 1 to 2 GB of memory | Not stated | Built in | Not stated |
+| Size | One 12 MB exe, a 229 MB to 1.3 GB model, about 340 MB to 1.9 GB of RAM | About 1 to 2 GB of memory | Not stated | Built in | Not stated |
 
 </details>
 
 What the others do better:
 
 - **macOS.** Cotypist runs on Mac. Pith does not.
-- **More languages.** Lightkey says it works in more than 80 languages. Pith has three models and publishes what it measured in nine languages in [docs/benchmarks.md](docs/benchmarks.md); Hindi, Japanese and Chinese are its weakest.
+- **More languages.** Lightkey says it works in more than 80 languages. Pith has eight models and publishes what it measured in nine languages in [docs/benchmarks.md](docs/benchmarks.md); Hindi, Japanese and Chinese are its weakest.
 - **Longer predictions.** Lightkey predicts up to 18 words ahead. Pith suggests up to 6 words by default and 10 with Length set to Long.
 - **More controls on the paid Cotypist plans.** Custom instructions, suggestions in the middle of a line, a list of alternatives and clipboard awareness. Pith has none of these, and only suggests before closing punctuation, not before other text.
 - **Nothing to install.** Windows text suggestions is already in Windows. Settings warns you if it clashes with Pith.

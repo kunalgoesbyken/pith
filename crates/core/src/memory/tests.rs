@@ -58,10 +58,26 @@ fn item(text: &str, at: u64) -> Item {
     wrote(text).at(at)
 }
 
-fn directory(name: &str) -> PathBuf {
+struct Directory(PathBuf);
+
+impl std::ops::Deref for Directory {
+    type Target = std::path::Path;
+
+    fn deref(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+
+impl Drop for Directory {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn directory(name: &str) -> Directory {
     let dir = std::env::temp_dir().join(format!("pith-memory-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    dir
+    Directory(dir)
 }
 
 fn open(path: &std::path::Path, now: u64) -> MemoryStore {
@@ -128,12 +144,12 @@ fn the_store_round_trips_sets_garbage_aside_and_erases() {
     store.erase().unwrap();
     assert!(!path.exists() && !dir.join("memory.bin.bad").exists());
     assert!(store.items().is_empty() && !store.is_dirty());
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn a_repeated_sentence_is_kept_once_and_moves_to_the_newest_place() {
-    let mut store = open(&directory("dup").join("m.bin"), NOW);
+    let dir = directory("dup");
+    let mut store = open(&dir.join("m.bin"), NOW);
     store.add(vec![wrote(FLIGHT), wrote(CATERING)], NOW);
     store.add(
         vec![wrote(&format!("  {}!! ", FLIGHT.to_uppercase()))],
@@ -148,7 +164,8 @@ fn a_repeated_sentence_is_kept_once_and_moves_to_the_newest_place() {
 
 #[test]
 fn a_seen_note_never_replaces_a_written_one_and_each_window_keeps_a_few() {
-    let mut store = open(&directory("saw").join("m.bin"), NOW);
+    let dir = directory("saw");
+    let mut store = open(&dir.join("m.bin"), NOW);
     store.add(vec![wrote(FLIGHT)], NOW);
     let seen = note(Kind::Saw, FLIGHT, "chrome", "Flights");
     assert!(!store.add(vec![seen], NOW + 1));
@@ -183,7 +200,8 @@ fn items_older_than_the_retention_are_dropped_on_open() {
 
 #[test]
 fn the_item_and_byte_limits_keep_the_newest() {
-    let mut store = open(&directory("cap").join("m.bin"), NOW);
+    let dir = directory("cap");
+    let mut store = open(&dir.join("m.bin"), NOW);
     let notes: Vec<Note> = (0..MAX_ITEMS + 1)
         .map(|n| wrote(&format!("Sentence number {n} that I wrote today")))
         .collect();

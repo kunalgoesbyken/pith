@@ -139,11 +139,27 @@ fn serve(plans: &[Plan]) -> Server {
     Server { url, asked, handle }
 }
 
-fn folder(name: &str) -> PathBuf {
+struct Folder(PathBuf);
+
+impl std::ops::Deref for Folder {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn folder(name: &str) -> Folder {
     let dir = std::env::temp_dir().join(format!("pith-download-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    dir
+    Folder(dir)
 }
 
 fn run(spec: &ModelSpec, dir: &Path) -> (Result<PathBuf, Failure>, Vec<Transfer>) {
