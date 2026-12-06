@@ -45,7 +45,7 @@ fn autostart(cli: &Cli) -> Option<Autostart> {
 }
 
 fn diagnostics() -> Result<(), String> {
-    let roots = Roots::resolve()?;
+    let roots = Roots::resolve(|_| false)?;
     let paths = Paths::of(&roots);
     let (config, status) = match Config::peek(&paths.config, &APPS) {
         Ok(config) => (config, NOT_CHECKED.to_string()),
@@ -81,7 +81,7 @@ fn start() -> Result<(), String> {
     if on_wayland() {
         return Err(WAYLAND_MESSAGE.to_string());
     }
-    let roots = Roots::resolve()?;
+    let roots = Roots::resolve(|_| false)?;
     let paths = Paths::of(&roots);
     init_log(&paths.log);
     let (config, notice) = load_config(&paths.config, &cli, &APPS)?;

@@ -1,9 +1,11 @@
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use pith_core::log;
 use pith_infer::{Release, UpdateCheck, UpdateFailure, Updater};
 use pith_windows::{BACKGROUND_FLAG, set_start_with_windows};
 use url::Url;
+use velopack::locator::{LocationContext, auto_locate_app_manifest};
 use velopack::sources::GithubSource;
 use velopack::{Error, UpdateCheck as Found, UpdateInfo, UpdateManager, VelopackApp};
 
@@ -25,6 +27,13 @@ pub fn run_hooks() {
             let _ = set_start_with_windows(false);
         })
         .run();
+}
+
+pub fn replaced_on_update(exe: &Path) -> bool {
+    auto_locate_app_manifest(LocationContext::FromSpecifiedAppExecutable(
+        exe.to_path_buf(),
+    ))
+    .is_ok()
 }
 
 fn failed(error: &Error) -> UpdateCheck {
@@ -127,5 +136,27 @@ mod tests {
         ] {
             assert!(source(bad).is_none(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn only_a_program_folder_the_updater_replaces_counts_as_replaced() {
+        let root = std::env::temp_dir().join(format!("pith-velopack-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let current = root.join("current");
+        std::fs::create_dir_all(&current).unwrap();
+        let exe = current.join("pith.exe");
+        assert!(!replaced_on_update(&exe));
+        std::fs::write(root.join("Update.exe"), "").unwrap();
+        assert!(!replaced_on_update(&exe));
+        std::fs::write(
+            current.join("sq.version"),
+            "<package><metadata><id>pith</id><version>0.3.4</version><mainExe>pith.exe</mainExe></metadata></package>",
+        )
+        .unwrap();
+        assert!(replaced_on_update(&exe));
+        assert!(!replaced_on_update(
+            &root.join("elsewhere").join("pith.exe")
+        ));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

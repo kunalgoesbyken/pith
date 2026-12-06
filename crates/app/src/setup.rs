@@ -15,14 +15,17 @@ pub struct Roots {
     pub portable: bool,
 }
 
-fn portable_data(exe: &Path) -> Option<PathBuf> {
-    Some(exe.parent()?.join(PORTABLE_FOLDER)).filter(|dir| dir.is_dir())
+fn portable_data(exe: &Path, replaced_on_update: fn(&Path) -> bool) -> Option<PathBuf> {
+    Some(exe.parent()?.join(PORTABLE_FOLDER)).filter(|dir| dir.is_dir() && !replaced_on_update(exe))
 }
 
 impl Roots {
-    pub fn resolve() -> Result<Self, String> {
+    pub fn resolve(replaced_on_update: fn(&Path) -> bool) -> Result<Self, String> {
         let exe = std::env::current_exe().ok();
-        if let Some(data) = exe.as_deref().and_then(portable_data) {
+        if let Some(data) = exe
+            .as_deref()
+            .and_then(|exe| portable_data(exe, replaced_on_update))
+        {
             return Ok(Self {
                 config: data.clone(),
                 data,
@@ -196,13 +199,15 @@ mod tests {
     fn a_data_folder_next_to_the_program_makes_it_portable_and_nothing_else_does() {
         let dir = scratch("portable");
         let exe = dir.join("pith.exe");
-        assert_eq!(portable_data(&exe), None);
+        let kept = |_: &Path| false;
+        assert_eq!(portable_data(&exe, kept), None);
         std::fs::write(dir.join("data"), "not a folder").unwrap();
-        assert_eq!(portable_data(&exe), None);
+        assert_eq!(portable_data(&exe, kept), None);
         std::fs::remove_file(dir.join("data")).unwrap();
         std::fs::create_dir(dir.join("data")).unwrap();
-        assert_eq!(portable_data(&exe), Some(dir.join("data")));
-        assert_eq!(portable_data(Path::new("")), None);
+        assert_eq!(portable_data(&exe, kept), Some(dir.join("data")));
+        assert_eq!(portable_data(&exe, |_| true), None);
+        assert_eq!(portable_data(Path::new(""), kept), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -15,7 +15,7 @@ const SINGLE_INSTANCE_NAME: &str = "Local\\PithSingleInstance";
 const POLL_MS: u32 = 250;
 
 fn start() -> Result<(), String> {
-    let roots = Roots::resolve()?;
+    let roots = Roots::resolve(updates::replaced_on_update)?;
     let paths = Paths::of(&roots);
     init_log(&paths.log);
     let args: Vec<String> = std::env::args().collect();
