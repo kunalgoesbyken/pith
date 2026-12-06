@@ -15,7 +15,7 @@ use crate::ui::{Rgb, Scale};
 pub use builder::{SEPARATOR, Sheet, Start};
 pub use grid::{DEFAULT_CLIENT, MIN_CLIENT};
 pub use item::{Class, Face, Field, Item};
-pub use row::{PlacedRow, PlacedSample, Row, Sample, Voice};
+pub use row::{Meter, PlacedRow, PlacedSample, Row, Sample, Voice};
 
 use row::union;
 

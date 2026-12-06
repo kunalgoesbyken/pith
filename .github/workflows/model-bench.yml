@@ -1,0 +1,56 @@
+name: Model bench
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  LIBCLANG_PATH: C:\Program Files\LLVM\bin
+  OUT: bench-out
+
+jobs:
+  bench:
+    runs-on: windows-2025
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - id: image
+        shell: pwsh
+        run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ steps.image.outputs.version }}
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}\pith-bench-models
+          key: bench-models-${{ hashFiles('crates/core/src/config/catalog.rs') }}
+      - name: Build the bench
+        run: cargo build --locked --release -p pith-infer --example typing_bench
+      - name: Run every model
+        shell: pwsh
+        run: |
+          $bench = ".\target\release\examples\typing_bench.exe"
+          New-Item -ItemType Directory $env:OUT | Out-Null
+          "| model | load | TOTAL row |" >> $env:GITHUB_STEP_SUMMARY
+          "|---|---|---|" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($id in & $bench catalog) {
+            $log = "$env:OUT\$id.txt"
+            & $bench $id "models=$env:RUNNER_TEMP\pith-bench-models" *> $log
+            if ($LASTEXITCODE -ne 0) { Get-Content $log -Tail 20; throw "$id failed" }
+            $load = (Select-String -Path $log -Pattern "load (\d+) ms").Matches[0].Groups[1].Value
+            $total = (Select-String -Path $log -Pattern "^TOTAL ").Line
+            "| $id | $load ms | ``$total`` |" >> $env:GITHUB_STEP_SUMMARY
+            Write-Host "$id load $load ms"
+            Write-Host $total
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: model-bench
+          path: ${{ env.OUT }}

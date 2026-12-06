@@ -19,9 +19,9 @@ const CANCEL_AFTER: u64 = 6;
 const RETRY_TICKS: u64 = 4;
 const OFFLINE: &str = "Could not reach Hugging Face. Check your internet connection, then retry.";
 const DOWNLOADED: [ModelPreset; 3] = [
-    ModelPreset::Lfm25Small,
-    ModelPreset::Small,
+    ModelPreset::Granite4,
     ModelPreset::Standard,
+    ModelPreset::Qwen35Large,
 ];
 
 fn press(rig: &Rig, name: &str) {
@@ -112,9 +112,12 @@ fn begin(rig: &mut Rig, preset: ModelPreset, button: &str) {
 }
 
 fn switch(rig: &mut Rig) {
-    start(rig, "Use: SmolLM2 360M model");
+    start(
+        rig,
+        &format!("Use: {} model", ModelPreset::Granite4.label()),
+    );
     for _ in 0..SWITCH_ROUNDS {
-        use_model(rig, ModelPreset::Small);
+        use_model(rig, ModelPreset::Granite4);
         use_model(rig, ModelPreset::Standard);
     }
 }
@@ -174,8 +177,9 @@ fn failure(rig: &mut Rig) {
 }
 
 fn delete(rig: &mut Rig) {
-    start(rig, "Delete: SmolLM2 360M model");
-    for preset in [ModelPreset::Small, ModelPreset::Lfm25Small] {
+    let doomed = [ModelPreset::Granite4, ModelPreset::Qwen35Large];
+    start(rig, &format!("Delete: {} model", doomed[0].label()));
+    for preset in doomed {
         press(rig, &format!("Delete: {} model", preset.label()));
         rig.overview
             .models

@@ -120,7 +120,7 @@ fn main() {
         demo::prepare_screen();
     }
     let config = Config {
-        model: Some(ModelPreset::Small),
+        model: Some(ModelPreset::Granite4),
         ..Config::with_apps(&APPS)
     };
     let (inbox, receiver) = Inbox::channel();
@@ -129,7 +129,7 @@ fn main() {
     let worker = Worker::spawn(
         config.clone(),
         Box::new(move |config, superseded| {
-            resolve_backend(config, ModelPreset::Small, &models, superseded, &|_| {})
+            resolve_backend(config, ModelPreset::Granite4, &models, superseded, &|_| {})
         }),
         Box::new(move |status| {
             let _ = ready_tx.send(status);
@@ -187,7 +187,7 @@ fn main() {
         global_keys: true,
         data_dir: None,
         notice: None,
-        recommended: ModelPreset::Small,
+        recommended: ModelPreset::Granite4,
         updater: None,
     };
     run(config, worker, inbox, receiver, options).expect("run");

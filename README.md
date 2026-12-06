@@ -144,26 +144,14 @@ The full table is in [docs/privacy.md](docs/privacy.md). To check it on your own
 
 ## Models
 
-| Model | Download | Memory | Per keystroke | Keystrokes saved |
-|---|---|---|---|---|
-| Small, English first | 271 MB | ~370 MB | 59 ms | 40% |
-| Standard, many languages | 397 MB | ~590 MB | 83 ms | 43% |
-| Large, saves the most | 1107 MB | ~1270 MB | 221 ms | 48% |
+| In Settings | `model` in `config.toml` | Made by | Download | Memory | Speed | Accuracy | License |
+|---|---|---|---|---|---|---|---|
+| Granite 4.0 350M | `granite4-350m` | IBM | 237 MB | ~430 MB | Very fast | Fewer mistakes | Apache 2.0 |
+| Qwen3 0.6B | `standard` | Alibaba Qwen | 397 MB | ~590 MB | Very fast | Fewer mistakes | Apache 2.0 |
+| Qwen3 1.7B | `large` | Alibaba Qwen | 1107 MB | ~1270 MB | Fast | Fewer mistakes | Apache 2.0 |
+| Qwen3.5 2B | `qwen3.5-2b` | Alibaba Qwen | 1274 MB | ~1910 MB | Very slow | Fewest mistakes | Apache 2.0 |
 
-Pith picks one of these from your RAM and cores. Settings, Model lists them and five more ready-made models, and you can download, switch and delete them there. Median on one 8-core PC; more in [docs/benchmarks.md](docs/benchmarks.md).
-
-| In Settings | `model` in `config.toml` | Made by | Download | Memory | License |
-|---|---|---|---|---|---|
-| LFM2.5 350M | `lfm2.5-350m` | Liquid AI | 229 MB | ~340 MB | LFM Open License |
-| Granite 4.0 350M | `granite4-350m` | IBM | 237 MB | ~430 MB | Apache 2.0 |
-| SmolLM2 360M | `small` | Hugging Face | 271 MB | ~370 MB | Apache 2.0 |
-| Qwen3 0.6B | `standard` | Alibaba Qwen | 397 MB | ~590 MB | Apache 2.0 |
-| Qwen3.5 0.8B | `qwen3.5-0.8b` | Alibaba Qwen | 529 MB | ~1200 MB | Apache 2.0 |
-| LFM2.5 1.2B | `lfm2.5-1.2b` | Liquid AI | 731 MB | ~830 MB | LFM Open License |
-| Qwen3 1.7B | `large` | Alibaba Qwen | 1107 MB | ~1270 MB | Apache 2.0 |
-| Qwen3.5 2B | `qwen3.5-2b` | Alibaba Qwen | 1274 MB | ~1910 MB | Apache 2.0 |
-
-The five newer models were checked to load and finish a sentence in Pith, but they are not in the benchmark above, so there is no keystroke number for them. The memory for them is the peak private memory of Pith while the model is loaded and answering. The LFM Open License is Liquid AI's own; read it at [huggingface.co/LiquidAI](https://huggingface.co/LiquidAI) before commercial use. Both Liquid AI files come from Liquid AI's own Hugging Face pages. For the 350M Liquid publishes only the tuned model as a llama.cpp file, so that is the one Pith uses; the other models are base models.
+Pith picks Granite 4.0 350M, Qwen3 0.6B or Qwen3 1.7B from your RAM and cores. Settings, Model lists all four, and you can download, switch and delete them there. Speed and Accuracy are the bars Settings shows, from the same typing test run for every model; the numbers are in [docs/benchmarks.md](docs/benchmarks.md#every-model-same-machine). Memory is the peak private memory of Pith while the model is loaded and answering. All four are base models.
 
 ## How Pith compares
 
@@ -186,7 +174,7 @@ Checked on 30 November 2026. Prices and limits change, so check the links.
 What the others do better:
 
 - **macOS.** Cotypist runs on Mac. Pith does not.
-- **More languages.** Lightkey says it works in more than 80 languages. Pith has eight models and publishes what it measured in nine languages in [docs/benchmarks.md](docs/benchmarks.md); Hindi, Japanese and Chinese are its weakest.
+- **More languages.** Lightkey says it works in more than 80 languages. Pith has four models and publishes what it measured in nine languages in [docs/benchmarks.md](docs/benchmarks.md); Hindi, Japanese and Chinese are its weakest.
 - **Longer predictions.** Lightkey predicts up to 18 words ahead. Pith suggests up to 6 words by default and 10 with Length set to Long.
 - **More controls on the paid Cotypist plans.** Custom instructions, suggestions in the middle of a line, a list of alternatives and clipboard awareness. Pith has none of these, and only suggests before closing punctuation, not before other text.
 - **Nothing to install.** Windows text suggestions is already in Windows. Settings warns you if it clashes with Pith.

@@ -15,6 +15,32 @@ pub struct Sample {
     pub opacity: u8,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Meter {
+    pub label: String,
+    pub words: Vec<String>,
+    pub level: u8,
+}
+
+impl Meter {
+    pub fn steps(&self) -> usize {
+        self.words.len().saturating_sub(1)
+    }
+
+    pub fn word(&self) -> &str {
+        self.words
+            .get(usize::from(self.level))
+            .map_or("", String::as_str)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlacedMeter {
+    pub label: (RECT, String),
+    pub bars: Vec<(RECT, bool)>,
+    pub word: (RECT, String),
+}
+
 #[derive(Clone, Debug)]
 pub struct Reserve {
     pub items: Vec<Item>,
@@ -32,6 +58,7 @@ pub struct Row {
     pub status: Option<String>,
     pub sample: Option<Sample>,
     pub reserve: Option<Reserve>,
+    pub meters: Vec<Meter>,
 }
 
 impl Row {
@@ -75,6 +102,10 @@ impl Row {
             }),
             ..self
         }
+    }
+
+    pub fn meters(self, meters: Vec<Meter>) -> Self {
+        Self { meters, ..self }
     }
 
     pub fn buttons(self, items: Vec<Item>) -> Self {
@@ -144,6 +175,7 @@ pub struct PlacedRow {
     pub value: Option<(RECT, String)>,
     pub status: Option<(RECT, String)>,
     pub sample: Option<PlacedSample>,
+    pub meters: Vec<PlacedMeter>,
 }
 
 impl PlacedRow {
@@ -162,7 +194,8 @@ impl PlacedRow {
         let same_frame = self.divider == next.divider
             && self.keys == next.keys
             && self.separators == next.separators
-            && self.sample == next.sample;
+            && self.sample == next.sample
+            && self.meters == next.meters;
         if !same_frame {
             return None;
         }

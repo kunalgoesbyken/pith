@@ -2,12 +2,13 @@ use windows::Win32::Foundation::RECT;
 
 use super::grid::{
     BANNER_HEIGHT, CAPTION_MAX, CARET_WIDTH, CONTROL_GAP, FIELD_GAP, FIELD_PAD, HEADING_GAP,
-    ITEM_GAP, KEYS_PAD, MIN_TEXT_WIDTH, NOTE_GAP, PLOT_HEIGHT, ROW_MIN, ROW_MIN_CAPTION, ROW_PAD_Y,
-    SAMPLE_HEIGHT, SAMPLE_PAD, SECTION_GAP, STAT_HEIGHT, STAT_PAD_X, STAT_PAD_Y, STRIP_GAP,
-    TITLE_GAP, VALUE_WIDTH,
+    ITEM_GAP, KEYS_PAD, METER_BAR_GAP, METER_BAR_TALLEST, METER_BAR_WIDTH, METER_GAP,
+    METER_LABEL_GAP, METER_TOP, METER_WORD_GAP, MIN_TEXT_WIDTH, NOTE_GAP, PLOT_HEIGHT, ROW_MIN,
+    ROW_MIN_CAPTION, ROW_PAD_Y, SAMPLE_HEIGHT, SAMPLE_PAD, SECTION_GAP, STAT_HEIGHT, STAT_PAD_X,
+    STAT_PAD_Y, STRIP_GAP, TITLE_GAP, VALUE_WIDTH,
 };
 use super::item::{Face, Field, Item};
-use super::row::{KeyGroup, PlacedRow, PlacedSample, Row, Sample, Voice};
+use super::row::{KeyGroup, Meter, PlacedMeter, PlacedRow, PlacedSample, Row, Sample, Voice};
 use super::{Block, Placed};
 use crate::ui::{
     BUTTON_HEIGHT, FOCUS_MARGIN, KEYCAP_HEIGHT, QUIET_PAD, Rgb, Role, SLIDER_WIDTH, STROKE, Scale,
@@ -49,6 +50,7 @@ struct RowMetrics {
     text_span: i32,
     title_line: i32,
     caption_height: i32,
+    meter_line: i32,
     text_height: i32,
     height: i32,
 }
@@ -64,6 +66,7 @@ struct ItemRun {
 struct RowText {
     title: Option<(RECT, String)>,
     caption: Option<(RECT, String, Voice)>,
+    meters: Vec<PlacedMeter>,
 }
 
 struct RowControls {
@@ -309,6 +312,7 @@ impl Sheet {
             value: controls.value,
             status: controls.status,
             sample,
+            meters: text.meters,
         }
     }
 
@@ -397,7 +401,12 @@ impl Sheet {
             (None, Some(_)) => self.px(ROW_MIN_CAPTION),
             (None, None) => self.px(ROW_MIN),
         };
-        let text_height = title_line + caption_height;
+        let meter_line = if row.meters.is_empty() {
+            0
+        } else {
+            self.px(METER_TOP) + self.px(Role::Caption.line())
+        };
+        let text_height = title_line + caption_height + meter_line;
         RowMetrics {
             sizes: run.sizes,
             gap: run.gap,
@@ -407,6 +416,7 @@ impl Sheet {
             text_span,
             title_line,
             caption_height,
+            meter_line,
             text_height,
             height: (text_height + 2 * self.px(ROW_PAD_Y)).max(minimum),
         }
@@ -422,13 +432,70 @@ impl Sheet {
         let caption = row.caption.as_ref().map(|(text, voice)| {
             let area = rect(
                 bounds.left,
-                text_top + title_line,
+                text_top + title_line + metrics.meter_line,
                 metrics.text_span.min(self.px(CAPTION_MAX)),
                 metrics.caption_height,
             );
             (area, text.clone(), *voice)
         });
-        RowText { title, caption }
+        let line = self.px(Role::Caption.line());
+        let meters_top = text_top + title_line + metrics.meter_line - line;
+        let meters = self.place_meters(&row.meters, (bounds.left, meters_top));
+        RowText {
+            title,
+            caption,
+            meters,
+        }
+    }
+
+    fn place_meters(&self, meters: &[Meter], (mut x, top): (i32, i32)) -> Vec<PlacedMeter> {
+        let tallest = METER_BAR_TALLEST;
+        let (width, gap) = (self.px(METER_BAR_WIDTH), self.px(METER_BAR_GAP).max(1));
+        meters
+            .iter()
+            .map(|meter| {
+                let column = x + self.meter_width(meter) + self.px(METER_GAP);
+                let label = self.caption_at(&mut x, top, &meter.label);
+                x += self.px(METER_LABEL_GAP);
+                let steps = meter.steps();
+                let bars = (0..steps)
+                    .map(|step| {
+                        let height = self.px(tallest * (step as i32 + 2) / (steps as i32 + 1));
+                        let area = rect(x, top + self.px(tallest) - height, width, height);
+                        x += width + gap;
+                        (area, step < usize::from(meter.level))
+                    })
+                    .collect();
+                x += self.px(METER_WORD_GAP) - gap;
+                let word = self.caption_at(&mut x, top, meter.word());
+                x = column;
+                PlacedMeter { label, bars, word }
+            })
+            .collect()
+    }
+
+    fn meter_width(&self, meter: &Meter) -> i32 {
+        let caption = |text: &str| text_width(self.scale, Role::Caption, text);
+        let bar = self.px(METER_BAR_WIDTH) + self.px(METER_BAR_GAP).max(1);
+        let widest = meter
+            .words
+            .iter()
+            .map(|word| caption(word))
+            .max()
+            .unwrap_or(0);
+        caption(&meter.label)
+            + self.px(METER_LABEL_GAP)
+            + bar * meter.steps() as i32
+            + self.px(METER_WORD_GAP)
+            - self.px(METER_BAR_GAP).max(1)
+            + widest
+    }
+
+    fn caption_at(&self, x: &mut i32, top: i32, text: &str) -> (RECT, String) {
+        let width = text_width(self.scale, Role::Caption, text);
+        let area = rect(*x, top, width, self.px(Role::Caption.line()));
+        *x += width;
+        (area, text.to_string())
     }
 
     fn place_sample(&self, sample: Sample, bounds: RECT) -> PlacedSample {

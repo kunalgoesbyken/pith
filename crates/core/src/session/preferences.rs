@@ -211,7 +211,7 @@ mod tests {
         prefs.keep_fallback(&before, false);
         assert_eq!(prefs.fall_back(), None);
         let ready = prefs.saved().clone();
-        prefs.apply(&Setting::Model(ModelPreset::Small));
+        prefs.apply(&Setting::Model(ModelPreset::Qwen35Large));
         prefs.keep_fallback(&ready, true);
         let downloading = prefs.saved().clone();
         prefs.apply(&Setting::Model(ModelPreset::Granite4));

@@ -7,7 +7,7 @@ mod report;
 mod samples;
 mod tone;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use about::Mode as About;
@@ -16,10 +16,10 @@ use memory::Mode as MemoryMode;
 use personas::Style;
 use pith_core::{
     After, AppCatalog, Completer, Completion, CompletionRequest, Config, FieldParts, FieldSnapshot,
-    Nearby, Primer, Profile, RawCue, Recall, Recent, StyleMemory, Surrounding, TabAccepts, build,
-    build_reply, estimate_tokens, reply_suggestion,
+    ModelPreset, Nearby, Primer, Profile, RawCue, Recall, Recent, StyleMemory, Surrounding,
+    TabAccepts, build, build_reply, estimate_tokens, reply_suggestion,
 };
-use pith_infer::{LlamaModelHandle, LlamaSession};
+use pith_infer::{LlamaModelHandle, LlamaSession, download};
 use recall::Corpus;
 use report::{
     Prompt, Record, Retrieval, Shown, Stats, Tab, dump, print_estimator, print_header,
@@ -38,6 +38,7 @@ const DISTRACTION_TEXT: &str = "Remember to book the venue for the offsite and s
 
 struct Options {
     model: PathBuf,
+    models: PathBuf,
     threads: usize,
     config: Config,
     tab: Option<TabAccepts>,
@@ -84,11 +85,29 @@ fn parse_tab(value: &str) -> TabAccepts {
     }
 }
 
+fn model_file(model: &Path, models: &Path) -> PathBuf {
+    if model.is_file() {
+        return model.to_path_buf();
+    }
+    let id = model.to_string_lossy().into_owned();
+    let preset: ModelPreset = serde_json::from_value(serde_json::Value::String(id.clone()))
+        .unwrap_or_else(|_| panic!("{id} is not a model file or a model id"));
+    download(preset.spec(), models, &|| false, &|_| {}).expect("download")
+}
+
+fn print_catalog() {
+    for preset in ModelPreset::ALL {
+        let id = serde_json::to_value(preset).expect("model id");
+        println!("{}", id.as_str().expect("model id"));
+    }
+}
+
 fn options() -> Options {
     let mut args = std::env::args().skip(1);
     let mut options = Options {
-        model: PathBuf::from(args.next().expect("model path")),
-        threads: 4,
+        model: PathBuf::from(args.next().expect("model path or model id")),
+        models: std::env::temp_dir().join("pith-bench-models"),
+        threads: pith_core::MEASURED_THREADS,
         config: Config::default(),
         tab: None,
         only: None,
@@ -160,12 +179,14 @@ fn options() -> Options {
             "start" => options.start = Some(parse(key, value)),
             "titles" => options.titles = parse(key, value),
             "dump" => options.dump = Some(value.to_string()),
+            "models" => options.models = PathBuf::from(value),
             _ => panic!("unknown option {key}"),
         }
     }
     if let Some(tab) = options.tab {
         options.config.tab_accepts = tab;
     }
+    options.model = model_file(&options.model, &options.models);
     options.config.nearby_context = options.nearby != Mode::Off;
     options.config.style_memory = options.style != Style::Off || options.tone;
     options.config.people_memory = options.people;
@@ -631,6 +652,10 @@ fn probe(options: &Options) {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("catalog") {
+        print_catalog();
+        return;
+    }
     let options = options();
     if options.probe {
         probe(&options);

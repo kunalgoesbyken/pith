@@ -150,12 +150,30 @@ Off twice gave the same numbers, so the replay is repeatable. The control played
 
 | `model` | File | Download | RAM loaded | Median / p90 per keystroke | Keystrokes saved | Wrong | Notes |
 |---|---|---|---|---|---|---|---|
-| `small` | SmolLM2-360M Q4_K_M | 271 MB | ~370 MB | 59 / 129 ms | 40% | 51% | English-focused, loads in about 0.2 s |
 | `standard` | Qwen3-0.6B-Base Q4_K_M | 397 MB | ~590 MB | 83 / 169 ms | 43% | 44% | multilingual, the common choice |
 | `large` | Qwen3-1.7B-Base Q4_K_M | 1107 MB | ~1270 MB | 221 / 472 ms | 48% | 46% | multilingual, saves the most typing, about 2.7 times slower; not more accurate than standard |
 
 Measured with `typing_bench warm=true` on the same laptop (4 threads, 8 logical cores, 16 GB; 1,400 to 1,500 keystrokes over 12 samples). RAM is the peak private memory of the process while loaded. Latency depends on your CPU, so read the milliseconds as relative.
 
-These three are the only models measured here. Settings, Model also offers five more (see the table in the README); they were not benchmarked, and Pith never recommends them on its own.
+### Every model, same machine
 
-Pith recommends a model from the memory and logical cores it finds: `large` with at least 13.2 GB of RAM and 12 cores, `standard` with at least 5.6 GB and 4 cores, `small` otherwise. Until you choose one in Settings, Pith uses the recommendation.
+The Speed and Accuracy bars in Settings, Model come from this table. The `Model bench` workflow runs `typing_bench <model>` for every model on one GitHub `windows-2025` runner with 4 threads (`MEASURED_THREADS`) and the same 12 samples, so the numbers compare models with each other; they are not the laptop numbers above. "Right" is the share of shown suggestions whose first word is the next word typed.
+
+| `model` | Median / p90 per keystroke | Right | Keystrokes saved | Load | Speed | Accuracy |
+|---|---|---|---|---|---|---|
+| `granite4-350m` | 32 / 61 ms | 55% | 42% | 0.4 s | Very fast | Fewer mistakes |
+| `small` | 44 / 91 ms | 51% | 40% | 0.2 s | Very fast | Some mistakes |
+| `standard` | 53 / 98 ms | 57% | 42% | 0.7 s | Very fast | Fewer mistakes |
+| `large` | 131 / 227 ms | 56% | 48% | 1.5 s | Fast | Fewer mistakes |
+| `lfm2.5-350m` | 185 / 643 ms | 43% | 43% | 0.4 s | Moderate | Most mistakes |
+| `qwen3.5-0.8b` | 377 / 1354 ms | 59% | 44% | 0.9 s | Slow | Fewer mistakes |
+| `lfm2.5-1.2b` | 593 / 1963 ms | 55% | 46% | 1.0 s | Slow | Fewer mistakes |
+| `qwen3.5-2b` | 837 / 2895 ms | 63% | 50% | 1.7 s | Very slow | Fewest mistakes |
+
+Bars, from `SPEED_CUTOFFS_MS` and `ACCURACY_CUTOFFS_PCT` in `crates/core/src/config/catalog.rs`: one Speed bar for each of 600, 300, 150 and 60 ms the median beats, and one Accuracy bar for each of 45, 50, 55 and 60% right it reaches. The Accuracy words compare the models with each other; even the best one is wrong about a third of the time.
+
+The run measured eight models, and Pith dropped four of them because a kept model does the job better: `granite4-350m` is faster, more accurate and saves more than `small` (SmolLM2 360M), and is 6 times faster and 12 points more accurate than `lfm2.5-350m`, which saves 1 point more. `large` is faster, more accurate and saves more than `lfm2.5-1.2b`, and is 3 times faster than `qwen3.5-0.8b` and saves 4 points more, though it is 3 points less accurate. Their ids still load: `small` and `lfm2.5-350m` as `granite4-350m`, `lfm2.5-1.2b` as `standard` and `qwen3.5-0.8b` as `large`, the kept model closest in memory. The LFM2.5 and Qwen3.5 models read a median of 43 to 50 tokens per keystroke where the others read 1, which is why they are slower at the same size. Run 47625493660, 2026-12-06.
+
+Pith recommends only `granite4-350m`, `standard` or `large` on its own.
+
+Pith recommends a model from the memory and logical cores it finds: `large` with at least 13.2 GB of RAM and 12 cores, `standard` with at least 5.6 GB and 4 cores, `granite4-350m` otherwise. Until you choose one in Settings, Pith uses the recommendation.

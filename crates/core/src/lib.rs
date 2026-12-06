@@ -18,7 +18,9 @@ pub use about::{
     MAX_LINE_CHARS, MAX_LINES, Profile, ProfileStore, SOURCE as ABOUT_SOURCE, SignOff, Tidied,
 };
 pub use apps::{Access, AppCatalog, AppIds, app_name};
-pub use config::catalog::{ModelEntry, ModelSpec};
+pub use config::catalog::{
+    ACCURACY_CUTOFFS_PCT, MEASURED_THREADS, ModelEntry, ModelSpec, SPEED_CUTOFFS_MS,
+};
 pub use config::preset::{Hardware, ModelPreset, available_cores};
 pub use config::reach::Reach;
 pub use config::setting::{

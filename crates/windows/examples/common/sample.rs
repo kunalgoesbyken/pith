@@ -86,9 +86,9 @@ pub fn sample_overview() -> Overview {
         people: Vec::new(),
         models: ModelsView {
             downloaded: vec![
-                ModelPreset::Lfm25Small,
-                ModelPreset::Small,
+                ModelPreset::Granite4,
                 ModelPreset::Standard,
+                ModelPreset::Qwen35Large,
             ],
             partial: vec![ModelPreset::Large],
             stage: Model::Ready,

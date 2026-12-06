@@ -62,6 +62,24 @@ fn paint_row(canvas: &Canvas, model: &Model, row: &PlacedRow) {
         let style = Text::new(Role::Caption, voice_color(model, *voice)).wrapping();
         canvas.text(*bounds, caption, style);
     }
+    for meter in &row.meters {
+        let (bounds, label) = &meter.label;
+        canvas.text(
+            *bounds,
+            label,
+            Text::new(Role::Caption, palette.text_secondary),
+        );
+        for (bounds, filled) in &meter.bars {
+            let color = if *filled {
+                palette.accent.base
+            } else {
+                palette.stroke
+            };
+            canvas.fill(*bounds, color);
+        }
+        let (bounds, word) = &meter.word;
+        canvas.text(*bounds, word, Text::new(Role::Caption, palette.text));
+    }
     for group in &row.keys {
         keycaps(
             canvas,

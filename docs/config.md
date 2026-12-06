@@ -5,7 +5,7 @@ Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` 
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | true | suggest at all |
-| `model` | recommended for your PC | one of `small`, `standard`, `large`, `qwen3.5-0.8b`, `lfm2.5-350m`, `granite4-350m`, `lfm2.5-1.2b` or `qwen3.5-2b` (the list is in [README.md](../README.md#models)); absent until you choose one in Settings. A name that is not on the list makes Pith ignore the settings file and say so, like any other bad value |
+| `model` | recommended for your PC | one of `granite4-350m`, `standard`, `large` or `qwen3.5-2b` (the list is in [README.md](../README.md#models)); the removed `small` and `lfm2.5-350m` load as `granite4-350m`, `lfm2.5-1.2b` as `standard` and `qwen3.5-0.8b` as `large`; absent until you choose one in Settings. A name that is not on the list makes Pith ignore the settings file and say so, like any other bad value |
 | `model_path` | none | any GGUF file; overrides `model`. Settings, Model, Choose file sets it, and Use the built-in models removes it |
 | `models_dir` | none | the folder the built-in models are downloaded to and read from. An absolute path is used as it is; a relative path is relative to the folder that holds `config.toml`; an empty value means none, which is the `models` folder inside Pith's data folder. Settings, Model, Models folder, Change sets it. Changing it does not move the models already downloaded, and a folder that does not exist yet is created by the next download. Delete model and data does not remove a folder you chose. Ignored while `model_path` or `remote_url` is set |
 | `threads` | 0 | 0 = half the logical cores, at most 4 |

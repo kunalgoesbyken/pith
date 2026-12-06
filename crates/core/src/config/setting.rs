@@ -294,7 +294,7 @@ mod tests {
         let recommended = ModelPreset::Standard;
         let default = Config::default();
         assert!(default.uses_preset(recommended, ModelPreset::Standard));
-        assert!(!default.uses_preset(recommended, ModelPreset::Small));
+        assert!(!default.uses_preset(recommended, ModelPreset::Large));
         let mut chosen = Config::default();
         Setting::Model(ModelPreset::Granite4).apply(&mut chosen);
         for preset in ModelPreset::ALL {
@@ -389,7 +389,7 @@ model = \"large\"
 ",
         )
         .unwrap();
-        Setting::Model(ModelPreset::Lfm25Large)
+        Setting::Model(ModelPreset::Qwen35Large)
             .persist(&path, &AppCatalog::EMPTY)
             .unwrap();
         let saved = std::fs::read_to_string(&path).unwrap();
@@ -397,7 +397,7 @@ model = \"large\"
             saved,
             "# mine
 max_words = 9
-model = \"lfm2.5-1.2b\"
+model = \"qwen3.5-2b\"
 "
         );
         let _ = std::fs::remove_dir_all(&dir);

@@ -10,37 +10,48 @@ pub struct Fit {
     pub min_cores: usize,
 }
 
+pub const SPEED_CUTOFFS_MS: [u32; 4] = [600, 300, 150, 60];
+pub const ACCURACY_CUTOFFS_PCT: [u8; 4] = [45, 50, 55, 60];
+pub const MEASURED_THREADS: usize = 4;
+
+pub struct Measured {
+    pub keystroke_ms: u32,
+    pub right_pct: u8,
+}
+
+impl Measured {
+    pub fn speed_bars(&self) -> u8 {
+        bars(SPEED_CUTOFFS_MS.map(|cutoff| self.keystroke_ms < cutoff))
+    }
+
+    pub fn accuracy_bars(&self) -> u8 {
+        bars(ACCURACY_CUTOFFS_PCT.map(|cutoff| self.right_pct >= cutoff))
+    }
+}
+
+fn bars<const N: usize>(met: [bool; N]) -> u8 {
+    met.into_iter().filter(|&met| met).count() as u8
+}
+
 pub struct ModelEntry {
     pub name: &'static str,
     pub maker: &'static str,
     pub about: &'static str,
     pub loaded_mib: u64,
+    pub measured: Measured,
     pub fit: Option<Fit>,
     pub spec: ModelSpec,
 }
-
-pub const SMALL: ModelEntry = ModelEntry {
-    name: "SmolLM2 360M",
-    maker: "Hugging Face",
-    about: "Small and quick. Works best in English.",
-    loaded_mib: 370,
-    fit: Some(Fit {
-        other_apps_mib: 0,
-        min_cores: 0,
-    }),
-    spec: ModelSpec {
-        file: "SmolLM2-360M.Q4_K_M.gguf",
-        url: "https://huggingface.co/QuantFactory/SmolLM2-360M-GGUF/resolve/38cd16bc62ab1b1f0d320be8b518ac2fd80faa88/SmolLM2-360M.Q4_K_M.gguf",
-        bytes: 270_589_952,
-        sha256: "be3035f2b21abe1038dbb1b9212791353715020bbc71265bde00da129ec320e6",
-    },
-};
 
 pub const STANDARD: ModelEntry = ModelEntry {
     name: "Qwen3 0.6B",
     maker: "Alibaba Qwen",
     about: "Many languages. A good all-round choice.",
     loaded_mib: 590,
+    measured: Measured {
+        keystroke_ms: 53,
+        right_pct: 57,
+    },
     fit: Some(Fit {
         other_apps_mib: 5 * 1024,
         min_cores: 4,
@@ -58,6 +69,10 @@ pub const LARGE: ModelEntry = ModelEntry {
     maker: "Alibaba Qwen",
     about: "Many languages. Bigger and slower than Qwen3 0.6B.",
     loaded_mib: 1270,
+    measured: Measured {
+        keystroke_ms: 131,
+        right_pct: 56,
+    },
     fit: Some(Fit {
         other_apps_mib: 12 * 1024,
         min_cores: 12,
@@ -70,40 +85,19 @@ pub const LARGE: ModelEntry = ModelEntry {
     },
 };
 
-pub const QWEN35_0_8B: ModelEntry = ModelEntry {
-    name: "Qwen3.5 0.8B",
-    maker: "Alibaba Qwen",
-    about: "Newer Qwen. Covers 201 languages.",
-    loaded_mib: 1200,
-    fit: None,
-    spec: ModelSpec {
-        file: "Qwen3.5-0.8B-Base.Q4_K_M.gguf",
-        url: "https://huggingface.co/mradermacher/Qwen3.5-0.8B-Base-GGUF/resolve/d98ffedc21f95bcd34909d356dffa47cffcd0066/Qwen3.5-0.8B-Base.Q4_K_M.gguf",
-        bytes: 529_297_536,
-        sha256: "99fe51dc14029f8fb69c9c90a8c59ce733488df22a2de09f4e69203bf1e9fd93",
-    },
-};
-
-pub const LFM25_350M: ModelEntry = ModelEntry {
-    name: "LFM2.5 350M",
-    maker: "Liquid AI",
-    about: "Built to run fast on a PC. LFM Open License.",
-    loaded_mib: 340,
-    fit: None,
-    spec: ModelSpec {
-        file: "LFM2.5-350M-Q4_K_M.gguf",
-        url: "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-Q4_K_M.gguf",
-        bytes: 229_312_224,
-        sha256: "7e6f72643caafc9a68256686638c4d7916f2cec76d1df478d4c3ddcd95a6aed4",
-    },
-};
-
 pub const GRANITE4_350M: ModelEntry = ModelEntry {
     name: "Granite 4.0 350M",
     maker: "IBM",
     about: "Very small and quick to answer.",
     loaded_mib: 430,
-    fit: None,
+    measured: Measured {
+        keystroke_ms: 32,
+        right_pct: 55,
+    },
+    fit: Some(Fit {
+        other_apps_mib: 0,
+        min_cores: 0,
+    }),
     spec: ModelSpec {
         file: "granite-4.0-350m-base-Q4_K_M.gguf",
         url: "https://huggingface.co/ibm-granite/granite-4.0-350m-base-GGUF/resolve/b2628819fb4e3ee4a42988e532483124b3366bd2/granite-4.0-350m-base-Q4_K_M.gguf",
@@ -112,25 +106,15 @@ pub const GRANITE4_350M: ModelEntry = ModelEntry {
     },
 };
 
-pub const LFM25_1_2B: ModelEntry = ModelEntry {
-    name: "LFM2.5 1.2B",
-    maker: "Liquid AI",
-    about: "A bigger Liquid model that stays light on memory. LFM Open License.",
-    loaded_mib: 830,
-    fit: None,
-    spec: ModelSpec {
-        file: "LFM2.5-1.2B-Base-Q4_K_M.gguf",
-        url: "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Base-GGUF/resolve/ff14effbc3d8eb8823f53a5c9b0ebf7419b57c68/LFM2.5-1.2B-Base-Q4_K_M.gguf",
-        bytes: 730_894_528,
-        sha256: "c0721eae3cc8bdce34b9c4d14bb7f63ea128ca6cb888f7a2e991ebadb45b1a5d",
-    },
-};
-
 pub const QWEN35_2B: ModelEntry = ModelEntry {
     name: "Qwen3.5 2B",
     maker: "Alibaba Qwen",
     about: "Newer Qwen, the biggest here. Needs the most memory and time.",
     loaded_mib: 1910,
+    measured: Measured {
+        keystroke_ms: 837,
+        right_pct: 63,
+    },
     fit: None,
     spec: ModelSpec {
         file: "Qwen3.5-2B-Base.Q4_K_M.gguf",

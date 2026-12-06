@@ -543,7 +543,7 @@ mod tests {
         assert!(downloaded(&dir).is_empty());
         write_complete(&dir, ModelPreset::Standard);
         write_complete(&dir, ModelPreset::Qwen35Large);
-        fs::write(dir.join(ModelPreset::Small.spec().file), b"cut short").unwrap();
+        fs::write(dir.join(ModelPreset::Granite4.spec().file), b"cut short").unwrap();
         fs::write(partial_path(ModelPreset::Large.spec(), &dir), b"part").unwrap();
         assert_eq!(
             downloaded(&dir),
@@ -560,7 +560,7 @@ mod tests {
         let (cut, whole) = (ModelPreset::Large, ModelPreset::Standard);
         fs::write(partial_path(cut.spec(), &dir), b"part").unwrap();
         write_complete(&dir, whole);
-        fs::write(dir.join(ModelPreset::Small.spec().file), b"not a part").unwrap();
+        fs::write(dir.join(ModelPreset::Granite4.spec().file), b"not a part").unwrap();
         fs::write(dir.join("notes.part"), b"other").unwrap();
         assert_eq!(partly_downloaded(&dir), [cut]);
         assert!(partly_downloaded(&dir.join("absent")).is_empty());
@@ -573,7 +573,7 @@ mod tests {
     #[test]
     fn removing_a_model_takes_its_file_and_partial_and_nothing_else() {
         let dir = scratch("removed");
-        let (gone, kept) = (ModelPreset::Lfm25Small, ModelPreset::Granite4);
+        let (gone, kept) = (ModelPreset::Standard, ModelPreset::Granite4);
         for preset in [gone, kept] {
             write_complete(&dir, preset);
             fs::write(partial_path(preset.spec(), &dir), b"part").unwrap();
@@ -591,7 +591,7 @@ mod tests {
     #[test]
     fn a_download_that_was_cancelled_never_brings_back_a_model_that_was_deleted() {
         let dir = scratch("raced");
-        let spec = ModelPreset::Small.spec();
+        let spec = ModelPreset::Granite4.spec();
         let (partial, target) = (partial_path(spec, &dir), dir.join(spec.file));
         fs::write(&partial, b"part").unwrap();
         remove_model(&dir, spec).unwrap();
@@ -607,7 +607,7 @@ mod tests {
     #[test]
     fn a_finished_download_that_was_cancelled_keeps_its_part_for_the_next_try() {
         let dir = scratch("late");
-        let spec = ModelPreset::Small.spec();
+        let spec = ModelPreset::Granite4.spec();
         let (partial, target) = (partial_path(spec, &dir), dir.join(spec.file));
         fs::write(&partial, b"whole").unwrap();
         assert!(keep_unless_cancelled(&partial, &target, &|| true).is_err());
@@ -620,7 +620,7 @@ mod tests {
     #[test]
     fn a_model_that_cannot_be_removed_reports_the_error() {
         let dir = scratch("stuck");
-        let spec = ModelPreset::Small.spec();
+        let spec = ModelPreset::Granite4.spec();
         fs::create_dir(dir.join(spec.file)).unwrap();
         assert!(remove_model(&dir, spec).is_err());
         let _ = fs::remove_dir_all(&dir);

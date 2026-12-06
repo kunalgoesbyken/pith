@@ -268,7 +268,7 @@ fn choose(session: &Session, title: &str, preset: ModelPreset, limit: Duration) 
 fn switch_models(session: &Session, back: ModelPreset) -> Row {
     session.go(MODEL_PAGE);
     session.watch_actions("model-switch-use", |_| {
-        let small = ModelPreset::Small;
+        let small = ModelPreset::ALL[0];
         choose(
             session,
             &format!("Use: {} model", small.label()),
@@ -355,16 +355,15 @@ fn delete_models(session: &Session, doomed: &[ModelPreset]) -> Row {
 }
 
 pub fn picker(session: &Session) -> Vec<Row> {
-    let small = ModelPreset::Small;
-    let (lfm, granite, big) = (
-        ModelPreset::Lfm25Small,
-        ModelPreset::Granite4,
-        ModelPreset::Large,
-    );
-    let mut rows = vec![download_one(session, lfm, "model-download")];
-    rows.push(switch_models(session, lfm));
-    rows.push(download_across_pages(session, granite));
-    rows.push(cancel_download(session, big, small));
-    rows.push(delete_models(session, &[lfm, granite]));
-    rows
+    let small = ModelPreset::ALL[0];
+    let (first, big) = (ModelPreset::Standard, ModelPreset::Large);
+    vec![
+        download_one(session, first, "model-download"),
+        switch_models(session, first),
+        cancel_download(session, big, small),
+        delete_models(session, &[first]),
+        download_across_pages(session, first),
+        switch_models(session, small),
+        delete_models(session, &[first]),
+    ]
 }

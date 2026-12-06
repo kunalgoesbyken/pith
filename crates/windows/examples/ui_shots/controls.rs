@@ -85,7 +85,7 @@ pub(crate) fn states(name: &str, card: [u8; 3]) {
         (Page::Shortcuts, "Keep the suggestion: Tab", false),
         (Page::Apps, "Turn Pith on in Slack", false),
         (Page::Privacy, "Delete model and data", false),
-        (Page::Model, "Use: SmolLM2 360M model", false),
+        (Page::Model, "Use: Granite 4.0 350M model", false),
         (Page::Home, "General", false),
     ];
     const STATES: [(u32, bool); 5] = [

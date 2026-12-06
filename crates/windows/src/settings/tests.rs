@@ -1626,11 +1626,7 @@ fn row_of<'a>(layout: &'a layout::Layout, title: &str) -> &'a layout::PlacedRow 
         .unwrap_or_else(|| panic!("no row titled {title}"))
 }
 
-const CATALOG_DOWNLOADED: [ModelPreset; 3] = [
-    ModelPreset::Small,
-    ModelPreset::Standard,
-    ModelPreset::Granite4,
-];
+const CATALOG_DOWNLOADED: [ModelPreset; 2] = [ModelPreset::Granite4, ModelPreset::Standard];
 
 #[test]
 fn the_model_page_has_a_row_per_catalog_entry_with_the_buttons_its_state_allows() {
@@ -1680,7 +1676,7 @@ fn the_model_page_has_a_row_per_catalog_entry_with_the_buttons_its_state_allows(
 fn the_model_page_shows_a_download_a_load_and_a_failure_inside_the_selected_row() {
     let _ui = ui::one_window_at_a_time();
     let config = Config {
-        model: Some(ModelPreset::Lfm25Large),
+        model: Some(ModelPreset::Qwen35Large),
         ..Config::default()
     };
     let transfer = Transfer::new(100_000_000, 730_894_528);
@@ -1710,7 +1706,7 @@ fn the_model_page_shows_a_download_a_load_and_a_failure_inside_the_selected_row(
                 .any(|title| title.contains("Downloading") || title.contains("Loading")),
             "{stage:?}"
         );
-        let selected = row_of(&layout, "LFM2.5 1.2B");
+        let selected = row_of(&layout, ModelPreset::Qwen35Large.label());
         assert!(
             selected.caption.as_ref().unwrap().1.starts_with(caption),
             "{stage:?}"
@@ -1730,7 +1726,7 @@ fn the_model_page_shows_a_download_a_load_and_a_failure_inside_the_selected_row(
         &config,
         &models_overview(&[], ModelStage::Ready),
     );
-    let selected = row_of(&ready, "LFM2.5 1.2B");
+    let selected = row_of(&ready, ModelPreset::Qwen35Large.label());
     assert_eq!(selected.status.as_ref().unwrap().1, "\u{2713} In use");
     assert!(
         selected
@@ -1738,7 +1734,7 @@ fn the_model_page_shows_a_download_a_load_and_a_failure_inside_the_selected_row(
             .as_ref()
             .unwrap()
             .1
-            .starts_with("Liquid AI.")
+            .starts_with(ModelPreset::Qwen35Large.entry().maker)
     );
 }
 
@@ -1821,14 +1817,14 @@ fn use_delete_and_download_send_the_events_the_app_acts_on() {
         SettingsWindow::open(&Config::default(), ModelPreset::Standard, &overview).unwrap();
     window.show_page(Page::Model);
     take_events();
-    click(&window, "Delete: SmolLM2 360M model");
-    assert_eq!(take_events(), [UiEvent::DeleteModel(ModelPreset::Small)]);
-    click(&window, "Use: SmolLM2 360M model");
+    click(&window, "Delete: Granite 4.0 350M model");
+    assert_eq!(take_events(), [UiEvent::DeleteModel(ModelPreset::Granite4)]);
+    click(&window, "Use: Granite 4.0 350M model");
     assert_eq!(
         take_events(),
-        [UiEvent::Apply(Setting::Model(ModelPreset::Small))]
+        [UiEvent::Apply(Setting::Model(ModelPreset::Granite4))]
     );
-    assert!(!has_control("Use: SmolLM2 360M model"));
+    assert!(!has_control("Use: Granite 4.0 350M model"));
     click(&window, "Download and use: Qwen3 1.7B model");
     assert_eq!(
         take_events(),
@@ -1868,9 +1864,12 @@ fn a_progress_tick_or_a_new_stage_changes_only_the_selected_row_and_a_new_button
     within_row(first.repaint_area(&loading));
     let failed = at(&models_overview(&[], ModelStage::Failed("x".into())));
     within_row(first.repaint_area(&failed));
-    let deleted = at(&models_overview(&[ModelPreset::Small], ModelStage::Ready));
+    let deleted = at(&models_overview(
+        &[ModelPreset::Granite4],
+        ModelStage::Ready,
+    ));
     let kept = at(&models_overview(&[], ModelStage::Ready));
-    let small = row_of(&kept, ModelPreset::Small.label());
+    let small = row_of(&kept, ModelPreset::Granite4.label());
     let area = deleted.repaint_area(&kept).expect("the Small row");
     assert!(area.top >= small.divider.top - 4, "{area:?}");
     assert!(area.bottom <= small.divider.top + 100, "{area:?}");
@@ -2221,12 +2220,11 @@ fn a_model_that_was_only_partly_downloaded_can_be_resumed_or_deleted() {
     let _ui = ui::one_window_at_a_time();
     let partial = [
         ModelPreset::Large,
-        ModelPreset::Lfm25Small,
+        ModelPreset::Qwen35Large,
         ModelPreset::Standard,
-        ModelPreset::Granite4,
     ];
     let overview = with_partial(
-        models_overview(&[ModelPreset::Lfm25Small], ModelStage::Ready),
+        models_overview(&[ModelPreset::Qwen35Large], ModelStage::Ready),
         &partial,
     );
     let layout = built(Page::Model, &Config::default(), &overview);
@@ -2236,19 +2234,17 @@ fn a_model_that_was_only_partly_downloaded_can_be_resumed_or_deleted() {
     assert!(has("Download and use: Qwen3 1.7B model"));
     assert!(has("Delete: Qwen3 1.7B model"));
     assert!(caption(ModelPreset::Large).contains("Part of it is already downloaded."));
-    assert!(has("Download and use: Granite 4.0 350M model"));
-    assert!(has("Delete: Granite 4.0 350M model"));
-    assert!(has("Use: LFM2.5 350M model"));
-    assert!(has("Delete: LFM2.5 350M model"));
-    assert!(!has("Download and use: LFM2.5 350M model"));
-    assert!(!caption(ModelPreset::Lfm25Small).contains("Part of it"));
+    assert!(has("Use: Qwen3.5 2B model"));
+    assert!(has("Delete: Qwen3.5 2B model"));
+    assert!(!has("Download and use: Qwen3.5 2B model"));
+    assert!(!caption(ModelPreset::Qwen35Large).contains("Part of it"));
     assert!(!has("Delete: Qwen3 0.6B model"));
     assert!(!has("Use: Qwen3 0.6B model"));
     assert!(!has("Download and use: Qwen3 0.6B model"));
     assert!(!caption(ModelPreset::Standard).contains("Part of it"));
-    assert!(has("Download and use: SmolLM2 360M model"));
-    assert!(!has("Delete: SmolLM2 360M model"));
-    assert!(!caption(ModelPreset::Small).contains("Part of it"));
+    assert!(has("Download and use: Granite 4.0 350M model"));
+    assert!(!has("Delete: Granite 4.0 350M model"));
+    assert!(!caption(ModelPreset::Granite4).contains("Part of it"));
 }
 
 #[test]
@@ -2306,7 +2302,7 @@ fn state_grid() -> Vec<(&'static str, Config, Overview)> {
         ..Config::default()
     };
     let transfer = Transfer::new(120_000_000, 397_000_000);
-    let on_disk = [ModelPreset::Small, ModelPreset::Lfm25Small];
+    let on_disk = [ModelPreset::Granite4, ModelPreset::Qwen35Large];
     let partial = |mut overview: Overview, parts: &[ModelPreset]| {
         overview.models.partial = parts.to_vec();
         overview
@@ -2339,12 +2335,12 @@ fn state_grid() -> Vec<(&'static str, Config, Overview)> {
         ),
         (
             "use another",
-            chosen(ModelPreset::Small),
+            chosen(ModelPreset::Granite4),
             models_overview(&on_disk, ModelStage::Ready),
         ),
         (
             "loading another",
-            chosen(ModelPreset::Lfm25Small),
+            chosen(ModelPreset::Qwen35Large),
             models_overview(&on_disk, ModelStage::Loading),
         ),
         (
@@ -2442,12 +2438,23 @@ fn the_page_changing_height_under_a_held_thumb_keeps_the_offset_until_the_pointe
 #[test]
 fn a_button_that_goes_away_hands_focus_to_its_neighbour_without_moving_the_page() {
     let _ui = ui::one_window_at_a_time();
-    let downloaded = [ModelPreset::Small, ModelPreset::Standard];
+    let downloaded = [ModelPreset::Granite4, ModelPreset::Standard];
     let overview = models_overview(&downloaded, ModelStage::Ready);
     let config = Config::default();
     let window = SettingsWindow::open(&config, ModelPreset::Standard, &overview).unwrap();
     window.show_page(Page::Model);
     show_parked(&window);
+    unsafe {
+        let _ = SetWindowPos(
+            window.hwnd,
+            None,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+        );
+    }
     let last = "Download and use: Qwen3 1.7B model";
     unsafe {
         let _ = SetFocus(Some(control(&window, last)));

@@ -4,20 +4,12 @@ use super::catalog::{self, ModelEntry, ModelSpec};
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ModelPreset {
-    #[serde(rename = "small")]
-    Small,
-    #[serde(rename = "standard")]
-    Standard,
-    #[serde(rename = "large")]
-    Large,
-    #[serde(rename = "qwen3.5-0.8b")]
-    Qwen35Small,
-    #[serde(rename = "lfm2.5-350m")]
-    Lfm25Small,
-    #[serde(rename = "granite4-350m")]
+    #[serde(rename = "granite4-350m", alias = "small", alias = "lfm2.5-350m")]
     Granite4,
-    #[serde(rename = "lfm2.5-1.2b")]
-    Lfm25Large,
+    #[serde(rename = "standard", alias = "lfm2.5-1.2b")]
+    Standard,
+    #[serde(rename = "large", alias = "qwen3.5-0.8b")]
+    Large,
     #[serde(rename = "qwen3.5-2b")]
     Qwen35Large,
 }
@@ -29,26 +21,18 @@ pub struct Hardware {
 }
 
 impl ModelPreset {
-    pub const ALL: [Self; 8] = [
-        Self::Lfm25Small,
+    pub const ALL: [Self; 4] = [
         Self::Granite4,
-        Self::Small,
         Self::Standard,
-        Self::Qwen35Small,
-        Self::Lfm25Large,
         Self::Large,
         Self::Qwen35Large,
     ];
 
     pub fn entry(self) -> &'static ModelEntry {
         match self {
-            Self::Small => &catalog::SMALL,
+            Self::Granite4 => &catalog::GRANITE4_350M,
             Self::Standard => &catalog::STANDARD,
             Self::Large => &catalog::LARGE,
-            Self::Qwen35Small => &catalog::QWEN35_0_8B,
-            Self::Lfm25Small => &catalog::LFM25_350M,
-            Self::Granite4 => &catalog::GRANITE4_350M,
-            Self::Lfm25Large => &catalog::LFM25_1_2B,
             Self::Qwen35Large => &catalog::QWEN35_2B,
         }
     }
@@ -91,7 +75,7 @@ impl Hardware {
             .into_iter()
             .rev()
             .find(|preset| preset.fits(self))
-            .unwrap_or(ModelPreset::Small)
+            .unwrap_or(ModelPreset::ALL[0])
     }
 }
 
@@ -103,17 +87,36 @@ mod tests {
     const HEX_CHECKSUM: usize = 64;
     const PARTIAL_TAG: usize = 8;
     const HOST: &str = "https://huggingface.co/";
-    const OLD_IDS: [(&str, ModelPreset); 3] = [
-        ("small", ModelPreset::Small),
+
+    #[test]
+    fn bars_count_the_cutoffs_a_measurement_beats() {
+        use super::super::catalog::{ACCURACY_CUTOFFS_PCT, Measured, SPEED_CUTOFFS_MS};
+        let at = |keystroke_ms, right_pct| Measured {
+            keystroke_ms,
+            right_pct,
+        };
+        assert!(SPEED_CUTOFFS_MS.is_sorted_by(|slower, faster| slower > faster));
+        assert!(ACCURACY_CUTOFFS_PCT.is_sorted_by(|lower, higher| lower < higher));
+        let all = SPEED_CUTOFFS_MS.len() as u8;
+        assert_eq!(at(SPEED_CUTOFFS_MS[0], 100).speed_bars(), 0);
+        assert_eq!(at(SPEED_CUTOFFS_MS[0] - 1, 100).speed_bars(), 1);
+        assert_eq!(at(1, 100).speed_bars(), all);
+        let all = ACCURACY_CUTOFFS_PCT.len() as u8;
+        assert_eq!(at(1, ACCURACY_CUTOFFS_PCT[0] - 1).accuracy_bars(), 0);
+        assert_eq!(at(1, ACCURACY_CUTOFFS_PCT[0]).accuracy_bars(), 1);
+        assert_eq!(at(1, 100).accuracy_bars(), all);
+    }
+    const IDS: [(&str, ModelPreset); 4] = [
+        ("granite4-350m", ModelPreset::Granite4),
         ("standard", ModelPreset::Standard),
         ("large", ModelPreset::Large),
-    ];
-    const NEW_IDS: [(&str, ModelPreset); 5] = [
-        ("qwen3.5-0.8b", ModelPreset::Qwen35Small),
-        ("lfm2.5-350m", ModelPreset::Lfm25Small),
-        ("granite4-350m", ModelPreset::Granite4),
-        ("lfm2.5-1.2b", ModelPreset::Lfm25Large),
         ("qwen3.5-2b", ModelPreset::Qwen35Large),
+    ];
+    const REMOVED_IDS: [(&str, ModelPreset); 4] = [
+        ("small", ModelPreset::Granite4),
+        ("lfm2.5-350m", ModelPreset::Granite4),
+        ("lfm2.5-1.2b", ModelPreset::Standard),
+        ("qwen3.5-0.8b", ModelPreset::Large),
     ];
 
     #[derive(Deserialize, Serialize)]
@@ -128,17 +131,21 @@ mod tests {
     }
 
     #[test]
-    fn the_old_ids_keep_their_meaning_and_the_new_ones_round_trip() {
-        for (id, preset) in OLD_IDS.into_iter().chain(NEW_IDS) {
+    fn every_id_round_trips_and_a_removed_one_loads_as_its_replacement() {
+        let written = |preset| toml_edit::ser::to_string(&Holder { model: preset }).unwrap();
+        for (id, preset) in IDS {
             assert_eq!(parse(id), Ok(preset), "{id}");
-            let written = toml_edit::ser::to_string(&Holder { model: preset }).unwrap();
-            assert_eq!(written.trim(), format!("model = \"{id}\""));
+            assert_eq!(written(preset).trim(), format!("model = \"{id}\""));
         }
         assert_eq!(
-            OLD_IDS.len() + NEW_IDS.len(),
+            IDS.len(),
             ModelPreset::ALL.len(),
             "every preset has an id row"
         );
+        for (removed, preset) in REMOVED_IDS {
+            assert_eq!(parse(removed), Ok(preset), "{removed}");
+            assert!(!written(preset).contains(removed), "{removed}");
+        }
     }
 
     #[test]
@@ -146,7 +153,7 @@ mod tests {
         for id in ["lite", "Small", "", "qwen3.5", "qwen3.5-0.8B", " small"] {
             let error = parse(id).unwrap_err();
             assert!(error.contains("unknown variant"), "{id}: {error}");
-            assert!(error.contains("lfm2.5-350m"), "{id}: {error}");
+            assert!(error.contains("granite4-350m"), "{id}: {error}");
         }
     }
 
@@ -196,11 +203,14 @@ mod tests {
                 entry.loaded_mib * 1024 * 1024 > entry.spec.bytes,
                 "{preset:?}"
             );
+            let measured = &entry.measured;
+            assert!(measured.keystroke_ms > 0, "{preset:?}");
+            assert!((1..=100).contains(&measured.right_pct), "{preset:?}");
         }
     }
 
     #[test]
-    fn only_the_original_three_can_be_recommended_and_the_choice_is_unchanged() {
+    fn the_three_smallest_can_be_recommended_with_unchanged_thresholds() {
         let with_fit: Vec<ModelPreset> = ModelPreset::ALL
             .into_iter()
             .filter(|preset| preset.entry().fit.is_some())
@@ -208,19 +218,19 @@ mod tests {
         assert_eq!(
             with_fit,
             [
-                ModelPreset::Small,
+                ModelPreset::Granite4,
                 ModelPreset::Standard,
                 ModelPreset::Large
             ]
         );
         let gib = 1024;
         for (ram_mib, cores, expected) in [
-            (0, 0, ModelPreset::Small),
-            (1024, 1, ModelPreset::Small),
-            (2 * gib, 8, ModelPreset::Small),
-            (5 * gib + 589, 8, ModelPreset::Small),
+            (0, 0, ModelPreset::Granite4),
+            (1024, 1, ModelPreset::Granite4),
+            (2 * gib, 8, ModelPreset::Granite4),
+            (5 * gib + 589, 8, ModelPreset::Granite4),
             (5 * gib + 590, 4, ModelPreset::Standard),
-            (5 * gib + 590, 3, ModelPreset::Small),
+            (5 * gib + 590, 3, ModelPreset::Granite4),
             (16 * gib, 4, ModelPreset::Standard),
             (16 * gib, 11, ModelPreset::Standard),
             (12 * gib + 1269, 12, ModelPreset::Standard),

@@ -34,6 +34,13 @@ pub const CONTROL_GAP: i32 = S4;
 pub const ITEM_GAP: i32 = S2;
 pub const VALUE_WIDTH: i32 = S6 + S2;
 pub const MIN_TEXT_WIDTH: i32 = 120;
+pub const METER_TOP: i32 = S1;
+pub const METER_LABEL_GAP: i32 = S2;
+pub const METER_WORD_GAP: i32 = S2;
+pub const METER_GAP: i32 = S5;
+pub const METER_BAR_WIDTH: i32 = S1;
+pub const METER_BAR_GAP: i32 = 2;
+pub const METER_BAR_TALLEST: i32 = 14;
 
 pub const STAT_PAD_Y: i32 = S4;
 pub const STAT_PAD_X: i32 = S5;

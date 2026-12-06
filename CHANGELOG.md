@@ -10,9 +10,13 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - New `models_dir` setting for the folder the built-in models are downloaded to and read from. An absolute path is used as it is, a relative path is relative to the folder that holds `config.toml`, and an empty value means the default folder. Models already downloaded are not moved. The download, the downloaded and partly downloaded lists, Delete and the Model page all use the same folder.
 - Settings, Model has a Models folder row with Change (a folder picker) and Open, and a Use your own model file row with Choose file. When you use your own file the row shows its name, Choose file picks another one, and Use the built-in models goes back to the list. If the file cannot be loaded its error shows in that row.
 - Copy diagnostics shows only the last folder name of `models_dir`, like it does for `model_path`.
+- Each model in Settings, Model shows Speed and Accuracy as four bars and a word (Very slow to Very fast, Most mistakes to Fewest mistakes), with a note under the list on what they mean. They come from the same typing test run for every model on one test PC; see docs/benchmarks.md.
+- `typing_bench` takes a model id (`typing_bench qwen3.5-2b`) and downloads that model, and a manual `Model bench` workflow runs it for every model.
 
 ### Changed
 
+- Settings, Model lists four models instead of eight: Granite 4.0 350M, Qwen3 0.6B, Qwen3 1.7B and Qwen3.5 2B. SmolLM2 360M, LFM2.5 350M, LFM2.5 1.2B and Qwen3.5 0.8B are gone, because in the same typing test a kept model was faster and about as good or better (see docs/benchmarks.md). A settings file that names one of them still loads: `small` and `lfm2.5-350m` become `granite4-350m`, `lfm2.5-1.2b` becomes `standard` and `qwen3.5-0.8b` becomes `large`, and Pith downloads that model if it is not there yet. Files of the removed models stay in the models folder until you delete them (Settings, Model, Models folder, Open) or choose Delete model and data.
+- Pith now recommends Granite 4.0 350M where it used to recommend SmolLM2 360M, with the same memory and core limits.
 - Settings redraws a whole page about two and a half times faster (about 5 to 8 ms instead of 11 to 26 ms), because the buttons, toggles and other controls are now drawn in the same drawing pass as the page instead of one pass each.
 
 ### Fixed
