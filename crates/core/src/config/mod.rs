@@ -439,6 +439,7 @@ pub struct Config {
     #[serde(skip)]
     pub apps: &'static AppCatalog,
     pub ghost_opacity: u8,
+    pub hide_from_capture: bool,
     pub remote_url: Option<String>,
     pub remote_model: Option<String>,
     pub typing_wpm: u32,
@@ -504,6 +505,7 @@ impl Default for Config {
             allowed_apps: Vec::new(),
             apps: &AppCatalog::EMPTY,
             ghost_opacity: 50,
+            hide_from_capture: true,
             remote_url: None,
             remote_model: None,
             typing_wpm: 40,

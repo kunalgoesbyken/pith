@@ -13,6 +13,8 @@ const READS: &str = "Reads the text around your caret to write a suggestion. Ski
 
 const RECENT: &str = "Uses text from windows you looked at in the last 45 minutes, and says where it came from. Kept in memory only, cleared when you pause, lock or quit. Skips password boxes, sign-in pages, private windows and blocked apps.";
 
+const HIDE: &str = "Keeps suggestions out of screen sharing (Zoom, Meet, Teams), screenshots and the Snipping Tool. You still see them. Windows 10 version 2004 or newer; older builds show an empty box.";
+
 const NEARBY: &str = "Reads the subject, labels and last message near the box you type in. Never password boxes. Stays on this PC.";
 
 pub(super) fn event_row(
@@ -30,6 +32,13 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
     sheet.list(vec![
         Row::titled("Where your text goes").caption(&model.config.reach().footer()),
         Row::titled("What Pith reads").caption(READS),
+        Row::titled("Hide suggestions from screen sharing and screenshots")
+            .caption(HIDE)
+            .control(switch(
+                "Hide suggestions from screen sharing and screenshots",
+                model.config.hide_from_capture,
+                Setting::HideFromCapture,
+            )),
         Row::titled("Use nearby text")
             .caption(NEARBY)
             .control(switch(

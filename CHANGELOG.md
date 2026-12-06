@@ -6,6 +6,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- Windows: Pith's suggestion, pill and source label are now hidden from screen sharing (Zoom, Meet, Teams), screenshots, the Snipping Tool and screen recordings. You still see them. Setting: `hide_from_capture` (on by default), Hide suggestions from screen sharing and screenshots in Settings, Privacy & data. It applies at once. It needs Windows 10 version 2004 or newer (an older build shows an empty box in a capture and Pith says so once in `pith.log`), and Linux has no equivalent. Settings and the welcome window are not hidden. See [using-pith.md](docs/using-pith.md).
 - If Pith crashes, the reason and the place in the code are now written to `pith.log` before it closes. Before, a crash left nothing behind.
 
 ### Fixed

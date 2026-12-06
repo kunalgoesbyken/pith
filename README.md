@@ -136,6 +136,7 @@ More in [Using Pith](docs/using-pith.md): the tray, the pill, typo fixes, nearby
 - Your style is off until you turn it on. Then the sentences stay on this PC, encrypted on Windows.
 - The network is used once for the model download, and for update checks: when you click Check for updates, when Pith starts and once a day (switch it off in Settings, General). Only a copy installed with `pith-setup.exe` downloads and applies updates; the others show a notice.
 - Password fields, password managers and sign-in screens are never read.
+- On Windows, suggestions are hidden from screen sharing, screenshots and recordings by default (Settings, Privacy & data).
 - On Windows there is no keyboard hook, so Pith never sees your keystrokes.
 - No telemetry.
 

@@ -23,6 +23,16 @@ The pill is also used when the only text after the caret on the line is closing 
 
 Pith pauses and frees the model while Windows battery saver is on.
 
+## Screen sharing and screenshots
+
+On Windows, the suggestion, the pill and the label under a suggestion are hidden from screen capture by default, so Zoom, Google Meet, Teams, a screenshot, the Snipping Tool and a screen recording show your text without them. You still see them on your own screen. The switch is Hide suggestions from screen sharing and screenshots in Settings, Privacy & data, or `hide_from_capture = false` in `config.toml`, and it applies at once.
+
+- It uses `SetWindowDisplayAffinity` with `WDA_EXCLUDEFROMCAPTURE`, which Windows 10 version 2004 (build 19041) and newer support. On an older build Windows shows an empty box where the suggestion is, and Pith says so once in `pith.log`. If Windows refuses the call, Pith logs the reason once and the suggestion stays visible in captures.
+- It works only while the Desktop Window Manager draws the desktop, and it does not stop someone from photographing your screen.
+- Settings, the welcome window and the tray menu are not hidden.
+- Turn it off if you record demos of Pith itself.
+- Linux (X11) has no way to exclude one window from a capture, so the setting does nothing there.
+
 ## First run
 
 The first start opens a welcome window. It shows the model downloading (how many MB are done and about how long is left), then checked and loading, then `Model ready` with a green tick. If the download fails, the window says why and its button reads Retry. Once the model is ready, a practice box opens with the start of a sentence. Click at the end of it and pause for a second: the rest appears in grey. Press Tab to keep the next phrase, Shift+Tab to keep one word and Esc to hide it. Each key in the window gets a tick the first time it works in the practice box. The keys shown are the ones in your settings.

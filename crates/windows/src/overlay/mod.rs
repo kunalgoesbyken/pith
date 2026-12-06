@@ -34,15 +34,26 @@ pub struct Overlay {
 }
 
 impl Overlay {
-    pub fn create(opacity: u8, appearance: Appearance) -> windows::core::Result<Self> {
-        Ok(Self {
+    pub fn create(
+        opacity: u8,
+        appearance: Appearance,
+        hide_from_capture: bool,
+    ) -> windows::core::Result<Self> {
+        let mut overlay = Self {
             window: Layered::create(OVERLAY_CLASS)?,
             chip: Layered::create(SOURCE_CLASS)?,
             shown: None,
             background: Rgb::WHITE,
             appearance,
             opacity,
-        })
+        };
+        overlay.set_hide_from_capture(hide_from_capture);
+        Ok(overlay)
+    }
+
+    pub fn set_hide_from_capture(&mut self, hidden: bool) {
+        self.window.hide_from_capture(hidden);
+        self.chip.hide_from_capture(hidden);
     }
 
     pub fn set_opacity(&mut self, opacity: u8) {

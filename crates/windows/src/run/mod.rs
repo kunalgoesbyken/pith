@@ -138,7 +138,7 @@ impl App {
         preferences::read_power(&mut prefs);
         let mut app = Self {
             control,
-            overlay: Overlay::create(config.ghost_opacity, appearance)?,
+            overlay: Overlay::create(config.ghost_opacity, appearance, config.hide_from_capture)?,
             keyboard: Keyboard::new(&config.keymap(), control, options.global_keys),
             presenter,
             effects: Effects::new(options.insert, inbox.clone(), options.observer),

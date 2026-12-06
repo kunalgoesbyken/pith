@@ -11,6 +11,7 @@ use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
 
+use crate::checks::capture::capture_exclusion;
 use crate::checks::diagnostics::copy_diagnostics;
 use crate::checks::document::{long_document, read_cost};
 use crate::checks::keys::{
@@ -184,7 +185,7 @@ fn main() {
             data_dir: driver_data_dir,
             latencies: Vec::new(),
         };
-        let scenarios: [(&str, Scenario); 36] = [
+        let scenarios: [(&str, Scenario); 37] = [
             ("basic", basic_suggestions),
             ("accept", accept_word_then_rest),
             ("undo", accept_is_one_undo_step),
@@ -221,6 +222,7 @@ fn main() {
             ("typoend", typo::fix_ending_like_the_typo),
             ("typoskip", typo::skips),
             ("style", style_learning),
+            ("capture", capture_exclusion),
         ];
         for (name, scenario) in scenarios {
             if !selected(only.as_deref(), name) {

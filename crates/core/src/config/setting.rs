@@ -114,6 +114,7 @@ pub enum Setting {
     Suggestions(Suggestions),
     Length(Length),
     GhostOpacity(u8),
+    HideFromCapture(bool),
     TriggerMode(TriggerMode),
     TabAccepts(TabAccepts),
     SmartSpace(bool),
@@ -170,6 +171,7 @@ impl Setting {
             Self::Suggestions(level) => level.apply(config),
             Self::Length(length) => length.apply(config),
             Self::GhostOpacity(percent) => config.ghost_opacity = clamp_opacity(*percent),
+            Self::HideFromCapture(on) => config.hide_from_capture = *on,
             Self::TriggerMode(mode) => {
                 config.trigger_mode = *mode;
                 config.force_trigger |= *mode == TriggerMode::Manual;

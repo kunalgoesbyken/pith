@@ -27,6 +27,7 @@ impl App {
         self.reader.set_config(&config);
         self.glance.set_config(&config);
         self.overlay.set_opacity(config.ghost_opacity);
+        self.overlay.set_hide_from_capture(config.hide_from_capture);
         let enabled = config.enabled;
         self.dispatch(Event::SetConfig(config));
         self.keyboard.set_trigger(enabled);

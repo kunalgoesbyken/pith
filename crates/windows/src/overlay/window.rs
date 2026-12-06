@@ -1,20 +1,27 @@
+use std::sync::Once;
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, WPARAM};
+
+use pith_core::log;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, HWND_TOPMOST, MA_NOACTIVATE, SW_HIDE, SW_SHOWNOACTIVATE,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos, ShowWindow, ULW_ALPHA,
-    UpdateLayeredWindow, WM_MOUSEACTIVATE, WM_TIMER, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowDisplayAffinity, SetWindowPos, ShowWindow,
+    ULW_ALPHA, UpdateLayeredWindow, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WM_MOUSEACTIVATE, WM_TIMER,
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
 use super::fade;
 use super::raster::Raster;
 use super::screen::ScreenDc;
+use crate::system::os;
 use crate::ui;
 
 pub const OVERLAY_CLASS: PCWSTR = w!("PithGhostText");
 pub const SOURCE_CLASS: PCWSTR = w!("PithSourceChip");
 const ORIGIN: POINT = POINT { x: 0, y: 0 };
+const EXCLUDE_FROM_CAPTURE_BUILD: u32 = 19041;
+static AFFINITY_FAILED: Once = Once::new();
+static AFFINITY_EMPTY_BOX: Once = Once::new();
 
 unsafe extern "system" fn procedure(
     hwnd: HWND,
@@ -35,6 +42,7 @@ unsafe extern "system" fn procedure(
 pub struct Layered {
     hwnd: HWND,
     visible: bool,
+    hidden_from_capture: bool,
 }
 
 impl Layered {
@@ -63,7 +71,34 @@ impl Layered {
             Ok(Self {
                 hwnd,
                 visible: false,
+                hidden_from_capture: false,
             })
+        }
+    }
+
+    pub fn hide_from_capture(&mut self, hidden: bool) {
+        if hidden == self.hidden_from_capture {
+            return;
+        }
+        let affinity = if hidden {
+            WDA_EXCLUDEFROMCAPTURE
+        } else {
+            WDA_NONE
+        };
+        match unsafe { SetWindowDisplayAffinity(self.hwnd, affinity) } {
+            Ok(()) => {
+                self.hidden_from_capture = hidden;
+                if hidden && os::build().is_some_and(|build| build < EXCLUDE_FROM_CAPTURE_BUILD) {
+                    AFFINITY_EMPTY_BOX.call_once(|| {
+                        log("this Windows build cannot hide Pith from screen capture completely: a capture shows an empty box where a suggestion is");
+                    });
+                }
+            }
+            Err(error) => AFFINITY_FAILED.call_once(|| {
+                log(&format!(
+                    "could not hide Pith from screen capture: {error}; suggestions stay visible in captures"
+                ));
+            }),
         }
     }
 
