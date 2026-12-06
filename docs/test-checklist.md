@@ -39,6 +39,7 @@ In Windows Notepad first, then in every app in section 5:
 
 - [ ] Type `teh ` (with the space): a pill shows `teh → the`, Tab fixes it, and one Ctrl+Z undoes the fix.
 - [ ] Names in the middle of a sentence, `NASA`, `iPhone`, words with digits and URLs are never "fixed".
+- [ ] In Notepad type `mtg tmrw 3pm ok?` and press Ctrl+Shift+Space: a pill shows the line written out, Tab replaces the line, and one Ctrl+Z brings the shorthand back. `mtg tmrw ok?` never gains a time.
 - [ ] In Gmail, open a reply to an email, leave the box empty and press Ctrl+Shift+Space: Pith writes a short reply and Tab keeps all of it.
 
 ## 4. Where Pith must stay quiet

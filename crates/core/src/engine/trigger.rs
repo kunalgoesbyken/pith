@@ -1,11 +1,13 @@
 use super::{Action, Engine, Phase};
 use crate::context::field::FieldKey;
 use crate::context::policy::{check_forced, enough_context};
+use crate::text::shorthand::{RoughNote, rough_note};
 use crate::{FieldSnapshot, SkipReason, check};
 
 pub(super) struct Asked {
     key: FieldKey,
     reply: bool,
+    note: Option<RoughNote>,
 }
 
 impl Engine {
@@ -21,6 +23,17 @@ impl Engine {
 
     pub(super) fn is_replying(&self, field: &FieldSnapshot) -> bool {
         self.asked_of(field).is_some_and(|asked| asked.reply)
+    }
+
+    pub(super) fn note_of(&self, field: &FieldSnapshot) -> Option<&RoughNote> {
+        self.asked_of(field)?.note.as_ref()
+    }
+
+    fn rough_note_of(&self, field: &FieldSnapshot) -> Option<RoughNote> {
+        self.config
+            .expand_notes
+            .then(|| rough_note(&field.before))
+            .flatten()
     }
 
     pub(super) fn eligible(&self, field: &FieldSnapshot) -> Result<(), SkipReason> {
@@ -50,16 +63,19 @@ impl Engine {
 
     pub(super) fn on_trigger(&mut self, out: &mut Vec<Action>) {
         let Some(field) = &self.field else { return };
+        let note = self.rough_note_of(field);
+        let reply = note.is_none() && self.replies_to(field);
         if !matches!(self.phase, Phase::Idle | Phase::Checking(_))
             || self.replacing.is_some()
             || field.placement.is_none()
-            || self.check_asked(field, self.replies_to(field)).is_err()
+            || self.check_asked(field, reply).is_err()
         {
             return;
         }
         let asked = Asked {
             key: FieldKey::of(field),
-            reply: self.replies_to(field),
+            reply,
+            note,
         };
         self.dismissed = None;
         self.reset(out);

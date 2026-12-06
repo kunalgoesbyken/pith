@@ -40,6 +40,7 @@ pub(crate) struct Rig {
     pub(crate) secret: Field,
     pub(crate) locked: Field,
     pub(crate) form: Field,
+    pub(crate) thread: Field,
     pub(crate) actions: Receiver<Action>,
     pub(crate) inbox: Inbox,
     pub(crate) keymap: Keymap,

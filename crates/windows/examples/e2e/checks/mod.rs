@@ -1,6 +1,7 @@
 pub(crate) mod capture;
 pub(crate) mod diagnostics;
 pub(crate) mod document;
+pub(crate) mod expand;
 pub(crate) mod keys;
 pub(crate) mod language;
 pub(crate) mod midline;
@@ -9,6 +10,7 @@ pub(crate) mod onboarding;
 pub(crate) mod overlay;
 pub(crate) mod pause;
 pub(crate) mod privacy;
+pub(crate) mod replyrecall;
 pub(crate) mod style;
 pub(crate) mod suggestion;
 pub(crate) mod typo;

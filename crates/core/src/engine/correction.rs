@@ -2,9 +2,11 @@ use std::time::Instant;
 
 use super::replacing::{Replacing, SelectOutcome};
 use super::{Action, Engine, Phase};
+use crate::context::expand::expansion;
 use crate::context::field::FieldKey;
+use crate::text::shorthand::RoughNote;
 use crate::text::typo::Finished;
-use crate::{Correction, FieldSnapshot, Spelling, TriggerMode, check};
+use crate::{Completion, Correction, FieldSnapshot, Spelling, TriggerMode, check};
 
 const MAX_SPELL_WAIT_MS: u64 = 1_000;
 const MAX_REPLACE_WAIT_MS: u64 = 3_000;
@@ -97,6 +99,32 @@ impl Engine {
         }
     }
 
+    pub(super) fn offer_expansion(
+        &mut self,
+        completion: &Completion,
+        note: RoughNote,
+        out: &mut Vec<Action>,
+    ) {
+        let Some(replacement) = expansion(completion, &note.body) else {
+            return;
+        };
+        let offerable = self
+            .field
+            .as_ref()
+            .is_some_and(|field| field.placement.is_some() && self.eligible(field).is_ok());
+        if offerable {
+            self.phase = Phase::Offering(Offer {
+                correction: Correction {
+                    word: note.body,
+                    replacement,
+                    boundary: note.boundary,
+                },
+                shown_at: Instant::now(),
+            });
+            self.show_current(out);
+        }
+    }
+
     pub(super) fn accept_correction(&mut self, correction: Correction, out: &mut Vec<Action>) {
         if let Some(field) = &self.field {
             self.replaced += 1;
@@ -113,6 +141,7 @@ impl Engine {
             self.replacing = Some(Replacing::of(id, correction, field));
         }
         self.note_insert();
+        self.forced = None;
         self.withdraw(out);
         self.generation += 1;
     }

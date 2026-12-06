@@ -12,6 +12,7 @@ pub struct Preferences {
     config_path: Option<PathBuf>,
     recommended: ModelPreset,
     spelling: bool,
+    replacing: bool,
     fallback: Option<ModelPreset>,
 }
 
@@ -28,8 +29,14 @@ impl Preferences {
             config_path,
             recommended,
             spelling,
+            replacing: false,
             fallback: None,
         }
+    }
+
+    pub fn with_text_replacing(mut self) -> Self {
+        self.replacing = true;
+        self
     }
 
     pub fn saved(&self) -> &Config {
@@ -71,6 +78,7 @@ impl Preferences {
             enabled: self.enabled(),
             long_memory: self.saved.long_memory && !self.pauses.memory_paused(),
             typo_fix: self.saved.typo_fix && self.spelling,
+            expand_notes: self.saved.expand_notes && self.replacing,
             ..self.saved.clone()
         }
     }

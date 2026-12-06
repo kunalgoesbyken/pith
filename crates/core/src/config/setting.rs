@@ -99,6 +99,7 @@ pub fn thread_choices(cores: usize) -> Vec<usize> {
 pub enum Setting {
     Enabled(bool),
     TypoFix(bool),
+    ExpandNotes(bool),
     NearbyContext(bool),
     StyleMemory(bool),
     PeopleMemory(bool),
@@ -148,6 +149,7 @@ impl Setting {
         match self {
             Self::Enabled(enabled) => config.enabled = *enabled,
             Self::TypoFix(on) => config.typo_fix = *on,
+            Self::ExpandNotes(on) => config.expand_notes = *on,
             Self::NearbyContext(on) => config.nearby_context = *on,
             Self::StyleMemory(on) => config.style_memory = *on,
             Self::PeopleMemory(on) => config.people_memory = *on,

@@ -16,8 +16,8 @@ use memory::Mode as MemoryMode;
 use personas::Style;
 use pith_core::{
     After, AppCatalog, Completer, Completion, CompletionRequest, Config, FieldParts, FieldSnapshot,
-    ModelPreset, Nearby, Primer, Profile, RawCue, Recall, Recent, StyleMemory, Surrounding,
-    TabAccepts, build, build_reply, estimate_tokens, reply_suggestion,
+    ModelPreset, Nearby, Primer, Profile, RawCue, Recall, Recalled, Recent, StyleMemory,
+    Surrounding, TabAccepts, build, build_reply, estimate_tokens, reply_suggestion,
 };
 use pith_infer::{LlamaModelHandle, LlamaSession, download};
 use recall::Corpus;
@@ -320,7 +320,7 @@ fn replies(session: &mut LlamaSession, config: &Config) {
         if !Nearby::shape(cues, sample.title, "").has_message() {
             continue;
         }
-        let request = build_reply(&field, config, &Primer::default());
+        let request = build_reply(&field, config, &Primer::default(), &Recalled::default());
         for _ in 0..2 {
             let started = Instant::now();
             let completion = session.complete(&request, &|| false).expect("complete");

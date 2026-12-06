@@ -134,7 +134,8 @@ impl App {
             options.config_path,
             options.recommended,
             speller.is_some(),
-        );
+        )
+        .with_text_replacing();
         preferences::read_power(&mut prefs);
         let mut app = Self {
             control,

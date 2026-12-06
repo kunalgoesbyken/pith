@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use super::show::Shown;
 use super::{Action, Engine, Phase};
+use crate::context::expand::build_expansion;
 use crate::context::policy::enough_context;
 use crate::{
     Completion, CompletionRequest, FieldSnapshot, Gate, Primer, TriggerMode, build, build_reply,
@@ -70,13 +71,24 @@ impl Engine {
     }
 
     pub(super) fn asked_request(&self, field: &FieldSnapshot) -> CompletionRequest {
+        if let Some(note) = self.note_of(field) {
+            return build_expansion(field, &self.config, &note.body);
+        }
         if !self.is_replying(field) {
             return self.request(field);
         }
+        self.recall.borrow_mut().clear();
+        let recalled = self.recall.borrow_mut().pick(
+            (&self.recent, &self.about, &self.memory),
+            field,
+            &self.config,
+            Instant::now(),
+        );
         build_reply(
             field,
             &self.config,
             &Primer::select(&self.style, field, &self.config),
+            &recalled,
         )
     }
 
@@ -92,6 +104,9 @@ impl Engine {
         self.phase = Phase::Idle;
         let Ok(completion) = result else { return };
         let Some(field) = &self.field else { return };
+        if let Some(note) = self.note_of(field).cloned() {
+            return self.offer_expansion(&completion, note, out);
+        }
         let reply = self.is_replying(field);
         let gate = if self.is_forced(field) {
             Gate::Asked
@@ -109,7 +124,11 @@ impl Engine {
         if field.placement.is_none() {
             return;
         }
-        let source = self.recall.borrow().source_of(field, &text);
+        let source = if reply {
+            self.recall.borrow().source_of_reply(field, &text)
+        } else {
+            self.recall.borrow().source_of(field, &text)
+        };
         self.phase = Phase::Showing(Shown {
             text,
             cuts: Vec::new(),

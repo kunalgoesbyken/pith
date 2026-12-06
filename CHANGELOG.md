@@ -7,6 +7,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 ### Added
 
 - Windows: Pith's suggestion, pill and source label are now hidden from screen sharing (Zoom, Meet, Teams), screenshots, the Snipping Tool and screen recordings. You still see them. Setting: `hide_from_capture` (on by default), Hide suggestions from screen sharing and screenshots in Settings, Privacy & data. It applies at once. It needs Windows 10 version 2004 or newer (an older build shows an empty box in a capture and Pith says so once in `pith.log`), and Linux has no equivalent. Settings and the welcome window are not hidden. See [using-pith.md](docs/using-pith.md).
+- Windows: press the force-trigger key (Ctrl+Shift+Space) on a short line of shorthand, such as `mtg tmrw 3pm ok?`, and Pith offers it written out in a pill, like a typo fix. Tab replaces the line in one undo step after checking that the selection reads back as your line. A rewrite that adds a number, a day or time word or a name that is not in your line is dropped. Setting: `expand_notes` (on by default), Write out rough notes in Settings, General. See [using-pith.md](docs/using-pith.md).
+- Replies written with the force-trigger key in an empty box now also use matching Recent work, About you and Memory, chosen and limited the same way as for normal suggestions, with the same source label. Every privacy switch and blocked app applies.
 - If Pith crashes, the reason and the place in the code are now written to `pith.log` before it closes. Before, a crash left nothing behind.
 
 ### Fixed

@@ -14,6 +14,7 @@ use windows::Win32::UI::HiDpi::{
 use crate::checks::capture::capture_exclusion;
 use crate::checks::diagnostics::copy_diagnostics;
 use crate::checks::document::{long_document, read_cost};
+use crate::checks::expand::expand_notes;
 use crate::checks::keys::{
     accept_is_one_undo_step, accept_word_then_rest, forced_trigger, keys_without_a_suggestion,
     rapid_accept_chain, stale_keys,
@@ -27,6 +28,7 @@ use crate::checks::overlay::{
 };
 use crate::checks::pause::{auto_pause_on_ignore, pause_and_resume, toggle_hotkey};
 use crate::checks::privacy::password_field;
+use crate::checks::replyrecall::{REPLY_MESSAGE, reply_uses_recall};
 use crate::checks::style::style_learning;
 use crate::checks::suggestion::{
     basic_suggestions, caret_moves, escape_then_flicker, multi_line, selection_while_visible,
@@ -38,7 +40,8 @@ use crate::harness::insert::{TARGET, insert_after, insert_now};
 use crate::harness::memory::print_memory;
 use crate::harness::rig::{Report, Rig, Scenario};
 use crate::harness::window::{
-    ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE, ES_PASSWORD, spawn_form_window, spawn_test_window,
+    ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE, ES_PASSWORD, spawn_form_window,
+    spawn_test_window, spawn_thread_window,
 };
 
 mod checks;
@@ -95,6 +98,7 @@ fn main() {
     let secret = spawn_test_window("Pith e2e secret", 60, 520, ES_AUTOHSCROLL);
     let locked = spawn_test_window("Pith e2e locked", 60, 750, ES_PASSWORD | ES_AUTOHSCROLL);
     let form = spawn_form_window("Pith e2e form", 1000, 60);
+    let thread = spawn_thread_window("Pith e2e thread", 1000, 290, REPLY_MESSAGE);
     TARGET.store(a.edit, Ordering::SeqCst);
     let config = Config {
         toggle_key: Chord::parse("Ctrl+F9").ok(),
@@ -169,6 +173,7 @@ fn main() {
             secret,
             locked,
             form,
+            thread,
             actions,
             inbox: driver_inbox,
             keymap,
@@ -185,7 +190,7 @@ fn main() {
             data_dir: driver_data_dir,
             latencies: Vec::new(),
         };
-        let scenarios: [(&str, Scenario); 37] = [
+        let scenarios: [(&str, Scenario); 39] = [
             ("basic", basic_suggestions),
             ("accept", accept_word_then_rest),
             ("undo", accept_is_one_undo_step),
@@ -223,6 +228,8 @@ fn main() {
             ("typoskip", typo::skips),
             ("style", style_learning),
             ("capture", capture_exclusion),
+            ("expand", expand_notes),
+            ("replyrecall", reply_uses_recall),
         ];
         for (name, scenario) in scenarios {
             if !selected(only.as_deref(), name) {

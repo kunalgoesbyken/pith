@@ -1,0 +1,276 @@
+use std::time::{Duration, Instant};
+
+use pith_core::{
+    Action, CompletionRequest, Glimpse, Primer, Recalled, Setting, build_reply, estimate_tokens,
+};
+use pith_windows::{Inbound, KeyAction, UiEvent};
+use windows::Win32::Foundation::{HWND, LPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowExW, LB_ADDSTRING, LB_RESETCONTENT, SendMessageW,
+};
+use windows::core::w;
+
+use crate::common::wide;
+use crate::harness::actions::is_request;
+use crate::harness::fixtures::rig_config;
+use crate::harness::rig::Rig;
+use crate::harness::window::Field;
+
+pub(crate) const REPLY_MESSAGE: &str =
+    "Hi, can you ask your manager Priya about the offsite kickoff time and room?";
+const OTHER_MESSAGE: &str = "Are you free for lunch on Saturday?";
+const ABOUT: &str = "My manager is Priya Nair\nI live in Bengaluru";
+const RECENT_TEXT: &str =
+    "Offsite kickoff on Thursday 14 March at 3 pm in Room B with the whole team.";
+const MEMORY_TEXT: &str =
+    "Priya will ask her manager about the offsite kickoff time and room before Friday.";
+const LEAD: &str = "My reply to this message:";
+
+struct Reply {
+    request: CompletionRequest,
+    label: Option<String>,
+}
+
+fn set_message(field: Field, text: &str) {
+    let list = unsafe {
+        FindWindowExW(Some(HWND(field.host as _)), None, w!("LISTBOX"), None).expect("thread list")
+    };
+    let text = wide(text);
+    unsafe {
+        SendMessageW(list, LB_RESETCONTENT, None, None);
+        SendMessageW(
+            list,
+            LB_ADDSTRING,
+            None,
+            Some(LPARAM(text.as_ptr() as isize)),
+        );
+    }
+}
+
+fn open_thread(rig: &mut Rig, message: &str) {
+    set_message(rig.thread, message);
+    rig.fresh(rig.a, "");
+    rig.fresh(rig.thread, "");
+}
+
+fn ask(rig: &Rig, text: &str) -> Option<Reply> {
+    rig.key(KeyAction::Trigger);
+    let (action, _) = rig.wait_for(Duration::from_secs(5), is_request)?;
+    let Action::StartCompletion {
+        generation,
+        request,
+    } = action
+    else {
+        return None;
+    };
+    let mut label = None;
+    rig.inbox.post(Inbound::Done(
+        generation,
+        Ok(pith_core::Completion {
+            text: text.to_string(),
+            mean_logprob: Some(-0.1),
+            first_word_logprob: Some(-0.1),
+            tokens: text.split_whitespace().count(),
+            prompt_tokens_evaluated: 0,
+            stop: pith_core::StopReason::Sentence,
+        }),
+    ));
+    if !text.is_empty() {
+        let shown = rig.wait_for(Duration::from_secs(5), |a| matches!(a, Action::Show { .. }));
+        if let Some((Action::Show { source, .. }, _)) = shown {
+            label = source.map(|source| source.label);
+        }
+    }
+    rig.key(KeyAction::Dismiss);
+    rig.settle(Duration::from_millis(400));
+    Some(Reply { request, label })
+}
+
+fn prompt(reply: &Option<Reply>) -> &str {
+    reply.as_ref().map_or("", |reply| &reply.request.prompt)
+}
+
+fn glimpse(app: &str, title: &str, text: &str) -> Inbound {
+    Inbound::Seen(Glimpse {
+        app: app.to_string(),
+        title: title.to_string(),
+        text: text.to_string(),
+        at: Instant::now(),
+    })
+}
+
+fn plain_prompt(rig: &mut Rig) -> String {
+    let snapshot = rig.read(rig.thread);
+    snapshot
+        .map(|snapshot| {
+            build_reply(
+                &snapshot,
+                &rig_config(),
+                &Primer::default(),
+                &Recalled::default(),
+            )
+            .prompt
+        })
+        .unwrap_or_default()
+}
+
+pub(crate) fn reply_uses_recall(rig: &mut Rig) {
+    let thread = rig.thread;
+    open_thread(rig, REPLY_MESSAGE);
+    let snapshot = rig.read(thread);
+    rig.check(
+        "reply recall: the reader finds the message above the box",
+        snapshot.as_ref().is_some_and(|s| s.nearby.has_message()),
+        format!("{:?}", snapshot.map(|s| s.nearby)),
+    );
+    let app = rig.read(thread).map(|s| s.app).unwrap_or_default();
+    let plain = plain_prompt(rig);
+    let none = ask(rig, "");
+    rig.check(
+        "reply recall: with nothing kept, the reply prompt is the same as before",
+        !plain.is_empty() && prompt(&none) == plain && plain.contains(LEAD),
+        format!("{plain:?} / {:?}", prompt(&none)),
+    );
+    about(rig, &plain);
+    recent(rig, &plain);
+    memory(rig, &app, &plain);
+    gates(rig, &app);
+    rig.apply(Setting::AboutYou(false));
+    rig.apply(Setting::RecentWork(false));
+    rig.apply(Setting::LongMemory(false));
+    rig.use_field(rig.a);
+}
+
+fn about(rig: &mut Rig, plain: &str) {
+    rig.apply(Setting::AboutYou(true));
+    rig.inbox
+        .post(Inbound::Ui(UiEvent::SaveAbout(ABOUT.to_string())));
+    rig.settle(Duration::from_millis(600));
+    open_thread(rig, REPLY_MESSAGE);
+    let used = ask(rig, "Sure, I will ask Priya Nair tomorrow.");
+    rig.check(
+        "reply recall about: a matching About you fact is in the reply prompt, others are not",
+        prompt(&used).contains("My manager is Priya Nair")
+            && !prompt(&used).contains("Bengaluru")
+            && prompt(&used).contains(LEAD),
+        format!("{:?}", prompt(&used)),
+    );
+    rig.check(
+        "reply recall about: a reply that uses a detail the message did not hold names About you",
+        used.as_ref()
+            .and_then(|reply| reply.label.as_deref())
+            .is_some_and(|label| label == "from About you"),
+        format!("{:?}", used.map(|reply| reply.label)),
+    );
+    let repeated = ask(rig, "Sure, I will ask Priya tomorrow.");
+    rig.check(
+        "reply recall about: a reply that only repeats the message has no source label",
+        repeated.as_ref().is_some_and(|reply| reply.label.is_none()),
+        format!("{:?}", repeated.map(|reply| reply.label)),
+    );
+    open_thread(rig, OTHER_MESSAGE);
+    let other = plain_prompt(rig);
+    let unrelated = ask(rig, "");
+    rig.check(
+        "reply recall about: an unrelated message recalls nothing",
+        !prompt(&unrelated).contains("Priya") && prompt(&unrelated) == other,
+        format!("{:?}", prompt(&unrelated)),
+    );
+    rig.apply(Setting::AboutYou(false));
+    open_thread(rig, REPLY_MESSAGE);
+    let off = ask(rig, "");
+    rig.check(
+        "reply recall about: with the About you switch off the fact is not used",
+        !prompt(&off).contains("Priya Nair") && prompt(&off) == plain,
+        format!("{:?}", prompt(&off)),
+    );
+}
+
+fn recent(rig: &mut Rig, plain: &str) {
+    rig.apply(Setting::RecentWork(true));
+    rig.inbox
+        .post(glimpse("chrome", "Calendar - Google Chrome", RECENT_TEXT));
+    rig.settle(Duration::from_millis(600));
+    open_thread(rig, REPLY_MESSAGE);
+    let used = ask(rig, "Thursday 14 March at 3 pm works for me.");
+    rig.check(
+        "reply recall recent: matching Recent work is in the reply prompt",
+        prompt(&used).contains("Thursday 14 March") && prompt(&used).contains(LEAD),
+        format!("{:?}", prompt(&used)),
+    );
+    rig.check(
+        "reply recall recent: the label names the window it came from",
+        used.as_ref()
+            .and_then(|reply| reply.label.as_deref())
+            .is_some_and(|label| label.starts_with("from ") && label.contains("Calendar")),
+        format!("{:?}", used.map(|reply| reply.label)),
+    );
+    rig.apply(Setting::RecentWork(false));
+    open_thread(rig, REPLY_MESSAGE);
+    let off = ask(rig, "");
+    rig.check(
+        "reply recall recent: with the Recent work switch off nothing is used or kept",
+        !prompt(&off).contains("Thursday 14 March") && prompt(&off) == plain,
+        format!("{:?}", prompt(&off)),
+    );
+}
+
+fn memory(rig: &mut Rig, app: &str, plain: &str) {
+    rig.apply(Setting::LongMemory(true));
+    rig.inbox.post(glimpse("slack", "Team", MEMORY_TEXT));
+    rig.settle(Duration::from_millis(1500));
+    open_thread(rig, REPLY_MESSAGE);
+    let used = ask(rig, "");
+    rig.check(
+        "reply recall memory: a matching Memory sentence is in the reply prompt",
+        prompt(&used).contains("Priya will ask her manager") && prompt(&used).contains(LEAD),
+        format!("{:?}", prompt(&used)),
+    );
+    rig.apply(Setting::MemoryUnuse(app.to_string()));
+    open_thread(rig, REPLY_MESSAGE);
+    let unused = ask(rig, "");
+    rig.check(
+        "reply recall memory: an app turned off for Memory gets no sentence",
+        !prompt(&unused).contains("Priya will ask her manager") && prompt(&unused) == plain,
+        format!("{:?}", prompt(&unused)),
+    );
+    rig.apply(Setting::MemoryReuse(app.to_string()));
+    rig.apply(Setting::LongMemory(false));
+    open_thread(rig, REPLY_MESSAGE);
+    let off = ask(rig, "");
+    rig.check(
+        "reply recall memory: with the Memory switch off nothing is used",
+        !prompt(&off).contains("Priya will ask her manager") && prompt(&off) == plain,
+        format!("{:?}", prompt(&off)),
+    );
+}
+
+fn gates(rig: &mut Rig, app: &str) {
+    rig.apply(Setting::AboutYou(true));
+    rig.apply(Setting::RecentWork(true));
+    rig.inbox
+        .post(Inbound::Ui(UiEvent::SaveAbout(ABOUT.to_string())));
+    rig.inbox
+        .post(glimpse("chrome", "Calendar - Google Chrome", RECENT_TEXT));
+    rig.settle(Duration::from_millis(600));
+    open_thread(rig, REPLY_MESSAGE);
+    let all = ask(rig, "");
+    let config = rig_config();
+    let tokens = estimate_tokens(prompt(&all)) + all.as_ref().map_or(0, |r| r.request.max_tokens);
+    rig.check(
+        "reply recall caps: with every source on the prompt and the reply still fit the context",
+        prompt(&all).contains("Priya Nair")
+            && prompt(&all).contains("Thursday 14 March")
+            && tokens <= config.context_tokens as usize,
+        format!("{tokens} of {} tokens", config.context_tokens),
+    );
+    rig.apply(Setting::Block(app.to_string()));
+    open_thread(rig, REPLY_MESSAGE);
+    let blocked = ask(rig, "");
+    rig.check(
+        "reply recall blocked: a blocked app gets no reply request at all",
+        blocked.is_none(),
+        format!("{:?}", blocked.map(|reply| reply.request.prompt)),
+    );
+    rig.apply(Setting::Unblock(app.to_string()));
+}

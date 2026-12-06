@@ -10,19 +10,19 @@ const REPLY_LEAD: &str = "My reply to this message:";
 const REPLY_SENTENCES: usize = 3;
 const REPLY_LINE_BREAKS: usize = 2;
 
-pub fn build_reply(field: &FieldSnapshot, config: &Config, primer: &Primer) -> CompletionRequest {
+pub fn build_reply(
+    field: &FieldSnapshot,
+    config: &Config,
+    primer: &Primer,
+    recalled: &Recalled,
+) -> CompletionRequest {
     let (typed, partial) = split_partial(&field.before);
     let unwritten = FieldSnapshot {
         before: String::new(),
         nearby: field.nearby.for_reply(),
         ..field.clone()
     };
-    let base = build(
-        &unwritten,
-        &config.for_reply(),
-        primer,
-        &Recalled::default(),
-    );
+    let base = build(&unwritten, &config.for_reply(), primer, recalled);
     CompletionRequest {
         prompt: format!("{}{REPLY_LEAD}\n{typed}", base.prompt),
         forced_prefix: partial.to_string(),

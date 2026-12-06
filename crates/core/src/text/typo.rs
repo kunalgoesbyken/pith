@@ -57,7 +57,11 @@ impl Correction {
         } else {
             ARROW_FORWARD
         };
-        let text = format!("{} {arrow} {}", self.word, self.replacement);
+        let text = if self.word.contains(char::is_whitespace) {
+            format!("{arrow} {}", self.replacement)
+        } else {
+            format!("{} {arrow} {}", self.word, self.replacement)
+        };
         let start = text.len() - self.replacement.len();
         Label {
             strong: start..text.len(),

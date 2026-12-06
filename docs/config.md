@@ -27,13 +27,14 @@ Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` 
 | `accept_word_keys` | ["Shift+Tab", "Ctrl+Right"] | keys that accept one word |
 | `accept_race_ms` | 150 | a key pressed this soon after a suggestion appears goes to the app, so a Tab you were already typing is not swallowed |
 | `force_trigger` | true | register the force-trigger key |
-| `force_trigger_key` | Ctrl+Shift+Space | asks for a suggestion now, even where short or non-prose text is skipped. In an empty box, or one with under `min_context_chars` of text, that has a message nearby, it writes a whole reply instead (see `reply_max_tokens`) |
+| `force_trigger_key` | Ctrl+Shift+Space | asks for a suggestion now, even where short or non-prose text is skipped. In an empty box, or one with under `min_context_chars` of text, that has a message nearby, it writes a whole reply instead (see `reply_max_tokens`), using matching Recent work, About you and Memory as normal suggestions do. On a short line of shorthand (see `expand_notes`) it offers the line written out |
 | `toggle_key` | none | a key that turns Pith on or off from any app, e.g. `"Ctrl+Shift+F9"`. It needs Ctrl or Alt, or a function key, because it works everywhere and a plain key would stop you typing. Turning on also ends a pause you started. Pith shows a notice with the new state |
 | `tab_through_key` | none | a key that types a real Tab into the app while a suggestion is showing, e.g. `"Ctrl+Shift+Tab"` (Ctrl and Shift only; Alt and Win would open a menu). The held Ctrl or Shift is lifted for that one Tab. Without a suggestion the key does nothing special |
 | `idle_unload_secs` | 300 | free the model after this much idle time (0 = never) |
 | `pause_on_battery_saver` | true | pause and free the model while battery saver is on; PCs without a battery are unaffected |
 | `auto_pause_after` | 12 | stop suggesting in an app after this many ignored suggestions in a row (0 = never); the tray offers Resume. Before that, each of the first three ignored suggestions in a row raises both confidence floors by 0.1 in that app, and taking a suggestion lowers them again |
 | `smart_space` | false | add a space after accepting the last word of a suggestion |
+| `expand_notes` | true | on Windows, offer a line of shorthand written out when you press the force-trigger key (see Writing out rough notes in using-pith.md). Ignored on Linux |
 | `typo_fix` | true | offer the correction of a misspelled word you just finished, using the Windows spell checker |
 | `blocked_apps` | [] | extra process names to ignore. Terminals, password managers and sign-in screens are always ignored, and so are code editors unless listed in `allowed_apps` |
 | `allowed_apps` | [] | code editors to turn Pith on in: `Code`, `Cursor`, `devenv`, `idea64`, `pycharm64`, `rider64`, `zed`. Any other name, including a terminal or password manager, is ignored. Pith completes prose, not code: it skips only lines that are mostly symbols or numbers, so expect suggestions in comments and some in code |

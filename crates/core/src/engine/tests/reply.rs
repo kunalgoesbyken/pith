@@ -1,5 +1,7 @@
 use super::*;
-use crate::{CueKind, Gate, Nearby, RawCue, TabAccepts, build_reply, reply_suggestion, suggestion};
+use crate::{
+    CueKind, Gate, Nearby, RawCue, Recalled, TabAccepts, build_reply, reply_suggestion, suggestion,
+};
 
 const MESSAGE: &str = "Hi, can you send the signed contract by Friday?";
 
@@ -209,7 +211,7 @@ fn the_reply_prompt_puts_the_message_last_drops_ui_labels_and_ends_with_the_lead
             nearby: nearby.clone(),
             ..field(before)
         };
-        let request = build_reply(&field, &config, &primer);
+        let request = build_reply(&field, &config, &primer, &Recalled::default());
         assert_eq!(request.prompt, prompt, "{before:?}");
         assert_eq!(request.forced_prefix, forced_prefix, "{before:?}");
         assert_eq!(request.field_id, field.field_id);

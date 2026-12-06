@@ -91,6 +91,13 @@ fn writing_rows(model: &Model) -> Vec<Row> {
         Row::titled("Fix typos")
             .caption("Offer the right spelling after a misspelled word.")
             .control(switch("Fix typos", config.typo_fix, Setting::TypoFix)),
+        Row::titled("Write out rough notes")
+            .caption("Press the suggestion key on a line of shorthand like \"mtg tmrw 3pm ok?\" to offer it written out. Tab replaces the line.")
+            .control(switch(
+                "Write out rough notes",
+                config.expand_notes,
+                Setting::ExpandNotes,
+            )),
         Row::titled("Add a space after I keep a word")
             .caption("Saves a keystroke.")
             .control(switch(

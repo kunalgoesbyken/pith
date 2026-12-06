@@ -60,7 +60,7 @@ jobs:
           $code = $LASTEXITCODE
           "## E2E ($env:PITH_E2E_ONLY)" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          Select-String -Path "$env:OUT\e2e.log" -Pattern '^\[(PASS|FAIL|INFO)\]|^RESULT' | ForEach-Object { $_.Line } | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          Select-String -Path "$env:OUT\e2e.log" -Pattern '^\[(PASS|FAIL|INFO|EXPAND)\]|^RESULT' | ForEach-Object { $_.Line } | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           if ($code -ne 0) { exit $code }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

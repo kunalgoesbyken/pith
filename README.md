@@ -50,7 +50,7 @@
 Pause while you type and Pith shows the rest of your sentence in grey at the caret.
 
 - **Tab** keeps the next phrase, up to a comma or full stop, and the rest stays in grey for the next Tab. **Ctrl+Right** or **Shift+Tab** keeps one word. **Esc** hides it.
-- **Ctrl+Shift+Space** asks for a suggestion right away. In an empty reply box with a message above it, it writes a short reply.
+- **Ctrl+Shift+Space** asks for a suggestion right away. In an empty reply box with a message above it, it writes a short reply, and on a short line of shorthand like `mtg tmrw 3pm ok?` (Windows) it offers the line written out, to replace with Tab.
 - After a misspelled word it offers the fix instead (`teh → the`), and Tab applies it.
 
 <p align="center">

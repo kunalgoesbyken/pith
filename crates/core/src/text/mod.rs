@@ -1,4 +1,5 @@
 pub(crate) mod phrase;
+pub(crate) mod shorthand;
 pub(crate) mod suffix;
 pub(crate) mod typo;
 

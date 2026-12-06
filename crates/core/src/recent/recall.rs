@@ -119,7 +119,11 @@ impl Recalled {
     }
 
     pub fn source_of(&self, shown: &str, before: &str) -> Option<Attribution> {
-        let typed: HashSet<String> = terms(tail_chars(before, LENT_CHARS)).into_iter().collect();
+        self.attribute(shown, tail_chars(before, LENT_CHARS))
+    }
+
+    fn attribute(&self, shown: &str, known: &str) -> Option<Attribution> {
+        let typed: HashSet<String> = terms(known).into_iter().collect();
         let fresh: Vec<String> = terms(shown)
             .into_iter()
             .filter(|word| !typed.contains(word))
@@ -165,6 +169,18 @@ impl Recall {
     pub fn source_of(&self, field: &FieldSnapshot, shown: &str) -> Option<Attribution> {
         let held = self.0.as_ref().filter(|held| held.key.matches(field))?;
         held.recalled.source_of(shown, &field.before)
+    }
+
+    pub fn source_of_reply(&self, field: &FieldSnapshot, shown: &str) -> Option<Attribution> {
+        let held = self.0.as_ref().filter(|held| held.key.matches(field))?;
+        let known = std::iter::once(tail_chars(&field.before, LENT_CHARS))
+            .chain(field.nearby.lines())
+            .collect::<Vec<_>>()
+            .join(
+                "
+",
+            );
+        held.recalled.attribute(shown, &known)
     }
 
     fn hold(&mut self, field: &FieldSnapshot, open: usize, recalled: Recalled) -> Recalled {

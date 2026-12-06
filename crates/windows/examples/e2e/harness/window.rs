@@ -77,6 +77,39 @@ pub(crate) fn spawn_form_window(title: &str, left: i32, top: i32) -> Field {
     })
 }
 
+pub(crate) fn spawn_thread_window(title: &str, left: i32, top: i32, message: &str) -> Field {
+    let message = wide(message);
+    spawn_window(title, left, top, move |host, instance| unsafe {
+        let thread = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            w!("LISTBOX"),
+            w!(""),
+            WS_CHILD | WS_VISIBLE | WS_BORDER,
+            10,
+            8,
+            860,
+            50,
+            Some(host),
+            None,
+            Some(instance),
+            None,
+        )
+        .unwrap();
+        SendMessageW(
+            thread,
+            LB_ADDSTRING,
+            None,
+            Some(LPARAM(message.as_ptr() as isize)),
+        );
+        rich_edit(
+            host,
+            instance,
+            ES_MULTILINE | ES_AUTOVSCROLL,
+            (10, 66, 860, 90),
+        )
+    })
+}
+
 unsafe fn rich_edit(
     host: HWND,
     instance: HINSTANCE,
