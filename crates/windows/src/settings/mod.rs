@@ -15,6 +15,7 @@ mod view;
 mod window;
 
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use pith_core::{
@@ -86,6 +87,7 @@ pub struct ModelsView {
     pub downloaded: Vec<ModelPreset>,
     pub partial: Vec<ModelPreset>,
     pub stage: ModelStage,
+    pub folder: PathBuf,
 }
 
 impl Default for ModelsView {
@@ -94,6 +96,7 @@ impl Default for ModelsView {
             downloaded: Vec::new(),
             partial: Vec::new(),
             stage: ModelStage::Loading,
+            folder: PathBuf::new(),
         }
     }
 }
@@ -118,6 +121,7 @@ pub enum UiEvent {
     Command(TrayCommand),
     OpenDataFolder,
     OpenConfigFile,
+    OpenModelsFolder,
     CopyDiagnostics,
     DeleteData,
     DeleteModel(ModelPreset),

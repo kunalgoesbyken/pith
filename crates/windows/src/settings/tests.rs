@@ -1593,6 +1593,7 @@ fn models_overview(downloaded: &[ModelPreset], stage: ModelStage) -> Overview {
             downloaded: downloaded.to_vec(),
             partial: Vec::new(),
             stage,
+            folder: std::path::PathBuf::new(),
         },
         ..Overview::default()
     }
@@ -1759,6 +1760,57 @@ fn the_picker_gives_way_to_the_external_row_for_a_server_or_a_file() {
         assert!(!titles.iter().any(|title| title == preset.label()));
     }
     assert!(control_names(&layout).contains(&"Open settings file".to_string()));
+    assert!(!control_names(&layout).contains(&"Use the built-in models".to_string()));
+}
+
+#[test]
+fn the_model_page_shows_the_models_folder_and_offers_an_own_file_while_the_built_in_models_are_used()
+ {
+    let _ui = ui::one_window_at_a_time();
+    let folder = std::path::PathBuf::from(r"D:\Pith models");
+    let mut overview = models_overview(&[], ModelStage::Ready);
+    overview.models.folder = folder.clone();
+    let layout = built(Page::Model, &Config::default(), &overview);
+    let row = row_of(&layout, "Models folder");
+    assert_eq!(
+        row.caption.as_ref().unwrap().1,
+        folder.display().to_string()
+    );
+    assert!(row_of(&layout, "Use your own model file").caption.is_some());
+    let names = control_names(&layout);
+    for name in [
+        "Change models folder",
+        "Open models folder",
+        "Choose a model file",
+    ] {
+        assert!(names.contains(&name.to_string()), "{name}: {names:?}");
+    }
+}
+
+#[test]
+fn an_own_model_file_shows_its_name_and_can_be_swapped_for_the_built_in_models() {
+    let _ui = ui::one_window_at_a_time();
+    let config = Config {
+        model_path: Some(std::path::PathBuf::from(r"D:\models\own-model.gguf")),
+        models_dir: Some(std::path::PathBuf::from("kept")),
+        ..Config::default()
+    };
+    let layout = built(
+        Page::Model,
+        &config,
+        &models_overview(&[], ModelStage::Ready),
+    );
+    let row = row_of(&layout, "Using your own model file");
+    assert_eq!(row.caption.as_ref().unwrap().1, "own-model.gguf");
+    let names = control_names(&layout);
+    assert!(names.contains(&"Use the built-in models".to_string()));
+    assert!(names.contains(&"Choose a model file".to_string()));
+    assert!(!names.contains(&"Change models folder".to_string()));
+    let failed = models_overview(&[], ModelStage::Failed("not a GGUF file".into()));
+    let layout = built(Page::Model, &config, &failed);
+    let row = row_of(&layout, "Using your own model file");
+    assert_eq!(row.caption.as_ref().unwrap().1, "not a GGUF file");
+    assert!(control_names(&layout).contains(&"Use the built-in models".to_string()));
 }
 
 #[test]

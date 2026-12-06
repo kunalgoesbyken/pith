@@ -26,6 +26,12 @@ impl App {
                     open_path(dir);
                 }
             }
+            UiEvent::OpenModelsFolder => {
+                if let Some(dir) = self.models_folder() {
+                    let _ = std::fs::create_dir_all(&dir);
+                    open_path(&dir);
+                }
+            }
             UiEvent::DeleteData => {
                 let confirmed = self
                     .data_dir

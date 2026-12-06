@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use pith_core::{Access, Counts, ForegroundApp, MemoryKind, Model, ModelPreset, Setting};
@@ -91,6 +92,7 @@ pub fn sample_overview() -> Overview {
             ],
             partial: vec![ModelPreset::Large],
             stage: Model::Ready,
+            folder: PathBuf::from(r"C:\Users\you\AppData\Local\Pith\data\models"),
         },
         status: "Ready".into(),
         stats: StatsView {

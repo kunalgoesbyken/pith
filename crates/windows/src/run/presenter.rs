@@ -2,9 +2,7 @@ use pith_core::{
     Config, Counts, KeyAction, MODEL_READY_NOTICE, Preferences, Standing, TrayView, log,
     model_failed_notice,
 };
-use std::path::PathBuf;
-
-use pith_infer::{downloaded, models_dir, partly_downloaded};
+use pith_infer::{Folders, downloaded, partly_downloaded};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{IsDialogMessageW, MSG};
 use windows::core::w;
@@ -36,7 +34,7 @@ pub struct Presenter {
     about: AboutView,
     memory: MemoryView,
     people: Vec<PersonLine>,
-    models: Option<PathBuf>,
+    folders: Option<Folders>,
 }
 
 impl Presenter {
@@ -67,7 +65,7 @@ impl Presenter {
             about: AboutView::default(),
             memory: MemoryView::default(),
             people: Vec::new(),
-            models: options.data_dir.as_deref().map(models_dir),
+            folders: options.folders(),
         }
     }
 
@@ -191,7 +189,7 @@ impl Presenter {
 
     fn show_settings(&self, prefs: &Preferences, view: &TrayView) {
         if let Some(window) = self.settings.as_ref().filter(|window| window.is_open()) {
-            window.refresh(prefs.saved(), &self.overview(view.clone()));
+            window.refresh(prefs.saved(), &self.overview(view.clone(), prefs));
         }
     }
 
@@ -205,7 +203,11 @@ impl Presenter {
         });
     }
 
-    fn overview(&self, view: TrayView) -> Overview {
+    fn overview(&self, view: TrayView, prefs: &Preferences) -> Overview {
+        let models = self
+            .folders
+            .as_ref()
+            .map(|folders| folders.models(prefs.saved()));
         Overview {
             status: view.status,
             stats: self.records.view(),
@@ -216,13 +218,10 @@ impl Presenter {
             about: self.about.clone(),
             memory: self.memory.clone(),
             models: ModelsView {
-                downloaded: self.models.as_deref().map(downloaded).unwrap_or_default(),
-                partial: self
-                    .models
-                    .as_deref()
-                    .map(partly_downloaded)
-                    .unwrap_or_default(),
+                downloaded: models.as_deref().map(downloaded).unwrap_or_default(),
+                partial: models.as_deref().map(partly_downloaded).unwrap_or_default(),
                 stage: self.standing.model().clone(),
+                folder: models.unwrap_or_default(),
             },
             people: self.people.clone(),
         }
@@ -253,7 +252,7 @@ impl Presenter {
         match SettingsWindow::open(
             prefs.saved(),
             prefs.recommended(),
-            &self.overview(self.standing.tray_view(prefs)),
+            &self.overview(self.standing.tray_view(prefs), prefs),
         ) {
             Ok(window) => {
                 window.show();

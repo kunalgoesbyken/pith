@@ -34,6 +34,8 @@ const PAGE_STEP: i32 = 96;
 const REVEAL_MARGIN: i32 = 16;
 const SCREEN_SHARE_PERCENT: i32 = 90;
 const TEXT_BLEED: i32 = 2;
+const MODEL_FILE_LABEL: &str = "Model files";
+const MODEL_FILE_PATTERN: &str = "*.gguf";
 const UNUSABLE_KEY: &str = "That key can not be used for a shortcut.";
 
 fn frame_for(scale: Scale, logical: (i32, i32)) -> (i32, i32) {
@@ -231,6 +233,21 @@ fn click(window: HWND, id: i32) {
             if let Some(setting) = config.and_then(|config| picker::choose_app(window, id, &config))
             {
                 apply(window, setting);
+            }
+        }
+        Action::ChooseModelsFolder => {
+            let start = read(|model| model.overview.models.folder.clone());
+            if let Some(folder) = start.and_then(|start| ui::choose_folder(window, &start)) {
+                apply(window, Setting::ModelsDir(Some(folder)));
+            }
+        }
+        Action::ChooseModelFile => {
+            let kind = ui::FileKind {
+                label: MODEL_FILE_LABEL,
+                pattern: MODEL_FILE_PATTERN,
+            };
+            if let Some(file) = ui::choose_file(window, kind) {
+                apply(window, Setting::ModelPath(Some(file)));
             }
         }
     }

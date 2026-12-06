@@ -1,12 +1,13 @@
 # Config
 
-Every setting lives in `%APPDATA%\Pith\config\config.toml`. An invalid value is reported in the tray, and the defaults are used until you fix it.
+Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` inside the `data` folder when Pith is portable (see the end of this page). An invalid value is reported in the tray, and the defaults are used until you fix it.
 
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | true | suggest at all |
 | `model` | recommended for your PC | one of `small`, `standard`, `large`, `qwen3.5-0.8b`, `lfm2.5-350m`, `granite4-350m`, `lfm2.5-1.2b` or `qwen3.5-2b` (the list is in [README.md](../README.md#models)); absent until you choose one in Settings. A name that is not on the list makes Pith ignore the settings file and say so, like any other bad value |
-| `model_path` | none | any GGUF file; overrides `model` |
+| `model_path` | none | any GGUF file; overrides `model`. Settings, Model, Choose file sets it, and Use the built-in models removes it |
+| `models_dir` | none | the folder the built-in models are downloaded to and read from. An absolute path is used as it is; a relative path is relative to the folder that holds `config.toml`; an empty value means none, which is the `models` folder inside Pith's data folder. Settings, Model, Models folder, Change sets it. Changing it does not move the models already downloaded, and a folder that does not exist yet is created by the next download. Ignored while `model_path` or `remote_url` is set |
 | `threads` | 0 | 0 = half the logical cores, at most 4 |
 | `context_tokens` | 1024 | model context; at most 16384 and at least `max_tokens` + 64 |
 | `context_chars` | 1200 | characters before the caret used as the prompt |
@@ -48,3 +49,7 @@ Every setting lives in `%APPDATA%\Pith\config\config.toml`. An invalid value is 
 | `typing_wpm` | 40 | your typing speed, used for the time-saved estimate (1 to 500) |
 | `remote_url` | none | use an OpenAI-compatible `/v1/completions` server instead of the local model; `https`, or `http` to this computer |
 | `remote_model` | none | the `model` name sent to that server |
+
+## Portable copy
+
+Make a folder named `data` next to `pith.exe` (or next to the `pith` program on Linux) and Pith keeps everything in it: `config.toml`, the `models` folder, `pith.log`, the `onboarded` file and every other file Pith writes, such as the saved sentences, About you facts and Memory. The `data` folder has to be a folder, not a file; without it Pith uses the usual folders. A portable copy does not add the Start menu shortcut, and on Linux it does not write the start-at-login entry. Moving the `pith.exe` and `data` folder together moves your whole setup. To keep the models somewhere else, set `models_dir`.

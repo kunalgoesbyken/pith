@@ -1,7 +1,8 @@
+use std::path::PathBuf;
 use std::time::SystemTime;
 
 use pith_core::{Event, Model, ModelPreset, PauseSpan, Preferences, Setting, log};
-use pith_infer::{find_local, models_dir, remove_model};
+use pith_infer::{find_local, remove_model};
 
 use super::App;
 use crate::onboarding::Event as OnboardingEvent;
@@ -50,14 +51,18 @@ impl App {
         self.sync_meaning();
     }
 
+    pub(super) fn models_folder(&self) -> Option<PathBuf> {
+        let folders = self.folders.as_ref()?;
+        Some(folders.models(self.prefs.saved()))
+    }
+
     pub(super) fn fall_back_from(&mut self, error: &str) -> bool {
         let Some(previous) = self.prefs.fall_back() else {
             return false;
         };
         let saved = self
-            .data_dir
-            .as_deref()
-            .is_some_and(|data| find_local(&models_dir(data), previous.spec()).is_some());
+            .models_folder()
+            .is_some_and(|dir| find_local(&dir, previous.spec()).is_some());
         if !saved {
             return false;
         }
@@ -85,8 +90,7 @@ impl App {
             .prefs
             .saved()
             .uses_preset(self.prefs.recommended(), preset);
-        let dir = self.data_dir.as_deref().map(models_dir);
-        let Some(dir) = dir.filter(|_| !in_use) else {
+        let Some(dir) = self.models_folder().filter(|_| !in_use) else {
             log(&format!("model not deleted: {} is in use", preset.label()));
             return;
         };

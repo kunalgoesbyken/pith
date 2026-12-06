@@ -1,5 +1,7 @@
+use std::path::Path;
+
 use pith_core::{
-    Backend, Config, IDLE_UNLOAD_CHOICES, Model as Stage, ModelPreset, RETRY_LABEL, Reach, Setting,
+    Backend, IDLE_UNLOAD_CHOICES, Model as Stage, ModelPreset, RETRY_LABEL, Reach, Setting,
     Transfer, TrayCommand, thread_choices,
 };
 
@@ -113,22 +115,68 @@ fn picker_rows(model: &Model) -> Vec<Row> {
         .collect()
 }
 
-fn external_row(config: &Config, backend: &Backend) -> Row {
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .unwrap_or(path.as_os_str())
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn choose_file_button() -> Item {
+    Item::button("Choose file", Tone::Standard, Action::ChooseModelFile)
+        .named("Choose a model file")
+}
+
+fn external_row(model: &Model, backend: &Backend) -> Row {
+    let config = &model.config;
     let title = match (backend, config.reach()) {
         (Backend::Remote { .. }, Reach::Server(host)) => format!("Using the server at {host}"),
         (Backend::Remote { .. }, Reach::ThisPc) => "Using a server on this PC".to_string(),
         _ => "Using your own model file".to_string(),
     };
-    Row::titled(&title)
-        .caption("Change it in the settings file.")
-        .control(
+    let row = Row::titled(&title);
+    let Backend::File(path) = backend else {
+        return row.caption("Change it in the settings file.").control(
             Item::button(
                 "Open file",
                 Tone::Standard,
                 Action::Emit(UiEvent::OpenConfigFile),
             )
             .named("Open settings file"),
-        )
+        );
+    };
+    let row = match &model.overview.models.stage {
+        Stage::Failed(error) => row.voiced(error, Voice::Alert),
+        _ => row.caption(&file_name(path)),
+    };
+    row.buttons(vec![
+        choose_file_button(),
+        Item::button(
+            "Use the built-in models",
+            Tone::Standard,
+            Action::Apply(Setting::ModelPath(None)),
+        ),
+    ])
+}
+
+fn storage_rows(model: &Model) -> Vec<Row> {
+    vec![
+        Row::titled("Models folder")
+            .caption(&model.overview.models.folder.display().to_string())
+            .buttons(vec![
+                Item::button("Change", Tone::Standard, Action::ChooseModelsFolder)
+                    .named("Change models folder"),
+                Item::button(
+                    "Open",
+                    Tone::Standard,
+                    Action::Emit(UiEvent::OpenModelsFolder),
+                )
+                .named("Open models folder"),
+            ]),
+        Row::titled("Use your own model file")
+            .caption("Run a model you already have instead of the list above.")
+            .control(choose_file_button()),
+    ]
 }
 
 fn idle_label(seconds: u64) -> String {
@@ -180,8 +228,10 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
     match model.config.backend(model.recommended) {
         Backend::Preset(_) => {
             sheet.list(picker_rows(model));
+            sheet.heading("Model files");
+            sheet.list(storage_rows(model));
         }
-        external => sheet.list(vec![external_row(&model.config, &external)]),
+        external => sheet.list(vec![external_row(model, &external)]),
     }
     sheet.heading("Performance");
     sheet.list(performance_rows(model));

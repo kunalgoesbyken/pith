@@ -11,6 +11,8 @@ pub enum Action {
     Emit(UiEvent),
     Record(KeyAction, usize),
     ChooseApp,
+    ChooseModelsFolder,
+    ChooseModelFile,
     ListPage(usize),
     SaveAbout,
     ForgetLine(usize),

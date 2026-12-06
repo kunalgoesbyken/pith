@@ -146,6 +146,16 @@ pub(crate) fn variants(theme: &str, fallback: [u8; 3]) {
             Some(Rival::TextSuggestions),
         ),
         ("model-remote", Page::Model, remote, sample_overview(), None),
+        (
+            "model-file",
+            Page::Model,
+            Config {
+                model_path: Some("D:/models/Qwen3-1.7B-Q4_K_M.gguf".into()),
+                ..Config::default()
+            },
+            sample_overview(),
+            None,
+        ),
     ];
     for (name, page, config, overview, rival) in cases {
         let window = home(&config, &overview, rival);

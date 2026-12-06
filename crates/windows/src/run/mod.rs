@@ -10,7 +10,7 @@ mod presenter;
 mod stats;
 mod style;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use std::time::Instant;
@@ -18,7 +18,7 @@ use std::time::Instant;
 use pith_core::{
     Config, Engine, Event, ModelPreset, Observer, Preferences, TrayCommand, UpdateWatch,
 };
-use pith_infer::{Updater, Worker};
+use pith_infer::{Folders, Updater, Worker};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
@@ -76,6 +76,18 @@ pub struct Options {
     pub updater: Option<Arc<dyn Updater>>,
 }
 
+impl Options {
+    fn folders(&self) -> Option<Folders> {
+        let data = self.data_dir.clone()?;
+        let config = self
+            .config_path
+            .as_deref()
+            .and_then(Path::parent)
+            .map_or_else(|| data.clone(), Path::to_path_buf);
+        Some(Folders::new(config, data))
+    }
+}
+
 struct App {
     control: HWND,
     engine: Engine,
@@ -89,6 +101,7 @@ struct App {
     speller: Option<Speller>,
     overlay: Overlay,
     data_dir: Option<PathBuf>,
+    folders: Option<Folders>,
     erasing: Option<PathBuf>,
     style: Style,
     about: About,
@@ -114,6 +127,7 @@ impl App {
             let spelled = inbox.clone();
             move |generation, spelling| spelled.post(Inbound::Spelled(generation, spelling))
         });
+        let folders = options.folders();
         let presenter = Presenter::new(&config, &options, appearance);
         let mut prefs = Preferences::new(
             config.clone(),
@@ -140,6 +154,7 @@ impl App {
             updates: UpdateWatch::open(options.data_dir.as_deref()),
             updater: options.updater,
             data_dir: options.data_dir,
+            folders,
             erasing: None,
             inbox,
             inbound,
