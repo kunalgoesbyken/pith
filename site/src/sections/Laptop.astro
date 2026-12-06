@@ -8,7 +8,7 @@ const specs = [
   { title: 'No keyboard hook', body: 'On Windows, Pith never sees your keystrokes.' },
 ];
 
-const settingsShot = { src: '/img/settings-dark.webp', width: 1280, height: 922 };
+const settingsShot = { src: '/img/settings-general.webp', width: 960, height: 760 };
 
 const privacy = [
   { term: 'What you type', detail: 'Kept in memory, never sent.' },
@@ -26,8 +26,8 @@ const privacy = [
     </div>
     <div class="laptop">
       <figure class="shot" data-reveal="wipe">
-        <figcaption><h3>Memory settings. Turn it off per app, or pause it for an hour.</h3></figcaption>
-        <img src={settingsShot.src} width={settingsShot.width} height={settingsShot.height} alt="Pith's Memory settings page in a light Windows window, with a switch for each app and a timed pause for Memory" loading="lazy" />
+        <figcaption><h3>Settings. Choose when it suggests and how often.</h3></figcaption>
+        <img src={settingsShot.src} width={settingsShot.width} height={settingsShot.height} alt="Pith's General settings page in dark mode. Under Suggestions: Suggest as I type is on, When to suggest is set to As I type, How often to Normal, Suggestion length to Normal and Tab keeps to A phrase. Under Writing, Fix typos is on." loading="lazy" />
       </figure>
       <dl class="specs">
         {specs.map((spec, i) => (
