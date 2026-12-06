@@ -9,10 +9,12 @@ use windows::Win32::System::Memory::{
 };
 use windows::Win32::System::Ole::CF_UNICODETEXT;
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_V};
-use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_PASTE};
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SendMessageW, WM_PASTE};
 use windows::core::PCWSTR;
 
+use crate::apps::trims_pasted_space;
 use crate::input::keys::{send_typed_then_chord, wait_for_modifiers_released};
+use crate::system::process::{process_name, window_pid, window_title};
 use crate::system::wide::wide;
 
 const GDI_FORMATS: [u32; 7] = [2, 3, 9, 14, 0x80, 0x82, 0x8E];
@@ -151,8 +153,8 @@ impl Trigger {
 
     fn split(self, text: &str) -> (&str, &str) {
         match self {
-            Trigger::Chord => split_leading_spaces(text),
-            Trigger::Message(_) => ("", text),
+            Trigger::Chord if foreground_trims_pasted_space() => split_leading_spaces(text),
+            Trigger::Chord | Trigger::Message(_) => ("", text),
         }
     }
 
@@ -164,6 +166,13 @@ impl Trigger {
             },
         }
     }
+}
+
+fn foreground_trims_pasted_space() -> bool {
+    let window = unsafe { GetForegroundWindow() };
+    window_pid(window)
+        .and_then(process_name)
+        .is_some_and(|app| trims_pasted_space(&app, &window_title(window)))
 }
 
 fn split_leading_spaces(text: &str) -> (&str, &str) {
