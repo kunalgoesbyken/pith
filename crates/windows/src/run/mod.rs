@@ -267,8 +267,21 @@ impl App {
         }
         self.overlay.hide();
         self.keyboard.stop();
+        let keep: Vec<PathBuf> = self
+            .prefs
+            .config_path()
+            .map(Path::to_path_buf)
+            .into_iter()
+            .chain(
+                self.prefs
+                    .saved()
+                    .models_dir
+                    .as_ref()
+                    .and_then(|_| self.models_folder()),
+            )
+            .collect();
         match self.erasing {
-            Some(dir) => erase(&dir, self.worker),
+            Some(dir) => erase(&dir, &keep, self.worker),
             None => drop(self.worker),
         }
     }

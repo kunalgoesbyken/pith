@@ -6,7 +6,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Added
 
-- Portable copy: if a folder named `data` sits next to `pith.exe`, Pith keeps `config.toml`, the models, `pith.log` and every other file in it, and does not add the Start menu shortcut (on Linux it does not write the start-at-login entry either). Without that folder nothing changes. See docs/config.md.
+- Portable copy: if a folder named `data` sits next to `pith.exe`, Pith keeps `config.toml`, the models, `pith.log` and every other file in it, and does not add the Start menu shortcut (on Linux it does not write the start-at-login entry either). Delete model and data empties that folder but keeps `config.toml`. Without that folder nothing changes. See docs/config.md.
 - New `models_dir` setting for the folder the built-in models are downloaded to and read from. An absolute path is used as it is, a relative path is relative to the folder that holds `config.toml`, and an empty value means the default folder. Models already downloaded are not moved. The download, the downloaded and partly downloaded lists, Delete and the Model page all use the same folder.
 - Settings, Model has a Models folder row with Change (a folder picker) and Open, and a Use your own model file row with Choose file. When you use your own file the row shows its name, Choose file picks another one, and Use the built-in models goes back to the list. If the file cannot be loaded its error shows in that row.
 - Copy diagnostics shows only the last folder name of `models_dir`, like it does for `model_path`.

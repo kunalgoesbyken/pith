@@ -13,9 +13,9 @@ const DELETE_RETRY: Duration = Duration::from_millis(250);
 const RELEASE_WAIT: Duration = Duration::from_secs(5);
 const LISTED_LEFTOVERS: usize = 5;
 
-pub fn erase(dir: &Path, worker: Worker) {
+pub fn erase(dir: &Path, keep: &[PathBuf], worker: Worker) {
     let released = worker.shutdown(RELEASE_WAIT);
-    let left = remove_contents(dir, DELETE_ATTEMPTS, DELETE_RETRY);
+    let left = remove_contents(dir, keep, DELETE_ATTEMPTS, DELETE_RETRY);
     log(&format!(
         "data removed, model released {released}, {} item(s) left",
         left.len()
@@ -33,14 +33,14 @@ pub fn erase(dir: &Path, worker: Worker) {
     }
 }
 
-fn remove_contents(dir: &Path, attempts: u32, delay: Duration) -> Vec<PathBuf> {
-    let mut remaining = leftovers(dir);
+fn remove_contents(dir: &Path, keep: &[PathBuf], attempts: u32, delay: Duration) -> Vec<PathBuf> {
+    let mut remaining = leftovers(dir, keep);
     for _ in 1..attempts {
         if remaining.is_empty() {
             break;
         }
         std::thread::sleep(delay);
-        remaining = leftovers(dir);
+        remaining = leftovers(dir, keep);
     }
     remaining
 }
@@ -74,13 +74,16 @@ fn leftover_notice(dir: &Path, left: &[PathBuf]) -> Option<String> {
     ))
 }
 
-fn leftovers(dir: &Path) -> Vec<PathBuf> {
+fn leftovers(dir: &Path, keep: &[PathBuf]) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
     let mut failed = Vec::new();
     for entry in entries.flatten() {
         let path = entry.path();
+        if keep.iter().any(|kept| kept.starts_with(&path)) {
+            continue;
+        }
         let removed = match entry.file_type() {
             Ok(kind) if kind.is_dir() => std::fs::remove_dir_all(&path),
             _ => std::fs::remove_file(&path),
@@ -111,10 +114,10 @@ mod tests {
         std::fs::create_dir_all(dir.join("models").join("deep")).unwrap();
         std::fs::write(dir.join("models").join("deep").join("a.gguf"), "x").unwrap();
         std::fs::write(dir.join("pith.log"), "x").unwrap();
-        assert!(remove_contents(&dir, 1, Duration::ZERO).is_empty());
+        assert!(remove_contents(&dir, &[], 1, Duration::ZERO).is_empty());
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
         let absent = dir.join("absent");
-        assert!(remove_contents(&absent, 3, Duration::ZERO).is_empty());
+        assert!(remove_contents(&absent, &[], 3, Duration::ZERO).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -129,8 +132,30 @@ mod tests {
             std::fs::write(partial_path(spec, &models), "x").unwrap();
         }
         std::fs::write(models.join("Old-Model.gguf.part"), "x").unwrap();
-        assert!(remove_contents(&dir, 1, Duration::ZERO).is_empty());
+        assert!(remove_contents(&dir, &[], 1, Duration::ZERO).is_empty());
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_portable_copy_keeps_its_settings_file_and_a_chosen_models_folder() {
+        let dir = scratch("keep");
+        let config = dir.join("config.toml");
+        let chosen = dir.join("mine").join("models");
+        std::fs::create_dir_all(&chosen).unwrap();
+        std::fs::write(chosen.join("a.gguf"), "x").unwrap();
+        std::fs::write(&config, "max_words = 9").unwrap();
+        std::fs::create_dir_all(models_dir(&dir)).unwrap();
+        std::fs::write(dir.join("pith.log"), "x").unwrap();
+        let keep = [config.clone(), chosen.clone()];
+        assert!(remove_contents(&dir, &keep, 1, Duration::ZERO).is_empty());
+        let mut left: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        left.sort();
+        assert_eq!(left, [config, dir.join("mine")]);
+        assert!(chosen.join("a.gguf").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -161,7 +186,10 @@ mod tests {
             .share_mode(0)
             .open(&locked)
             .unwrap();
-        assert_eq!(remove_contents(&dir, 2, Duration::from_millis(1)), [locked]);
+        assert_eq!(
+            remove_contents(&dir, &[], 2, Duration::from_millis(1)),
+            [locked]
+        );
         assert!(!dir.join("other.txt").exists());
         drop(_held);
         let _ = std::fs::remove_dir_all(&dir);
