@@ -23,6 +23,7 @@ Pith keeps the suggestion with Tab. Several tools take Tab for their own suggest
 - **Word:** File, Options, Advanced, Editing options, untick `Show text predictions while typing`.
 - **Outlook:** File, Options, Mail, Compose messages, untick `Show text predictions while typing`.
 - **Gmail:** Settings (the gear), See all settings, General, Smart Compose, choose `Writing suggestions off`.
+- **Edge:** open `edge://settings/languages` and turn off `Use text prediction`. Edge shows its grey text with a small Tab badge in plain text boxes.
 - **Windows text suggestions:** Settings, Time & language, Typing, turn off `Show text suggestions when typing on the physical keyboard`. Pith's Settings page shows a Review button when this is on.
 
 You can also move Pith to other keys in Settings, Shortcuts, or in `accept_keys` ([config.md](config.md)). When a suggestion is showing and you need a real Tab, press Esc and then Tab, or set a Tab pass-through key with `tab_through_key`.

@@ -2,21 +2,13 @@
 import gmail from '../assets/apps/gmail.svg?raw';
 import chrome from '../assets/apps/googlechrome.svg?raw';
 import notepad from '../assets/apps/notepad.svg?raw';
-import slack from '../assets/apps/slack.svg?raw';
 import discord from '../assets/apps/discord.svg?raw';
-import teams from '../assets/apps/microsoftteams.svg?raw';
-import outlook from '../assets/apps/microsoftoutlook.svg?raw';
-import word from '../assets/apps/microsoftword.svg?raw';
 
 const apps = [
   { name: 'Gmail', mark: gmail },
   { name: 'Chrome', mark: chrome },
   { name: 'Windows Notepad', mark: notepad },
-  { name: 'Slack', mark: slack },
   { name: 'Discord', mark: discord },
-  { name: 'Teams', mark: teams },
-  { name: 'Outlook', mark: outlook },
-  { name: 'Word', mark: word },
 ];
 
 const clips = [
@@ -69,7 +61,7 @@ const clips = [
             <li class="app" title={app.name}><span class="app__mark" set:html={app.mark} /><span class="visually-hidden">{app.name}</span></li>
           ))}
         </ul>
-        <p class="proof__fine">It also works in text boxes, search boxes and rich text boxes in Chrome on Windows. The recordings show Gmail in Chrome and Notepad, and the text in them is made up.</p>
+        <p class="proof__fine">It also works in text boxes, search boxes and rich text boxes in Chrome and Edge on Windows. The recordings show Gmail in Chrome and Notepad, and the text in them is made up.</p>
       </div>
       <button class="proof__toggle" type="button" data-proof-toggle hidden>Pause recordings</button>
     </div>

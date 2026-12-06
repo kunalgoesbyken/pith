@@ -66,9 +66,9 @@ Pause while you type and Pith shows the rest of your sentence in grey at the car
 
 | | |
 |---|---|
-| **Works** | Gmail in Chrome, Windows Notepad, and text boxes, search boxes and rich text boxes in Chrome on Windows. Automated tests also cover Edge and an Electron app. |
-| **Not yet** | Google Docs. Suggestions in the middle of a line (Pith only suggests at the end of the text, or before closing punctuation). |
-| **Not tested yet** | Word, Outlook, Slack, Teams, Discord. |
+| **Works** | Gmail in Chrome, Windows Notepad, Discord, and text boxes, search boxes and rich text boxes in Chrome and Edge on Windows. Automated tests also cover an Electron app. |
+| **Not yet** | Google Docs. Teams: accepting a suggestion drops the space before it ([#64](https://github.com/kunalgoesbyken/pith/issues/64)). Suggestions in the middle of a line (Pith only suggests at the end of the text, or before closing punctuation). |
+| **Not tested yet** | Word, Outlook, Slack. |
 | **Never** | Password fields, password managers and sign-in screens. |
 
 <p align="center">
