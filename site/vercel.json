@@ -3,9 +3,9 @@
   "trailingSlash": false,
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "has": [{ "type": "host", "value": "pith.kunalrc.xyz" }],
-      "destination": "https://pithtype.com/:path*",
+      "destination": "https://pithtype.com/$1",
       "permanent": true
     }
   ]
