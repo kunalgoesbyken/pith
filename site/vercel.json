@@ -1,4 +1,12 @@
 {
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- .",
-  "trailingSlash": false
+  "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "pith.kunalrc.xyz" }],
+      "destination": "https://pithtype.com/:path*",
+      "permanent": true
+    }
+  ]
 }
