@@ -1,8 +1,9 @@
 ---
 const models = [
-  { name: 'Small', note: 'English first', download: '271 MB', memory: '370 MB', keystroke: '59 ms', saved: '40%' },
-  { name: 'Standard', note: 'Many languages', download: '397 MB', memory: '590 MB', keystroke: '83 ms', saved: '43%', pick: 'Most PCs' },
-  { name: 'Large', note: 'Saves the most', download: '1,107 MB', memory: '1,270 MB', keystroke: '221 ms', saved: '48%' },
+  { name: 'Granite 4.0 350M', note: 'Fastest, smallest', download: '237 MB', memory: '430 MB', keystroke: '32 ms', saved: '42%', pick: 'Low-end PCs' },
+  { name: 'Qwen3 0.6B', note: 'Many languages', download: '397 MB', memory: '590 MB', keystroke: '53 ms', saved: '42%', pick: 'Most PCs' },
+  { name: 'Qwen3 1.7B', note: 'Still fast, saves more', download: '1,107 MB', memory: '1,270 MB', keystroke: '131 ms', saved: '48%', pick: '16 GB, 12 cores' },
+  { name: 'Qwen3.5 2B', note: 'Fewest mistakes, slow', download: '1,274 MB', memory: '1,910 MB', keystroke: '837 ms', saved: '50%' },
 ];
 ---
 
@@ -38,7 +39,7 @@ const models = [
         ))}
       </tbody>
     </table>
-    <p class="caption models__caption">Median per keystroke on one 8-core PC.</p>
+    <p class="caption models__caption">Median per keystroke from the same typing test for every model, on one test PC with 4 threads.</p>
   </div>
 </section>
 

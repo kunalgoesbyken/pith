@@ -4,6 +4,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-06
+
 ### Added
 
 - Portable copy: if a folder named `data` sits next to `pith.exe`, Pith keeps `config.toml`, the models, `pith.log` and every other file in it, and does not add the Start menu shortcut (on Linux it does not write the start-at-login entry either). Delete model and data empties that folder but keeps `config.toml`. The copy installed by `pith-setup.exe` ignores a `data` folder, because each update replaces its program folder. Without that folder nothing changes. See docs/config.md.
@@ -21,6 +23,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- Clicking a switch below the fold no longer leaves the page drawn at its old scroll position with only that switch redrawn.
 - Restarting to finish an update from the tray now keeps the options Pith was started with, such as `--model` or `--threads`, instead of starting with none of them.
 - Uninstalling the copy installed by `pith-setup.exe` no longer turns off Start with Windows for another copy of Pith, such as the portable zip, when that copy is the one set to start.
 - The Scoop package no longer adds a second Start menu entry next to the one Pith adds itself.
@@ -215,7 +218,8 @@ First release. Windows first, with an experimental Linux build.
 - Every release has `pith.exe`, a portable zip, the Linux tarball and a `SHA256SUMS` file, each with a GitHub build attestation. See [docs/verify.md](docs/verify.md).
 - `pith.exe` is not code-signed yet.
 
-[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/kunalgoesbyken/pith/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/kunalgoesbyken/pith/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/kunalgoesbyken/pith/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/kunalgoesbyken/pith/compare/v0.3.0...v0.3.1
