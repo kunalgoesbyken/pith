@@ -2,16 +2,31 @@
 import '@fontsource-variable/newsreader/opsz.css';
 import '@fontsource-variable/hanken-grotesk';
 import '../styles/global.css';
+import { links } from '../content/links';
 
 interface Props {
   title: string;
   description: string;
+  home?: boolean;
 }
 
-const { title, description } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const { title, description, home = false } = Astro.props;
+const canonical = new URL(Astro.url.pathname.replace(/(.)\/$/, '$1'), Astro.site).href;
 const image = new URL('/og.png', Astro.site).href;
 const imageAlt = 'Pith: the rest of your sentence, in grey. A half-typed sentence with the suggestion in grey after the caret.';
+const app = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'Pith',
+  description,
+  url: Astro.site?.href,
+  applicationCategory: 'UtilitiesApplication',
+  operatingSystem: 'Windows 10, Windows 11, Linux',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  downloadUrl: links.download,
+  sameAs: [links.repo],
+  license: links.licence,
+};
 ---
 
 <!doctype html>
@@ -38,7 +53,11 @@ const imageAlt = 'Pith: the rest of your sentence, in grey. A half-typed sentenc
     <meta name="twitter:image:alt" content={imageAlt} />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="sitemap" href="/sitemap.xml" />
+    {home && <script type="application/ld+json" set:html={JSON.stringify(app)} />}
     <script is:inline>document.documentElement.classList.add('js')</script>
+    <script is:inline>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+    <script is:inline defer src="/_vercel/insights/script.js"></script>
   </head>
   <body>
     <slot />

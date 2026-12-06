@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download_for_Windows-dd6528?style=for-the-badge"></a>
   <a href="#linux-x11"><img alt="Install on Linux" src="https://img.shields.io/badge/Install_on_Linux-1c1814?style=for-the-badge"></a>
-  <a href="https://pith.kunalrc.xyz"><img alt="Website" src="https://img.shields.io/badge/Website-f4efe6?style=for-the-badge"></a>
+  <a href="https://pithtype.com"><img alt="Website" src="https://img.shields.io/badge/Website-f4efe6?style=for-the-badge"></a>
 </p>
 
 <p align="center">

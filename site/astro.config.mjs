@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
-  site: 'https://pith.kunalrc.xyz',
+  site: 'https://pithtype.com',
+  trailingSlash: 'never',
 });
