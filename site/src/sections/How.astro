@@ -25,7 +25,7 @@ const steps = [
             <span class="how__num">{i + 1}</span>
             <h3>{step.title}</h3>
             <p>{step.body}</p>
-            {step.pill && <img class="how__pill" src="/img/pill.webp" width="513" height="50" alt="Pith's suggestion pill below a field, with a Tab hint" loading="lazy" />}
+            {step.pill && <div class="how__pill"><img src="/img/pill.webp" width="513" height="50" alt="Pith's suggestion pill below a field, with a Tab hint" loading="lazy" /></div>}
           </li>
         ))}
       </ol>
@@ -70,7 +70,8 @@ const steps = [
   .how__step h3 { font-size: var(--text-title); }
   .how__step p { color: var(--color-ink-2); }
   .how__num { transition: color var(--dur-short) var(--ease-out); color: var(--color-muted); font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
-  .how__pill { width: min(100%, 360px); margin-top: var(--space-xs); border-radius: 10px; }
+  .how__pill { width: fit-content; max-width: 100%; margin-top: var(--space-xs); padding: var(--space-md); border-radius: 16px; background: var(--color-sage); }
+  .how__pill img { width: 360px; max-width: 100%; border-radius: var(--radius-key); }
   .js .how__step { opacity: 0.45; }
   .js .how__step.is-active { opacity: 1; border-color: var(--color-ink); }
   .how__step.is-active .how__num { color: var(--color-ink); }
