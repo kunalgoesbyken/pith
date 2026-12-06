@@ -4,6 +4,10 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- Settings (Windows): the mouse wheel now scrolls the page when the pointer is over a text box (the Search box on Memory, Your facts and Pasted memories on About). The box used to take the wheel and do nothing with it.
+
 ## [0.3.5] - 2026-12-07
 
 ### Added

@@ -1,15 +1,17 @@
 use std::cell::RefCell;
 
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::{DeleteObject, HFONT};
 use windows::Win32::System::LibraryLoader::LoadLibraryW;
 use windows::Win32::UI::Controls::RichEdit::{
     CFM_COLOR, CHARFORMAT2W, CHARFORMATW, EM_EXLIMITTEXT, EM_SETBKGNDCOLOR, EM_SETCHARFORMAT,
     EM_SETEVENTMASK, EM_SETTEXTMODE, ENM_CHANGE, SCF_ALL, SCF_DEFAULT, TM_PLAINTEXT,
 };
+use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE, ES_WANTRETURN, GetWindowTextLengthW,
-    GetWindowTextW, SendMessageW, WM_SETFONT, WS_TABSTOP,
+    ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE, ES_WANTRETURN, GetParent, GetWindowTextLengthW,
+    GetWindowTextW, SendMessageW, WM_MOUSEHWHEEL, WM_MOUSEWHEEL, WM_NCDESTROY, WM_SETFONT,
+    WS_TABSTOP,
 };
 use windows::core::w;
 
@@ -22,6 +24,7 @@ use super::theme::{Theme, colorref};
 const BOX_STYLE: u32 = (ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN) as u32 | WS_TABSTOP.0;
 const LINE_STYLE: u32 = ES_AUTOHSCROLL as u32 | WS_TABSTOP.0;
 const MAX_CHARS: usize = 20_000;
+const SUBCLASS_ID: usize = 0x5748_4C53;
 
 thread_local! {
     static FONT: RefCell<Option<(u32, HFONT)>> = const { RefCell::new(None) };
@@ -45,6 +48,28 @@ fn font_for(scale: Scale) -> Option<HFONT> {
     })
 }
 
+unsafe extern "system" fn procedure(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _id: usize,
+    _data: usize,
+) -> LRESULT {
+    match message {
+        WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
+            if let Ok(parent) = unsafe { GetParent(hwnd) } {
+                return unsafe { SendMessageW(parent, message, Some(wparam), Some(lparam)) };
+            }
+        }
+        WM_NCDESTROY => unsafe {
+            let _ = RemoveWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID);
+        },
+        _ => {}
+    }
+    unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
+}
+
 pub fn create(
     parent: &Parent,
     id: i32,
@@ -57,6 +82,9 @@ pub fn create(
     let style = if single_line { LINE_STYLE } else { BOX_STYLE };
     let edit = parent.child(w!("RICHEDIT50W"), "", style, id, bounds)?;
     make_opaque(edit);
+    unsafe {
+        let _ = SetWindowSubclass(edit, Some(procedure), SUBCLASS_ID, 0);
+    }
     if let Some(hint) = hint {
         set_hint(edit, hint);
     }
