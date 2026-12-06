@@ -101,7 +101,7 @@ pub fn bitmap_info(width: i32, height: i32) -> BITMAPINFO {
     }
 }
 
-pub fn screenshot(region: RECT, path: &Path) {
+pub fn capture(region: RECT) -> Vec<u8> {
     let (width, height) = (region.right - region.left, region.bottom - region.top);
     let mut info = bitmap_info(width, height);
     let mut pixels = vec![0u8; (width * height * 4) as usize];
@@ -139,6 +139,12 @@ pub fn screenshot(region: RECT, path: &Path) {
     for pixel in pixels.as_chunks_mut::<4>().0 {
         pixel[3] = 255;
     }
+    pixels
+}
+
+pub fn screenshot(region: RECT, path: &Path) {
+    let (width, height) = (region.right - region.left, region.bottom - region.top);
+    let pixels = capture(region);
     let _ = std::fs::write(path, png(width as u32, height as u32, &pixels));
 }
 

@@ -1,0 +1,70 @@
+name: E2E
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    paths:
+      - crates/**
+      - Cargo.toml
+      - Cargo.lock
+      - .github/workflows/e2e.yml
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Scenarios to run, separated by commas (an empty value runs every scenario)
+        type: string
+        default: capture,expand,replyrecall
+
+env:
+  CARGO_TERM_COLOR: always
+  LIBCLANG_PATH: C:\Program Files\LLVM\bin
+  OUT: e2e-out
+
+jobs:
+  scenarios:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - id: image
+        shell: pwsh
+        run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ steps.image.outputs.version }}
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}\pith-model
+          key: model-${{ hashFiles('crates/core/src/config/catalog.rs') }}
+      - name: Build the harness
+        run: cargo build --locked --release -p pith-windows --example e2e
+      - name: Prepare the machine
+        shell: pwsh
+        run: |
+          ./.github/scripts/full-hd.ps1
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\pith-model", $env:OUT | Out-Null
+          "interactive: $([Environment]::UserInteractive)"
+          Add-Type -AssemblyName System.Windows.Forms
+          "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+      - name: Run the scenarios against Pith's own test windows
+        shell: pwsh
+        env:
+          PITH_E2E_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || 'capture,expand,replyrecall' }}
+        run: |
+          .\target\release\examples\e2e.exe "$env:RUNNER_TEMP\pith-model" $env:OUT | Tee-Object -FilePath "$env:OUT\e2e.log"
+          $code = $LASTEXITCODE
+          "## E2E ($env:PITH_E2E_ONLY)" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          Select-String -Path "$env:OUT\e2e.log" -Pattern '^\[(PASS|FAIL|INFO)\]|^RESULT' | ForEach-Object { $_.Line } | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          if ($code -ne 0) { exit $code }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: e2e
+          path: ${{ env.OUT }}

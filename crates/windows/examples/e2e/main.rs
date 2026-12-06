@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pith_core::{Chord, Config, ModelPreset, Observer, TrayCommand};
-use pith_infer::{Backend, Worker};
+use pith_infer::{Backend, Worker, resolve_backend};
 use pith_windows::{Inbound, Inbox, InsertMode, Options, Reader, Source, Start, run};
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
@@ -47,9 +47,31 @@ mod harness;
 
 use crate::checks::typo;
 
+fn model_file(path: PathBuf) -> PathBuf {
+    if !path.is_dir() {
+        return path;
+    }
+    let config = rig_config();
+    match resolve_backend(&config, ModelPreset::Granite4, &path, &|| false, &|_| {}) {
+        Ok(Backend::Local { model_path, .. }) => model_path,
+        Ok(_) => panic!("no local model in {}", path.display()),
+        Err(error) => panic!("model in {}: {error}", path.display()),
+    }
+}
+
+fn selected(only: Option<&str>, name: &str) -> bool {
+    only.is_none_or(|only| only.split(',').any(|part| name.contains(part.trim())))
+}
+
+fn selected_exactly(only: &str, name: &str) -> bool {
+    only.split(',').any(|part| name.contains(part.trim()))
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
-    let model = PathBuf::from(args.next().expect("model path"));
+    let model = model_file(PathBuf::from(
+        args.next().expect("model path or model folder"),
+    ));
     let out_dir = PathBuf::from(args.next().unwrap_or_else(|| ".".into()));
     let only = std::env::var("PITH_E2E_ONLY").ok();
     let data_dir = std::env::temp_dir().join("pith-e2e-data");
@@ -58,7 +80,10 @@ fn main() {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
     println!("--- onboarding");
-    let onboarding_failed = if only.as_deref().is_none_or(|o| "onboarding".contains(o)) {
+    let onboarding_failed = if only
+        .as_deref()
+        .is_none_or(|o| selected_exactly(o, "onboarding"))
+    {
         onboarding_checks()
     } else {
         0
@@ -198,25 +223,32 @@ fn main() {
             ("style", style_learning),
         ];
         for (name, scenario) in scenarios {
-            if only.as_deref().is_some_and(|o| !name.contains(o)) {
+            if !selected(only.as_deref(), name) {
                 continue;
             }
             println!("--- {name}");
             rig.resume_target();
             scenario(&mut rig);
         }
-        if only.as_deref().is_none_or(|o| "edge".contains(o)) {
+        if only.as_deref().is_none_or(|o| selected_exactly(o, "edge")) {
             println!("--- edge");
             rig.resume_target();
             overlay_at_screen_edge(&mut rig);
         }
-        if only.as_deref().is_none_or(|o| "anchor".contains(o)) {
+        if only
+            .as_deref()
+            .is_none_or(|o| selected_exactly(o, "anchor"))
+        {
             println!("--- anchor");
             rig.resume_target();
             overlay_anchors_without_a_usable_caret(&mut rig);
         }
         print_memory("loaded, after scenarios");
-        if idle_unload_secs > 0 && only.as_deref().is_none_or(|o| "unload".contains(o)) {
+        if idle_unload_secs > 0
+            && only
+                .as_deref()
+                .is_none_or(|o| selected_exactly(o, "unload"))
+        {
             println!("--- unload");
             idle_unload(&mut rig, Duration::from_secs(idle_unload_secs));
         }
