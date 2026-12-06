@@ -331,3 +331,40 @@ fn window_lines_with_emails_ids_or_codes_are_not_kept_but_clean_ones_are() {
     assert_eq!(notes.len(), 1, "{notes:?}");
     assert!(notes[0].text.contains("offsite kickoff"));
 }
+
+#[test]
+fn a_sentence_typed_in_one_app_survives_a_restart_and_helps_in_another() {
+    let dir = std::env::temp_dir().join(format!("pith-memory-apps-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let path = dir.join("memory.bin");
+    let mut writer = Engine::new(enabled());
+    let in_teams = FieldSnapshot {
+        app: "ms-teams".into(),
+        window_key: "Chat | Priya".into(),
+        window_title: "Chat | Priya".into(),
+        ..snapshot(1, "")
+    };
+    let notes = type_in(&mut writer, in_teams, "", &format!("{FLIGHT} "));
+    assert_eq!(texts(&notes), [FLIGHT]);
+    let mut store =
+        crate::MemoryStore::open(path.clone(), Box::new(crate::PlainVault), 10).unwrap();
+    assert!(store.add(notes, 10));
+    store.flush().unwrap();
+    drop(store);
+    let reopened = crate::MemoryStore::open(path, Box::new(crate::PlainVault), 20).unwrap();
+    let mut reader = Engine::new(enabled());
+    reader.handle(Event::Memory(Arc::new(
+        Memory::default().sync(reopened.items()),
+    )));
+    let (generation, prompt) = request_prompt(&mut reader, ASK);
+    assert!(prompt.contains(FLIGHT), "{prompt}");
+    let out = reader.handle(Event::Completed {
+        generation,
+        result: Ok(completion(" Monday at a quarter")),
+    });
+    let Some(Action::Show { source, .. }) = out.first() else {
+        panic!("{out:?}")
+    };
+    assert_eq!(source.as_deref(), Some("from ms-teams: Chat | Priya"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

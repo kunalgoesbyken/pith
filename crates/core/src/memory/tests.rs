@@ -391,3 +391,84 @@ fn a_deleted_seen_note_does_not_come_back_but_a_retyped_sentence_does() {
     expired.erase().unwrap();
     assert!(expired.add(vec![seen()], later));
 }
+
+const FRIDAY: &str = "The vendor contract renewal for the Hyderabad office is due on Friday.";
+const MONDAY: &str = "The vendor contract renewal for the Hyderabad office is due on Monday.";
+const RENEWAL_QUERY: &str =
+    "Can you check whether the vendor contract renewal for the Hyderabad office is due";
+
+fn wrote_in(text: &str, app: &str, title: &str) -> Item {
+    note(Kind::Wrote, text, app, title).at(NOW)
+}
+
+fn picked_in(memory: &Memory, app: &str, title: &str, before: &str) -> Vec<String> {
+    let field = FieldSnapshot {
+        app: app.into(),
+        window_title: title.into(),
+        window_key: title.into(),
+        ..field(before)
+    };
+    Recall::default()
+        .pick(
+            (&Recent::default(), &Profile::default(), memory),
+            &field,
+            &config(),
+            Instant::now(),
+        )
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
+fn with_filler(items: Vec<Item>) -> Memory {
+    let filler = (0..40).map(|i| {
+        wrote_in(
+            &format!("Gardening notes for the balcony plants, batch {i}."),
+            "notes",
+            "Garden",
+        )
+    });
+    Memory::default().sync(&filler.chain(items).collect::<Vec<_>>())
+}
+
+#[test]
+fn memory_from_one_app_is_used_while_writing_in_any_other() {
+    let memory = memory_of(&[FLIGHT, CATERING], false);
+    let before = "Do you remember when my Lisbon flight departs on Monday at";
+    for app in ["notepad", "ms-teams", "chrome", "discord", "winword"] {
+        assert_eq!(picked_in(&memory, app, "Draft", before), [FLIGHT], "{app}");
+    }
+}
+
+#[test]
+fn between_two_equally_good_memories_the_one_from_the_same_app_comes_first() {
+    let memory = with_filler(vec![
+        wrote_in(FRIDAY, "outlook", "Re: vendors"),
+        wrote_in(MONDAY, "chrome", "Vendor portal"),
+    ]);
+    for (app, first) in [
+        ("outlook", FRIDAY),
+        ("OUTLOOK.EXE", FRIDAY),
+        (r"C:\Program Files\Microsoft Office\OUTLOOK.EXE", FRIDAY),
+        ("chrome", MONDAY),
+        ("chrome.exe", MONDAY),
+    ] {
+        let picks = picked_in(&memory, app, "Draft", RENEWAL_QUERY);
+        assert_eq!(
+            picks.first().map(String::as_str),
+            Some(first),
+            "{app}: {picks:?}"
+        );
+    }
+}
+
+#[test]
+fn memory_from_another_window_of_the_same_app_is_used_but_not_from_this_one() {
+    let memory = Memory::default().sync(&[wrote_in(FLIGHT, "notepad", "Trip plan")]);
+    let before = "Do you remember when my Lisbon flight departs on Monday at";
+    assert_eq!(
+        picked_in(&memory, "notepad", "Packing list", before),
+        [FLIGHT]
+    );
+    assert!(picked_in(&memory, "notepad", "Trip plan", before).is_empty());
+}
