@@ -1,4 +1,4 @@
-use pith_core::Setting;
+use pith_core::{AppCatalog, Setting};
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::super::UiEvent;
@@ -30,8 +30,9 @@ pub(super) fn clipped(text: &str) -> String {
     }
 }
 
-fn sentence_row(line: &StyleLine) -> Row {
+fn sentence_row(apps: &AppCatalog, line: &StyleLine) -> Row {
     let title = clipped(&line.text);
+    let app = apps.display_name(&line.app);
     let forget = Item::button(
         "Forget",
         Tone::Standard,
@@ -40,8 +41,8 @@ fn sentence_row(line: &StyleLine) -> Row {
             text: line.text.clone(),
         }),
     )
-    .named(&format!("Forget {title} in {}", line.app));
-    Row::titled(&title).caption(&line.app).control(forget)
+    .named(&format!("Forget {title} in {app}"));
+    Row::titled(&title).caption(&app).control(forget)
 }
 
 fn person_row(person: &PersonLine) -> Row {
@@ -93,7 +94,7 @@ fn learned_rows(model: &Model) -> Vec<Row> {
         .iter()
         .skip(page * ROWS_PER_PAGE)
         .take(ROWS_PER_PAGE)
-        .map(sentence_row)
+        .map(|line| sentence_row(model.config.apps, line))
         .collect();
     if pages > 1 {
         rows.push(pager_row(page, pages));

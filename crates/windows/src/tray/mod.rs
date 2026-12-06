@@ -12,6 +12,7 @@ use windows::Win32::UI::Shell::{
     Shell_NotifyIconGetRect, Shell_NotifyIconW,
 };
 
+use crate::apps::APPS;
 use crate::system::appearance::Appearance;
 use crate::system::update::Update;
 use crate::ui::{Taskbar, brand};
@@ -180,7 +181,7 @@ impl Tray {
             let _ = self.menu.remove(&item);
         }
         for (position, app) in apps.iter().enumerate() {
-            let label = auto_paused_label(app).replace('&', "&&");
+            let label = auto_paused_label(app, &APPS).replace('&', "&&");
             let item = MenuItem::new(label, true, None);
             if self.menu.insert(&item, 1 + position).is_ok() {
                 resumes.push((item, app.clone()));

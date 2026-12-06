@@ -105,7 +105,7 @@ impl Preferences {
 
     pub fn foreground_app(&self, name: &str) -> ForegroundApp {
         ForegroundApp {
-            name: name.to_string(),
+            name: self.saved.apps.display_name(name),
             access: self.saved.access(name),
             switch: self.saved.switch_app(name),
             paused_until: self.pauses.app_until(&self.saved, name).map(str::to_string),

@@ -15,6 +15,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Pause memory in the tray menu now asks how long: 30 minutes, an hour, until tomorrow or until you resume. The pause ends by itself, with no need to restart Pith. While it lasts the tray reads `Memory paused until 14:35 — Resume`, and Resume starts Memory again at once. Pausing memory still stops saving and using it, does not pause suggestions, and ends when you quit Pith. See [using-pith.md](docs/using-pith.md).
 - Memory (Windows). The Remove and Allow buttons on the Memory page are now the Remember from this app switch. An app you turned off stays in the list so you can turn it back on.
 - The source label and the Memory page show an app by its everyday name: `from Teams: Chat | Priya` instead of `from ms-teams: Chat | Priya`, and Word, Excel, PowerPoint, Outlook, Chrome, Edge, Firefox, Discord, Slack, Notepad and File Explorer in the same way. An app that is not on the list keeps its file name with a capital first letter. Search on the Memory page finds an item by either name. What is saved and what the switches change are not affected.
+- The tray menu, the Home page, the Apps page, the Your style page and the app picker show an app by its everyday name too: `Turn off in Teams` instead of `Turn off in ms-teams`. Only the words change. The settings file and the choices you make still use the program name.
 
 ## [0.3.4] - 2026-12-06
 

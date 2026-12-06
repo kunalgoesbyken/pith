@@ -1,4 +1,4 @@
-use crate::{APP_PAUSE_MINUTES, Access, Pause, PauseSpan, Setting};
+use crate::{APP_PAUSE_MINUTES, Access, AppCatalog, Pause, PauseSpan, Setting};
 
 const MENU_TEXT_CHARS: usize = 100;
 
@@ -150,8 +150,11 @@ pub fn menu_line(text: &str) -> String {
     shown
 }
 
-pub fn auto_paused_label(app: &str) -> String {
-    format!("Paused in {} (ignored) \u{2014} Resume", menu_line(app))
+pub fn auto_paused_label(app: &str, apps: &AppCatalog) -> String {
+    format!(
+        "Paused in {} (ignored) \u{2014} Resume",
+        menu_line(&apps.display_name(app))
+    )
 }
 
 #[cfg(test)]

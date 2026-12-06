@@ -9,6 +9,7 @@ use pith_core::{
 };
 
 use super::autostart::Autostart;
+use crate::apps::APPS;
 use crate::shared::{Inbound, Inbox};
 
 const NAME: &str = "Pith";
@@ -137,7 +138,7 @@ impl ksni::Tray for Menu {
             .iter()
             .map(|app| {
                 command(
-                    escaped(&auto_paused_label(app)),
+                    escaped(&auto_paused_label(app, &APPS)),
                     true,
                     TrayCommand::ResumeApp(app.clone()),
                 )

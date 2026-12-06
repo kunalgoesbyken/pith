@@ -1,4 +1,4 @@
-use pith_core::Setting;
+use pith_core::{AppCatalog, Setting};
 
 use super::super::action::Action;
 use super::super::layout::{Item, Row, Sheet, Voice};
@@ -17,14 +17,14 @@ fn rule_row(name: &str, verb: &str, caption: &str, setting: Setting) -> Row {
     Row::titled(name).caption(caption).control(button)
 }
 
-fn blocked_row(name: &str) -> Row {
+fn blocked_row(apps: &AppCatalog, name: &str) -> Row {
     let setting = Setting::Unblock(name.to_string());
-    rule_row(name, "on", "Pith is off here.", setting)
+    rule_row(&apps.display_name(name), "on", "Pith is off here.", setting)
 }
 
-fn allowed_row(name: &str) -> Row {
+fn allowed_row(apps: &AppCatalog, name: &str) -> Row {
     let setting = Setting::Disallow(name.to_string());
-    rule_row(name, "off", ALLOWED_CAPTION, setting)
+    rule_row(&apps.display_name(name), "off", ALLOWED_CAPTION, setting)
 }
 
 fn rule_rows(model: &Model) -> Vec<Row> {
@@ -32,8 +32,13 @@ fn rule_rows(model: &Model) -> Vec<Row> {
     let rows: Vec<Row> = config
         .blocked_apps
         .iter()
-        .map(|name| blocked_row(name))
-        .chain(config.allowed_apps.iter().map(|name| allowed_row(name)))
+        .map(|name| blocked_row(config.apps, name))
+        .chain(
+            config
+                .allowed_apps
+                .iter()
+                .map(|name| allowed_row(config.apps, name)),
+        )
         .collect();
     if !rows.is_empty() {
         return rows;

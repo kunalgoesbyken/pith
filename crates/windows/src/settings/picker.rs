@@ -106,10 +106,11 @@ pub fn choose_app(window: HWND, button: i32, config: &Config) -> Option<Setting>
     let labels: Vec<String> = choices
         .iter()
         .map(|(app, choice)| {
+            let name = config.apps.display_name(app);
             if choice.off_by_default {
-                format!("{app} (off by default)")
+                format!("{name} (off by default)")
             } else {
-                app.clone()
+                name
             }
         })
         .collect();
