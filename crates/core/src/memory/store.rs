@@ -1,10 +1,10 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use super::{Item, Kind, MAX_BYTES, MAX_ITEMS, Note, RETENTION, SAVED_PER_WINDOW};
 use crate::Config;
-use crate::config::stored::{aside_path, remove_if_present, set_aside, write_private};
+use crate::config::stored::{aside_path, owned_paths, remove_if_present, set_aside, write_private};
 use crate::log::log;
 use crate::style::Vault;
 
@@ -32,6 +32,32 @@ fn fingerprint(key: &str) -> String {
         (hash ^ u64::from(byte)).wrapping_mul(FNV_PRIME)
     });
     format!("{hash:016x}")
+}
+
+fn resolved(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| {
+        let parent = path.parent().and_then(|dir| dir.canonicalize().ok());
+        match (parent, path.file_name()) {
+            (Some(parent), Some(name)) => parent.join(name),
+            _ => path.to_path_buf(),
+        }
+    })
+}
+
+fn folded(path: &Path) -> String {
+    let text = resolved(path).to_string_lossy().into_owned();
+    if cfg!(windows) {
+        text.to_lowercase()
+    } else {
+        text
+    }
+}
+
+pub(super) fn is_store_file(store: &Path, target: &Path) -> bool {
+    let target = folded(target);
+    owned_paths(store)
+        .iter()
+        .any(|owned| folded(owned) == target)
 }
 
 pub struct MemoryStore {
@@ -88,6 +114,10 @@ impl MemoryStore {
         };
         store.trim(now);
         Ok(store)
+    }
+
+    pub fn owns(&self, target: &Path) -> bool {
+        is_store_file(&self.path, target)
     }
 
     pub fn items(&self) -> &[Item] {

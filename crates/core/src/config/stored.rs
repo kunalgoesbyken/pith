@@ -88,6 +88,10 @@ pub(crate) fn aside_path(path: &Path) -> PathBuf {
     beside(path, ".bad")
 }
 
+pub(crate) fn owned_paths(path: &Path) -> [PathBuf; 3] {
+    [path.to_path_buf(), aside_path(path), beside(path, ".tmp")]
+}
+
 pub(crate) fn set_aside(path: &Path) -> Result<(), String> {
     std::fs::rename(path, aside_path(path)).map_err(|error| error.to_string())
 }

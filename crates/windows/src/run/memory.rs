@@ -17,6 +17,7 @@ const SAVE_EVERY: Duration = Duration::from_secs(120);
 const AGES_EVERY: Duration = Duration::from_secs(30);
 const NOT_SAVED: &str = "Memory could not be saved.";
 const NOT_EXPORTED: &str = "Memory could not be exported.";
+const OWN_FILE: &str = "Choose another file: that is Pith's own memory file.";
 const EXPORTED: &str = "Memory exported. The file is plain text, not encrypted.";
 
 pub enum Meaning {
@@ -157,6 +158,15 @@ impl App {
     }
 
     pub(super) fn export_memory(&mut self, path: &Path) {
+        if self
+            .memories
+            .store
+            .as_ref()
+            .is_some_and(|store| store.owns(path))
+        {
+            self.presenter.notify(OWN_FILE);
+            return;
+        }
         let written = export_json(self.memories.items())
             .and_then(|json| std::fs::write(path, json).map_err(|error| error.to_string()));
         match written {

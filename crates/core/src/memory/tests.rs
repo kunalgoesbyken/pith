@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
+use super::store::is_store_file;
 use super::{
     Embed, Item, Kind, MAX_BYTES, MAX_ITEMS, Memory, MemoryStore, Note, RETENTION,
     SAVED_PER_WINDOW, age_text, export_json, matches_query,
@@ -584,6 +585,58 @@ fn an_app_that_does_not_use_memory_is_still_remembered_from_and_only_removing_fo
     };
     assert!(store.forget_excluded(&both).unwrap());
     assert!(store.items().is_empty());
+}
+
+#[test]
+fn the_stores_own_files_are_refused_as_an_export_target_however_they_are_spelled() {
+    let dir = directory("own-files");
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    let store = dir.join("memory.bin");
+    std::fs::write(&store, b"x").unwrap();
+    std::fs::create_dir_all(dir.join("other")).unwrap();
+    for target in [
+        store.clone(),
+        dir.join(".").join("memory.bin"),
+        dir.join("sub").join("..").join("memory.bin"),
+        dir.join("memory.bin.bad"),
+        dir.join("memory.bin.tmp"),
+        dir.join("sub").join("..").join("memory.bin.bad"),
+    ] {
+        assert!(is_store_file(&store, &target), "{target:?}");
+    }
+    let upper = dir.join("MEMORY.BIN");
+    assert_eq!(is_store_file(&store, &upper), cfg!(windows));
+    let upper_new = dir.join("Memory.Bin.Bad");
+    assert_eq!(is_store_file(&store, &upper_new), cfg!(windows));
+}
+
+#[test]
+fn other_files_are_fine_to_export_to_including_ones_that_do_not_exist_yet() {
+    let dir = directory("other-files");
+    std::fs::create_dir_all(dir.join("other")).unwrap();
+    let store = dir.join("memory.bin");
+    std::fs::write(&store, b"x").unwrap();
+    for target in [
+        dir.join("pith-memory.json"),
+        dir.join("memory.bin.json"),
+        dir.join("memory.binx"),
+        dir.join("other").join("memory.bin"),
+        dir.join("missing-folder").join("memory.bin"),
+        dir.join("memory"),
+        PathBuf::new(),
+    ] {
+        assert!(!is_store_file(&store, &target), "{target:?}");
+    }
+}
+
+#[test]
+fn the_store_knows_its_own_files_before_it_has_written_any() {
+    let dir = directory("own-new");
+    std::fs::create_dir_all(&*dir).unwrap();
+    let store = open(&dir.join("memory.bin"), NOW);
+    assert!(store.owns(&dir.join("memory.bin")));
+    assert!(store.owns(&dir.join("memory.bin.bad")));
+    assert!(!store.owns(&dir.join("memory.json")));
 }
 
 fn exported(items: &[Item]) -> serde_json::Value {
