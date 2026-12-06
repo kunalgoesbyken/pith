@@ -16,6 +16,10 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Memory (Windows). The Remove and Allow buttons on the Memory page are now the Remember from this app switch. An app you turned off stays in the list so you can turn it back on.
 - The source label and the Memory page show an app by its everyday name: `from Teams: Chat | Priya` instead of `from ms-teams: Chat | Priya`, and Word, Excel, PowerPoint, Outlook, Chrome, Edge, Firefox, Discord, Slack, Notepad and File Explorer in the same way. An app that is not on the list keeps its file name with a capital first letter. Search on the Memory page finds an item by either name. What is saved and what the switches change are not affected.
 
+### Fixed
+
+- Teams: accepting a suggestion no longer drops the space before it. Teams removes a leading space from pasted text, so Pith now types any leading spaces as keys and pastes the rest ([#64](https://github.com/kunalgoesbyken/pith/issues/64)).
+
 ## [0.3.4] - 2026-12-06
 
 ### Added

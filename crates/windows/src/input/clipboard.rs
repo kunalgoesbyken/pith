@@ -12,7 +12,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_V};
 use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_PASTE};
 use windows::core::PCWSTR;
 
-use crate::input::keys::{send_chord, wait_for_modifiers_released};
+use crate::input::keys::{send_typed_then_chord, wait_for_modifiers_released};
 use crate::system::wide::wide;
 
 const GDI_FORMATS: [u32; 7] = [2, 3, 9, 14, 0x80, 0x82, 0x8E];
@@ -149,14 +149,26 @@ impl Trigger {
         }
     }
 
-    fn fire(self) {
+    fn split(self, text: &str) -> (&str, &str) {
         match self {
-            Trigger::Chord => send_chord(&[VK_CONTROL], VK_V),
+            Trigger::Chord => split_leading_spaces(text),
+            Trigger::Message(_) => ("", text),
+        }
+    }
+
+    fn fire(self, typed: &str) {
+        match self {
+            Trigger::Chord => send_typed_then_chord(typed, &[VK_CONTROL], VK_V),
             Trigger::Message(hwnd) => unsafe {
                 SendMessageW(HWND(hwnd as _), WM_PASTE, None, None);
             },
         }
     }
+}
+
+fn split_leading_spaces(text: &str) -> (&str, &str) {
+    let rest = text.trim_start_matches(' ');
+    text.split_at(text.len() - rest.len())
 }
 
 type Dropped = Box<dyn Fn() + Send>;
@@ -190,12 +202,13 @@ fn paste_burst(first: Job, queue: &Receiver<Job>) {
     let mut next = Some(first);
     while let Some(job) = next {
         let untouched = ours.is_none_or(|seq| seq == sequence());
-        if !untouched || !job.trigger.ready() || !set_text(&job.text) {
+        let (typed, pasted) = job.trigger.split(&job.text);
+        if !untouched || !job.trigger.ready() || !set_text(pasted) {
             abandon_all(job, queue);
             break;
         }
         ours = Some(sequence());
-        job.trigger.fire();
+        job.trigger.fire(typed);
         next = queue.recv_timeout(RESTORE_AFTER).ok();
     }
     if ours.is_some_and(|seq| seq == sequence()) {

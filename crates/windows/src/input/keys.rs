@@ -6,6 +6,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 pub use pith_core::{Binding, KeyAction, Keys};
 
+const TYPED_SETTLE: Duration = Duration::from_millis(30);
+
 pub struct Hotkeys(pub HWND);
 
 pub fn virtual_key(key: Key) -> u16 {
@@ -102,13 +104,48 @@ fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
     }
 }
 
+fn unicode(unit: u16, up: bool) -> INPUT {
+    INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: VIRTUAL_KEY(0),
+                wScan: unit,
+                dwFlags: if up {
+                    KEYEVENTF_UNICODE | KEYEVENTF_KEYUP
+                } else {
+                    KEYEVENTF_UNICODE
+                },
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    }
+}
+
 pub fn send_chord(modifiers: &[VIRTUAL_KEY], vk: VIRTUAL_KEY) {
     let mut inputs: Vec<INPUT> = modifiers.iter().map(|m| key(*m, false)).collect();
     inputs.push(key(vk, false));
     inputs.push(key(vk, true));
     inputs.extend(modifiers.iter().rev().map(|m| key(*m, true)));
+    send(&inputs);
+}
+
+pub fn send_typed_then_chord(typed: &str, modifiers: &[VIRTUAL_KEY], vk: VIRTUAL_KEY) {
+    if !typed.is_empty() {
+        let inputs: Vec<INPUT> = typed
+            .encode_utf16()
+            .flat_map(|unit| [unicode(unit, false), unicode(unit, true)])
+            .collect();
+        send(&inputs);
+        std::thread::sleep(TYPED_SETTLE);
+    }
+    send_chord(modifiers, vk);
+}
+
+fn send(inputs: &[INPUT]) {
     unsafe {
-        SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+        SendInput(inputs, std::mem::size_of::<INPUT>() as i32);
     }
 }
 
