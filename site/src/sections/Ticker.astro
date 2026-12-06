@@ -26,13 +26,18 @@ const rows = [lines, lines];
 <style>
   .ticker { --color-focus: var(--color-focus-dark); --ghost: var(--color-on-dark-ghost); padding-block: var(--space-2xl) var(--space-3xl); background: var(--color-ink); color: var(--color-on-dark); overflow: hidden; }
   .ticker__head { max-width: none; font-family: var(--font-body); letter-spacing: 0; line-height: 1.4; margin-bottom: var(--space-xl); color: var(--color-on-dark-muted); font-size: var(--text-sm); font-weight: 500; text-align: center; }
+  .ticker { position: relative; }
   .ticker__track { display: flex; width: max-content; }
+  .ticker::before, .ticker::after { content: ""; position: absolute; inset-block: 0; z-index: var(--z-base); width: clamp(2rem, 10vw, 9rem); pointer-events: none; }
+  .ticker::before { left: 0; background: linear-gradient(to right, var(--color-ink), transparent); }
+  .ticker::after { right: 0; background: linear-gradient(to left, var(--color-ink), transparent); }
   .ticker__row { display: flex; gap: var(--space-3xl); margin: 0; padding: 0 var(--space-3xl) 0 0; list-style: none; font-family: var(--font-display); font-size: var(--text-2xl); white-space: nowrap; }
   @media (prefers-reduced-motion: no-preference) {
-    .ticker__track { animation: slide 48s linear infinite; }
+    .ticker__track { animation: slide var(--loop-marquee) linear infinite; }
     .ticker:hover .ticker__track { animation-play-state: paused; }
   }
   @media (prefers-reduced-motion: reduce) {
+    .ticker::before, .ticker::after { display: none; }
     .ticker__track { width: auto; }
     .ticker__row { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; gap: var(--space-md) var(--space-2xl); padding: 0 var(--gutter); white-space: normal; text-align: center; }
     .ticker__row[aria-hidden] { display: none; }

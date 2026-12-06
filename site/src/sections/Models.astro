@@ -13,7 +13,7 @@ const models = [
       <h2>Pith picks the model for you.</h2>
       <p class="lead">From your memory and cores. Switch any time in Settings.</p>
     </div>
-    <table class="models__table" data-reveal>
+    <table class="models__table">
       <thead>
         <tr>
           <th scope="col" class="model__col">Model</th>
@@ -24,8 +24,8 @@ const models = [
         </tr>
       </thead>
       <tbody>
-        {models.map((model) => (
-          <tr>
+        {models.map((model, i) => (
+          <tr data-reveal style={`--i:${i}`}>
             <th scope="row">
               <span class="model__name">{model.name}</span>
               <span class="model__note">{model.note}</span>
@@ -57,6 +57,10 @@ const models = [
   .model__saved { font-family: var(--font-display); font-size: var(--text-display-s); font-weight: 400; line-height: 1; letter-spacing: -0.03em; }
   .models__table td.model__saved { font-size: var(--text-display-s); font-weight: 400; }
   .models__caption { text-align: center; }
+  @media (hover: hover) {
+    .models__table tbody tr { transition: background-color var(--dur-micro) var(--ease-out); }
+    .models__table tbody tr:hover { background: var(--color-paper-2); }
+  }
   @media (max-width: 52rem) {
     .models__table, .models__table tbody, .models__table tr, .models__table th, .models__table td { display: block; }
     .models__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

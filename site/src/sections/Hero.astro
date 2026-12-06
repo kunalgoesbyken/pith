@@ -40,7 +40,7 @@ const ghost = 'in grey.'.split(' ');
 <style>
   .btn__mark { display: inline-flex; }
   .btn__mark :global(svg) { fill: currentColor; }
-  .hero { padding: calc(var(--space-4xl) + var(--space-md)) 0 calc(var(--space-3xl) + var(--radius-band)); }
+  .hero { --beat: 120ms; padding: calc(var(--space-4xl) + var(--space-md)) 0 calc(var(--space-3xl) + var(--radius-band)); }
   .hero__inner { display: grid; justify-items: center; text-align: center; }
   .hero__head { max-width: 14ch; font-size: var(--text-display); }
   .hero__word { display: inline-block; white-space: pre; }
@@ -54,17 +54,19 @@ const ghost = 'in grey.'.split(' ');
   .hero__inner > :global(.try) { justify-self: center; }
 
   @media (prefers-reduced-motion: no-preference) {
-    .hero__word { animation: rise 900ms var(--ease-out) both; animation-delay: calc(120ms + var(--i) * 70ms); }
-    .hero__word--ghost { animation-name: ghost-rise; }
-    .hero__caret { display: inline-block; animation: rise 900ms var(--ease-out) both; animation-delay: calc(120ms + var(--i) * 70ms); }
-    .hero__lead, .hero__actions, .hero__source { animation: rise 900ms var(--ease-out) both; animation-delay: 700ms; }
-    .hero__actions { animation-delay: 800ms; }
-    .hero__source { animation-delay: 900ms; }
+    .hero__word { animation: rise var(--dur-long) var(--ease-out) both; animation-delay: calc(var(--beat) + var(--i) * var(--stagger)); }
+    .hero__caret { display: inline-block; animation: rise var(--dur-long) var(--ease-out) both; animation-delay: calc(var(--beat) + var(--i) * var(--stagger)); }
+    .hero__word--ghost { animation-name: complete; animation-delay: calc(var(--beat) + var(--i) * var(--stagger) + var(--dur-base)); }
+    .hero__lead, .hero__actions, .hero__source { animation: settle var(--dur-long) var(--ease-out) both; }
+    .hero__lead { animation-delay: calc(var(--beat) + 6 * var(--stagger)); }
+    .hero__actions { animation-delay: calc(var(--beat) + 8 * var(--stagger)); }
+    .hero__source { animation-delay: calc(var(--beat) + 9 * var(--stagger)); }
     @supports (animation-timeline: view()) {
       .hero__inner { animation: ease-back linear both; animation-timeline: view(); animation-range: exit 0% exit 80%; }
     }
   }
-  @keyframes rise { from { opacity: 0; transform: translateY(0.45em); } }
-  @keyframes ghost-rise { from { opacity: 0; transform: translateX(-0.2em); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(var(--move-text)); filter: blur(var(--blur-in)); } }
+  @keyframes settle { from { opacity: 0; transform: translateY(var(--move-m)); } }
+  @keyframes complete { from { opacity: 0; clip-path: inset(-0.3em 100% -0.3em -0.1em); } to { clip-path: inset(-0.3em -0.1em); } }
   @keyframes ease-back { to { opacity: 0.35; transform: scale(0.94) translateY(6%); } }
 </style>

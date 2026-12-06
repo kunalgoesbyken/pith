@@ -23,13 +23,13 @@ const privacy = [
       <h2>Made for an ordinary laptop.</h2>
     </div>
     <div class="laptop">
-      <figure class="shot" data-reveal>
+      <figure class="shot" data-reveal="wipe">
         <figcaption><h3>Settings, light or dark.</h3></figcaption>
         <img src="/img/settings-dark.webp" width="960" height="719" alt="Pith settings in dark mode: the sidebar, suggest as I type, when to suggest, how often and suggestion length" loading="lazy" />
       </figure>
       <dl class="specs">
         {specs.map((spec, i) => (
-          <div class="spec" data-reveal style={`--i:${i + 1}`}>
+          <div class="spec" data-reveal data-rule style={`--i:${i + 1}`}>
             <dt class:list={{ spec__figure: spec.figure }}>{spec.figure ?? spec.title}</dt>
             <dd>{spec.body}</dd>
           </div>
@@ -44,7 +44,7 @@ const privacy = [
       </div>
       <dl class="rows">
         {privacy.map((row, i) => (
-          <div data-reveal style={`--i:${i}`}><dt>{row.term}</dt><dd>{row.detail}</dd></div>
+          <div data-reveal data-rule style={`--i:${i}`}><dt>{row.term}</dt><dd>{row.detail}</dd></div>
         ))}
       </dl>
     </div>
@@ -52,14 +52,14 @@ const privacy = [
 </section>
 
 <style>
-  .band { --color-focus: var(--color-focus-dark); position: relative; z-index: var(--z-raised); padding-block: var(--section-gap) calc(var(--section-gap) + var(--radius-band)); border-radius: var(--radius-band) var(--radius-band) 0 0; background: var(--color-cocoa); color: var(--color-on-dark); }
+  .band { --color-focus: var(--color-focus-dark); --ghost: var(--color-on-dark-ghost); --rule-color: var(--color-dark-rule); position: relative; z-index: var(--z-raised); padding-block: var(--section-gap) calc(var(--section-gap) + var(--radius-band)); border-radius: var(--radius-band) var(--radius-band) 0 0; background: var(--color-cocoa); color: var(--color-on-dark); }
   .band a { color: var(--color-on-dark); text-decoration-color: var(--color-on-dark-ghost); }
   .laptop { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-2xl); align-items: start; }
   .shot { display: grid; gap: var(--space-lg); margin: 0; }
   .shot h3 { font-size: var(--text-2xl); }
   .shot img { border: 1px solid var(--color-dark-rule); border-radius: 14px; }
   .specs { margin: 0; }
-  .spec { display: grid; gap: var(--space-xs); padding-block: var(--space-lg); border-top: 1px solid var(--color-dark-rule); }
+  .spec { display: grid; gap: var(--space-xs); padding-block: var(--space-lg); }
   .spec:last-child { border-bottom: 1px solid var(--color-dark-rule); }
   .spec dt { font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1.15; letter-spacing: -0.02em; }
   .spec .spec__figure { font-size: var(--text-display-s); line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
@@ -67,7 +67,7 @@ const privacy = [
   .privacy { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-2xl); margin-top: var(--section-gap); }
   .privacy__head { display: grid; align-content: start; gap: var(--space-lg); }
   .rows { margin: 0; }
-  .rows div { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: var(--space-lg); padding-block: var(--space-lg); border-top: 1px solid var(--color-dark-rule); }
+  .rows div { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: var(--space-lg); padding-block: var(--space-lg); }
   .rows div:last-child { border-bottom: 1px solid var(--color-dark-rule); }
   .rows dt { font-weight: 600; }
   .rows dd { margin: 0; color: var(--color-on-dark-muted); }

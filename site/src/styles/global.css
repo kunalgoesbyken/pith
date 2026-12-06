@@ -3,7 +3,6 @@
  * axes: light/roman-serif/warm · posture: restrained colour, lively motion by request · scroll: hero eases back under a cocoa band, sticky how-it-works stage, sample cards in a two-column grid · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V5 · weakest: P, a product page that leans on one live demo */
 /* Hallmark · waive 38iii · .hero__word--ghost appears once, in the hero, and the idea line names it as the signature · the grey words are Pith's own ghost text, the product itself */
-/* Hallmark · waive 12 · overshoot only on press, hover lift and toggle states, never on reveals · the user asked for Wispr Flow's springy micro-motion */
 /* Hallmark · waive 26b · no control on the page can be disabled and there is no form · every control here is a link, a tab or a disclosure that is always available */
 /* Hallmark · waive 44c · head, sentence and both actions end at 540px; only the practice field crosses the fold · the field is the signature and belongs to the first screen */
 /* Hallmark · dismissed F8 · the user asked for Wispr-style scroll motion: the hero eases back, the how-it-works stage sticks */
@@ -25,9 +24,9 @@ a:hover { text-decoration-color: currentColor; }
 .head--centre { justify-items: center; text-align: center; }
 .head .lead { color: var(--color-muted); }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 52px; padding: 0 var(--space-lg); border: 1.5px solid var(--color-ink); border-radius: var(--radius-pill); background: var(--color-ink); color: var(--color-paper); font-weight: 600; text-decoration: none; transition: transform var(--dur-short) var(--ease-spring), background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
-.btn:hover { transform: translateY(-2px); background: var(--color-ink-2); }
-.btn:active { transform: translateY(0) scale(0.97); transition-duration: var(--dur-micro); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 52px; padding: 0 var(--space-lg); border: 1.5px solid var(--color-ink); border-radius: var(--radius-pill); background: var(--color-ink); color: var(--color-paper); font-weight: 600; text-decoration: none; transition: transform var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+.btn:hover { background: var(--color-ink-2); }
+.btn:active { transform: scale(var(--scale-press)); }
 .btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .btn--quiet { background: transparent; color: var(--color-ink); }
 .btn--quiet:hover { background: var(--color-paper-2); }
@@ -45,10 +44,24 @@ a:hover { text-decoration-color: currentColor; }
 
 .caption { margin-top: var(--space-lg); color: var(--color-muted); font-size: var(--text-sm); }
 
+[data-reveal] { --delay: calc(min(var(--i, 0), var(--stagger-steps)) * var(--stagger)); }
+[data-rule] { position: relative; }
+[data-rule]::before { content: ""; position: absolute; inset: 0 0 auto; height: var(--rule-hair); background: var(--rule-color, var(--color-rule)); transform-origin: left center; }
+
 @media (prefers-reduced-motion: no-preference) {
-  .caret--blink { animation: blink 1.06s steps(1) infinite; }
+  .caret--blink { animation: blink var(--loop-blink) steps(1) infinite; }
   .js [data-reveal]:not(.is-in) { opacity: 0; }
-  .js [data-reveal].is-in { animation: reveal-in var(--dur-long) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
+  .js [data-reveal].is-in { animation: reveal-in var(--dur-base) var(--ease-out) var(--delay) both; }
+  .js [data-reveal="wipe"].is-in { animation: reveal-wipe var(--dur-long) var(--ease-out) var(--delay) backwards; }
+  .js [data-reveal].is-in:is(h2, h3) { animation: reveal-in var(--dur-base) var(--ease-out) var(--delay) both, heading-in var(--dur-long) var(--ease-out) var(--delay) both; }
+  .js [data-reveal].is-in :is(h2, h3) { animation: heading-in var(--dur-long) var(--ease-out) var(--delay) both; }
+  .js [data-reveal].is-in .suggestion__ghost { animation: ghost-in var(--dur-base) var(--ease-out) calc(var(--delay) + var(--dur-base) * 0.7) both; }
+  .js [data-rule]:not(.is-in)::before { transform: scaleX(0); }
+  .js [data-rule].is-in::before { animation: rule-draw var(--dur-base) var(--ease-out) var(--delay) both; }
 }
 @keyframes blink { 50% { opacity: 0; } }
-@keyframes reveal-in { from { opacity: 0; translate: 0 24px; } }
+@keyframes reveal-in { from { opacity: 0; translate: 0 var(--move-m); } }
+@keyframes reveal-wipe { from { opacity: 0; clip-path: inset(0 0 100% 0); translate: 0 var(--move-s); } to { clip-path: inset(0); } }
+@keyframes heading-in { from { filter: blur(var(--blur-in)); color: var(--ghost, var(--color-ghost)); } }
+@keyframes ghost-in { from { opacity: 0; filter: blur(var(--blur-in)); } }
+@keyframes rule-draw { from { transform: scaleX(0); } }

@@ -41,8 +41,8 @@ const cards = [
       <p class="lead">Your tone, your language and what you are working on. It all stays on your PC.</p>
     </div>
     <ol class="knows__grid">
-      {cards.map((card) => (
-        <li class={`knows__card knows__card--${card.tint}`}>
+      {cards.map((card, i) => (
+        <li class={`knows__card knows__card--${card.tint}`} data-reveal style={`--i:${i}`}>
           <h3 class="knows__name">{card.name}</h3>
           <p class="knows__body">{card.body}</p>
           <div class="knows__pairs">

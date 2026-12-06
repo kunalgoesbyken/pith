@@ -10,7 +10,7 @@ const [first] = samples;
 <figure class="try" data-try data-samples={JSON.stringify(samples)}>
   <p class="try__label">Try it here.</p>
   <div class="try__field" tabindex="0" role="textbox" aria-multiline="true" aria-readonly="true" aria-describedby="try-keys" aria-label="Practice sentence with a suggestion">
-    <span data-typed>{first.typed}</span><span class="caret caret--blink" aria-hidden="true"></span><span class="try__ghost" data-ghost>{first.ghost}</span>
+    <span data-typed>{first.typed}</span><span class="try__kept" data-kept></span><span class="caret caret--blink" aria-hidden="true"></span><span class="try__ghost" data-ghost>{first.ghost}</span>
   </div>
   <figcaption class="try__keys" id="try-keys">
     <button class="try__act" type="button" data-act="all"><span class="try__combo"><kbd class="key" data-key="all">Tab</kbd></span><span>keeps it</span></button>
@@ -51,6 +51,7 @@ const [first] = samples;
     const samples: Sample[] = JSON.parse(root.dataset.samples ?? '[]');
     const field = root.querySelector<HTMLElement>('[role="textbox"]')!;
     const typedEl = root.querySelector<HTMLElement>('[data-typed]')!;
+    const keptEl = root.querySelector<HTMLElement>('[data-kept]')!;
     const ghostEl = root.querySelector<HTMLElement>('[data-ghost]')!;
     const live = document.createElement('p');
     live.className = 'visually-hidden';
@@ -65,8 +66,14 @@ const [first] = samples;
     const wait = (ms: number) => new Promise<void>((done) => { timer = window.setTimeout(done, ms); });
     const later = (ms: number, fn: () => void) => { clearTimeout(timer); timer = window.setTimeout(fn, ms); };
 
-    const render = (fresh = false) => {
-      typedEl.textContent = state.typed;
+    const render = (fresh = false, kept = 0) => {
+      typedEl.textContent = state.typed.slice(0, state.typed.length - kept);
+      keptEl.textContent = state.typed.slice(state.typed.length - kept);
+      keptEl.classList.remove('is-kept');
+      if (kept) {
+        void keptEl.offsetWidth;
+        keptEl.classList.add('is-kept');
+      }
       ghostEl.textContent = state.shown ? state.ghost : '';
       ghostEl.classList.toggle('is-new', fresh);
       field.lang = lang();
@@ -110,7 +117,7 @@ const [first] = samples;
       const taken = part === 'word' ? firstWord(state.ghost, lang()) : state.ghost;
       state.typed += taken;
       state.ghost = state.ghost.slice(taken.length);
-      render();
+      render(false, taken.length);
       nextWhenDone();
       return true;
     };
@@ -197,11 +204,19 @@ const [first] = samples;
       });
     });
 
+    const heroSettled = async () => {
+      await new Promise((done) => requestAnimationFrame(done));
+      const entrance = document.getAnimations().filter((animation) => animation instanceof CSSAnimation && animation.animationName !== 'blink' && animation.effect instanceof KeyframeEffect && animation.effect.target?.closest('.hero__head'));
+      await Promise.allSettled(entrance.map((animation) => animation.finished));
+    };
+
     if (auto) {
+      select(0, '', false);
+      render();
       const start = new IntersectionObserver(([entry]) => {
         if (!entry.isIntersecting) return;
         start.disconnect();
-        play();
+        heroSettled().then(play);
       });
       start.observe(root);
     }
@@ -228,7 +243,11 @@ const [first] = samples;
     .try__combo { min-width: 5.5rem; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .try__ghost.is-new { animation: ghost-in var(--dur-long) var(--ease-out); }
+    .try__label, .try__keys { animation: settle var(--dur-long) var(--ease-out) calc(var(--beat, 0ms) + 10 * var(--stagger)) both; }
+    .try__ghost.is-new { animation: ghost-fade var(--dur-base) var(--ease-out); }
+    .try__kept.is-kept { animation: kept var(--dur-short) var(--ease-out); }
   }
-  @keyframes ghost-in { from { opacity: 0; } }
+  @keyframes settle { from { opacity: 0; transform: translateY(var(--move-m)); } }
+  @keyframes ghost-fade { from { opacity: 0; } }
+  @keyframes kept { from { color: var(--color-ghost); } }
 </style>
