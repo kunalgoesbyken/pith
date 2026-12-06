@@ -40,7 +40,7 @@ fn events() -> String {
     let mut ics =
         String::from("\u{feff}BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Pith e2e//EN\r\n");
     ics.push_str(&format!(
-        "BEGIN:VEVENT\r\nUID:offsite@e2e\r\nDTSTART:{tomorrow}T150000\r\nDTEND:{tomorrow}T170000\r\nSUMMARY:Quarterly offsite planning\r\nLOCATION:Harbour Room 4\r\nATTENDEE;CN=\"Priya Shah: Ops\":mailto:priya@example.com\r\nDESCRIPTION:Bring the vendor shortlist and the travel budget\\nAlso the catering quotes from Brightwell\\nJoin https://meet.e\r\n xample.com/abc123def\\nDial-in code 123456789012345678\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Wake the dragon\r\nEND:VALARM\r\nEND:VEVENT\r\n"
+        "BEGIN:VEVENT\r\nUID:offsite@e2e\r\nDTSTART:{tomorrow}T150000\r\nDTEND:{tomorrow}T170000\r\nSUMMARY:Quarterly offsite planning\r\nLOCATION:Harbour Room 4\r\nATTENDEE;CN=\"Priya Shah: Ops\":mailto:priya@example.com\r\nDESCRIPTION:Bring the vendor shortlist and the travel budget and the catering quotes\\nJoin https://meet.e\r\n xample.com/abc123def\\nDial-in code 123456789012345678\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Wake the dragon\r\nEND:VALARM\r\nEND:VEVENT\r\n"
     ));
     ics.push_str(&format!(
         "BEGIN:VEVENT\r\nUID:salary@e2e\r\nDTSTART:{tomorrow}T100000\r\nSUMMARY:Salary review with Priya Nair\r\nCLASS:PRIVATE\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:cancelled@e2e\r\nDTSTART:{tomorrow}T110000\r\nSUMMARY:Cancelled hackathon kickoff\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\n"
