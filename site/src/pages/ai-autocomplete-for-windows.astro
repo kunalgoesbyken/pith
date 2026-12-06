@@ -1,0 +1,103 @@
+---
+import Article from '../layouts/Article.astro';
+import { links } from '../content/links';
+
+const title = 'AI autocomplete for Windows that runs offline | Pith';
+const description = 'Pith adds AI autocomplete to Windows apps. A small model on your CPU shows the rest of your sentence in grey. Free, open source, nothing leaves your PC.';
+
+const faq = [
+  { q: 'Is it free?', a: 'Yes. Pith is GPL-3.0 open source, with no account and no word limit.' },
+  { q: 'Does it need a GPU or internet?', a: 'No GPU. 8 GB of RAM is enough and the CPU needs AVX2, which most PCs since 2015 have. It needs the internet once, to download the model.' },
+  { q: 'Does it work in Google Docs?', a: 'Not yet. Google Docs draws its own text, so Pith has nothing to read there.' },
+  { q: 'Will Windows warn me when I install it?', a: 'Probably. The files are not code-signed yet, so Windows may say the publisher is unknown. Click More info, then Run anyway. You can check the download against the checksums on the release page first.' },
+  { q: 'Does it work on Linux?', a: 'There is an experimental build for X11 sessions. It does not start in a Wayland session.' },
+];
+
+const models = [
+  ['Granite 4.0 350M', 'IBM', '237 MB', '~430 MB', '32 / 61 ms', 'Very fast'],
+  ['Qwen3 0.6B', 'Alibaba Qwen', '397 MB', '~590 MB', '53 / 98 ms', 'Very fast'],
+  ['Qwen3 1.7B', 'Alibaba Qwen', '1107 MB', '~1270 MB', '131 / 227 ms', 'Fast'],
+  ['Qwen3.5 2B', 'Alibaba Qwen', '1274 MB', '~1910 MB', '837 / 2895 ms', 'Very slow'],
+];
+---
+
+<Article title={title} description={description} faq={faq}>
+  <h1>AI autocomplete for Windows</h1>
+  <p class="lead">Pith shows the rest of your sentence in grey as you type, in the apps you already use. A small AI model on your own CPU writes it. Nothing you type leaves your PC.</p>
+  <div class="actions">
+    <a class="btn" href={links.setup}>Download for Windows</a>
+    <a href="/">See how Pith works</a>
+  </div>
+  <p class="note">Free, GPL-3.0, Windows 10 and 11. No account.</p>
+
+  <h2>What AI autocomplete is</h2>
+  <p>It is text prediction with a language model. The model reads what you have typed so far and guesses the next few words. You keep the guess with one key, or ignore it and keep typing. It predicts whole phrases, not only the word you are on.</p>
+
+  <h2>How Pith does it</h2>
+  <p>Pith runs in the tray. Pause while you type and the rest of your sentence shows in grey at the caret.</p>
+  <ul>
+    <li><kbd>Tab</kbd> keeps the next phrase, up to a comma or full stop. The rest stays in grey for the next Tab.</li>
+    <li><kbd>Ctrl</kbd>+<kbd>Right</kbd> or <kbd>Shift</kbd>+<kbd>Tab</kbd> keeps one word.</li>
+    <li><kbd>Esc</kbd> hides it.</li>
+    <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> asks for a suggestion right away.</li>
+  </ul>
+  <p>After a misspelled word, Pith offers the fix instead (<code>teh → the</code>), and Tab applies it. It only suggests at the end of your text, or before closing punctuation, not in the middle of a line.</p>
+
+  <h2>Privacy</h2>
+  <ul>
+    <li>What you type is read from the focused field and kept in memory. It is never sent.</li>
+    <li>The model runs on your CPU. There is no account and no telemetry.</li>
+    <li>The network is used to download the model, and to check GitHub for updates when Pith starts, once a day and when you click Check for updates. You can switch update checks off in Settings.</li>
+    <li>Password fields, password managers and sign-in screens are never read.</li>
+    <li>On Windows there is no keyboard hook, so Pith never sees your keystrokes.</li>
+  </ul>
+  <p>The source is on <a href={links.repo}>GitHub</a>, and the <a href={links.privacy}>privacy policy</a> lists every file and connection.</p>
+
+  <h2>Which apps</h2>
+  <p><strong>Works:</strong> Gmail in Chrome, Windows Notepad, Discord, Teams, Slack, and text boxes, search boxes and rich text boxes in Chrome and Edge. Automated tests also cover an Electron app.</p>
+  <p><strong>Not yet:</strong> Google Docs, and suggestions in the middle of a line.</p>
+  <p><strong>Never:</strong> password fields, password managers and sign-in screens.</p>
+
+  <h2>Models and speed</h2>
+  <p>Pith downloads one model on first start, picked from your RAM and CPU cores. You can switch models in Settings. All four are base models, and all are Apache 2.0.</p>
+  <div class="table-wrap" role="region" aria-label="Pith models" tabindex="0">
+    <table>
+      <thead>
+        <tr><th scope="col">Model</th><th scope="col">Made by</th><th scope="col">Download</th><th scope="col">Memory</th><th scope="col">Median / p90 per keystroke</th><th scope="col">Speed in Settings</th></tr>
+      </thead>
+      <tbody>
+        {models.map(([name, maker, size, memory, latency, speed]) => (
+          <tr><th scope="row">{name}</th><td data-label="Made by">{maker}</td><td class="num" data-label="Download">{size}</td><td class="num" data-label="Memory">{memory}</td><td class="num" data-label="Median / p90 per keystroke">{latency}</td><td data-label="Speed in Settings">{speed}</td></tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Times are model work per keystroke on one GitHub Actions Windows runner with 4 threads, the same 12 typing samples for every model. They compare models with each other. They are not what your PC will do.</p>
+  <p>On a test laptop (i5-9300H, CPU only, 4 threads) with the Qwen3 0.6B model, the median was 83 ms per keystroke and the worst tenth took 169 ms or more, plus a 120 ms pause before a suggestion appears. If every right suggestion were accepted, you would type 43% fewer keys. The first word of a shown suggestion was wrong 44% of the time, so expect to ignore many of them. The numbers and method are in <a href={`${links.repo}/blob/master/docs/benchmarks.md`}>docs/benchmarks.md</a>.</p>
+
+  <h2 id="install">Install</h2>
+  <ol>
+    <li>Download <a href={links.setup}>pith-setup.exe</a> and run it. It installs for your account without admin rights, and updates itself.</li>
+    <li>Windows may say the publisher is unknown, because the files are not code-signed yet. Click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+    <li>Pith downloads a model and shows a tray icon. A practice box opens: click at the end of the sentence, pause for a second and press <kbd>Tab</kbd>.</li>
+  </ol>
+  <p>Prefer no installer? Download <a href={links.download}>pith.exe</a> and run it. Or use <a href="https://scoop.sh">Scoop</a>:</p>
+  <pre><code>scoop bucket add pith https://github.com/kunalgoesbyken/pith
+scoop install pith</code></pre>
+  <p>Linux support is experimental and X11 only. See the <a href={links.linux}>Linux notes</a>. Coming from Cotypist? See how Pith compares on the <a href="/cotypist-for-windows">Cotypist for Windows</a> page.</p>
+
+  <h2>Questions</h2>
+  <div class="faq-list">
+    {faq.map((item) => (
+      <details>
+        <summary>{item.q}</summary>
+        <p>{item.a}</p>
+      </details>
+    ))}
+  </div>
+  <div class="actions">
+    <a class="btn" href={links.setup}>Download Pith</a>
+    <a href="/cotypist-for-windows">Cotypist for Windows? Try Pith</a>
+    <a href="/">Pith home page</a>
+  </div>
+</Article>

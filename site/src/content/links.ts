@@ -4,6 +4,7 @@ const latest = `${repo}/releases/latest/download`;
 export const links = {
   repo,
   download: `${latest}/pith.exe`,
+  setup: `${latest}/pith-setup.exe`,
   deb: `${latest}/pith_amd64.deb`,
   appimage: `${latest}/pith-x86_64.AppImage`,
   install: `curl -fsSL ${latest}/install.sh | sh`,

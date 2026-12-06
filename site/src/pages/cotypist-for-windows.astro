@@ -1,0 +1,98 @@
+---
+import Article from '../layouts/Article.astro';
+import { links } from '../content/links';
+
+const title = 'Cotypist for Windows? Try Pith, a free offline alternative';
+const description = 'Cotypist only runs on Mac. Pith is a free, open-source Windows app that finishes your sentence in grey, on your own CPU. Side-by-side comparison.';
+
+const faq = [
+  { q: 'Is there a Cotypist for Windows?', a: 'Not yet. Cotypist says it runs on Apple Silicon Macs and only asks for your email to gauge interest in a Windows version. Pith is a free, open-source app that does a similar job on Windows.' },
+  { q: 'Is Pith free?', a: 'Yes. It is GPL-3.0 open source, has no account and no word limit.' },
+  { q: 'Does Pith send what I type anywhere?', a: 'No. A small AI model runs on your own CPU. Pith only contacts Hugging Face to download the model and GitHub to check for updates.' },
+  { q: 'Is Pith as good as Cotypist?', a: 'It is younger and has fewer controls. It only suggests at the end of your text, and its list of tested apps is shorter. If you are on Windows, it is the free option that works offline.' },
+];
+
+const rows = [
+  ['Platform', 'Windows 10 and 11. Linux (X11) is experimental.', 'Mac only: Apple Silicon, macOS 14 or later.', 'Windows.'],
+  ['Price', 'Free. No word cap.', 'Free up to 100 accepted words a day. Plus (6 a month) and Pro (9 a month), billed yearly, remove the cap. 30-day Pro trial.', 'From $49.95 a year or $229.95 once. 30-day free trial.'],
+  ['Where it runs', 'On your CPU, no GPU needed. Nothing you type is sent.', 'On your Mac. Works offline.', 'On your PC. Works offline.'],
+  ['Open source', 'Yes, GPL-3.0.', 'Not stated on its site.', 'Not stated on its site.'],
+  ['Models', 'Four, and you pick: Granite 4.0 350M, Qwen3 0.6B, Qwen3 1.7B, Qwen3.5 2B.', 'Gemma and Qwen models. Six on Free and Plus, nine on Pro.', 'Not stated on its site.'],
+  ['Apps', 'Gmail in Chrome, Notepad, Discord, Teams, Slack, and text boxes in Chrome and Edge. Not Google Docs.', 'Mac apps such as Safari, Chrome, Apple Mail, Word, Notes, Notion, Obsidian and Slack. Also terminal AI agents.', 'Says virtually every desktop app, plus web apps in Chrome and Edge.'],
+  ['Languages', 'Best in English. German and Spanish work well. Hindi, Japanese and Chinese are weaker.', 'Many, including right-to-left languages.', '80+.'],
+  ['Account', 'No.', 'No account required.', 'No sign-up for the trial.'],
+];
+---
+
+<Article title={title} description={description} faq={faq}>
+  <h1>Cotypist for Windows? Try Pith</h1>
+  <p class="lead">Cotypist is a Mac app that finishes your sentence as you type. It has no Windows version. Pith does a similar job on Windows, and it is free.</p>
+  <div class="actions">
+    <a class="btn" href={links.setup}>Download for Windows</a>
+    <a href="/">See how Pith works</a>
+  </div>
+  <p class="note">Free, GPL-3.0, Windows 10 and 11. The installer needs no admin rights.</p>
+
+  <h2>Is there a Cotypist for Windows?</h2>
+  <p>Not yet. <a href="https://cotypist.app/">Cotypist's site</a> says it runs only on Apple Silicon Macs. For Windows or Linux it asks for your email, to gauge interest, and says it will let you know if it is coming. There is no date.</p>
+
+  <h2>What Pith does</h2>
+  <p>Pith runs in the background. When you pause while typing, it shows the rest of your sentence in grey, right at the caret.</p>
+  <ul>
+    <li><kbd>Tab</kbd> keeps the next phrase.</li>
+    <li><kbd>Ctrl</kbd>+<kbd>Right</kbd> keeps one word.</li>
+    <li><kbd>Esc</kbd> hides the suggestion.</li>
+  </ul>
+  <p>A small AI model does the guessing on your own CPU. It needs no GPU, no account and no internet after the first model download.</p>
+
+  <h2>Pith, Cotypist and Lightkey side by side</h2>
+  <p class="note">Competitor facts checked on 7 December 2026 on <a href="https://cotypist.app/pricing">cotypist.app</a> and <a href="https://www.lightkey.io/editions">lightkey.io</a>. Prices and limits change, so check their pages.</p>
+  <div class="table-wrap" role="region" aria-label="Pith, Cotypist and Lightkey compared" tabindex="0">
+    <table>
+      <thead>
+        <tr><th scope="col"></th><th scope="col">Pith</th><th scope="col">Cotypist</th><th scope="col">Lightkey</th></tr>
+      </thead>
+      <tbody>
+        {rows.map(([name, pith, cotypist, lightkey]) => (
+          <tr><th scope="row">{name}</th><td data-label="Pith">{pith}</td><td data-label="Cotypist">{cotypist}</td><td data-label="Lightkey">{lightkey}</td></tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <h2>What Cotypist does better</h2>
+  <ul>
+    <li><strong>It runs on Mac.</strong> Pith does not.</li>
+    <li><strong>More controls on the paid plans.</strong> Custom writing instructions, per-app instructions, clipboard awareness and, on Pro, suggestions in the middle of a line. Pith only suggests at the end of your text, or before closing punctuation.</li>
+    <li><strong>Bigger models.</strong> Pro includes models up to 30B. Pith's largest is 2B, and Settings rates it Very slow.</li>
+    <li><strong>A longer app list.</strong> Cotypist names the apps it works in, including terminal AI agents. Pith's list is shorter.</li>
+    <li><strong>More polish.</strong> Pith is a young project, and its exe is not code-signed yet, so Windows may warn you on first run.</li>
+  </ul>
+
+  <h2>Other options on Windows</h2>
+  <ul>
+    <li><strong>Lightkey</strong> is paid, Windows only, and works offline. It says it supports 80+ languages and predicts up to 18 words ahead. Pith suggests up to 6 words by default and 10 on the Long setting. Lightkey has a 30-day free trial.</li>
+    <li><strong>Windows text suggestions</strong> is built into Windows 10 and 11. It shows a list of word suggestions near the cursor that you pick from, not grey text. Pith warns you in Settings if it clashes with it.</li>
+  </ul>
+
+  <h2>Where Pith works, and where it does not</h2>
+  <p>Confirmed: Gmail in Chrome, Windows Notepad, Discord, Teams, Slack, and text boxes, search boxes and rich text boxes in Chrome and Edge. Automated tests also cover an Electron app. Not yet: Google Docs. Never: password fields, password managers and sign-in screens.</p>
+
+  <h2>Try it</h2>
+  <p>Download <a href={links.setup}>pith-setup.exe</a>, run it, and wait for the first model download. The files are not code-signed yet, so Windows may say the publisher is unknown. Click <strong>More info</strong>, then <strong>Run anyway</strong>. There is also a <a href={links.download}>single pith.exe</a> and a Scoop bucket. The full steps are on the <a href="/ai-autocomplete-for-windows#install">AI autocomplete for Windows</a> page.</p>
+
+  <h2>Questions</h2>
+  <div class="faq-list">
+    {faq.map((item) => (
+      <details>
+        <summary>{item.q}</summary>
+        <p>{item.a}</p>
+      </details>
+    ))}
+  </div>
+  <div class="actions">
+    <a class="btn" href={links.setup}>Download Pith</a>
+    <a href="/ai-autocomplete-for-windows">More on AI autocomplete for Windows</a>
+    <a href="/">Pith home page</a>
+  </div>
+</Article>
