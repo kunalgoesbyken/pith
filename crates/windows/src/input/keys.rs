@@ -154,6 +154,10 @@ fn is_down(vk: VIRTUAL_KEY) -> bool {
     state < 0
 }
 
+pub fn key_down(key: Key) -> bool {
+    is_down(VIRTUAL_KEY(virtual_key(key)))
+}
+
 pub fn replay(chord: &Chord) {
     let to_press: Vec<VIRTUAL_KEY> = held_modifiers(chord)
         .into_iter()

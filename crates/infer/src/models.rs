@@ -200,6 +200,37 @@ fn network_fault(error: ureq::Error) -> Fault {
     }
 }
 
+pub fn files_ready(dir: &Path, files: &[ModelSpec]) -> bool {
+    files.iter().all(|spec| find_local(dir, spec).is_some())
+}
+
+pub fn files_bytes(files: &[ModelSpec]) -> u64 {
+    files.iter().map(|spec| spec.bytes).sum()
+}
+
+pub fn download_files(
+    files: &[ModelSpec],
+    dir: &Path,
+    cancelled: &dyn Fn() -> bool,
+    progress: &dyn Fn(Transfer),
+) -> Result<(), Failure> {
+    let total = files_bytes(files);
+    let mut finished = 0;
+    for spec in files {
+        if find_local(dir, spec).is_none() {
+            download(spec, dir, cancelled, &|transfer| {
+                progress(Transfer {
+                    done: finished + transfer.done,
+                    total,
+                    bytes_per_second: transfer.bytes_per_second,
+                });
+            })?;
+        }
+        finished += spec.bytes;
+    }
+    Ok(())
+}
+
 pub fn download(
     spec: &ModelSpec,
     dir: &Path,

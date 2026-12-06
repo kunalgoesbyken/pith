@@ -13,6 +13,7 @@ mod system;
 mod text;
 mod tray;
 mod ui;
+mod voice;
 
 pub use apps::APPS;
 pub use control::reveal_running_instance;
@@ -22,15 +23,15 @@ pub use input::keys::KeyAction;
 pub use onboarding::{
     Controls, Event as OnboardingEvent, Onboarding, Outcome, Step as OnboardingStep,
 };
-pub use overlay::OVERLAY_CLASS;
+pub use overlay::{INDICATOR_CLASS, OVERLAY_CLASS};
 #[doc(hidden)]
 pub use overlay::{Picture, Sample, preview};
 pub use run::{Inbound, Inbox, InsertMode, Options, Start, run};
 #[doc(hidden)]
 pub use settings::Page;
 pub use settings::{
-    AboutView, MeaningView, MemoryLine, MemoryView, ModelsView, Overview, PersonLine,
-    SettingsWindow, SourceLine, SourcesView, StatsView, StyleLine, UiEvent,
+    AboutView, DictationView, MeaningView, MemoryLine, MemoryView, ModelsView, Overview,
+    PersonLine, SettingsWindow, SourceLine, SourcesView, StatsView, StyleLine, UiEvent,
 };
 #[doc(hidden)]
 pub use sources::{com_selftest, outlook_restrict_text};
@@ -47,3 +48,4 @@ pub use system::vault::DpapiVault;
 pub use ui::brand;
 #[doc(hidden)]
 pub use ui::{Taskbar, force_dark_theme, release_resources};
+pub use voice::AudioInput;

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use pith_core::{Observer, init_log, log, log_panics};
 use pith_infer::Updater;
 use pith_windows::{
-    APPS, BACKGROUND_FLAG, Inbound, Inbox, InsertMode, Options, Source, Start,
+    APPS, AudioInput, BACKGROUND_FLAG, Inbound, Inbox, InsertMode, Options, Source, Start,
     ensure_start_menu_shortcut, hardware, refresh_start_with_windows, reveal_running_instance, run,
     single_instance,
 };
@@ -73,6 +73,7 @@ fn start() -> Result<(), String> {
         notice: config_error,
         recommended,
         updater: installed.map(|installed| Arc::new(installed) as Arc<dyn Updater>),
+        audio: AudioInput::Microphone,
     };
     log("pith starting");
     run(config, worker, inbox, receiver, options).map_err(|error| error.to_string())

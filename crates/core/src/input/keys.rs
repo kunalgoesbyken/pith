@@ -13,6 +13,7 @@ pub enum KeyAction {
     Trigger,
     Toggle,
     TabThrough,
+    Dictate,
 }
 
 impl KeyAction {
@@ -22,7 +23,7 @@ impl KeyAction {
             KeyAction::AcceptWord => Some(Event::AcceptWord),
             KeyAction::Dismiss => Some(Event::Dismiss),
             KeyAction::Trigger => Some(Event::Trigger),
-            KeyAction::Toggle | KeyAction::TabThrough => None,
+            KeyAction::Toggle | KeyAction::TabThrough | KeyAction::Dictate => None,
         }
     }
 
@@ -49,12 +50,14 @@ fn bindings(keymap: &Keymap) -> Vec<Binding> {
         .tab_through
         .iter()
         .map(|c| (KeyAction::TabThrough, *c));
+    let dictate = keymap.dictate.iter().map(|c| (KeyAction::Dictate, *c));
     accept_all
         .chain(accept_word)
         .chain([(KeyAction::Dismiss, Chord::ESCAPE)])
         .chain(trigger)
         .chain(toggle)
         .chain(tab_through)
+        .chain(dictate)
         .map(|(action, chord)| Binding { action, chord })
         .collect()
 }
@@ -69,12 +72,16 @@ struct Live {
     armed: bool,
     trigger: bool,
     toggle: bool,
+    dictate: bool,
+    listening: bool,
 }
 
 fn is_wanted(binding: &Binding, live: Live) -> bool {
     match binding.action {
         KeyAction::Trigger => live.trigger,
         KeyAction::Toggle => live.toggle,
+        KeyAction::Dictate => live.dictate,
+        KeyAction::Dismiss => live.armed || live.listening,
         _ => live.armed,
     }
 }
@@ -162,6 +169,16 @@ impl<R: Registrar> Keys<R> {
         self.reconcile();
     }
 
+    pub fn set_dictate(&mut self, on: bool) {
+        self.live.dictate = on;
+        self.reconcile();
+    }
+
+    pub fn set_listening(&mut self, on: bool) {
+        self.live.listening = on;
+        self.reconcile();
+    }
+
     pub fn rebind(&mut self, keymap: &Keymap) {
         let unchanged = bindings(keymap)
             .into_iter()
@@ -189,7 +206,9 @@ pub struct Press<T> {
 impl<T> Press<T> {
     pub fn handled_by(&self, engine: &Engine) -> bool {
         match self.action {
-            KeyAction::Trigger | KeyAction::Toggle | KeyAction::TabThrough => true,
+            KeyAction::Trigger | KeyAction::Toggle | KeyAction::TabThrough | KeyAction::Dictate => {
+                true
+            }
             KeyAction::Dismiss => engine.is_visible(),
             KeyAction::Accept | KeyAction::AcceptWord => {
                 engine.can_accept(self.at, self.chord.key == Key::Right)

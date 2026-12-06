@@ -1,6 +1,7 @@
 mod about;
 mod commands;
 mod diagnostics;
+mod dictation;
 mod effects;
 mod inbox;
 mod keyboard;
@@ -36,8 +37,10 @@ use crate::system::appearance::Appearance;
 use crate::system::erase::erase;
 use crate::system::power;
 use crate::ui::release_resources;
+use crate::voice::AudioInput;
 
 use about::About;
+use dictation::Dictation;
 use effects::Effects;
 pub use inbox::{Inbound, Inbox};
 use keyboard::Keyboard;
@@ -50,6 +53,8 @@ const TIMER_POLL: usize = 1;
 const TIMER_DEBOUNCE: usize = 2;
 const TIMER_REARM: usize = 3;
 const TIMER_REPLACE: usize = 4;
+const TIMER_DICTATE: usize = 5;
+const TIMER_DICTATE_IDLE: usize = 6;
 const MIN_POLL_MS: u32 = 16;
 
 pub enum InsertMode {
@@ -76,6 +81,7 @@ pub struct Options {
     pub notice: Option<String>,
     pub recommended: ModelPreset,
     pub updater: Option<Arc<dyn Updater>>,
+    pub audio: AudioInput,
 }
 
 impl Options {
@@ -109,6 +115,7 @@ struct App {
     about: About,
     memories: Memories,
     linked: Linked,
+    dictation: Dictation,
     inbox: Inbox,
     inbound: Receiver<Inbound>,
     updates: UpdateWatch,
@@ -156,6 +163,7 @@ impl App {
             about: About::open(options.data_dir.as_deref()),
             memories: Memories::open(options.data_dir.as_deref()),
             linked: Linked::open(options.data_dir.as_deref()),
+            dictation: Dictation::new(options.audio),
             updates: UpdateWatch::open(options.data_dir.as_deref()),
             updater: options.updater,
             data_dir: options.data_dir,
@@ -179,6 +187,7 @@ impl App {
         app.sync_sources();
         app.sources_changed();
         app.sync_meaning();
+        app.sync_dictation();
         Ok(app)
     }
 
@@ -201,6 +210,8 @@ impl App {
             Signal::Timer(TIMER_DEBOUNCE) => self.debounce_elapsed(),
             Signal::Timer(TIMER_REARM) => self.rearm(),
             Signal::Timer(TIMER_REPLACE) => self.replace_timed_out(),
+            Signal::Timer(TIMER_DICTATE) => self.dictation_tick(),
+            Signal::Timer(TIMER_DICTATE_IDLE) => self.dictation_idle(),
             Signal::Timer(_) => {}
             Signal::Power => self.power_changed(),
             Signal::Locked => self.dispatch(Event::Wipe),

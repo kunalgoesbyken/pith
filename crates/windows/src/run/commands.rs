@@ -74,6 +74,7 @@ impl App {
             UiEvent::SetCalendar(link) => self.set_calendar(&link),
             UiEvent::ForgetSource(kind) => self.forget_source(kind),
             UiEvent::RefreshSources => self.refresh_sources(),
+            UiEvent::RetryDictation => self.retry_dictation(),
             UiEvent::KeepNoticed(line) => self.keep_noticed(line),
             UiEvent::DropNoticed(line) => self.drop_noticed(&line),
             UiEvent::OpenTypingSettings => open_target(rival::TYPING_SETTINGS_PAGE),

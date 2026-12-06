@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use pith_core::{Chord, Config, ModelPreset, Observer, TrayCommand};
 use pith_infer::{Backend, Worker, resolve_backend};
-use pith_windows::{Inbound, Inbox, InsertMode, Options, Reader, Source, Start, run};
+use pith_windows::{AudioInput, Inbound, Inbox, InsertMode, Options, Reader, Source, Start, run};
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
@@ -291,6 +291,7 @@ fn main() {
         notice: None,
         recommended: ModelPreset::Standard,
         updater: None,
+        audio: AudioInput::Microphone,
     };
     run(config, worker, inbox, receiver, options).expect("run");
     let failed = driver.join().unwrap_or(1);

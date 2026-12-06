@@ -242,6 +242,14 @@ fn hotkey_id(keymap: &Keymap, action: KeyAction) -> i32 {
                 + usize::from(keymap.trigger.is_some())
                 + usize::from(keymap.toggle.is_some())
         }
+        KeyAction::Dictate => {
+            accept_all
+                + accept_word
+                + 1
+                + usize::from(keymap.trigger.is_some())
+                + usize::from(keymap.toggle.is_some())
+                + usize::from(keymap.tab_through.is_some())
+        }
     };
     before as i32 + 1
 }

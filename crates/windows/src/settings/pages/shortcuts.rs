@@ -22,6 +22,10 @@ pub(super) fn describe(binding: KeyAction) -> (&'static str, &'static str) {
             "Send a real Tab",
             "While a suggestion shows, types a normal Tab instead.",
         ),
+        KeyAction::Dictate => (
+            "Hold to dictate",
+            "Hold it, speak, let go. Needs Dictation in General.",
+        ),
         KeyAction::Dismiss => ("Hide the suggestion", "This key cannot be changed."),
     }
 }

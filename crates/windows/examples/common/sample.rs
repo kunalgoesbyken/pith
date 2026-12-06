@@ -3,7 +3,8 @@ use std::sync::Arc;
 
 use pith_core::{Access, Counts, ForegroundApp, MemoryKind, Model, ModelPreset, Setting};
 use pith_windows::{
-    AboutView, MeaningView, MemoryLine, MemoryView, ModelsView, Overview, SourcesView, StatsView,
+    AboutView, DictationView, MeaningView, MemoryLine, MemoryView, ModelsView, Overview,
+    SourcesView, StatsView,
 };
 
 fn memory_line(kind: MemoryKind, text: &str, (app, title): (&str, &str), when: &str) -> MemoryLine {
@@ -95,6 +96,7 @@ pub fn sample_overview() -> Overview {
             stage: Model::Ready,
             folder: PathBuf::from(r"C:\Users\you\AppData\Local\Pith\data\models"),
         },
+        dictation: DictationView::Ready,
         status: "Ready".into(),
         stats: StatsView {
             today: Counts {

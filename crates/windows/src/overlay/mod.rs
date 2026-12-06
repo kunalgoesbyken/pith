@@ -17,16 +17,47 @@ use compose::{Request, compose, render};
 use inline::Backdrop;
 use scene::Frame;
 use screen::{Monitor, ScreenDc, focused_field, sample_background};
-use window::{Layered, SOURCE_CLASS};
+use window::{LISTENING_CLASS, Layered, SOURCE_CLASS};
 
 pub use preview::{Picture, Sample, preview};
-pub use window::OVERLAY_CLASS;
+pub use window::{LISTENING_CLASS as INDICATOR_CLASS, OVERLAY_CLASS};
 
 use crate::system::appearance::Appearance;
+
+fn show_label(
+    window: &mut Layered,
+    text: &str,
+    placement: Placement,
+    (appearance, backdrop): (Appearance, Backdrop),
+) {
+    let label = Label {
+        text: text.to_string(),
+        strong: 0..0,
+    };
+    let request = Request {
+        labels: std::slice::from_ref(&label),
+        placement,
+        text: &TextStyle::default(),
+        theme: appearance.theme,
+        key_hint: None,
+    };
+    let screen = ScreenDc::get();
+    let monitor = Monitor::nearest(Form::of(placement, true).target());
+    let drawn = compose(&request, monitor, &screen, None, |frame, placed, _| {
+        render(frame, &request, placed, backdrop).map(|(raster, destination)| {
+            window.present(frame.screen, &raster, destination, appearance.animated);
+        })
+    })
+    .flatten();
+    if drawn.is_none() {
+        window.hide();
+    }
+}
 
 pub struct Overlay {
     window: Layered,
     chip: Layered,
+    indicator: Layered,
     shown: Option<Rect>,
     background: Rgb,
     appearance: Appearance,
@@ -39,9 +70,12 @@ impl Overlay {
         appearance: Appearance,
         hide_from_capture: bool,
     ) -> windows::core::Result<Self> {
+        let mut indicator = Layered::create(LISTENING_CLASS)?;
+        indicator.hide_from_capture(true);
         let mut overlay = Self {
             window: Layered::create(OVERLAY_CLASS)?,
             chip: Layered::create(SOURCE_CLASS)?,
+            indicator,
             shown: None,
             background: Rgb::WHITE,
             appearance,
@@ -82,35 +116,43 @@ impl Overlay {
     }
 
     fn attach(&mut self, text: &str, anchor: Rect) {
-        let label = Label {
-            text: text.to_string(),
-            strong: 0..0,
-        };
-        let placement = Placement::Anchored(anchor);
-        let request = Request {
-            labels: std::slice::from_ref(&label),
-            placement,
-            text: &TextStyle::default(),
-            theme: self.appearance.theme,
-            key_hint: None,
-        };
-        let backdrop = Backdrop {
+        let backdrop = self.backdrop();
+        show_label(
+            &mut self.chip,
+            text,
+            Placement::Anchored(anchor),
+            (self.appearance, backdrop),
+        );
+    }
+
+    pub fn listen(&mut self, text: &str, placement: Option<Placement>) {
+        let backdrop = self.backdrop();
+        match placement {
+            Some(Placement::Inline(caret)) => show_label(
+                &mut self.indicator,
+                text,
+                Placement::BelowCaret(caret),
+                (self.appearance, backdrop),
+            ),
+            Some(other) => show_label(
+                &mut self.indicator,
+                text,
+                other,
+                (self.appearance, backdrop),
+            ),
+            None => self.indicator.hide(),
+        }
+    }
+
+    fn backdrop(&self) -> Backdrop {
+        Backdrop {
             color: self.background,
             opacity: self.opacity,
-        };
-        let animated = self.appearance.animated;
-        let screen = ScreenDc::get();
-        let monitor = Monitor::nearest(Form::of(placement, true).target());
-        let chip = &mut self.chip;
-        let drawn = compose(&request, monitor, &screen, None, |frame, placed, _| {
-            render(frame, &request, placed, backdrop).map(|(raster, destination)| {
-                chip.present(frame.screen, &raster, destination, animated);
-            })
-        })
-        .flatten();
-        if drawn.is_none() {
-            self.chip.hide();
         }
+    }
+
+    pub fn stop_listening(&mut self) {
+        self.indicator.hide();
     }
 
     pub fn offer(&mut self, label: &Label, placement: Placement) -> Drawn {

@@ -36,7 +36,7 @@
     </td>
     <td width="33%" valign="top">
       <h3>Light enough for any laptop</h3>
-      No GPU. 8 GB of RAM is enough, and the smallest model needs about 340 MB of it. One 12 MB exe.
+      No GPU. 8 GB of RAM is enough, and the smallest model needs about 340 MB of it. One 14 MB exe.
     </td>
     <td width="33%" valign="top">
       <h3>Tab to keep it</h3>
@@ -52,6 +52,7 @@ Pause while you type and Pith shows the rest of your sentence in grey at the car
 - **Tab** keeps the next phrase, up to a comma or full stop, and the rest stays in grey for the next Tab. **Ctrl+Right** or **Shift+Tab** keeps one word. **Esc** hides it.
 - **Ctrl+Shift+Space** asks for a suggestion right away. In an empty reply box with a message above it, it writes a short reply, and on a short line of shorthand like `mtg tmrw 3pm ok?` (Windows) it offers the line written out, to replace with Tab.
 - After a misspelled word it offers the fix instead (`teh → the`), and Tab applies it.
+- **Dictation** (Windows, off until you turn it on): hold Ctrl+Shift+F9, speak, let go, and the words are typed at the caret. It runs on this PC with a 44 MB English speech model, no internet and no account.
 
 <p align="center">
   <picture>
@@ -135,7 +136,8 @@ More in [Using Pith](docs/using-pith.md): the tray, the pill, typo fixes, nearby
 - What you type is read from the focused field and the labels around it, kept in memory, never sent.
 - Connected sources (calendar from a .ics file or secret iCal address, classic Outlook, Thunderbird) are off until you turn each on. They are read straight into this PC, kept encrypted for at most 30 days and never sent. The only network use is the one iCal address you paste.
 - Your style is off until you turn it on. Then the sentences stay on this PC, encrypted on Windows.
-- The network is used once for the model download, and for update checks: when you click Check for updates, when Pith starts and once a day (switch it off in Settings, General). Only a copy installed with `pith-setup.exe` downloads and applies updates; the others show a notice.
+- Dictation records from the microphone only while you hold its key (or after a tap locks it, until the next press or 60 seconds), keeps the sound in memory, never saves it, and never starts in a password field.
+- The network is used once for the model download, one more time for the 44 MB speech model if you turn on Dictation, and for update checks: when you click Check for updates, when Pith starts and once a day (switch it off in Settings, General). Only a copy installed with `pith-setup.exe` downloads and applies updates; the others show a notice.
 - Password fields, password managers and sign-in screens are never read.
 - On Windows, suggestions are hidden from screen sharing, screenshots and recordings by default (Settings, Privacy & data).
 - On Windows there is no keyboard hook, so Pith never sees your keystrokes.
@@ -151,6 +153,8 @@ The full table is in [docs/privacy.md](docs/privacy.md). To check it on your own
 | Qwen3 0.6B | `standard` | Alibaba Qwen | 397 MB | ~590 MB | Very fast | Fewer mistakes | Apache 2.0 |
 | Qwen3 1.7B | `large` | Alibaba Qwen | 1107 MB | ~1270 MB | Fast | Fewer mistakes | Apache 2.0 |
 | Qwen3.5 2B | `qwen3.5-2b` | Alibaba Qwen | 1274 MB | ~1910 MB | Very slow | Fewest mistakes | Apache 2.0 |
+
+Dictation uses one more model, for speech only: Whisper tiny.en by OpenAI (MIT licence), 8-bit, 42 MB plus 2.4 MB of word lists, downloaded when you turn on Dictate with my voice. A 10 second clip is written in about 2 seconds on a GitHub Actions runner ([docs/benchmarks.md](docs/benchmarks.md#dictation)). Its voice detector is Earshot, and the trimming method follows Handy ([notices](THIRD-PARTY-NOTICES.md)).
 
 Pith picks Granite 4.0 350M, Qwen3 0.6B or Qwen3 1.7B from your RAM and cores. Settings, Model lists all four, and you can download, switch and delete them there. Speed and Accuracy are the bars Settings shows, from the same typing test run for every model; the numbers are in [docs/benchmarks.md](docs/benchmarks.md#every-model-same-machine). Memory is the peak private memory of Pith while the model is loaded and answering. All four are base models.
 
@@ -168,7 +172,7 @@ Checked on 30 November 2026. Prices and limits change, so check the links.
 | Price or cap | Free, no word cap, no account, GPL-3.0 | Free up to 100 accepted words a day. $6 a month or $72 a year to remove the cap | $49.95 a year or $229.95 once, after a 30-day trial | Free, part of Windows | Free plan with 100 AI prompts a month. Paid plan about $12 a month billed yearly |
 | Local or cloud | On your CPU. Nothing you type leaves the PC | On your Mac, not in the cloud | On your PC, offline, by its own description | Microsoft's page does not say | Cloud. It needs an internet connection |
 | Platforms | Windows. Linux on X11 is experimental | Mac only, Apple Silicon. Windows has a waitlist | Windows | Windows 10 and 11 | Windows, Mac, browsers, phones, Office, Google Docs |
-| Size | One 12 MB exe, a 229 MB to 1.3 GB model, about 340 MB to 1.9 GB of RAM | About 1 to 2 GB of memory | Not stated | Built in | Not stated |
+| Size | One 14 MB exe, a 229 MB to 1.3 GB model, about 340 MB to 1.9 GB of RAM | About 1 to 2 GB of memory | Not stated | Built in | Not stated |
 
 </details>
 

@@ -60,6 +60,16 @@ pub enum MeaningView {
     Failed(String),
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum DictationView {
+    #[default]
+    Off,
+    Downloading(Transfer),
+    Loading,
+    Ready,
+    Failed(String),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MemoryLine {
     pub kind: MemoryKind,
@@ -124,6 +134,7 @@ pub struct Overview {
     pub about: AboutView,
     pub memory: MemoryView,
     pub sources: SourcesView,
+    pub dictation: DictationView,
     pub models: ModelsView,
     pub people: Vec<PersonLine>,
 }
@@ -155,6 +166,7 @@ pub enum UiEvent {
     SetCalendar(String),
     ForgetSource(SourceKind),
     RefreshSources,
+    RetryDictation,
     OpenTypingSettings,
     Closed,
 }

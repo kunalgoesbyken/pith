@@ -25,6 +25,10 @@ semver = "1"
 velopack = "1.2.161"
 url = "2.5.9"
 sha2 = "0.11"
+earshot = "1.2.2"
+candle-core = { version = "0.11.1", default-features = false }
+candle-nn = { version = "0.11.1", default-features = false }
+candle-transformers = { version = "0.11.1", default-features = false }
 model2vec-rs = { version = "0.5.1", default-features = false, features = ["local-only", "fancy-regex"] }
 directories = "6"
 windows = "0.62"

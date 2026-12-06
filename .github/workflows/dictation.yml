@@ -1,0 +1,145 @@
+name: Dictation
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    paths:
+      - "crates/core/**"
+      - "crates/infer/**"
+      - "crates/windows/**"
+      - "crates/app/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/dictation.yml"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  LIBCLANG_PATH: C:\Program Files\LLVM\bin
+  JFK_COMMIT: 197887742188b0ca0368e350b6815e57a80e1375
+  JFK_SHA256: 59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e
+  JFK_TEXT: And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.
+
+jobs:
+  dictate:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - id: image
+        shell: pwsh
+        run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ steps.image.outputs.version }}
+      - name: Build the dictation test
+        run: cargo build --locked --release -p pith-windows --example dictation
+      - name: Make the test sounds
+        shell: pwsh
+        run: |
+          $clips = "$env:RUNNER_TEMP\clips"
+          New-Item -ItemType Directory -Force $clips | Out-Null
+          Add-Type -AssemblyName System.Speech
+          $format = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
+          $sentences = @(
+            "Please send me the quarterly report by Friday afternoon.",
+            "The meeting has moved to three thirty in the main conference room.",
+            "Thanks for your help with the contract, I will review it tonight.",
+            "Can you remind me to call the dentist tomorrow morning.",
+            "Our new release adds dark mode and faster startup."
+          )
+          $voices = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          "voices: $(($voices.GetInstalledVoices() | ForEach-Object { $_.VoiceInfo.Name }) -join ', ')"
+          for ($i = 0; $i -lt $sentences.Count; $i++) {
+            $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer
+            $synth.SetOutputToWaveFile("$clips\sapi$i.wav", $format)
+            $synth.Speak($sentences[$i])
+            $synth.Dispose()
+            Set-Content -NoNewline -Encoding utf8 "$clips\sapi$i.txt" $sentences[$i]
+          }
+          $url = "https://raw.githubusercontent.com/ggml-org/whisper.cpp/$env:JFK_COMMIT/samples/jfk.wav"
+          Invoke-WebRequest $url -OutFile "$clips\jfk.wav"
+          $hash = (Get-FileHash "$clips\jfk.wav" -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $env:JFK_SHA256) { throw "jfk.wav changed: $hash" }
+          Set-Content -NoNewline -Encoding utf8 "$clips\jfk.txt" $env:JFK_TEXT
+          Get-ChildItem $clips | Select-Object Name, Length
+      - name: Dictate with the network on (downloads the speech model)
+        shell: pwsh
+        run: |
+          $data = "$env:RUNNER_TEMP\pith-data"
+          ./target/release/examples/dictation.exe --wav "$env:RUNNER_TEMP\clips\jfk.wav" --data $data --clips "$env:RUNNER_TEMP\clips" | Tee-Object -FilePath "$env:RUNNER_TEMP\online.log"
+          if ($LASTEXITCODE -ne 0) { throw "dictation test failed" }
+          Get-ChildItem -Recurse $data | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 200
+      - name: Dictate with the network blocked
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path ./target/release/examples/dictation.exe).Path
+          New-NetFirewallRule -DisplayName "block-dictation-test" -Direction Outbound -Program $exe -Action Block | Out-Null
+          try {
+            $reachable = $false
+            try { Invoke-WebRequest https://huggingface.co -UseBasicParsing -TimeoutSec 10 | Out-Null; $reachable = $true } catch {}
+            "the runner itself still reaches the internet: $reachable"
+            $text = (Get-Content -Raw "$env:RUNNER_TEMP\clips\sapi0.txt")
+            & $exe --wav "$env:RUNNER_TEMP\clips\sapi0.wav" --expect $text --data "$env:RUNNER_TEMP\pith-data" | Tee-Object -FilePath "$env:RUNNER_TEMP\offline.log"
+            if ($LASTEXITCODE -ne 0) { throw "dictation test failed with the network blocked" }
+          } finally {
+            Remove-NetFirewallRule -DisplayName "block-dictation-test"
+          }
+      - name: Summary
+        if: always()
+        shell: pwsh
+        run: |
+          "## Dictation" >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$env:RUNNER_TEMP\online.log", "$env:RUNNER_TEMP\offline.log" -ErrorAction SilentlyContinue >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
+          "### Log written by the app (counts and times only)" >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$env:RUNNER_TEMP\pith-data\pith.log" -ErrorAction SilentlyContinue | Select-String "dictation|speech" >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: dictation
+          path: |
+            ${{ runner.temp }}\online.log
+            ${{ runner.temp }}\offline.log
+            ${{ runner.temp }}\pith-data\pith.log
+
+  size:
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [branch, master]
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.side == 'master' && (github.event.pull_request.base.sha || 'master') || '' }}
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - id: image
+        shell: pwsh
+        run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ steps.image.outputs.version }}-size-${{ matrix.side }}
+      - name: Build the release exe
+        run: cargo build --locked --release -p pith
+      - name: Record the size
+        shell: pwsh
+        run: |
+          $bytes = (Get-Item target/release/pith.exe).Length
+          "pith.exe ($('${{ matrix.side }}')): $bytes bytes, $([math]::Round($bytes / 1MB, 2)) MiB" | Tee-Object size.txt
+          "## pith.exe size, ${{ matrix.side }}" >> $env:GITHUB_STEP_SUMMARY
+          Get-Content size.txt >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: size-${{ matrix.side }}
+          path: size.txt

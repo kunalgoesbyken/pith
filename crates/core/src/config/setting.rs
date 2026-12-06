@@ -109,6 +109,7 @@ pub enum Setting {
     LongMemory(bool),
     MemoryMeaning(bool),
     Source(Kind, bool),
+    Dictation(bool),
     MemorySkip(String),
     MemoryUnskip(String),
     MemoryUnuse(String),
@@ -164,6 +165,12 @@ impl Setting {
                 Kind::Outlook => config.source_outlook = *on,
                 Kind::Thunderbird => config.source_thunderbird = *on,
             },
+            Self::Dictation(on) => {
+                config.dictation = *on;
+                if *on && config.dictate_key.is_none() {
+                    config.dictate_key = Some(Config::SUGGESTED_DICTATE_KEY);
+                }
+            }
             Self::MemorySkip(app) => {
                 config.skip_memory(app);
             }

@@ -10,7 +10,7 @@ i5-9300H laptop, CPU only, 4 threads, `standard` model. Latency and accuracy com
 | Shown suggestions whose first word is wrong | 44% |
 | RAM with the model loaded | ~600 MB |
 | RAM idle | ~60 MB; the model unloads after 5 minutes idle |
-| Binary | one 12 MB exe, no webview, no runtime DLLs; the installer is optional |
+| Binary | one 14 MB exe, no webview, no runtime DLLs; the installer is optional |
 
 Per sample (`standard`, offline replay; "saved" assumes every right suggestion is accepted, "wrong" is the share of shown suggestions whose first word is not the next word typed):
 
@@ -107,6 +107,20 @@ The same completions at fixed positions (every second character, `stride=2`, `sw
 Nothing on either curve doubles the word-start precision at a small cost: the best fixed-position point (-0.3) is 1.5 times as precise, shows 76% fewer word-start suggestions and saves 13% fewer keystrokes. The defaults stay. A second signal was tried on the same completions: how far the model's best first token is ahead of its runner-up (the margin). Keeping only word-start suggestions with a margin of at least 1.0 shows 101 at 53.5% right, the same as the -0.8 gate (101 at 52.5%); a margin of 2.0 shows 50 at 60.0%, the same as -0.4 (46 at 58.7%). It carries no information the log probability does not, so it was not added. The Linux and Windows apps e2e run at these defaults.
 
 The replay was harsher than real typing in one way: after it took the right words of a suggestion, its next request was at the first word the model got wrong, although the app keeps the rest of the suggestion on screen and asks again only after the first key that differs from it. The replay now does the same. With that fixed, the same run (`standard`, `warm=true`, 4 threads, `sweep=true`, 1,483 requests) shows 81 word-start suggestions at the default, 18.5% with the first word right (77 and 16.9% before), 161 word-finished at 47.2% (149 and 45.6%) and 565 mid-word at 65.8% (520 and 65.4%). The tables above were measured before the change. So the repeated question explained little: the first-word accuracy of a 0.6B model at a word start is the limit.
+
+## Dictation
+
+Measured by the `Dictation` workflow on a GitHub Actions `windows-2025` runner (a shared 4-core virtual machine, so a slow laptop is a fair guide). A recording goes through the real app (press, field check, voice trimming, Whisper tiny.en, paste) into a text box.
+
+| What | Result |
+|---|---|
+| Speech model | Whisper tiny.en, 8-bit, 44 MB download, English only |
+| Press to text in the box, 11 s human recording (jfk.wav) | about 2.5 s |
+| Same 11 s clip, decode only | 2.4 s, 4.7 times faster than real time |
+| 4 s synthetic clips with noise mixed in (15 dB) | 1.7 to 1.9 s each |
+| Word error, jfk.wav | 0 % in the app, 5 % with noise added |
+| Word error, all 6 noisy clips (jfk.wav and 5 synthetic sentences) | 7.2 % on average (the misses were `three thirty` written as `330` and `startup` as `start-up`) |
+| `pith.exe` size | 14.32 MB with dictation, 12.28 MB without (+2.04 MB, release build with thin LTO and symbols stripped) |
 
 ## Memory
 

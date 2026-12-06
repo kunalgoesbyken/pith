@@ -399,6 +399,7 @@ pub struct Keymap {
     pub trigger: Option<Chord>,
     pub toggle: Option<Chord>,
     pub tab_through: Option<Chord>,
+    pub dictate: Option<Chord>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -436,6 +437,8 @@ pub struct Config {
     pub force_trigger_key: Chord,
     pub toggle_key: Option<Chord>,
     pub tab_through_key: Option<Chord>,
+    pub dictation: bool,
+    pub dictate_key: Option<Chord>,
     pub blocked_apps: Vec<String>,
     pub allowed_apps: Vec<String>,
     #[serde(skip)]
@@ -507,6 +510,8 @@ impl Default for Config {
             },
             toggle_key: None,
             tab_through_key: None,
+            dictation: false,
+            dictate_key: None,
             blocked_apps: Vec::new(),
             allowed_apps: Vec::new(),
             apps: &AppCatalog::EMPTY,
@@ -541,6 +546,12 @@ fn shortest_decimal<S: serde::Serializer>(value: &f32, serializer: S) -> Result<
 }
 
 impl Config {
+    pub const SUGGESTED_DICTATE_KEY: Chord = Chord {
+        ctrl: true,
+        shift: true,
+        ..Chord::plain(Key::Function(9))
+    };
+
     pub fn from_toml(source: &str, apps: &'static AppCatalog) -> Result<Self, String> {
         let config = toml_edit::de::from_str::<Self>(source).map_err(|e| e.to_string())?;
         Self { apps, ..config }.validate()
@@ -583,6 +594,7 @@ impl Config {
             trigger: self.force_trigger.then_some(self.force_trigger_key),
             toggle: self.toggle_key,
             tab_through: self.tab_through_key,
+            dictate: self.dictate_key,
         }
     }
 
@@ -597,6 +609,9 @@ impl Config {
         if let Some(chord) = keymap.tab_through {
             chord.ensure_tab_through()?;
         }
+        if let Some(chord) = keymap.dictate {
+            chord.ensure_global()?;
+        }
         let mut taken = vec![Chord::ESCAPE];
         for chord in keymap
             .accept_all
@@ -605,6 +620,7 @@ impl Config {
             .chain(&keymap.trigger)
             .chain(&keymap.toggle)
             .chain(&keymap.tab_through)
+            .chain(&keymap.dictate)
         {
             if taken.contains(chord) {
                 return Err(format!(
@@ -752,6 +768,10 @@ impl Config {
 
     pub fn uses_sources(&self) -> bool {
         Kind::ALL.into_iter().any(|kind| self.uses_source(kind))
+    }
+
+    pub fn uses_dictation(&self) -> bool {
+        self.dictation
     }
 
     pub fn uses_meaning(&self) -> bool {

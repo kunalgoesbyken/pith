@@ -18,6 +18,7 @@ use crate::ui;
 
 pub const OVERLAY_CLASS: PCWSTR = w!("PithGhostText");
 pub const SOURCE_CLASS: PCWSTR = w!("PithSourceChip");
+pub const LISTENING_CLASS: PCWSTR = w!("PithListening");
 const ORIGIN: POINT = POINT { x: 0, y: 0 };
 const EXCLUDE_FROM_CAPTURE_BUILD: u32 = 19041;
 static AFFINITY_FAILED: Once = Once::new();

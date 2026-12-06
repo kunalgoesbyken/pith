@@ -56,6 +56,7 @@ impl App {
         self.sync();
         self.sync_meaning();
         self.sync_sources();
+        self.sync_dictation();
     }
 
     pub(super) fn models_folder(&self) -> Option<PathBuf> {

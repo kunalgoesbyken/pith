@@ -12,7 +12,8 @@ use super::{App, Options, Start};
 use crate::field::foreground::Foreground;
 use crate::onboarding::{Event as OnboardingEvent, Onboarding, Outcome};
 use crate::settings::{
-    AboutView, MemoryView, ModelsView, Overview, PersonLine, SettingsWindow, SourcesView, StyleLine,
+    AboutView, DictationView, MemoryView, ModelsView, Overview, PersonLine, SettingsWindow,
+    SourcesView, StyleLine,
 };
 use crate::system::appearance::Appearance;
 use crate::system::registry;
@@ -34,6 +35,7 @@ pub struct Presenter {
     about: AboutView,
     memory: MemoryView,
     sources: SourcesView,
+    dictation: DictationView,
     people: Vec<PersonLine>,
     folders: Option<Folders>,
 }
@@ -66,6 +68,7 @@ impl Presenter {
             about: AboutView::default(),
             memory: MemoryView::default(),
             sources: SourcesView::default(),
+            dictation: DictationView::default(),
             people: Vec::new(),
             folders: options.folders(),
         }
@@ -81,6 +84,10 @@ impl Presenter {
 
     pub fn set_sources(&mut self, sources: SourcesView) {
         self.sources = sources;
+    }
+
+    pub fn set_dictation(&mut self, dictation: DictationView) {
+        self.dictation = dictation;
     }
 
     pub fn set_style(&mut self, style: Vec<StyleLine>, people: Vec<PersonLine>) {
@@ -224,6 +231,7 @@ impl Presenter {
             about: self.about.clone(),
             memory: self.memory.clone(),
             sources: self.sources.clone(),
+            dictation: self.dictation.clone(),
             models: ModelsView {
                 downloaded: models.as_deref().map(downloaded).unwrap_or_default(),
                 partial: models.as_deref().map(partly_downloaded).unwrap_or_default(),

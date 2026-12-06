@@ -68,6 +68,23 @@ On Windows, press the force-trigger key (Ctrl+Shift+Space) at the end of a short
 - It uses the same model and the same nearby text as a reply, but not Recent work, About you, Memory or Your style, because those could add details that are not in your line.
 - The Write out rough notes toggle in Settings, General, or `expand_notes = false`, turns it off. It is always off on Linux, where Pith cannot replace text.
 
+## Dictation
+
+Pith can turn your voice into text, on this PC, with no internet and no account. It is off until you turn it on.
+
+1. In Settings, General, turn on Dictate with my voice. Pith downloads a 44 MB speech model once (checked with SHA-256, with a progress bar and a Retry button, like the suggestion models) and loads it. Turning it on also sets the dictation key to Ctrl+Shift+F9 if you have not set one. Change it on the Shortcuts page or with `dictate_key`.
+2. Click in a text box, hold the dictation key and speak. A small Listening label shows under the caret. Let go of the key and the label changes to Writing it out; a moment later the words are typed at the caret. It is one paste, so one Ctrl+Z takes it back.
+3. To tidy the line, press the force-suggest key (Ctrl+Shift+Space) on it. Pith's expand-rough-notes feature, a separate change, then writes the line out properly; dictation itself only adds your words as you said them.
+
+- Esc cancels, and nothing is typed. While Pith is listening it takes the Esc key, so the app you are typing in does not see it. A quick tap (under about half a second) does not stop at once: it locks the recording, the label says so, and the next press of the key finishes it. This is for when holding a chord is hard. One recording is at most 60 seconds, held or locked.
+- Pith removes silence and background noise before it writes (a small voice detector runs first), so a pause or a quiet room does not turn into invented words. If it hears no speech at all it says so and types nothing.
+- English only for now. It adds no punctuation or capital letters of its own beyond what the model writes, and it can mishear names and numbers, so read it before you send it.
+- The microphone is open only while you hold the key. The sound stays in memory, is cleared once the words are written, and is never saved to a file or the log. The log holds only how many seconds Pith heard and how many milliseconds writing took.
+- It never writes in a password field, in an app you turned Pith off in, or while Pith is paused. The microphone starts when you press the key, so your first words are not lost, but Pith checks the box at the same moment and, if it refuses, throws the sound away and shows no Listening label. If you click into another box while it writes, the words are dropped instead of landing in the wrong place. If no box is focused, Pith shows a notice and does not record.
+- If Windows blocks the microphone for desktop apps, Pith says so. Allow it in Settings, Privacy and security, Microphone, Let desktop apps access your microphone.
+- The speech model needs about 100 MB of memory while loaded. After `idle_unload_secs` (5 minutes by default, the same setting as the suggestion model) without dictating, Pith frees it, and the next press loads it again while you speak. Turning the switch off unloads it at once. The downloaded files stay in the `speech-model` folder until you use Delete model and data.
+- Windows only for now.
+
 ## Typo fixes
 
 When you type a space after a word the Windows spell checker does not know, Pith shows the correction in a pill under the caret instead of a completion, for example `teh → the`, with the fix in stronger text. Tab (or Shift+Tab or Ctrl+Right, or any key you set in `accept_keys` or `accept_word_keys`) replaces the word and keeps the space and the caret where they were. Esc dismisses it, and so does typing on without taking it: either way that word is not offered again until you restart Pith. The completion for that spot waits while the check runs (the first check of a session can take a moment while Windows loads its dictionaries; Pith waits at most one second) and while the fix is shown, then carries on once you accept, dismiss or type. In manual trigger mode no fix is offered unprompted.

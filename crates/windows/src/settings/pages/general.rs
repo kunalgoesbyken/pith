@@ -2,12 +2,17 @@ use pith_core::{
     Length, MAX_GHOST_OPACITY, MIN_GHOST_OPACITY, Setting, Suggestions, TabAccepts, TriggerMode,
 };
 
-use super::super::UiEvent;
+use pith_infer::speech_bytes;
+
 use super::super::action::Action;
-use super::super::layout::{Item, Row, Sample, Sheet};
+use super::super::layout::{Item, Row, Sample, Sheet, Voice};
 use super::super::model::Model;
+use super::super::{DictationView, UiEvent};
 use super::{choice, notice, switch};
 use crate::text::format::number;
+use crate::ui::Tone;
+
+const MEGABYTE: u64 = 1_000_000;
 
 fn frequency_label(level: Suggestions) -> &'static str {
     match level {
@@ -163,6 +168,53 @@ fn system_rows(model: &Model) -> Vec<Row> {
     ]
 }
 
+fn dictation_caption() -> String {
+    format!(
+        "Hold the dictation key, speak, and let go: the words appear at the caret. English only, on this PC. Downloads a {} MB speech model once. The microphone is on only while you hold the key, and the sound is never saved.",
+        (speech_bytes() + MEGABYTE / 2) / MEGABYTE
+    )
+}
+
+fn dictation_status(model: &Model) -> Row {
+    match &model.overview.dictation {
+        DictationView::Off => Row::titled("Getting ready"),
+        DictationView::Downloading(transfer) => {
+            Row::titled("Downloading the speech model").caption(&transfer.describe())
+        }
+        DictationView::Loading => Row::titled("Loading the speech model"),
+        DictationView::Ready => {
+            let key = model.config.dictate_key.map_or(
+                "Add a dictation key on the Shortcuts page.".to_string(),
+                |key| format!("Hold {} and speak.", key.label()),
+            );
+            Row::titled("Dictation is on").caption(&key)
+        }
+        DictationView::Failed(reason) => Row::titled("The speech model is not ready")
+            .voiced(reason, Voice::Alert)
+            .control(Item::button(
+                "Retry",
+                Tone::Primary,
+                Action::Emit(UiEvent::RetryDictation),
+            )),
+    }
+}
+
+fn dictation_rows(model: &Model) -> Vec<Row> {
+    let mut rows = vec![
+        Row::titled("Dictate with my voice")
+            .caption(&dictation_caption())
+            .control(switch(
+                "Dictate with my voice",
+                model.config.dictation,
+                Setting::Dictation,
+            )),
+    ];
+    if model.config.dictation {
+        rows.push(dictation_status(model));
+    }
+    rows
+}
+
 pub fn build(model: &Model, sheet: &mut Sheet) {
     sheet.heading("Suggestions");
     sheet.list(suggestion_rows(model));
@@ -171,6 +223,8 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
     sheet.list(writing_rows(model));
     sheet.heading("Ghost text");
     sheet.list(ghost_rows(model));
+    sheet.heading("Dictation");
+    sheet.list(dictation_rows(model));
     sheet.heading("System");
     sheet.list(system_rows(model));
 }

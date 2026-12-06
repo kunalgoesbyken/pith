@@ -41,6 +41,18 @@ impl Keyboard {
         }
     }
 
+    pub fn set_dictate(&mut self, on: bool) {
+        if self.global {
+            self.keys.set_dictate(on);
+        }
+    }
+
+    pub fn set_listening(&mut self, on: bool) {
+        if self.global {
+            self.keys.set_listening(on);
+        }
+    }
+
     pub fn set_toggle(&mut self, on: bool) {
         if self.global {
             self.keys.set_toggle(on);
@@ -55,6 +67,8 @@ impl Keyboard {
         self.keys.disarm();
         self.keys.set_trigger(false);
         self.keys.set_toggle(false);
+        self.keys.set_dictate(false);
+        self.keys.set_listening(false);
     }
 
     pub fn serves(&self, served: Option<u64>) -> bool {
@@ -70,6 +84,8 @@ impl App {
         match action {
             KeyAction::Toggle => self.toggle(),
             KeyAction::TabThrough => self.tab_through(chord),
+            KeyAction::Dictate => self.dictate_pressed(chord),
+            KeyAction::Dismiss if self.dictation_listening() => self.abandon_dictation(),
             _ => self.hotkey(Press {
                 action,
                 chord,
@@ -77,6 +93,16 @@ impl App {
                 origin: (),
             }),
         }
+    }
+
+    pub(super) fn queue_dictation(&mut self, chord: Chord) {
+        let read = self.keyboard.queue.push(Press {
+            action: KeyAction::Dictate,
+            chord,
+            at: Instant::now(),
+            origin: (),
+        });
+        self.reader.request(read);
     }
 
     pub(super) fn suggest_now(&mut self) {
@@ -99,7 +125,9 @@ impl App {
 
     pub(super) fn release_keys(&mut self) {
         for press in self.keyboard.queue.take() {
-            if let Some(event) = press
+            if press.action == KeyAction::Dictate {
+                self.dictation_field_read();
+            } else if let Some(event) = press
                 .action
                 .event()
                 .filter(|_| press.handled_by(&self.engine))

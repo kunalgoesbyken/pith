@@ -10,6 +10,7 @@ use pith_infer::{Stage, UpdateCheck, Updater, check_for_update};
 use windows::Win32::Foundation::HWND;
 
 use super::App;
+use super::dictation::{Spoken, VoiceEvent};
 use super::memory::MeaningEvent;
 use crate::control::Waker;
 use crate::onboarding::Event as OnboardingEvent;
@@ -25,6 +26,8 @@ pub enum Inbound {
     Seen(Glimpse),
     Meaning(u64, MeaningEvent),
     Synced(SourceKind, Box<Result<Option<Pull>, String>>),
+    Voice(u64, VoiceEvent),
+    Dictated(u64, Result<Spoken, String>),
     Ready(Result<String, String>),
     Preparing(Stage),
     Command(TrayCommand),
@@ -79,6 +82,8 @@ impl App {
                 Inbound::Seen(glimpse) => self.dispatch(Event::Seen(glimpse)),
                 Inbound::Meaning(epoch, event) => self.meaning_event(epoch, event),
                 Inbound::Synced(kind, result) => self.sources_read(kind, *result),
+                Inbound::Voice(epoch, event) => self.voice_event(epoch, event),
+                Inbound::Dictated(job, result) => self.dictation_done(job, result),
                 Inbound::Ready(status) => self.model_ready(status),
                 Inbound::Preparing(stage) => self.model_preparing(stage),
                 Inbound::Command(command) => quit |= self.command(command),
@@ -141,6 +146,7 @@ impl App {
     }
 
     fn snapshot_read(&mut self, snapshot: Option<FieldSnapshot>, served: Option<u64>) {
+        self.dictation.remember_field(snapshot.as_ref());
         self.dispatch(Event::Field(snapshot));
         if self.keyboard.serves(served) {
             self.release_keys();

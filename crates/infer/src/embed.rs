@@ -4,7 +4,7 @@ use model2vec_rs::model::StaticModel;
 use pith_core::{Embed, Transfer};
 
 use crate::Failure;
-use crate::models::{ModelSpec, download, find_local};
+use crate::models::{ModelSpec, download_files, files_bytes, files_ready};
 
 pub const EMBEDDER_FOLDER: &str = "meaning-model";
 
@@ -44,13 +44,11 @@ pub const EMBEDDER_FILES: [ModelSpec; 3] = [
 ];
 
 pub fn embedder_ready(dir: &Path) -> bool {
-    EMBEDDER_FILES
-        .iter()
-        .all(|spec| find_local(dir, spec).is_some())
+    files_ready(dir, &EMBEDDER_FILES)
 }
 
 pub fn embedder_bytes() -> u64 {
-    EMBEDDER_FILES.iter().map(|spec| spec.bytes).sum()
+    files_bytes(&EMBEDDER_FILES)
 }
 
 pub fn download_embedder(
@@ -58,21 +56,7 @@ pub fn download_embedder(
     cancelled: &dyn Fn() -> bool,
     progress: &dyn Fn(Transfer),
 ) -> Result<(), Failure> {
-    let total = embedder_bytes();
-    let mut finished = 0;
-    for spec in &EMBEDDER_FILES {
-        if find_local(dir, spec).is_none() {
-            download(spec, dir, cancelled, &|transfer| {
-                progress(Transfer {
-                    done: finished + transfer.done,
-                    total,
-                    bytes_per_second: transfer.bytes_per_second,
-                });
-            })?;
-        }
-        finished += spec.bytes;
-    }
-    Ok(())
+    download_files(&EMBEDDER_FILES, dir, cancelled, progress)
 }
 
 pub struct StaticEmbedder(StaticModel);
