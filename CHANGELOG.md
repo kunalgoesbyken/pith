@@ -4,6 +4,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-07
+
 ### Added
 
 - Memory (Windows). Each app on the Memory page now has two switches. Remember from this app is what Remove did before: turn it off to forget what was saved from that app and stop saving more. Use memory in this app is new: turn it off and suggestions in that app use no saved text, while Pith keeps saving from it and other apps can still use what it saved. Setting: `memory_unused_apps`. A settings file without it loads as before. See [using-pith.md](docs/using-pith.md).
@@ -236,7 +238,8 @@ First release. Windows first, with an experimental Linux build.
 - Every release has `pith.exe`, a portable zip, the Linux tarball and a `SHA256SUMS` file, each with a GitHub build attestation. See [docs/verify.md](docs/verify.md).
 - `pith.exe` is not code-signed yet.
 
-[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/kunalgoesbyken/pith/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/kunalgoesbyken/pith/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/kunalgoesbyken/pith/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/kunalgoesbyken/pith/compare/v0.3.1...v0.3.2
