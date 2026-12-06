@@ -11,7 +11,9 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
 use super::action::Action;
-use super::controls::{draw_controls, handing_focus_over, plan, reconcile, typing_in};
+use super::controls::{
+    draw_controls, handing_focus_over, plan, print_fields, reconcile, typing_in,
+};
 use super::layout::{self, DEFAULT_CLIENT, FIELD_ID, Field, MIN_CLIENT, NAV_ID, PAGE_ID};
 use super::model::{self, Model, read, update};
 use super::page::Page;
@@ -141,10 +143,14 @@ fn retheme(window: HWND) {
 }
 
 fn paint_client(window: HWND, hdc: HDC) {
-    paint_with(window, hdc, |_| {});
+    paint_with(window, hdc, (|_: &ui::Canvas| {}, |_| {}));
 }
 
-fn paint_with(window: HWND, hdc: HDC, then: impl FnOnce(HDC)) {
+fn paint_with(
+    window: HWND,
+    hdc: HDC,
+    (inline, then): (impl FnOnce(&ui::Canvas), impl FnOnce(HDC)),
+) {
     read(|model| {
         ui::paint_then(
             hdc,
@@ -154,6 +160,7 @@ fn paint_with(window: HWND, hdc: HDC, then: impl FnOnce(HDC)) {
             (
                 |canvas: &ui::Canvas| {
                     paint_page(canvas, model);
+                    inline(canvas);
                 },
                 then,
             ),
@@ -555,7 +562,14 @@ unsafe extern "system" fn procedure(
                 }
             }
             let area = paint.rcPaint;
-            paint_with(window, hdc, |buffer| draw_controls(window, buffer, area));
+            paint_with(
+                window,
+                hdc,
+                (
+                    |canvas: &ui::Canvas| draw_controls(window, canvas, hdc, area),
+                    |buffer| print_fields(window, buffer, area),
+                ),
+            );
             unsafe {
                 let _ = EndPaint(window, &paint);
             }

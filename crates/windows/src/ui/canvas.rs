@@ -25,6 +25,7 @@ use windows::Win32::Graphics::DirectWrite::{
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Gdi::{HDC, InvalidateRect, WindowFromDC};
 use windows::core::{BOOL, PCWSTR, w};
+use windows_numerics::Matrix3x2;
 
 use super::buffer::Buffer;
 use super::metrics::{BASE_DPI, Role, STROKE, Scale, Typeface, height, width};
@@ -73,6 +74,7 @@ fn candidates(typeface: Typeface) -> [PCWSTR; 3] {
 
 thread_local! {
     static RESOURCES: RefCell<Option<Resources>> = const { RefCell::new(None) };
+    static HOST: RefCell<Option<(Canvas, (i32, i32))>> = const { RefCell::new(None) };
 }
 
 fn installed(dwrite: &IDWriteFactory, family: PCWSTR) -> bool {
@@ -194,6 +196,7 @@ impl Text {
     }
 }
 
+#[derive(Clone)]
 pub struct Canvas {
     resources: Resources,
     brush: ID2D1SolidColorBrush,
@@ -324,6 +327,28 @@ impl Canvas {
                 None,
             );
         }
+    }
+
+    pub fn host(&self, origin: (i32, i32), work: impl FnOnce()) {
+        let previous = HOST.replace(Some((self.clone(), origin)));
+        work();
+        HOST.set(previous);
+    }
+
+    fn placed(&self, origin: (i32, i32), size: (i32, i32), draw: impl FnOnce(&Canvas)) {
+        let target = &self.resources.target;
+        let (x, y) = (origin.0 as f32, origin.1 as f32);
+        unsafe { target.SetTransform(&Matrix3x2::translation(x, y)) };
+        self.clipped(
+            RECT {
+                left: 0,
+                top: 0,
+                right: size.0,
+                bottom: size.1,
+            },
+            || draw(self),
+        );
+        unsafe { target.SetTransform(&Matrix3x2::identity()) };
     }
 
     pub fn clipped(&self, bounds: RECT, draw: impl FnOnce()) {
@@ -462,6 +487,15 @@ fn try_paint(
 }
 
 pub fn paint(hdc: HDC, bounds: RECT, scale: Scale, backdrop: Rgb, draw: impl FnOnce(&Canvas)) {
+    if width(bounds) <= 0 || height(bounds) <= 0 {
+        return;
+    }
+    if let Some((host, origin)) = HOST.with_borrow(Clone::clone) {
+        let at = (origin.0 + bounds.left, origin.1 + bounds.top);
+        let canvas = Canvas { scale, ..host };
+        canvas.placed(at, (width(bounds), height(bounds)), draw);
+        return;
+    }
     paint_then(hdc, bounds, scale, backdrop, (draw, |_| {}));
 }
 

@@ -1,6 +1,9 @@
 use pith_core::{Config, ModelPreset};
-use pith_windows::SettingsWindow;
-use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+use std::time::Instant;
+
+use pith_windows::{Page, SettingsWindow};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Graphics::Gdi::{RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
@@ -21,8 +24,36 @@ unsafe extern "system" fn refuse_activation(code: i32, wparam: WPARAM, lparam: L
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
 }
 
+const TIME_FLAG: &str = "--time";
+
+fn time_repaints(window: &SettingsWindow, rounds: u32) {
+    let hwnd: HWND = window.hwnd();
+    for page in Page::ALL {
+        window.show_page(page);
+        let start = Instant::now();
+        for _ in 0..rounds {
+            unsafe {
+                let _ = RedrawWindow(
+                    Some(hwnd),
+                    None,
+                    None,
+                    RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN,
+                );
+            }
+        }
+        let each = start.elapsed().as_secs_f64() * 1000.0 / f64::from(rounds);
+        println!("{page:?}: {each:.2} ms per full repaint");
+    }
+}
+
 fn main() {
-    let active = std::env::args().any(|argument| argument == "--active");
+    let arguments: Vec<String> = std::env::args().collect();
+    let active = arguments.iter().any(|argument| argument == "--active");
+    let rounds = arguments
+        .iter()
+        .position(|argument| argument == TIME_FLAG)
+        .and_then(|at| arguments.get(at + 1))
+        .and_then(|count| count.parse::<u32>().ok());
     unsafe {
         if !active {
             let _ = SetWindowsHookExW(WH_CBT, Some(refuse_activation), None, GetCurrentThreadId());
@@ -51,6 +82,10 @@ fn main() {
                 SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
             );
         }
+    }
+    if let Some(rounds) = rounds {
+        time_repaints(&window, rounds);
+        return;
     }
     println!("{}", hwnd.0 as isize);
     let mut message = MSG::default();

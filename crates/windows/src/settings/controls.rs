@@ -21,7 +21,7 @@ use super::model::{Live, read, update};
 use super::{Page, recorder, slider};
 use crate::system::wide::wide;
 use crate::ui::field;
-use crate::ui::{Parent, Rgb, height, request_draw, width};
+use crate::ui::{Canvas, Parent, Rgb, height, request_draw, width};
 
 const CHECKED: usize = 1;
 const UNCHECKED: usize = 0;
@@ -66,29 +66,54 @@ pub fn typing_in(window: HWND) -> Option<RECT> {
         .map(|(_, bounds, _)| bounds)
 }
 
-pub fn draw_controls(window: HWND, hdc: HDC, area: RECT) {
+fn touched(window: HWND, area: RECT, edits: bool) -> Vec<(HWND, RECT)> {
     let typing = unsafe { GetFocus() };
-    let whole = area == crate::ui::client_rect(window);
-    for (control, bounds, edit) in shown_controls(window) {
-        let mut overlap = RECT::default();
-        let touches = unsafe { IntersectRect(&mut overlap, &bounds, &area) }.as_bool();
-        if !touches || (edit && control == typing) {
-            continue;
+    shown_controls(window)
+        .into_iter()
+        .filter(|(control, bounds, edit)| {
+            let mut overlap = RECT::default();
+            *edit == edits
+                && !(*edit && *control == typing)
+                && unsafe { IntersectRect(&mut overlap, bounds, &area) }.as_bool()
+        })
+        .map(|(control, bounds, _)| (control, bounds))
+        .collect()
+}
+
+fn print(window: HWND, control: HWND, (hdc, flags): (HDC, i32), area: RECT) {
+    unsafe {
+        SendMessageW(
+            control,
+            WM_PRINTCLIENT,
+            Some(WPARAM(hdc.0 as usize)),
+            Some(LPARAM(flags as isize)),
+        );
+        if area == crate::ui::client_rect(window) {
+            let _ = ValidateRect(Some(control), None);
         }
-        unsafe {
-            let saved = SaveDC(hdc);
-            let _ = SetViewportOrgEx(hdc, bounds.left, bounds.top, None);
-            SendMessageW(
-                control,
-                WM_PRINTCLIENT,
-                Some(WPARAM(hdc.0 as usize)),
-                Some(LPARAM((PRF_CLIENT | PRF_ERASEBKGND) as isize)),
-            );
-            let _ = RestoreDC(hdc, saved);
-            if whole {
-                let _ = ValidateRect(Some(control), None);
-            }
-        }
+    }
+}
+
+fn print_at(window: HWND, (control, bounds): (HWND, RECT), (hdc, flags): (HDC, i32), area: RECT) {
+    unsafe {
+        let saved = SaveDC(hdc);
+        let _ = SetViewportOrgEx(hdc, bounds.left, bounds.top, None);
+        print(window, control, (hdc, flags), area);
+        let _ = RestoreDC(hdc, saved);
+    }
+}
+
+pub fn draw_controls(window: HWND, canvas: &Canvas, hdc: HDC, area: RECT) {
+    for (control, bounds) in touched(window, area, false) {
+        canvas.host((bounds.left, bounds.top), || {
+            print_at(window, (control, bounds), (hdc, PRF_CLIENT), area);
+        });
+    }
+}
+
+pub fn print_fields(window: HWND, hdc: HDC, area: RECT) {
+    for found in touched(window, area, true) {
+        print_at(window, found, (hdc, PRF_CLIENT | PRF_ERASEBKGND), area);
     }
     draw_unrevealed(hdc);
 }

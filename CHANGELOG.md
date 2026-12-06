@@ -11,6 +11,10 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Settings, Model has a Models folder row with Change (a folder picker) and Open, and a Use your own model file row with Choose file. When you use your own file the row shows its name, Choose file picks another one, and Use the built-in models goes back to the list. If the file cannot be loaded its error shows in that row.
 - Copy diagnostics shows only the last folder name of `models_dir`, like it does for `model_path`.
 
+### Changed
+
+- Settings redraws a whole page about two and a half times faster (about 5 to 8 ms instead of 11 to 26 ms), because the buttons, toggles and other controls are now drawn in the same drawing pass as the page instead of one pass each.
+
 ## [0.3.3] - 2026-12-04
 
 ### Added
