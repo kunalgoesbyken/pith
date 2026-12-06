@@ -103,11 +103,13 @@ fn group_of(hwnd: HWND) -> Vec<HWND> {
         }
     }
     let mut members = vec![first];
-    while let Ok(next) = unsafe { GetWindow(*members.last().unwrap(), GW_HWNDNEXT) } {
+    let mut last = first;
+    while let Ok(next) = unsafe { GetWindow(last, GW_HWNDNEXT) } {
         if !is_radio(next) || starts_group(next) {
             break;
         }
         members.push(next);
+        last = next;
     }
     members
 }

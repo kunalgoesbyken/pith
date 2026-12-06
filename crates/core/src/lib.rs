@@ -37,7 +37,7 @@ pub use context::reply::{build_reply, reply_suggestion};
 pub use engine::{Action, Engine, Event, SelectOutcome};
 pub use input::chord::{Chord, Key};
 pub use input::keys::{Binding, KeyAction, Keys, Press, PressQueue, Registrar};
-pub use log::{current_log, init_log, log, log_completion, log_tail};
+pub use log::{current_log, init_log, log, log_completion, log_panics, log_tail};
 pub use memory::{
     Embed, Item as MemoryItem, Kind as MemoryKind, Memory, MemoryStore, Note, age_text,
     export_json, matches_query,

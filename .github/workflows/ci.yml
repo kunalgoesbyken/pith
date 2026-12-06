@@ -41,4 +41,5 @@ jobs:
         run: bash .github/scripts/release-body.sh "v$VERSION" "$GITHUB_REPOSITORY" CHANGELOG.md packaging/release-notes.md > /dev/null
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo clippy --locked --workspace --lib --bins -- -D clippy::unwrap_used
       - run: cargo test --locked --workspace

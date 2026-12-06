@@ -1,0 +1,42 @@
+[graph]
+all-features = true
+
+[advisories]
+ignore = [
+  { id = "RUSTSEC-2026-0367", reason = "velopack 1.2.161 pins zip ^8.6 and only reads its own release package entry by entry; it never calls ZipArchive::extract, ZipStreamReader or the legacy-zip feature" },
+  { id = "RUSTSEC-2026-0368", reason = "velopack 1.2.161 pins zip ^8.6 and only reads its own release package entry by entry; it never calls ZipArchive::extract, ZipStreamReader or the legacy-zip feature" },
+  { id = "RUSTSEC-2026-0369", reason = "velopack 1.2.161 pins zip ^8.6 and only reads its own release package entry by entry; it never calls ZipArchive::extract, ZipStreamReader or the legacy-zip feature" },
+  { id = "RUSTSEC-2026-0429", reason = "velopack 1.2.161 pins zip ^8.6 and only reads its own release package entry by entry; it never calls ZipArchive::extract, ZipStreamReader or the legacy-zip feature" },
+  { id = "RUSTSEC-2026-0545", reason = "velopack 1.2.161 pins zip ^8.6 and only reads its own release package entry by entry; it never calls ZipArchive::extract, ZipStreamReader or the legacy-zip feature" },
+  { id = "RUSTSEC-2026-0546", reason = "velopack 1.2.161 pins zip ^8.6 and only reads its own release package entry by entry; it never calls ZipArchive::extract, ZipStreamReader or the legacy-zip feature" },
+  { id = "RUSTSEC-2026-0547", reason = "velopack 1.2.161 pins zip ^8.6 and only reads its own release package entry by entry; it never calls ZipArchive::extract, ZipStreamReader or the legacy-zip feature" },
+  { id = "RUSTSEC-2026-0548", reason = "velopack 1.2.161 pins zip ^8.6 and only reads its own release package entry by entry; it never calls ZipArchive::extract, ZipStreamReader or the legacy-zip feature" },
+]
+
+[licenses]
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CDLA-Permissive-2.0",
+  "GPL-3.0-only",
+  "ISC",
+  "MIT",
+  "MPL-2.0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

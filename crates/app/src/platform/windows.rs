@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use pith_core::{Observer, init_log, log};
+use pith_core::{Observer, init_log, log, log_panics};
 use pith_infer::Updater;
 use pith_windows::{
     APPS, BACKGROUND_FLAG, Inbound, Inbox, InsertMode, Options, Source, Start,
@@ -18,6 +18,7 @@ fn start() -> Result<(), String> {
     let roots = Roots::resolve(updates::replaced_on_update)?;
     let paths = Paths::of(&roots);
     init_log(&paths.log);
+    log_panics();
     let args: Vec<String> = std::env::args().collect();
     let background = Extra {
         name: BACKGROUND_FLAG,

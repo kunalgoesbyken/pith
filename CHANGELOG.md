@@ -4,6 +4,10 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- If Pith crashes, the reason and the place in the code are now written to `pith.log` before it closes. Before, a crash left nothing behind.
+
 ### Fixed
 
 - Settings (Windows): the mouse wheel now scrolls the page when the pointer is over a text box (the Search box on Memory, Your facts and Pasted memories on About). The box used to take the wheel and do nothing with it.

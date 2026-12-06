@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use pith_core::{Config, Diagnostics, init_log, log};
+use pith_core::{Config, Diagnostics, init_log, log, log_panics};
 use pith_linux::{
     APPS, Autostart, Consent, Inbound, Inbox, Options, Start, hardware, on_wayland, os_name, run,
     single_instance,
@@ -84,6 +84,7 @@ fn start() -> Result<(), String> {
     let roots = Roots::resolve(|_| false)?;
     let paths = Paths::of(&roots);
     init_log(&paths.log);
+    log_panics();
     let (config, notice) = load_config(&paths.config, &cli, &APPS)?;
     let (inbox, receiver) = Inbox::channel();
     let Some(_instance) =

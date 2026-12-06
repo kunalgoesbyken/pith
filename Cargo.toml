@@ -6,6 +6,7 @@ members = ["crates/core", "crates/infer", "crates/windows", "crates/linux", "cra
 version = "0.3.5"
 edition = "2024"
 license = "GPL-3.0-only"
+publish = false
 repository = "https://github.com/kunalgoesbyken/pith"
 
 [workspace.dependencies]
@@ -42,6 +43,12 @@ cosmic-text = "0.19"
 signal-hook = "0.3"
 libc = "0.2"
 ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+mem_forget = "deny"
 
 [profile.release]
 lto = "thin"

@@ -28,6 +28,15 @@ pub fn init_log(path: &Path) {
     }
 }
 
+pub fn log_panics() {
+    std::panic::set_hook(Box::new(|info| {
+        let thread = std::thread::current();
+        let name = thread.name().unwrap_or("unnamed");
+        let what = info.to_string().replace('\n', " ");
+        log(&format!("panic on {name}: {what}"));
+    }));
+}
+
 pub fn current_log() -> Option<&'static Path> {
     PATH.get().map(PathBuf::as_path)
 }
