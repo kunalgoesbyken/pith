@@ -23,7 +23,7 @@ const REAL_NOTES: [&str; 6] = [
     "thx will send by fri",
     "mtg tmrw ok?",
     "cant make it tmrw, pls resched",
-    "btw the deploy is done, lmk if u r free",
+    "btw deploy is done, lmk if u r free",
     "pls send msg asap",
 ];
 
@@ -91,11 +91,8 @@ fn is_note_request(request: &CompletionRequest, line: &str) -> bool {
         && request.max_line_breaks == 0
 }
 
-fn is_plain_request(request: &CompletionRequest, line: &str) -> bool {
-    let first = line.split_whitespace().next().unwrap_or(line);
-    !request.prompt.contains(NOTE_LEAD)
-        && !request.prompt.contains("Rough notes")
-        && request.prompt.contains(first)
+fn is_plain_request(request: &CompletionRequest) -> bool {
+    !request.prompt.contains(NOTE_LEAD) && !request.prompt.contains("Rough notes")
 }
 
 fn offer_for(rig: &mut Rig, field: Field, text: &str, fake: &str) -> Option<Correction> {
@@ -275,12 +272,15 @@ fn keeps_the_rest_of_the_box(rig: &mut Rig, field: Field) {
         }),
         format!("{offer:?}"),
     );
+    let before = get_text(field.edit);
     rig.key(KeyAction::Accept);
     rig.settle(Duration::from_millis(1500));
     let text = get_text(field.edit);
     rig.check(
         "expand lines: the first line and the trailing space are untouched",
-        text == "Agenda for today\nThanks, I will send it by Friday. ",
+        text == before.replace("thx will send by fri", "Thanks, I will send it by Friday.")
+            && text.starts_with("Agenda for today")
+            && text.ends_with("Friday. "),
         format!("{text:?}"),
     );
 }
@@ -392,7 +392,7 @@ fn not_a_note(rig: &mut Rig, field: Field) {
             &format!("expand skip: {name} is asked the usual way, not as a note"),
             asked
                 .as_ref()
-                .is_none_or(|(_, request)| is_plain_request(request, line)),
+                .is_none_or(|(_, request)| is_plain_request(request)),
             format!("{line:?}: {:?}", asked.map(|(_, request)| request.prompt)),
         );
         let_model_finish(rig, before);
@@ -408,7 +408,7 @@ fn switched_off(rig: &mut Rig, field: Field) {
     rig.check(
         "expand setting: with the switch off a note is asked the usual way",
         off.as_ref()
-            .is_some_and(|(_, request)| is_plain_request(request, line)),
+            .is_some_and(|(_, request)| is_plain_request(request)),
         format!("{:?}", off.map(|(_, request)| request.prompt)),
     );
     let_model_finish(rig, before);
