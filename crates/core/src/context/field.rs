@@ -37,9 +37,13 @@ pub fn is_redacted(config: &Config, app: Option<&str>, is_password: bool) -> boo
     is_password || app.is_none_or(|name| config.is_blocked(name))
 }
 
+const NO_BREAK_SPACE: char = '\u{a0}';
+
 fn normalize(text: String) -> String {
-    if text.contains('\r') {
-        text.replace("\r\n", "\n").replace('\r', "\n")
+    if text.contains(['\r', NO_BREAK_SPACE]) {
+        text.replace("\r\n", "\n")
+            .replace('\r', "\n")
+            .replace(NO_BREAK_SPACE, " ")
     } else {
         text
     }

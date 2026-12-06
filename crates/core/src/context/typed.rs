@@ -25,6 +25,15 @@ impl TypedRun {
         }
     }
 
+    pub(crate) fn typed_from_scratch(field: &FieldSnapshot) -> Option<Self> {
+        (field.before.chars().count() <= TYPED_STEP_CHARS).then(|| Self {
+            key: FieldKey::of(field),
+            last: field.before.clone(),
+            typed: field.before.clone(),
+            inserted: false,
+        })
+    }
+
     pub(crate) fn mark_inserted(&mut self) {
         self.inserted = true;
     }

@@ -17,6 +17,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 - Settings (Windows): the mouse wheel now scrolls the page when the pointer is over a text box (the Search box on Memory, Your facts and Pasted memories on About). The box used to take the wheel and do nothing with it.
 - Teams (Windows): new Teams (`ms-teams`) and classic Teams (`teams`) are now one app. Before, the Apps and Memory pages could show Teams twice, and a switch you turned off for one did nothing for the other. A settings file that lists both keeps working: the page shows one row, and turning it back on clears both names. The auto-pause counter is shared too.
+- Memory (Windows): sentences typed in Teams are now saved. Teams types a space as a no-break space until the next letter, so Pith lost track of what you were writing and never saw a finished sentence. Pith now reads a no-break space as a normal space. A box that shows a hint such as "Type a message" no longer costs you the first sentence either: that sentence is saved too.
 
 ## [0.3.5] - 2026-12-07
 

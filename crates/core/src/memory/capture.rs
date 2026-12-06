@@ -70,7 +70,13 @@ impl Writer {
             return Vec::new();
         }
         if !run.follow(field, KEEP_CHARS) {
-            self.begin(field);
+            match TypedRun::typed_from_scratch(field) {
+                Some(fresh) => {
+                    self.run = Some(fresh);
+                    self.aligned = true;
+                }
+                None => self.begin(field),
+            }
             return Vec::new();
         }
         self.finished(field)
