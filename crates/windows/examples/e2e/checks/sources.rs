@@ -40,7 +40,7 @@ fn events() -> String {
     let mut ics =
         String::from("\u{feff}BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Pith e2e//EN\r\n");
     ics.push_str(&format!(
-        "BEGIN:VEVENT\r\nUID:offsite@e2e\r\nDTSTART:{tomorrow}T150000\r\nDTEND:{tomorrow}T170000\r\nSUMMARY:Quarterly offsite planning\r\nLOCATION:Harbour Room 4\r\nATTENDEE;CN=\"Priya Shah: Ops\":mailto:priya@example.com\r\nDESCRIPTION:Bring the vendor shortlist and the travel budget\\nJoin https://meet.e\r\n xample.com/abc123def\\nDial-in code 123456789012345678\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Wake the dragon\r\nEND:VALARM\r\nEND:VEVENT\r\n"
+        "BEGIN:VEVENT\r\nUID:offsite@e2e\r\nDTSTART:{tomorrow}T150000\r\nDTEND:{tomorrow}T170000\r\nSUMMARY:Quarterly offsite planning\r\nLOCATION:Harbour Room 4\r\nATTENDEE;CN=\"Priya Shah: Ops\":mailto:priya@example.com\r\nDESCRIPTION:Bring the vendor shortlist and the travel budget\\nAlso the catering quotes from Brightwell\\nJoin https://meet.e\r\n xample.com/abc123def\\nDial-in code 123456789012345678\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Wake the dragon\r\nEND:VALARM\r\nEND:VEVENT\r\n"
     ));
     ics.push_str(&format!(
         "BEGIN:VEVENT\r\nUID:salary@e2e\r\nDTSTART:{tomorrow}T100000\r\nSUMMARY:Salary review with Priya Nair\r\nCLASS:PRIVATE\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:cancelled@e2e\r\nDTSTART:{tomorrow}T110000\r\nSUMMARY:Cancelled hackathon kickoff\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\n"
@@ -309,7 +309,7 @@ fn matching_rows(rig: &mut Rig, store: &Path) {
         !last.contains("meet.example.com") && !last.contains("123456789012345678"),
         last.clone(),
     );
-    let label = label_for(rig, &on, store, OFFSITE_TEXT, "with Priya Shah");
+    let label = label_for(rig, &on, store, OFFSITE_TEXT, "the catering quotes");
     rig.check(
         "the suggestion is labelled with its source",
         label.as_deref() == Some("from Calendar: Quarterly offsite planning"),
@@ -325,7 +325,7 @@ fn matching_rows(rig: &mut Rig, store: &Path) {
     };
     let gated = [&remote, &paused].iter().all(|config| {
         !config.uses_source(SourceKind::Calendar)
-            && label_for(rig, config, store, OFFSITE_TEXT, "with Priya Shah").is_none()
+            && label_for(rig, config, store, OFFSITE_TEXT, "the catering quotes").is_none()
     });
     rig.check(
         "a remote server or a pause keeps connected sources out of matching",
