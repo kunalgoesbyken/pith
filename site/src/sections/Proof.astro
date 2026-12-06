@@ -24,22 +24,14 @@ const clips = [
     height: 1080,
     native: 900,
   },
-  {
-    id: 'notepad',
-    app: 'Windows Notepad',
-    note: 'A short reply, typed at a normal pace. The grey words are Pith’s, and Tab keeps them.',
-    width: 1920,
-    height: 1080,
-    native: 900,
-  },
 ];
 ---
 
 <section class="proof" id="proof" aria-labelledby="proof-head">
   <div class="container">
     <div class="head head--centre" data-reveal>
-      <h2 id="proof-head">Watch it work in real apps.</h2>
-      <p class="lead">Screen recordings of the real app on Windows, made by an automated test. The grey words are Pith’s. Tab keeps them.</p>
+      <h2 id="proof-head">Watch it work.</h2>
+      <p class="lead">A screen recording of the real app on Windows, made by an automated test. The grey words are Pith’s. Tab keeps them.</p>
     </div>
     <div class="proof__grid">
       {clips.map((clip, i) => (
@@ -65,7 +57,7 @@ const clips = [
             <li class="app" data-reveal style={`--i:${i}`} title={app.name}><span class="app__mark" set:html={app.mark} /><span class="visually-hidden">{app.name}</span></li>
           ))}
         </ul>
-        <p class="proof__fine">It also works in text boxes, search boxes and rich text boxes in Chrome and Edge on Windows. The recordings show Gmail in Chrome and Notepad, and the text in them is made up.</p>
+        <p class="proof__fine">It also works in text boxes, search boxes and rich text boxes in Chrome and Edge on Windows. The recording shows Gmail in Chrome, and the text in it is made up.</p>
       </div>
       <button class="proof__toggle" type="button" data-proof-toggle hidden>Pause recordings</button>
     </div>
