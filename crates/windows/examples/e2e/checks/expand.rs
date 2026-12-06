@@ -1,7 +1,9 @@
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use pith_core::{Action, Completion, CompletionRequest, Correction, Setting, StopReason};
+use pith_core::{
+    Action, Completion, CompletionRequest, Correction, Setting, StopReason, TriggerMode,
+};
 use pith_windows::{Inbound, KeyAction};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Controls::EM_UNDO;
@@ -90,7 +92,10 @@ fn is_note_request(request: &CompletionRequest, line: &str) -> bool {
 }
 
 fn is_plain_request(request: &CompletionRequest, line: &str) -> bool {
-    !request.prompt.contains(NOTE_LEAD) && request.prompt.trim_end().ends_with(line.trim_end())
+    let first = line.split_whitespace().next().unwrap_or(line);
+    !request.prompt.contains(NOTE_LEAD)
+        && !request.prompt.contains("Rough notes")
+        && request.prompt.contains(first)
 }
 
 fn offer_for(rig: &mut Rig, field: Field, text: &str, fake: &str) -> Option<Correction> {
@@ -121,6 +126,7 @@ fn silence_for(rig: &mut Rig, field: Field, text: &str, fake: &str) -> (bool, Ve
 
 pub(crate) fn expand_notes(rig: &mut Rig) {
     let field = rig.a;
+    rig.apply(Setting::TriggerMode(TriggerMode::Manual));
     real_model(rig, field);
     apply_and_undo(rig, field);
     keeps_the_rest_of_the_box(rig, field);
@@ -128,6 +134,7 @@ pub(crate) fn expand_notes(rig: &mut Rig) {
     stale(rig, field);
     not_a_note(rig, field);
     switched_off(rig, field);
+    rig.apply(Setting::TriggerMode(TriggerMode::Auto));
     THROUGH_CLIPBOARD.store(false, Ordering::SeqCst);
 }
 

@@ -100,6 +100,7 @@ fn glimpse(app: &str, title: &str, text: &str) -> Inbound {
 }
 
 fn plain_prompt(rig: &mut Rig) -> String {
+    rig.read(rig.a);
     let snapshot = rig.read(rig.thread);
     snapshot
         .map(|snapshot| {

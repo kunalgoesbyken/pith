@@ -6,7 +6,7 @@ use crate::{
     Completion, Config, FieldSnapshot, StopReason, one_line, sentence_end, whole_sentences,
 };
 
-const EXAMPLES: &str = "Rough notes written out as clear messages. Names, dates and numbers stay as written and nothing is added.\n\nNote: ok will do, thx\nMessage: Okay, I will do that. Thank you.\n\nNote: cant make it tmrw, pls resched\nMessage: I can't make it tomorrow. Could we please reschedule?\n\nNote: ";
+const EXAMPLES: &str = "Rough notes written out as clear messages. Names, dates and numbers stay as written and nothing is added.\n\nNote: ok will do, thx\nMessage: Okay, I will do that. Thank you.\n\nNote: cant make it tmrw, pls resched\nMessage: I can't make it tomorrow. Could we please reschedule?\n\nNote: btw the report is done, lmk if u want changes\nMessage: By the way, the report is done. Let me know if you want any changes.\n\nNote: pls send the file asap\nMessage: Please send the file as soon as possible.\n\nNote: ";
 const MESSAGE_LEAD: &str = "\nMessage:";
 const EXPANSION_SENTENCES: usize = 3;
 const MIN_ROOM_CHARS: usize = 200;

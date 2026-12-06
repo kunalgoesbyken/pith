@@ -176,10 +176,7 @@ impl Recall {
         let known = std::iter::once(tail_chars(&field.before, LENT_CHARS))
             .chain(field.nearby.lines())
             .collect::<Vec<_>>()
-            .join(
-                "
-",
-            );
+            .join("\n");
         held.recalled.attribute(shown, &known)
     }
 
