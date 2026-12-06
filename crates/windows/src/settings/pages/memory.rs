@@ -221,6 +221,7 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
     }
     sheet.list(switches);
     notice(model, sheet);
+    super::sources::build(model, sheet);
     sheet.heading("Apps");
     sheet.list(app_rows(model));
     sheet.heading("What Pith remembers");

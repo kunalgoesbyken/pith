@@ -245,7 +245,7 @@ fn create(parent: &Parent, spec: &Spec) -> windows::core::Result<HWND> {
             let single = matches!(
                 spec.face,
                 Face::Field {
-                    field: Field::Search,
+                    field: Field::Search | Field::Calendar,
                     ..
                 }
             );

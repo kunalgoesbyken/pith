@@ -1,5 +1,6 @@
 mod embed;
 mod failure;
+mod feed;
 #[cfg(feature = "llama")]
 mod llama;
 mod models;
@@ -16,6 +17,7 @@ pub use embed::{
     embedder_ready,
 };
 pub use failure::Failure;
+pub use feed::{Feed, fetch_feed};
 #[cfg(feature = "llama")]
 pub use llama::{LlamaModelHandle, LlamaSession};
 pub use models::{

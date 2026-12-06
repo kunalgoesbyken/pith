@@ -5,6 +5,7 @@ use std::sync::Arc;
 use super::Item;
 use crate::recent::Window;
 use crate::style::is_latin;
+use crate::{Config, Sources};
 
 pub trait Embed: Send + Sync {
     fn embed(&self, text: &str) -> Vec<f32>;
@@ -20,6 +21,7 @@ struct Entry {
 pub struct Memory {
     entries: Vec<Arc<Entry>>,
     embedder: Option<Arc<dyn Embed>>,
+    sources: Arc<Sources>,
 }
 
 impl fmt::Debug for Memory {
@@ -28,6 +30,7 @@ impl fmt::Debug for Memory {
             .debug_struct("Memory")
             .field("items", &self.entries.len())
             .field("meaning_search", &self.embedder.is_some())
+            .field("connected", &self.sources.len())
             .finish()
     }
 }
@@ -40,6 +43,7 @@ impl PartialEq for Memory {
             _ => false,
         };
         same_embedder
+            && (Arc::ptr_eq(&self.sources, &other.sources) || self.sources == other.sources)
             && self.entries.len() == other.entries.len()
             && self
                 .entries
@@ -58,7 +62,24 @@ impl Memory {
         Self {
             entries: Vec::new(),
             embedder,
+            sources: Arc::default(),
         }
+    }
+
+    pub fn with_sources(&self, sources: Arc<Sources>) -> Self {
+        Self {
+            entries: self.entries.clone(),
+            embedder: self.embedder.clone(),
+            sources,
+        }
+    }
+
+    pub fn sources(&self) -> Arc<Sources> {
+        Arc::clone(&self.sources)
+    }
+
+    pub fn connected_len(&self) -> usize {
+        self.sources.len()
     }
 
     pub fn len(&self) -> usize {
@@ -90,6 +111,7 @@ impl Memory {
         Self {
             entries,
             embedder: self.embedder.clone(),
+            sources: Arc::clone(&self.sources),
         }
     }
 
@@ -108,6 +130,13 @@ impl Memory {
 
     pub(crate) fn windows(&self) -> impl Iterator<Item = &Window> {
         self.entries.iter().map(|entry| &entry.window)
+    }
+
+    pub(crate) fn connected<'a>(
+        &'a self,
+        config: &'a Config,
+    ) -> impl Iterator<Item = &'a Window> + 'a {
+        self.sources.used(config)
     }
 
     pub(crate) fn embed(&self, text: &str) -> Option<Vec<f32>> {

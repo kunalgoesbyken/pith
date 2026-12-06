@@ -6,6 +6,7 @@ mod home;
 mod memory;
 mod privacy;
 mod shortcuts;
+mod sources;
 mod style;
 
 use pith_core::{Backend, Setting};

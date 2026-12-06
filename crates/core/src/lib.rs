@@ -10,6 +10,7 @@ mod recent;
 mod redact;
 mod render;
 mod session;
+mod sources;
 mod style;
 mod text;
 mod types;
@@ -78,6 +79,12 @@ pub use session::tray::{
     auto_paused_label, menu_line,
 };
 pub use session::updates::{CheckOrigin, CheckResult, UpdateWatch};
+pub use sources::{
+    Appointment, CALENDAR_AHEAD_DAYS, CALENDAR_BACK_DAYS, Entry as SourceEntry, Kind as SourceKind,
+    Letter, Link, MAIL_DAYS, MAX_ICS_BYTES, MAX_MBOX_BYTES, Offset, SourceStore, Sources,
+    appointment_entry, civil_from_days, days_from_civil, letter_entry, local_offset, parse_link,
+    read_calendar, read_mbox,
+};
 pub use style::{
     PEOPLE_CAPACITY, PERSON_CAPACITY, Person, PlainVault, Primer, Recipient, Sample, Sentence,
     StyleMemory, StyleStore, Vault,

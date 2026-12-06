@@ -29,6 +29,7 @@ use crate::checks::overlay::{
 use crate::checks::pause::{auto_pause_on_ignore, pause_and_resume, toggle_hotkey};
 use crate::checks::privacy::password_field;
 use crate::checks::replyrecall::{REPLY_MESSAGE, reply_uses_recall};
+use crate::checks::sources::connected_sources;
 use crate::checks::style::style_learning;
 use crate::checks::suggestion::{
     basic_suggestions, caret_moves, escape_then_flicker, multi_line, selection_while_visible,
@@ -190,7 +191,7 @@ fn main() {
             data_dir: driver_data_dir,
             latencies: Vec::new(),
         };
-        let scenarios: [(&str, Scenario); 39] = [
+        let scenarios: [(&str, Scenario); 40] = [
             ("basic", basic_suggestions),
             ("accept", accept_word_then_rest),
             ("undo", accept_is_one_undo_step),
@@ -230,6 +231,7 @@ fn main() {
             ("capture", capture_exclusion),
             ("expand", expand_notes),
             ("replyrecall", reply_uses_recall),
+            ("sources", connected_sources),
         ];
         for (name, scenario) in scenarios {
             if !selected(only.as_deref(), name) {

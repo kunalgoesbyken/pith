@@ -3,8 +3,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::SystemTime;
 
 use pith_core::{
-    CheckOrigin, Completion, Event, FieldSnapshot, Glimpse, Model, SelectOutcome, Spelling,
-    TrayCommand, log,
+    CheckOrigin, Completion, Event, FieldSnapshot, Glimpse, Model, SelectOutcome, SourceKind,
+    Spelling, TrayCommand, log,
 };
 use pith_infer::{Stage, UpdateCheck, Updater, check_for_update};
 use windows::Win32::Foundation::HWND;
@@ -14,6 +14,7 @@ use super::memory::MeaningEvent;
 use crate::control::Waker;
 use crate::onboarding::Event as OnboardingEvent;
 use crate::settings::UiEvent;
+use crate::sources::Pull;
 use crate::system::update::Update;
 
 pub enum Inbound {
@@ -23,6 +24,7 @@ pub enum Inbound {
     Selected(u64, SelectOutcome),
     Seen(Glimpse),
     Meaning(u64, MeaningEvent),
+    Synced(SourceKind, Box<Result<Option<Pull>, String>>),
     Ready(Result<String, String>),
     Preparing(Stage),
     Command(TrayCommand),
@@ -76,6 +78,7 @@ impl App {
                 }
                 Inbound::Seen(glimpse) => self.dispatch(Event::Seen(glimpse)),
                 Inbound::Meaning(epoch, event) => self.meaning_event(epoch, event),
+                Inbound::Synced(kind, result) => self.sources_read(kind, *result),
                 Inbound::Ready(status) => self.model_ready(status),
                 Inbound::Preparing(stage) => self.model_preparing(stage),
                 Inbound::Command(command) => quit |= self.command(command),

@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use pith_core::{
     Config, Counts, ForegroundApp, HISTORY_DAYS, MemoryKind, Model as ModelStage, ModelPreset,
-    Pause, Setting, Transfer, TrayCommand,
+    Pause, Setting, SourceKind, Transfer, TrayCommand,
 };
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -75,6 +75,18 @@ pub struct MemoryView {
     pub meaning: MeaningView,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SourceLine {
+    pub kind: SourceKind,
+    pub detail: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SourcesView {
+    pub lines: Vec<SourceLine>,
+    pub calendar: String,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PersonLine {
     pub key: String,
@@ -111,6 +123,7 @@ pub struct Overview {
     pub style: Vec<StyleLine>,
     pub about: AboutView,
     pub memory: MemoryView,
+    pub sources: SourcesView,
     pub models: ModelsView,
     pub people: Vec<PersonLine>,
 }
@@ -139,6 +152,9 @@ pub enum UiEvent {
     ForgetAllMemory,
     ExportMemory(PathBuf),
     RetryMeaning,
+    SetCalendar(String),
+    ForgetSource(SourceKind),
+    RefreshSources,
     OpenTypingSettings,
     Closed,
 }

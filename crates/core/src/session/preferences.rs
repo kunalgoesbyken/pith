@@ -77,6 +77,9 @@ impl Preferences {
             blocked_apps,
             enabled: self.enabled(),
             long_memory: self.saved.long_memory && !self.pauses.memory_paused(),
+            source_calendar: self.saved.source_calendar && !self.pauses.memory_paused(),
+            source_outlook: self.saved.source_outlook && !self.pauses.memory_paused(),
+            source_thunderbird: self.saved.source_thunderbird && !self.pauses.memory_paused(),
             typo_fix: self.saved.typo_fix && self.spelling,
             expand_notes: self.saved.expand_notes && self.replacing,
             ..self.saved.clone()

@@ -278,9 +278,15 @@ pub(super) fn select(
     let standing = config.uses_about().then(|| about.window()).into_iter();
     let recalls = config.uses_memory() && config.uses_memory_in(&field.app);
     let remembered = recalls.then(|| memory.windows()).into_iter().flatten();
+    let connected = config
+        .uses_memory_in(&field.app)
+        .then(|| memory.connected(config))
+        .into_iter()
+        .flatten();
     let documents: Vec<(&Window, &Snippet)> = recent
         .chain(standing)
         .chain(remembered)
+        .chain(connected)
         .filter(|window| !is_own(config, window, field))
         .flat_map(|window| window.snippets.iter().map(move |snippet| (window, snippet)))
         .collect();

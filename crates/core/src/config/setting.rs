@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use super::stored::{patch, read, write_atomically};
 use super::{MAX_GHOST_OPACITY, MIN_GHOST_OPACITY};
 use crate::input::keybind::ensure_bindable;
+use crate::sources::Kind;
 use crate::{AppCatalog, Chord, Config, KeyAction, ModelPreset, TabAccepts, TriggerMode};
 
 pub const IDLE_UNLOAD_CHOICES: [u64; 4] = [60, 300, 900, 0];
@@ -107,6 +108,7 @@ pub enum Setting {
     AboutYou(bool),
     LongMemory(bool),
     MemoryMeaning(bool),
+    Source(Kind, bool),
     MemorySkip(String),
     MemoryUnskip(String),
     MemoryUnuse(String),
@@ -157,6 +159,11 @@ impl Setting {
             Self::AboutYou(on) => config.about_you = *on,
             Self::LongMemory(on) => config.long_memory = *on,
             Self::MemoryMeaning(on) => config.memory_meaning = *on,
+            Self::Source(kind, on) => match kind {
+                Kind::Calendar => config.source_calendar = *on,
+                Kind::Outlook => config.source_outlook = *on,
+                Kind::Thunderbird => config.source_thunderbird = *on,
+            },
             Self::MemorySkip(app) => {
                 config.skip_memory(app);
             }

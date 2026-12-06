@@ -7,6 +7,7 @@ mod keyboard;
 mod memory;
 mod preferences;
 mod presenter;
+mod sources;
 mod stats;
 mod style;
 
@@ -42,6 +43,7 @@ pub use inbox::{Inbound, Inbox};
 use keyboard::Keyboard;
 use memory::Memories;
 use presenter::Presenter;
+use sources::Linked;
 use style::Style;
 
 const TIMER_POLL: usize = 1;
@@ -106,6 +108,7 @@ struct App {
     style: Style,
     about: About,
     memories: Memories,
+    linked: Linked,
     inbox: Inbox,
     inbound: Receiver<Inbound>,
     updates: UpdateWatch,
@@ -152,6 +155,7 @@ impl App {
             style: Style::open(options.data_dir.as_deref()),
             about: About::open(options.data_dir.as_deref()),
             memories: Memories::open(options.data_dir.as_deref()),
+            linked: Linked::open(options.data_dir.as_deref()),
             updates: UpdateWatch::open(options.data_dir.as_deref()),
             updater: options.updater,
             data_dir: options.data_dir,
@@ -172,6 +176,8 @@ impl App {
         app.about_changed();
         app.forget_excluded_memory();
         app.memory_changed();
+        app.sync_sources();
+        app.sources_changed();
         app.sync_meaning();
         Ok(app)
     }
@@ -219,6 +225,7 @@ impl App {
         self.engine.forget_stale(Instant::now());
         self.save_memory(false);
         self.refresh_memory_ages();
+        self.poll_sources();
         self.scheduled_update_check();
         self.presenter.poll(&self.prefs);
         if self.engine.config().enabled {

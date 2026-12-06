@@ -197,7 +197,10 @@ impl Recall {
         config: &Config,
         now: Instant,
     ) -> Recalled {
-        let wanted = config.uses_recent() || config.uses_about() || config.uses_memory();
+        let wanted = config.uses_recent()
+            || config.uses_about()
+            || config.uses_memory()
+            || config.uses_sources();
         if !wanted || field.is_password || config.is_blocked(&field.app) {
             self.clear();
             return Recalled::default();

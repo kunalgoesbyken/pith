@@ -38,6 +38,8 @@ const SCREEN_SHARE_PERCENT: i32 = 90;
 const TEXT_BLEED: i32 = 2;
 const MODEL_FILE_LABEL: &str = "Model files";
 const MODEL_FILE_PATTERN: &str = "*.gguf";
+const CALENDAR_FILE_LABEL: &str = "Calendar files";
+const CALENDAR_FILE_PATTERN: &str = "*.ics";
 const MEMORY_EXPORT_TITLE: &str = "Export Pith memory (plain text, not encrypted)";
 const MEMORY_EXPORT_LABEL: &str = "JSON files";
 const MEMORY_EXPORT_PATTERN: &str = "*.json";
@@ -235,6 +237,8 @@ fn click(window: HWND, id: i32) {
         Action::Emit(event) => dispatch(window, event),
         Action::Record(binding, slot) => begin_recording(window, binding, slot),
         Action::SaveAbout => save_about(window),
+        Action::SaveCalendar => save_calendar(window),
+        Action::ChooseCalendarFile => choose_calendar_file(window),
         Action::ForgetLine(index) => forget_line(window, index),
         Action::ReviewImport => review_import(window),
         Action::SkipImport(index) => skip_import(window, index),
@@ -300,7 +304,7 @@ fn restyle_fields(window: HWND) {
     let Some((theme, scale)) = read(|model| (model.theme, model.scale)) else {
         return;
     };
-    for field in [Field::Facts, Field::Paste, Field::Search] {
+    for field in [Field::Facts, Field::Paste, Field::Search, Field::Calendar] {
         field::style(field_control(window, field), &theme, scale);
     }
 }
@@ -316,6 +320,25 @@ fn save_about(window: HWND) {
     set_field_text(window, Field::Facts, &text);
     update(|model| model.notice = None);
     dispatch(window, UiEvent::SaveAbout(text));
+}
+
+fn save_calendar(window: HWND) {
+    let link = field::text(field_control(window, Field::Calendar));
+    set_field_text(window, Field::Calendar, "");
+    dispatch(window, UiEvent::SetCalendar(link));
+}
+
+fn choose_calendar_file(window: HWND) {
+    let kind = ui::FileKind {
+        label: CALENDAR_FILE_LABEL,
+        pattern: CALENDAR_FILE_PATTERN,
+    };
+    if let Some(file) = ui::choose_file(window, kind) {
+        dispatch(
+            window,
+            UiEvent::SetCalendar(file.to_string_lossy().into_owned()),
+        );
+    }
 }
 
 fn unsaved_without(typed: &str, saved: &[String], removed: &str) -> Option<String> {

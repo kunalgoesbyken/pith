@@ -133,6 +133,7 @@ More in [Using Pith](docs/using-pith.md): the tray, the pill, typo fixes, nearby
 ## Privacy
 
 - What you type is read from the focused field and the labels around it, kept in memory, never sent.
+- Connected sources (calendar from a .ics file or secret iCal address, classic Outlook, Thunderbird) are off until you turn each on. They are read straight into this PC, kept encrypted for at most 30 days and never sent. The only network use is the one iCal address you paste.
 - Your style is off until you turn it on. Then the sentences stay on this PC, encrypted on Windows.
 - The network is used once for the model download, and for update checks: when you click Check for updates, when Pith starts and once a day (switch it off in Settings, General). Only a copy installed with `pith-setup.exe` downloads and applies updates; the others show a notice.
 - Password fields, password managers and sign-in screens are never read.

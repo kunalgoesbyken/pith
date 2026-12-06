@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::apps::AppCatalog;
 use crate::input::chord::{Chord, Key};
+use crate::sources::Kind;
 use preset::ModelPreset;
 use reach::{Reach, is_private_remote};
 use stored::{read, write_atomically};
@@ -452,6 +453,9 @@ pub struct Config {
     pub about_you: bool,
     pub long_memory: bool,
     pub memory_meaning: bool,
+    pub source_calendar: bool,
+    pub source_outlook: bool,
+    pub source_thunderbird: bool,
     pub memory_skip_apps: Vec<String>,
     pub memory_unused_apps: Vec<String>,
     pub check_updates: bool,
@@ -519,6 +523,9 @@ impl Default for Config {
             about_you: false,
             long_memory: false,
             memory_meaning: false,
+            source_calendar: false,
+            source_outlook: false,
+            source_thunderbird: false,
             memory_skip_apps: Vec::new(),
             memory_unused_apps: Vec::new(),
             check_updates: true,
@@ -733,6 +740,18 @@ impl Config {
 
     pub fn uses_memory(&self) -> bool {
         self.local(self.long_memory)
+    }
+
+    pub fn uses_source(&self, kind: Kind) -> bool {
+        self.local(match kind {
+            Kind::Calendar => self.source_calendar,
+            Kind::Outlook => self.source_outlook,
+            Kind::Thunderbird => self.source_thunderbird,
+        })
+    }
+
+    pub fn uses_sources(&self) -> bool {
+        Kind::ALL.into_iter().any(|kind| self.uses_source(kind))
     }
 
     pub fn uses_meaning(&self) -> bool {

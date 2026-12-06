@@ -16,6 +16,8 @@ pub enum Action {
     ChooseMemoryExport,
     ListPage(usize),
     SaveAbout,
+    SaveCalendar,
+    ChooseCalendarFile,
     ForgetLine(usize),
     ReviewImport,
     SkipImport(usize),

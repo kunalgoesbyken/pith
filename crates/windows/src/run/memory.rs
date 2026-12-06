@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use pith_core::{
-    Embed, Event, Memory, MemoryItem, MemoryStore, Note, Setting, Transfer, age_text, export_json,
-    log,
+    Embed, Event, Memory, MemoryItem, MemoryStore, Note, Setting, Sources, Transfer, age_text,
+    export_json, log,
 };
 use pith_infer::{EMBEDDER_FOLDER, StaticEmbedder, download_embedder};
 
@@ -87,8 +87,13 @@ impl Memories {
         failure
     }
 
+    pub fn set_sources(&mut self, sources: Arc<Sources>) {
+        self.memory = Arc::new(self.memory.with_sources(sources));
+    }
+
     fn rebuild(&mut self) {
-        self.memory = Arc::new(Memory::new(self.embedder()));
+        let sources = self.memory.sources();
+        self.memory = Arc::new(Memory::new(self.embedder()).with_sources(sources));
         self.resync();
     }
 

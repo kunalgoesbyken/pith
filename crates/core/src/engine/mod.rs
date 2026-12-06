@@ -178,7 +178,8 @@ impl Engine {
             }
             Event::About(_) => {}
             Event::Memory(memory) => {
-                let removed = memory.len() < self.memory.len();
+                let removed = memory.len() < self.memory.len()
+                    || memory.connected_len() < self.memory.connected_len();
                 self.memory = memory;
                 self.recall.get_mut().clear();
                 if removed {

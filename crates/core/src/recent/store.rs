@@ -6,6 +6,7 @@ use super::glimpse::{Glimpse, MAX_TITLE_CHARS, admits, snippets};
 use super::rank::terms;
 use crate::Config;
 use crate::context::title;
+use crate::sources::SNIPPETS_PER_ENTRY;
 
 const MAX_WINDOWS: usize = 16;
 const MAX_TEXT_BYTES: usize = 64 * 1024;
@@ -37,6 +38,7 @@ pub(crate) struct Window {
     pub(super) snippets: Vec<Snippet>,
     pub(super) at: Option<Instant>,
     pub(super) noted: Option<u64>,
+    pub(super) connected: bool,
 }
 
 impl Window {
@@ -47,6 +49,7 @@ impl Window {
             snippets: lines.iter().cloned().map(Snippet::new).collect(),
             at: None,
             noted: None,
+            connected: false,
         }
     }
 
@@ -57,11 +60,28 @@ impl Window {
             snippets: vec![Snippet::new(text.to_string())],
             at: None,
             noted: Some(noted),
+            connected: false,
         }
     }
 
+    pub(crate) fn connected(app: &str, title: &str, text: &str) -> Option<Self> {
+        let snippets: Vec<Snippet> = snippets(text)
+            .into_iter()
+            .take(SNIPPETS_PER_ENTRY)
+            .map(Snippet::new)
+            .collect();
+        (!snippets.is_empty()).then(|| Self {
+            app: app.to_string(),
+            title: title.to_string(),
+            snippets,
+            at: None,
+            noted: None,
+            connected: true,
+        })
+    }
+
     pub(super) fn is_standing(&self) -> bool {
-        self.at.is_none() && self.noted.is_none()
+        self.at.is_none() && self.noted.is_none() && !self.connected
     }
 
     fn is_live(&self, now: Instant) -> bool {
@@ -148,6 +168,7 @@ impl Recent {
             snippets,
             at: Some(glimpse.at),
             noted: None,
+            connected: false,
         });
         while self.windows.len() > MAX_WINDOWS || self.bytes() > MAX_TEXT_BYTES {
             self.windows.remove(0);

@@ -10,10 +10,12 @@ pub enum Field {
     Facts,
     Paste,
     Search,
+    Calendar,
 }
 
 const FACTS_HINT: &str = "I live in Bengaluru\nMy manager is Priya\nSign-off: Thanks, Kunal";
 const PASTE_HINT: &str = "Paste the list here";
+const CALENDAR_HINT: &str = "Path to a .ics file or folder, or a private https calendar link";
 
 impl Field {
     pub fn id(self) -> i32 {
@@ -25,6 +27,7 @@ impl Field {
             Self::Facts => Some(FACTS_HINT),
             Self::Paste => Some(PASTE_HINT),
             Self::Search => None,
+            Self::Calendar => Some(CALENDAR_HINT),
         }
     }
 }

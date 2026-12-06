@@ -8,6 +8,7 @@ mod onboarding;
 mod overlay;
 mod run;
 mod settings;
+mod sources;
 mod system;
 mod text;
 mod tray;
@@ -29,8 +30,10 @@ pub use run::{Inbound, Inbox, InsertMode, Options, Start, run};
 pub use settings::Page;
 pub use settings::{
     AboutView, MeaningView, MemoryLine, MemoryView, ModelsView, Overview, PersonLine,
-    SettingsWindow, StatsView, StyleLine, UiEvent,
+    SettingsWindow, SourceLine, SourcesView, StatsView, StyleLine, UiEvent,
 };
+#[doc(hidden)]
+pub use sources::{com_selftest, outlook_restrict_text};
 pub use system::hardware::hardware;
 pub use system::instance::single_instance;
 pub use system::registry::{
