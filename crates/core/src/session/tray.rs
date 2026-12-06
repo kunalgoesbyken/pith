@@ -14,7 +14,8 @@ pub enum TrayCommand {
     Resume,
     ChangeApp,
     PauseApp,
-    ToggleMemory,
+    PauseMemory(PauseSpan),
+    ResumeMemory,
     Open,
     Retry,
     Quit,
@@ -43,15 +44,21 @@ pub struct TrayView {
     pub active: bool,
     pub pause: Option<Pause>,
     pub foreground: Option<ForegroundApp>,
-    pub memory: Option<bool>,
+    pub memory: bool,
+    pub memory_pause: Option<Pause>,
 }
 
 impl TrayView {
-    pub fn memory_label(&self) -> &'static str {
-        match self.memory {
-            Some(true) => RESUME_MEMORY_LABEL,
-            _ => PAUSE_MEMORY_LABEL,
+    pub fn memory_resume_label(&self) -> String {
+        match &self.memory_pause {
+            Some(Pause::Until(until)) => format!("Memory paused until {until} \u{2014} Resume"),
+            Some(Pause::UntilResumed) => "Memory paused \u{2014} Resume".to_string(),
+            _ => RESUME_MEMORY_LABEL.to_string(),
         }
+    }
+
+    pub fn memory_resumable(&self) -> bool {
+        self.memory && self.memory_pause.is_some()
     }
 
     pub fn app_label(&self) -> String {
@@ -147,6 +154,28 @@ mod tests {
             assert_eq!(view.app_label(), label);
             assert_eq!(view.can_change_app(), armed);
         }
+    }
+
+    #[test]
+    fn the_memory_item_names_when_the_pause_ends_and_resumes_it() {
+        let mut view = TrayView::default();
+        assert_eq!(view.memory_resume_label(), RESUME_MEMORY_LABEL);
+        assert!(!view.memory_resumable());
+        view.memory = true;
+        assert!(!view.memory_resumable());
+        for (pause, label) in [
+            (
+                Pause::Until("14:35".into()),
+                "Memory paused until 14:35 \u{2014} Resume",
+            ),
+            (Pause::UntilResumed, "Memory paused \u{2014} Resume"),
+        ] {
+            view.memory_pause = Some(pause);
+            assert_eq!(view.memory_resume_label(), label);
+            assert!(view.memory_resumable());
+        }
+        view.memory = false;
+        assert!(!view.memory_resumable());
     }
 
     #[test]

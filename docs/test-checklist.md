@@ -78,6 +78,7 @@ Only apps that pass every column go on the website and in the README's Works row
 - [ ] Turn off in this app: nothing shows in that app, other apps still work, and Turn on in that app brings it back.
 - [ ] Turn off in this app for 15 min: the tray shows the end time, and it switches back on by itself.
 - [ ] Ignore 12 suggestions in a row in one app: Pith pauses in that app, and the tray offers Resume.
+- [ ] With Memory on, Pause memory for 30 min: the tray reads `Memory paused until <time>`, suggestions keep showing, nothing new is saved and no memory is used. It ends by itself at that time, and Resume ends it early.
 - [ ] Set a Turn Pith on or off key in Settings, Shortcuts: it works in every app and shows a notice.
 - [ ] Check for updates says you are up to date.
 - [ ] Quit closes Pith and removes the tray icon.

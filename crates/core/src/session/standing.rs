@@ -98,7 +98,8 @@ impl Standing {
             active: prefs.enabled(),
             pause: prefs.shown_pause(),
             foreground: self.app().map(|name| prefs.foreground_app(name)),
-            memory: prefs.memory_state(),
+            memory: prefs.saved().uses_memory(),
+            memory_pause: prefs.shown_memory_pause(),
         }
     }
 }

@@ -9,7 +9,6 @@ use crate::{
 pub struct Preferences {
     saved: Config,
     pub pauses: Pauses,
-    pub memory_paused: bool,
     config_path: Option<PathBuf>,
     recommended: ModelPreset,
     spelling: bool,
@@ -26,7 +25,6 @@ impl Preferences {
         Self {
             saved,
             pauses: Pauses::default(),
-            memory_paused: false,
             config_path,
             recommended,
             spelling,
@@ -54,8 +52,11 @@ impl Preferences {
         self.saved.enabled && !self.paused()
     }
 
-    pub fn memory_state(&self) -> Option<bool> {
-        self.saved.uses_memory().then_some(self.memory_paused)
+    pub fn shown_memory_pause(&self) -> Option<Pause> {
+        self.saved
+            .uses_memory()
+            .then(|| self.pauses.shown_memory())
+            .flatten()
     }
 
     pub fn shown_pause(&self) -> Option<Pause> {
@@ -68,7 +69,7 @@ impl Preferences {
         Config {
             blocked_apps,
             enabled: self.enabled(),
-            long_memory: self.saved.long_memory && !self.memory_paused,
+            long_memory: self.saved.long_memory && !self.pauses.memory_paused(),
             typo_fix: self.saved.typo_fix && self.spelling,
             ..self.saved.clone()
         }
@@ -172,25 +173,98 @@ impl Preferences {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
+    use crate::PauseSpan;
 
     fn preferences(config: Config) -> Preferences {
         Preferences::new(config, None, ModelPreset::Standard, true)
     }
 
-    #[test]
-    fn pausing_memory_turns_off_saving_and_using_without_touching_the_saved_choice() {
-        let on = Config {
+    fn memory_on() -> Preferences {
+        preferences(Config {
             long_memory: true,
             ..Config::default()
-        };
-        let mut prefs = preferences(on);
-        assert_eq!(prefs.memory_state(), Some(false));
+        })
+    }
+
+    fn at(minutes: u64) -> SystemTime {
+        SystemTime::UNIX_EPOCH + Duration::from_secs(minutes * 60)
+    }
+
+    #[test]
+    fn pausing_memory_turns_off_saving_and_using_without_touching_the_saved_choice() {
+        let mut prefs = memory_on();
+        assert_eq!(prefs.shown_memory_pause(), None);
         assert!(prefs.effective().uses_memory());
-        prefs.memory_paused = true;
-        assert_eq!(prefs.memory_state(), Some(true));
+        prefs
+            .pauses
+            .start_memory(PauseSpan::Minutes(30), (14, 20), at(0));
+        assert_eq!(
+            prefs.shown_memory_pause(),
+            Some(Pause::Until("14:50".into()))
+        );
         assert!(!prefs.effective().uses_memory());
         assert!(prefs.saved().long_memory);
+        assert!(prefs.enabled());
+        assert!(!prefs.paused());
+        assert_eq!(prefs.shown_pause(), None);
+    }
+
+    #[test]
+    fn a_memory_pause_ends_by_itself_and_memory_is_used_again() {
+        let mut prefs = memory_on();
+        prefs
+            .pauses
+            .start_memory(PauseSpan::Minutes(30), (14, 20), at(0));
+        assert!(!prefs.pauses.expire(at(29)));
+        assert!(!prefs.effective().uses_memory());
+        assert!(prefs.pauses.expire(at(30)));
+        assert!(prefs.effective().uses_memory());
+        assert_eq!(prefs.shown_memory_pause(), None);
+    }
+
+    #[test]
+    fn resuming_memory_early_uses_it_again() {
+        let mut prefs = memory_on();
+        prefs
+            .pauses
+            .start_memory(PauseSpan::UntilResumed, (14, 20), at(0));
+        assert!(prefs.pauses.resume_memory());
+        assert!(prefs.effective().uses_memory());
+    }
+
+    #[test]
+    fn a_memory_pause_is_hidden_while_memory_is_off_but_holds_when_it_comes_back() {
+        let mut prefs = preferences(Config::default());
+        prefs
+            .pauses
+            .start_memory(PauseSpan::Minutes(30), (14, 20), at(0));
+        assert_eq!(prefs.shown_memory_pause(), None);
+        assert!(!prefs.effective().uses_memory());
+        prefs.apply(&Setting::LongMemory(true));
+        assert!(prefs.saved().uses_memory());
+        assert!(!prefs.effective().uses_memory());
+        assert_eq!(
+            prefs.shown_memory_pause(),
+            Some(Pause::Until("14:50".into()))
+        );
+        prefs.apply(&Setting::LongMemory(false));
+        assert_eq!(prefs.shown_memory_pause(), None);
+        assert!(prefs.pauses.expire(at(30)));
+    }
+
+    #[test]
+    fn turning_pith_off_and_on_keeps_a_memory_pause_and_a_new_session_has_none() {
+        let mut prefs = memory_on();
+        prefs
+            .pauses
+            .start_memory(PauseSpan::UntilResumed, (14, 20), at(0));
+        prefs.toggle();
+        prefs.toggle();
+        assert!(!prefs.effective().uses_memory());
+        assert!(memory_on().effective().uses_memory());
     }
 
     #[test]
@@ -255,12 +329,12 @@ mod tests {
 
     #[test]
     fn the_tray_item_is_off_when_memory_is_off_or_leaves_this_pc() {
-        assert_eq!(preferences(Config::default()).memory_state(), None);
+        assert!(!preferences(Config::default()).saved().uses_memory());
         let remote = Config {
             long_memory: true,
             remote_url: Some("https://example.com/v1".into()),
             ..Config::default()
         };
-        assert_eq!(preferences(remote).memory_state(), None);
+        assert!(!preferences(remote).saved().uses_memory());
     }
 }

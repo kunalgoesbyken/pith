@@ -4,6 +4,10 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- Pause memory in the tray menu now asks how long: 30 minutes, an hour, until tomorrow or until you resume. The pause ends by itself, with no need to restart Pith. While it lasts the tray reads `Memory paused until 14:35 — Resume`, and Resume starts Memory again at once. Pausing memory still stops saving and using it, does not pause suggestions, and ends when you quit Pith. See [using-pith.md](docs/using-pith.md).
+
 ## [0.3.4] - 2026-12-06
 
 ### Added

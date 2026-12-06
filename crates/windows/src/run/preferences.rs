@@ -15,6 +15,11 @@ pub(super) fn read_power(prefs: &mut Preferences) -> bool {
         .set_battery_saver(Power::read() == Power::BatterySaver)
 }
 
+fn local_clock() -> (u32, u32) {
+    let now = local_time();
+    (u32::from(now.wHour), u32::from(now.wMinute))
+}
+
 impl App {
     pub(super) fn sync(&mut self) {
         let config = self.prefs.effective();
@@ -113,9 +118,17 @@ impl App {
         self.refresh();
     }
 
-    pub(super) fn toggle_memory_pause(&mut self) {
-        self.prefs.memory_paused = !self.prefs.memory_paused;
+    pub(super) fn pause_memory(&mut self, span: PauseSpan) {
+        self.prefs
+            .pauses
+            .start_memory(span, local_clock(), SystemTime::now());
         self.sync();
+    }
+
+    pub(super) fn resume_memory(&mut self) {
+        if self.prefs.pauses.resume_memory() {
+            self.sync();
+        }
     }
 
     pub(super) fn toggle(&mut self) {
@@ -128,17 +141,18 @@ impl App {
         let Some(app) = self.presenter.standing.app().map(str::to_string) else {
             return;
         };
-        let now = local_time();
-        let clock = (u32::from(now.wHour), u32::from(now.wMinute));
-        if self.prefs.toggle_app_pause(&app, clock, SystemTime::now()) {
+        if self
+            .prefs
+            .toggle_app_pause(&app, local_clock(), SystemTime::now())
+        {
             self.sync();
         }
     }
 
     pub(super) fn pause(&mut self, span: PauseSpan) {
-        let now = local_time();
-        let clock = (u32::from(now.wHour), u32::from(now.wMinute));
-        self.prefs.pauses.start(span, clock, SystemTime::now());
+        self.prefs
+            .pauses
+            .start(span, local_clock(), SystemTime::now());
         self.sync();
     }
 

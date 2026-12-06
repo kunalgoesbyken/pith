@@ -22,6 +22,13 @@ impl PauseSpan {
         Self::UntilResumed,
     ];
 
+    pub const MEMORY_CHOICES: [Self; 4] = [
+        Self::Minutes(30),
+        Self::Minutes(60),
+        Self::UntilTomorrow,
+        Self::UntilResumed,
+    ];
+
     pub fn short_label(self) -> String {
         match self {
             Self::Minutes(minutes) if minutes % MINUTES_PER_HOUR == 0 => {
@@ -36,12 +43,20 @@ impl PauseSpan {
         }
     }
 
-    pub fn label(self) -> String {
+    fn duration_phrase(self) -> String {
         match self {
-            Self::UntilTomorrow => "Pause until tomorrow".to_string(),
-            Self::UntilResumed => "Pause until I resume".to_string(),
-            Self::Minutes(_) => format!("Pause for {}", self.short_label()),
+            Self::UntilTomorrow => "until tomorrow".to_string(),
+            Self::UntilResumed => "until I resume".to_string(),
+            Self::Minutes(_) => format!("for {}", self.short_label()),
         }
+    }
+
+    pub fn label(self) -> String {
+        format!("Pause {}", self.duration_phrase())
+    }
+
+    pub fn memory_label(self) -> String {
+        format!("Pause memory {}", self.duration_phrase())
     }
 
     fn minutes(self, clock: (u32, u32)) -> Option<u32> {
@@ -73,6 +88,36 @@ struct UserPause {
     ends: Option<SystemTime>,
 }
 
+impl UserPause {
+    fn begin(span: PauseSpan, clock: (u32, u32), now: SystemTime) -> Self {
+        match span.minutes(clock) {
+            None => Self {
+                shown: Pause::UntilResumed,
+                ends: None,
+            },
+            Some(minutes) => Self {
+                shown: Pause::Until(clock_after(clock.0, clock.1, minutes)),
+                ends: now.checked_add(Duration::from_secs(u64::from(minutes) * SECONDS_PER_MINUTE)),
+            },
+        }
+    }
+
+    fn lapses(slot: &mut Option<Self>, now: SystemTime) -> bool {
+        let due = slot
+            .as_ref()
+            .and_then(|pause| pause.ends)
+            .is_some_and(|ends| now >= ends);
+        if due {
+            *slot = None;
+        }
+        due
+    }
+
+    fn runs_out(slot: &Option<Self>) -> bool {
+        slot.as_ref().is_some_and(|pause| pause.ends.is_some())
+    }
+}
+
 struct AppPause {
     app: String,
     shown: String,
@@ -82,6 +127,7 @@ struct AppPause {
 #[derive(Default)]
 pub struct Pauses {
     user: Option<UserPause>,
+    memory: Option<UserPause>,
     apps: Vec<AppPause>,
     battery_saver: bool,
     model_released: bool,
@@ -89,20 +135,27 @@ pub struct Pauses {
 
 impl Pauses {
     pub fn start(&mut self, span: PauseSpan, clock: (u32, u32), now: SystemTime) {
-        self.user = Some(match span.minutes(clock) {
-            None => UserPause {
-                shown: Pause::UntilResumed,
-                ends: None,
-            },
-            Some(minutes) => UserPause {
-                shown: Pause::Until(clock_after(clock.0, clock.1, minutes)),
-                ends: now.checked_add(Duration::from_secs(u64::from(minutes) * SECONDS_PER_MINUTE)),
-            },
-        });
+        self.user = Some(UserPause::begin(span, clock, now));
     }
 
     pub fn resume(&mut self) -> bool {
         self.user.take().is_some()
+    }
+
+    pub fn start_memory(&mut self, span: PauseSpan, clock: (u32, u32), now: SystemTime) {
+        self.memory = Some(UserPause::begin(span, clock, now));
+    }
+
+    pub fn resume_memory(&mut self) -> bool {
+        self.memory.take().is_some()
+    }
+
+    pub fn memory_paused(&self) -> bool {
+        self.memory.is_some()
+    }
+
+    pub fn shown_memory(&self) -> Option<Pause> {
+        self.memory.as_ref().map(|pause| pause.shown.clone())
     }
 
     pub fn start_app(
@@ -147,12 +200,9 @@ impl Pauses {
     pub fn expire(&mut self, now: SystemTime) -> bool {
         let before = self.apps.len();
         self.apps.retain(|pause| now < pause.ends);
-        let due = self
-            .user
-            .as_ref()
-            .and_then(|pause| pause.ends)
-            .is_some_and(|ends| now >= ends);
-        (due && self.resume()) || self.apps.len() != before
+        let user = UserPause::lapses(&mut self.user, now);
+        let memory = UserPause::lapses(&mut self.memory, now);
+        user || memory || self.apps.len() != before
     }
 
     pub fn set_battery_saver(&mut self, on: bool) -> bool {
@@ -166,7 +216,9 @@ impl Pauses {
     }
 
     pub fn runs_out(&self) -> bool {
-        self.user.as_ref().is_some_and(|pause| pause.ends.is_some()) || !self.apps.is_empty()
+        UserPause::runs_out(&self.user)
+            || UserPause::runs_out(&self.memory)
+            || !self.apps.is_empty()
     }
 
     fn by_power(&self, config: &Config) -> bool {
@@ -195,6 +247,158 @@ impl Pauses {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const START: u64 = 1_000_000;
+
+    fn at(seconds: u64) -> SystemTime {
+        SystemTime::UNIX_EPOCH + Duration::from_secs(seconds)
+    }
+
+    fn after_minutes(minutes: u64) -> SystemTime {
+        at(START + minutes * SECONDS_PER_MINUTE)
+    }
+
+    fn memory_pause(span: PauseSpan, clock: (u32, u32)) -> Pauses {
+        let mut pauses = Pauses::default();
+        pauses.start_memory(span, clock, at(START));
+        pauses
+    }
+
+    #[test]
+    fn memory_offers_half_an_hour_an_hour_tomorrow_and_until_resumed() {
+        assert_eq!(
+            PauseSpan::MEMORY_CHOICES.map(PauseSpan::memory_label),
+            [
+                "Pause memory for 30 min",
+                "Pause memory for 1 hour",
+                "Pause memory until tomorrow",
+                "Pause memory until I resume",
+            ]
+        );
+        assert_eq!(
+            PauseSpan::CHOICES.map(PauseSpan::label),
+            [
+                "Pause for 15 min",
+                "Pause for 1 hour",
+                "Pause until tomorrow",
+                "Pause until I resume",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_timed_memory_pause_shows_when_it_ends_and_leaves_suggestions_on() {
+        for (span, clock, until) in [
+            (PauseSpan::Minutes(30), (14, 20), "14:50"),
+            (PauseSpan::Minutes(60), (23, 50), "00:50"),
+            (PauseSpan::UntilTomorrow, (14, 20), "00:00"),
+            (PauseSpan::UntilTomorrow, (23, 59), "00:00"),
+            (PauseSpan::UntilTomorrow, (0, 0), "00:00"),
+        ] {
+            let pauses = memory_pause(span, clock);
+            assert_eq!(
+                pauses.shown_memory(),
+                Some(Pause::Until(until.to_string())),
+                "{span:?} at {clock:?}"
+            );
+            assert!(pauses.memory_paused());
+            assert!(!pauses.by_user());
+            assert!(!pauses.active(&Config::default()));
+            assert_eq!(pauses.shown(&Config::default()), None);
+        }
+    }
+
+    #[test]
+    fn until_tomorrow_lasts_the_minutes_left_in_the_day() {
+        for (clock, minutes) in [((14, 20), 580), ((23, 59), 1), ((0, 0), 24 * 60)] {
+            let mut pauses = memory_pause(PauseSpan::UntilTomorrow, clock);
+            assert!(!pauses.expire(at(START + minutes * SECONDS_PER_MINUTE - 1)));
+            assert!(pauses.memory_paused(), "{clock:?}");
+            assert!(pauses.expire(after_minutes(minutes)));
+            assert!(!pauses.memory_paused(), "{clock:?}");
+        }
+    }
+
+    #[test]
+    fn a_memory_pause_ends_exactly_at_its_end_and_reports_it_once() {
+        let mut pauses = memory_pause(PauseSpan::Minutes(30), (14, 20));
+        assert!(!pauses.expire(after_minutes(30) - Duration::from_millis(1)));
+        assert!(pauses.memory_paused());
+        assert!(pauses.expire(after_minutes(30)));
+        assert!(!pauses.memory_paused());
+        assert_eq!(pauses.shown_memory(), None);
+        assert!(!pauses.expire(after_minutes(31)));
+    }
+
+    #[test]
+    fn a_memory_pause_until_resumed_never_ends_by_itself() {
+        let mut pauses = memory_pause(PauseSpan::UntilResumed, (14, 20));
+        assert_eq!(pauses.shown_memory(), Some(Pause::UntilResumed));
+        assert!(!pauses.runs_out());
+        assert!(!pauses.expire(after_minutes(100 * 24 * 60)));
+        assert!(pauses.memory_paused());
+        assert!(pauses.resume_memory());
+        assert!(!pauses.resume_memory());
+        assert!(!pauses.memory_paused());
+    }
+
+    #[test]
+    fn a_timed_memory_pause_keeps_the_pause_timer_running() {
+        assert!(memory_pause(PauseSpan::Minutes(30), (14, 20)).runs_out());
+        assert!(!Pauses::default().runs_out());
+    }
+
+    #[test]
+    fn a_clock_set_backwards_does_not_end_a_memory_pause() {
+        let mut pauses = memory_pause(PauseSpan::Minutes(30), (14, 20));
+        assert!(!pauses.expire(at(START - 3600)));
+        assert!(pauses.memory_paused());
+    }
+
+    #[test]
+    fn a_new_memory_pause_replaces_the_old_one() {
+        let mut pauses = memory_pause(PauseSpan::Minutes(30), (14, 20));
+        pauses.start_memory(PauseSpan::Minutes(60), (14, 25), at(START));
+        assert_eq!(pauses.shown_memory(), Some(Pause::Until("15:25".into())));
+        assert!(!pauses.expire(after_minutes(30)));
+        assert!(pauses.expire(after_minutes(60)));
+    }
+
+    #[test]
+    fn memory_and_suggestion_pauses_lapse_together_or_apart() {
+        let mut pauses = Pauses::default();
+        pauses.start(PauseSpan::Minutes(15), (14, 20), at(START));
+        pauses.start_memory(PauseSpan::Minutes(30), (14, 20), at(START));
+        assert!(pauses.expire(after_minutes(15)));
+        assert!(!pauses.by_user());
+        assert!(pauses.memory_paused());
+        assert!(pauses.expire(after_minutes(30)));
+        assert!(!pauses.memory_paused());
+        pauses.start(PauseSpan::Minutes(15), (14, 20), at(START));
+        pauses.start_memory(PauseSpan::Minutes(15), (14, 20), at(START));
+        assert!(pauses.expire(after_minutes(15)));
+        assert!(!pauses.by_user());
+        assert!(!pauses.memory_paused());
+        assert!(!pauses.expire(after_minutes(16)));
+    }
+
+    #[test]
+    fn resuming_memory_leaves_suggestion_and_app_pauses_alone_and_the_other_way_round() {
+        let config = Config::default();
+        let mut pauses = Pauses::default();
+        pauses.start(PauseSpan::UntilResumed, (14, 20), at(START));
+        assert!(pauses.start_app(&config, "Slack", (14, 20), at(START)));
+        pauses.start_memory(PauseSpan::UntilResumed, (14, 20), at(START));
+        assert!(pauses.resume_memory());
+        assert!(pauses.by_user());
+        assert_eq!(pauses.app_until(&config, "Slack"), Some("14:35"));
+        pauses.start_memory(PauseSpan::UntilResumed, (14, 20), at(START));
+        assert!(pauses.resume());
+        assert!(pauses.memory_paused());
+        assert_eq!(pauses.app_until(&config, "Slack"), Some("14:35"));
+        assert!(pauses.resume_app(&config, "Slack"));
+        assert!(pauses.memory_paused());
+    }
 
     #[test]
     fn clock_wraps_past_midnight_and_ignores_whole_days() {
