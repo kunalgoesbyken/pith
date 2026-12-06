@@ -5,6 +5,10 @@ use super::{MAX_LINE_CHARS, MAX_LINES, Profile, ProfileStore, SignOff, Tidied};
 use crate::apps::TESTED;
 use crate::{Config, FieldSnapshot, Memory, PlainVault, Primer, Recall, Recent, build};
 
+fn labelled(recall: &Recall, field: &FieldSnapshot, shown: &str) -> Option<String> {
+    recall.source_of(field, shown).map(|source| source.label)
+}
+
 fn lines(items: &[&str]) -> Vec<String> {
     items.iter().map(|line| line.to_string()).collect()
 }
@@ -340,7 +344,7 @@ fn a_profile_line_names_its_source_and_goes_between_the_title_and_the_typed_text
         Instant::now(),
     );
     assert_eq!(
-        recall.source_of(&snapshot, " Nair"),
+        labelled(&recall, &snapshot, " Nair"),
         Some("from About you".to_string())
     );
     assert_eq!(recall.source_of(&snapshot, " the team"), None);
@@ -463,7 +467,7 @@ fn the_sign_off_rule_puts_the_example_in_the_prompt_and_names_the_source() {
     );
     assert_eq!(recalled.lines().collect::<Vec<_>>(), ["Thanks,\nKunal"]);
     assert_eq!(
-        recall.source_of(&snapshot, "Kunal"),
+        labelled(&recall, &snapshot, "Kunal"),
         Some("from About you".to_string())
     );
     let request = build(&snapshot, &config(), &Primer::default(), &recalled);
@@ -634,8 +638,8 @@ fn a_remembered_note_names_its_source_only_for_long_words() {
     );
     assert!(!recalled.is_empty());
     assert_eq!(
-        recall.source_of(&snapshot, " reception"),
-        Some("from outlook".to_string())
+        labelled(&recall, &snapshot, " reception"),
+        Some("from Outlook".to_string())
     );
     assert_eq!(recall.source_of(&snapshot, " Nils"), None);
 }

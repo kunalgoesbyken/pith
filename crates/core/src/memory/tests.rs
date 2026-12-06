@@ -8,7 +8,7 @@ use super::{
     SAVED_PER_WINDOW, age_text, export_json, matches_query,
 };
 use crate::apps::TESTED;
-use crate::{Config, FieldSnapshot, PlainVault, Profile, Recall, Recent};
+use crate::{Attribution, Config, FieldSnapshot, PlainVault, Profile, Recall, Recent, Remembered};
 
 const DAY: u64 = 24 * 60 * 60;
 const NOW: u64 = 100 * DAY;
@@ -734,4 +734,84 @@ fn an_export_includes_items_from_apps_that_are_not_remembered_or_not_used() {
     };
     assert!(!store.forget_excluded(&config).unwrap());
     assert_eq!(exported(store.items()).as_array().unwrap().len(), 1);
+}
+
+fn attributed(memory: &Memory, (app, before): (&str, &str), shown: &str) -> Option<Attribution> {
+    let field = FieldSnapshot {
+        app: app.into(),
+        window_title: "Draft".into(),
+        window_key: "Draft".into(),
+        ..field(before)
+    };
+    let mut recall = Recall::default();
+    recall.pick(
+        (&Recent::default(), &Profile::default(), memory),
+        &field,
+        &config(),
+        Instant::now(),
+    );
+    recall.source_of(&field, shown)
+}
+
+fn remembered(text: &str, app: &str, name: &str) -> Option<Remembered> {
+    Some(Remembered {
+        text: text.into(),
+        app: app.into(),
+        name: name.into(),
+    })
+}
+
+#[test]
+fn the_label_and_the_item_behind_it_come_from_the_same_pick() {
+    let memory = with_filler(vec![
+        wrote_in(FRIDAY, "outlook", "Re: vendors"),
+        wrote_in(MONDAY, "ms-teams", "Chat | Priya"),
+    ]);
+    let ask = ("notepad", RENEWAL_QUERY);
+    let friday = attributed(&memory, ask, " Friday").unwrap();
+    assert_eq!(friday.label, "from Outlook: Re: vendors");
+    assert_eq!(friday.item, remembered(FRIDAY, "outlook", "Outlook"));
+    let monday = attributed(&memory, ask, " Monday").unwrap();
+    assert_eq!(monday.label, "from Teams: Chat | Priya");
+    assert_eq!(monday.item, remembered(MONDAY, "ms-teams", "Teams"));
+    assert_eq!(attributed(&memory, ask, " Tuesday"), None);
+}
+
+#[test]
+fn a_memory_without_a_title_is_named_by_its_app_alone() {
+    let memory = Memory::default().sync(&[wrote_in(FLIGHT, "OUTLOOK.EXE", "")]);
+    let before = "Do you remember when my Lisbon flight departs on Monday at";
+    let named = attributed(&memory, ("notepad", before), " quarter to nine").unwrap();
+    assert_eq!(named.label, "from Outlook");
+    assert_eq!(named.item, remembered(FLIGHT, "OUTLOOK.EXE", "Outlook"));
+}
+
+#[test]
+fn a_memory_found_by_meaning_is_named_like_one_found_by_words() {
+    let memory = memory_of(&[FLIGHT, CATERING], true);
+    let named = attributed(&memory, ("notepad", TRIP_QUERY), " Lisbon on Monday").unwrap();
+    assert_eq!(named.label, "from Outlook: Re: Q3 offsite");
+    assert_eq!(named.item, remembered(FLIGHT, "outlook", "Outlook"));
+}
+
+#[test]
+fn removing_an_app_forgets_what_came_from_it_in_any_case_and_keeps_the_rest() {
+    let dir = directory("skip-app");
+    let path = dir.join("m.bin");
+    let mut store = open(&path, NOW);
+    store.add(
+        vec![
+            note(Kind::Wrote, FLIGHT, "ms-teams", "Chat"),
+            note(Kind::Wrote, CATERING, "MS-TEAMS", "Other chat"),
+            wrote(MONDAY),
+        ],
+        NOW,
+    );
+    let mut config = config();
+    assert!(config.skip_memory("ms-teams"));
+    assert!(!config.remembers(r"C:\Apps\MS-Teams.exe"));
+    assert!(store.forget_excluded(&config).unwrap());
+    assert_eq!(open(&path, NOW).items(), [item(MONDAY, NOW)]);
+    assert!(!config.skip_memory("MS-TEAMS"));
+    assert!(!store.forget_excluded(&config).unwrap());
 }

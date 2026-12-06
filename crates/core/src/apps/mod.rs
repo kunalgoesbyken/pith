@@ -1,3 +1,7 @@
+mod names;
+#[cfg(test)]
+mod tests;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Surface {
     Secure,
@@ -80,6 +84,10 @@ impl AppCatalog {
         let before = list.len();
         list.retain(|listed| !self.same_app(listed, app));
         list.len() != before
+    }
+
+    pub fn display_name(&self, app: &str) -> String {
+        names::plain(self.canonical(app))
     }
 
     fn canonical<'a>(&self, app: &'a str) -> &'a str {

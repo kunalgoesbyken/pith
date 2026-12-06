@@ -30,7 +30,10 @@ impl App {
             TrayCommand::ResumeApp(app) => self.dispatch(Event::Resume(app)),
             TrayCommand::ChangeApp => self.change_foreground_app(),
             TrayCommand::PauseApp => self.toggle_app_pause(),
-            TrayCommand::PauseMemory(_) | TrayCommand::ResumeMemory => {}
+            TrayCommand::PauseMemory(_)
+            | TrayCommand::ResumeMemory
+            | TrayCommand::ForgetItem
+            | TrayCommand::ForgetApp => {}
             TrayCommand::Open => self.open_settings(),
             TrayCommand::Retry => self.retry_model(),
             TrayCommand::Quit => return Flow::Stop,

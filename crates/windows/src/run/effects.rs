@@ -1,6 +1,8 @@
 use std::time::Instant;
 
-use pith_core::{Action, Chord, Completion, Correction, Event, Observer, log, log_completion};
+use pith_core::{
+    Action, Chord, Completion, Correction, Drawn, Event, Observer, log, log_completion,
+};
 
 use super::{App, Inbound, Inbox, InsertMode, TIMER_DEBOUNCE, TIMER_REPLACE};
 use crate::field::reader::Selection;
@@ -110,13 +112,15 @@ impl App {
                     source,
                 } => {
                     let hint = self.key_hint();
-                    let outcome = self.overlay.show(
-                        &cuts,
-                        placement,
-                        &style,
-                        hint.as_deref(),
-                        source.as_deref(),
-                    );
+                    let label = source.as_ref().map(|source| source.label.as_str());
+                    let outcome =
+                        self.overlay
+                            .show(&cuts, placement, &style, hint.as_deref(), label);
+                    if matches!(outcome, Drawn::Shown(_)) {
+                        self.presenter
+                            .standing
+                            .note_source(source.as_ref(), Instant::now());
+                    }
                     self.effects
                         .observer
                         .observe_shown(outcome, cuts, placement, style, source);

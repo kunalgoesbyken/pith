@@ -1,8 +1,8 @@
 use std::cell::RefCell;
 
 use pith_core::{
-    PAUSE_MEMORY_LABEL, PauseSpan, QUIT_LABEL, RESUME_LABEL, RETRY_LABEL, Reach, TrayCommand,
-    TrayView, auto_paused_label, menu_line, render_mark,
+    FORGET_ITEM_LABEL, FORGET_MENU_LABEL, PAUSE_MEMORY_LABEL, PauseSpan, QUIT_LABEL, RESUME_LABEL,
+    RETRY_LABEL, Reach, TrayCommand, TrayView, auto_paused_label, menu_line, render_mark,
 };
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -65,6 +65,10 @@ pub struct Tray {
     memory: Submenu,
     memory_pauses: Vec<(MenuItem, PauseSpan)>,
     memory_resume: MenuItem,
+    forget: Submenu,
+    forgotten: MenuItem,
+    forget_item: MenuItem,
+    forget_app: MenuItem,
     app: MenuItem,
     app_timed: MenuItem,
     update: MenuItem,
@@ -106,6 +110,10 @@ impl Tray {
             memory.append(item).ok()?;
         }
         let memory_resume = MenuItem::new(TrayView::default().memory_resume_label(), false, None);
+        let forget = Submenu::new(FORGET_MENU_LABEL, false);
+        let forgotten = MenuItem::new("", false, None);
+        let forget_item = MenuItem::new(FORGET_ITEM_LABEL, true, None);
+        let forget_app = MenuItem::new("", true, None);
         let app = MenuItem::new(TrayView::default().app_label(), false, None);
         let app_timed = MenuItem::new(TrayView::default().timed_label(), false, None);
         let update = MenuItem::new(Update::default().label(), true, None);
@@ -122,6 +130,11 @@ impl Tray {
         menu.append(&resume).ok()?;
         menu.append(&memory).ok()?;
         menu.append(&memory_resume).ok()?;
+        forget.append(&forgotten).ok()?;
+        forget.append(&PredefinedMenuItem::separator()).ok()?;
+        forget.append(&forget_item).ok()?;
+        forget.append(&forget_app).ok()?;
+        menu.append(&forget).ok()?;
         menu.append(&PredefinedMenuItem::separator()).ok()?;
         menu.append(&app).ok()?;
         menu.append(&app_timed).ok()?;
@@ -147,6 +160,10 @@ impl Tray {
             memory,
             memory_pauses,
             memory_resume,
+            forget,
+            forgotten,
+            forget_item,
+            forget_app,
             app,
             app_timed,
             update,
@@ -205,6 +222,14 @@ impl Tray {
         }
         if before.is_none_or(|old| old.view.memory_resumable() != view.memory_resumable()) {
             self.memory_resume.set_enabled(view.memory_resumable());
+        }
+        if before.is_none_or(|old| old.view.forget != view.forget) {
+            self.forget.set_enabled(view.can_forget());
+            if let Some(choice) = &view.forget {
+                self.forgotten.set_text(menu_text(&choice.label));
+                self.forget_app
+                    .set_text(choice.app_label().replace('&', "&&"));
+            }
         }
         if before.is_none_or(|old| old.view.foreground != view.foreground) {
             self.app.set_text(menu_text(&view.app_label()));
@@ -281,6 +306,10 @@ impl Tray {
             Some(TrayCommand::Resume)
         } else if id == self.memory_resume.id() {
             Some(TrayCommand::ResumeMemory)
+        } else if id == self.forget_item.id() {
+            Some(TrayCommand::ForgetItem)
+        } else if id == self.forget_app.id() {
+            Some(TrayCommand::ForgetApp)
         } else if id == self.retry.id() {
             Some(TrayCommand::Retry)
         } else if id == self.app.id() {

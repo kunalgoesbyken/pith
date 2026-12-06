@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use super::*;
 use crate::memory::{Embed, Item, Kind};
-use crate::{Glimpse, Memory, Note};
+use crate::{Glimpse, Memory, Note, Remembered};
 
 const SENTENCE: &str = "I will send the revised budget to Priya on Friday. ";
 const FLIGHT: &str = "My flight to Lisbon departs on Monday at a quarter to nine.";
@@ -228,7 +228,16 @@ fn a_remembered_sentence_reaches_the_prompt_and_the_suggestion_names_its_source(
     let Some(Action::Show { source, .. }) = out.first() else {
         panic!("{out:?}")
     };
-    assert_eq!(source.as_deref(), Some("from outlook: Re: Q3 offsite"));
+    let source = source.as_ref().unwrap();
+    assert_eq!(source.label, "from Outlook: Re: Q3 offsite");
+    assert_eq!(
+        source.item,
+        Some(Remembered {
+            text: FLIGHT.into(),
+            app: "outlook".into(),
+            name: "Outlook".into(),
+        })
+    );
 }
 
 #[test]
@@ -369,7 +378,12 @@ fn a_sentence_typed_in_one_app_survives_a_restart_and_helps_in_another() {
     let Some(Action::Show { source, .. }) = out.first() else {
         panic!("{out:?}")
     };
-    assert_eq!(source.as_deref(), Some("from ms-teams: Chat | Priya"));
+    let source = source.as_ref().unwrap();
+    assert_eq!(source.label, "from Teams: Chat | Priya");
+    assert_eq!(
+        source.item.as_ref().map(|item| item.app.as_str()),
+        Some("ms-teams")
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

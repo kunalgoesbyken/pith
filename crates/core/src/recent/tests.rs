@@ -495,8 +495,12 @@ fn names_the_source_only_when_the_text_uses_a_new_detail() {
     let before = "Hi Priya, can we confirm the offsite kickoff on";
     let recalled = select_recent(&recent, &field(before), &config(), now);
     assert_eq!(
-        recalled.source_of("Thursday at 3 pm", before),
-        Some("from chrome: Calendar".to_string())
+        label_of(&recalled, "Thursday at 3 pm", before),
+        Some("from Chrome: Calendar".to_string())
+    );
+    assert_eq!(
+        recalled.source_of("Thursday at 3 pm", before).unwrap().item,
+        None
     );
     assert_eq!(recalled.source_of("your side soon", before), None);
     assert_eq!(recalled.source_of("the and for", before), None);
@@ -716,14 +720,19 @@ fn guarded_windows_are_refused_before_any_text_is_read() {
     assert!(!super::may_recall(&config, "1Password", "Vault"));
 }
 
+fn label_of(recalled: &Recalled, shown: &str, before: &str) -> Option<String> {
+    recalled.source_of(shown, before).map(|source| source.label)
+}
+
 fn pick_of(text: &str, distinctive: &[&str]) -> super::recall::Pick {
     super::recall::Pick {
         text: text.to_string(),
         distinctive: distinctive.iter().map(|term| term.to_string()).collect(),
         source: super::recall::Source {
-            app: "About you".into(),
+            name: "About you".into(),
             title: String::new(),
         },
+        item: None,
         at: None,
     }
 }
@@ -744,8 +753,12 @@ fn a_pick_that_does_not_fit_is_skipped_and_never_credited() {
         ["My manager is Priya Nair"]
     );
     assert_eq!(
-        recalled.source_of("Priya", "Please ask"),
+        label_of(&recalled, "Priya", "Please ask"),
         Some("from About you".to_string())
+    );
+    assert_eq!(
+        recalled.source_of("Priya", "Please ask").unwrap().item,
+        None
     );
     assert_eq!(recalled.source_of("longterm", "Please ask"), None);
 }

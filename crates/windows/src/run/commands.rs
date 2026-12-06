@@ -106,6 +106,8 @@ impl App {
             TrayCommand::PauseApp => self.toggle_app_pause(),
             TrayCommand::PauseMemory(span) => self.pause_memory(span),
             TrayCommand::ResumeMemory => self.resume_memory(),
+            TrayCommand::ForgetItem => self.forget_last_item(),
+            TrayCommand::ForgetApp => self.forget_last_app(),
             TrayCommand::Open => self.presenter.open_settings(&self.prefs),
             TrayCommand::Retry => self.retry_model(),
             TrayCommand::Quit => return true,

@@ -2,12 +2,12 @@ use std::time::Instant;
 
 use super::{Action, Engine, Phase};
 use crate::text::suffix::candidates;
-use crate::{Drawn, Placement, Suffix};
+use crate::{Attribution, Drawn, Placement, Suffix};
 
 pub(super) struct Shown {
     pub(super) text: String,
     pub(super) cuts: Vec<String>,
-    pub(super) source: Option<String>,
+    pub(super) source: Option<Attribution>,
     pub(super) shown_at: Option<Instant>,
     pub(super) engaged: bool,
     pub(super) counted: bool,

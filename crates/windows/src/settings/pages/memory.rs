@@ -1,4 +1,4 @@
-use pith_core::{MemoryKind, Setting, matches_query};
+use pith_core::{AppCatalog, MemoryKind, Setting, matches_query};
 
 use super::super::UiEvent;
 use super::super::action::Action;
@@ -91,7 +91,8 @@ fn saved_in(model: &Model, app: &str) -> usize {
 }
 
 fn remember_row(model: &Model, app: &str) -> Row {
-    let title = format!("Remember from {app}");
+    let name = model.config.apps.display_name(app);
+    let title = format!("Remember from {name}");
     let remembers = model.config.remembers(app);
     let caption = if remembers {
         let saved = saved_in(model, app);
@@ -116,7 +117,8 @@ fn remember_row(model: &Model, app: &str) -> Row {
 }
 
 fn use_row(model: &Model, app: &str) -> Row {
-    let title = format!("Use memory in {app}");
+    let name = model.config.apps.display_name(app);
+    let title = format!("Use memory in {name}");
     let uses = model.config.uses_memory_in(app);
     Row::titled(&title)
         .caption(USE_IN_APP)
@@ -140,16 +142,17 @@ fn app_rows(model: &Model) -> Vec<Row> {
     rows
 }
 
-fn line_row(line: &MemoryLine) -> Row {
+fn line_row(apps: &AppCatalog, line: &MemoryLine) -> Row {
     let title = clipped(&line.text);
     let verb = match line.kind {
         MemoryKind::Wrote => "Wrote in",
         MemoryKind::Saw => "Seen in",
     };
+    let name = apps.display_name(&line.app);
     let place = if line.title.is_empty() {
-        line.app.clone()
+        name
     } else {
-        format!("{}: {}", line.app, line.title)
+        format!("{name}: {}", line.title)
     };
     let caption = format!("{verb} {}, {}", clipped(&place), line.when);
     let delete = Item::button(
@@ -175,7 +178,13 @@ fn remembered_rows(model: &Model) -> Vec<Row> {
     let lines = &model.overview.memory.lines;
     let found: Vec<&MemoryLine> = lines
         .iter()
-        .filter(|line| matches_query(&model.memory_query, &[&line.text, &line.app, &line.title]))
+        .filter(|line| {
+            let name = model.config.apps.display_name(&line.app);
+            matches_query(
+                &model.memory_query,
+                &[&line.text, &line.app, &name, &line.title],
+            )
+        })
         .collect();
     if lines.is_empty() {
         return vec![Row::titled("Nothing yet").caption(EMPTY)];
@@ -189,7 +198,7 @@ fn remembered_rows(model: &Model) -> Vec<Row> {
         .into_iter()
         .skip(page * ROWS_PER_PAGE)
         .take(ROWS_PER_PAGE)
-        .map(line_row)
+        .map(|line| line_row(model.config.apps, line))
         .collect();
     if pages > 1 {
         rows.push(pager_row(page, pages));

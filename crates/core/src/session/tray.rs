@@ -7,6 +7,8 @@ pub const QUIT_LABEL: &str = "Quit";
 pub const RETRY_LABEL: &str = "Retry";
 pub const PAUSE_MEMORY_LABEL: &str = "Pause memory";
 pub const RESUME_MEMORY_LABEL: &str = "Resume memory";
+pub const FORGET_MENU_LABEL: &str = "Forget where the last suggestion came from";
+pub const FORGET_ITEM_LABEL: &str = "Forget this item";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TrayCommand {
@@ -16,6 +18,8 @@ pub enum TrayCommand {
     PauseApp,
     PauseMemory(PauseSpan),
     ResumeMemory,
+    ForgetItem,
+    ForgetApp,
     Open,
     Retry,
     Quit,
@@ -36,6 +40,21 @@ impl ForegroundApp {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ForgetChoice {
+    pub label: String,
+    pub app: String,
+}
+
+impl ForgetChoice {
+    pub fn app_label(&self) -> String {
+        format!(
+            "Forget everything from {} and stop remembering it",
+            menu_line(&self.app)
+        )
+    }
+}
+
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct TrayView {
     pub status: String,
@@ -46,9 +65,14 @@ pub struct TrayView {
     pub foreground: Option<ForegroundApp>,
     pub memory: bool,
     pub memory_pause: Option<Pause>,
+    pub forget: Option<ForgetChoice>,
 }
 
 impl TrayView {
+    pub fn can_forget(&self) -> bool {
+        self.forget.is_some()
+    }
+
     pub fn memory_resume_label(&self) -> String {
         match &self.memory_pause {
             Some(Pause::Until(until)) => format!("Memory paused until {until} \u{2014} Resume"),
@@ -176,6 +200,38 @@ mod tests {
         }
         view.memory = false;
         assert!(!view.memory_resumable());
+    }
+
+    #[test]
+    fn forget_labels_say_what_each_choice_does() {
+        let choice = ForgetChoice {
+            label: "from Teams: Chat | Priya".into(),
+            app: "Teams".into(),
+        };
+        assert_eq!(FORGET_ITEM_LABEL, "Forget this item");
+        assert_eq!(
+            choice.app_label(),
+            "Forget everything from Teams and stop remembering it"
+        );
+        let wild = ForgetChoice {
+            label: String::new(),
+            app: "R&D\n  tool".into(),
+        };
+        assert_eq!(
+            wild.app_label(),
+            "Forget everything from R&D tool and stop remembering it"
+        );
+    }
+
+    #[test]
+    fn the_forget_menu_is_armed_only_while_there_is_a_choice() {
+        let mut view = TrayView::default();
+        assert!(!view.can_forget());
+        view.forget = Some(ForgetChoice {
+            label: "from Teams".into(),
+            app: "Teams".into(),
+        });
+        assert!(view.can_forget());
     }
 
     #[test]

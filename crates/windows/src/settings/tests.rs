@@ -878,6 +878,134 @@ fn the_export_button_is_off_with_nothing_saved_and_opens_the_picker_otherwise() 
     assert!(captions.iter().any(|line| line.contains("not encrypted")));
 }
 
+fn memory_page_of(
+    lines: Vec<MemoryLine>,
+    (skipped, unused): (&[&str], &[&str]),
+) -> (layout::Layout, PageText) {
+    let overview = Overview {
+        memory: MemoryView {
+            lines: Arc::new(lines),
+            meaning: MeaningView::Off,
+        },
+        ..Overview::default()
+    };
+    let config = Config {
+        long_memory: true,
+        memory_skip_apps: skipped.iter().map(|app| app.to_string()).collect(),
+        memory_unused_apps: unused.iter().map(|app| app.to_string()).collect(),
+        ..Config::default()
+    };
+    let layout = built(Page::Memory, &config, &overview);
+    let text = texts_of(Page::Memory, &layout);
+    (layout, text)
+}
+
+fn action_of(layout: &layout::Layout, name: &str) -> Option<action::Action> {
+    memory_item(layout, name)
+        .first()
+        .map(|item| item.action.clone())
+}
+
+#[test]
+fn the_memory_page_names_apps_plainly_and_still_sends_the_stem() {
+    let _ui = ui::one_window_at_a_time();
+    let (layout, text) = memory_page_of(
+        vec![
+            memory_line(MemoryKind::Wrote, KICKOFF, "ms-teams", "Chat | Priya"),
+            memory_line(MemoryKind::Saw, CATERING, "zotero", ""),
+        ],
+        (&["outlook"], &["slack"]),
+    );
+    for (name, setting) in [
+        (
+            "Remember from Teams",
+            Setting::MemorySkip("ms-teams".into()),
+        ),
+        ("Remember from Zotero", Setting::MemorySkip("zotero".into())),
+        (
+            "Remember from Outlook",
+            Setting::MemoryUnskip("outlook".into()),
+        ),
+        (
+            "Use memory in Teams",
+            Setting::MemoryUnuse("ms-teams".into()),
+        ),
+        ("Use memory in Slack", Setting::MemoryReuse("slack".into())),
+    ] {
+        assert_eq!(
+            action_of(&layout, name),
+            Some(action::Action::Apply(setting)),
+            "{name}"
+        );
+    }
+    for raw in [
+        "Remember from ms-teams",
+        "Remember from zotero",
+        "Use memory in ms-teams",
+        "Use memory in slack",
+    ] {
+        assert_eq!(action_of(&layout, raw), None, "{raw}");
+    }
+    assert!(
+        text.captions
+            .iter()
+            .any(|line| line == "Wrote in Teams: Chat | Priya, today")
+    );
+    assert!(
+        text.captions
+            .iter()
+            .any(|line| line == "Seen in Zotero, today")
+    );
+}
+
+#[test]
+fn the_memory_search_finds_an_item_by_its_plain_name_or_its_stem() {
+    let _ui = ui::one_window_at_a_time();
+    let lines = vec![
+        memory_line(MemoryKind::Wrote, KICKOFF, "ms-teams", "Chat"),
+        memory_line(MemoryKind::Saw, CATERING, "explorer", "Downloads"),
+    ];
+    let overview = Overview {
+        memory: MemoryView {
+            lines: Arc::new(lines),
+            meaning: MeaningView::Off,
+        },
+        ..Overview::default()
+    };
+    let config = Config {
+        long_memory: true,
+        ..Config::default()
+    };
+    for (query, name) in [
+        ("teams", KICKOFF),
+        ("Teams", KICKOFF),
+        ("ms-teams", KICKOFF),
+        ("MS-TEAMS", KICKOFF),
+        ("teams chat", KICKOFF),
+        ("file explorer", CATERING),
+        ("explorer", CATERING),
+    ] {
+        let mut model = Model::new(
+            (&config, ModelPreset::Standard),
+            &overview,
+            (Theme::detect(), ui::Scale(96)),
+            layout::DEFAULT_CLIENT,
+        );
+        model.page = Page::Memory;
+        model.memory_query = query.into();
+        let found = layout::build(&model);
+        assert!(
+            action_of(&found, &format!("Delete {name}")).is_some(),
+            "{query}"
+        );
+        let other = if name == KICKOFF { CATERING } else { KICKOFF };
+        assert!(
+            action_of(&found, &format!("Delete {other}")).is_none(),
+            "{query}"
+        );
+    }
+}
+
 fn by_message(button: HWND) {
     send(button, BM_CLICK, 0, 0);
 }

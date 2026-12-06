@@ -1,6 +1,6 @@
 use std::sync::mpsc::Sender;
 
-use crate::{Action, Correction, Drawn, Placement, TextStyle};
+use crate::{Action, Attribution, Correction, Drawn, Placement, TextStyle};
 
 #[derive(Clone, Debug, Default)]
 pub struct Observer(Option<Sender<Action>>);
@@ -23,7 +23,7 @@ impl Observer {
         cuts: Vec<String>,
         placement: Placement,
         style: TextStyle,
-        source: Option<String>,
+        source: Option<Attribution>,
     ) {
         let Drawn::Shown(index) = outcome else { return };
         let Some(cut) = cuts.into_iter().nth(index) else {

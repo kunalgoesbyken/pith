@@ -4,7 +4,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use pith_core::{
-    Embed, Event, Memory, MemoryItem, MemoryStore, Note, Transfer, age_text, export_json, log,
+    Embed, Event, Memory, MemoryItem, MemoryStore, Note, Setting, Transfer, age_text, export_json,
+    log,
 };
 use pith_infer::{EMBEDDER_FOLDER, StaticEmbedder, download_embedder};
 
@@ -150,6 +151,18 @@ impl App {
 
     pub(super) fn forget_memory(&mut self, text: &str) {
         self.edit_memory(|store| store.forget(text, now_secs()));
+    }
+
+    pub(super) fn forget_last_item(&mut self) {
+        if let Some(item) = self.presenter.standing.take_remembered(Instant::now()) {
+            self.forget_memory(&item.text);
+        }
+    }
+
+    pub(super) fn forget_last_app(&mut self) {
+        if let Some(item) = self.presenter.standing.take_remembered(Instant::now()) {
+            self.change(Setting::MemorySkip(item.app));
+        }
     }
 
     pub(super) fn forget_excluded_memory(&mut self) {

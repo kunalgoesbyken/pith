@@ -4,7 +4,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::fuse::{fuse, semantic_query};
-use super::recall::{Pick, Recalled, Source};
+use super::recall::{Pick, Recalled, Remembered, Source};
 use super::store::{Recent, Snippet, Window};
 use crate::context::nearby::{plain, repeats};
 use crate::style::spaces_words;
@@ -336,14 +336,22 @@ pub(super) fn select(
         .into_iter()
         .filter(|candidate| candidate.score >= best * SECOND_PICK_SHARE)
         .take(MAX_PICKS)
-        .map(|candidate| Pick {
-            text: candidate.snippet.text.clone(),
-            distinctive: distinctive(candidate.window, candidate.snippet, &documents),
-            source: Source {
-                app: candidate.window.app.clone(),
-                title: candidate.window.title.clone(),
-            },
-            at: candidate.window.at,
+        .map(|candidate| {
+            let name = config.apps.display_name(&candidate.window.app);
+            Pick {
+                text: candidate.snippet.text.clone(),
+                distinctive: distinctive(candidate.window, candidate.snippet, &documents),
+                item: candidate.window.noted.map(|_| Remembered {
+                    text: candidate.snippet.text.clone(),
+                    app: candidate.window.app.clone(),
+                    name: name.clone(),
+                }),
+                source: Source {
+                    name,
+                    title: candidate.window.title.clone(),
+                },
+                at: candidate.window.at,
+            }
         })
         .collect();
     Recalled::new(picks)

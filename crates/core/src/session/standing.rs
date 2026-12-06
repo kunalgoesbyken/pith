@@ -1,4 +1,17 @@
-use crate::{DOWNLOADING_TITLE, Model, Preferences, SkipReason, TrayView};
+use std::time::{Duration, Instant};
+
+use crate::{
+    Attribution, DOWNLOADING_TITLE, ForgetChoice, Model, Preferences, Remembered, SkipReason,
+    TrayView,
+};
+
+pub const FORGET_WITHIN: Duration = Duration::from_secs(5 * 60);
+
+struct Recollection {
+    label: String,
+    item: Remembered,
+    at: Instant,
+}
 
 pub struct Standing {
     model: Model,
@@ -7,6 +20,7 @@ pub struct Standing {
     skip: Option<SkipReason>,
     notice: Option<String>,
     app: Option<String>,
+    recollection: Option<Recollection>,
 }
 
 impl Standing {
@@ -18,6 +32,7 @@ impl Standing {
             skip: None,
             notice,
             app: None,
+            recollection: None,
         }
     }
 
@@ -82,6 +97,35 @@ impl Standing {
         self.app.as_deref()
     }
 
+    pub fn note_source(&mut self, source: Option<&Attribution>, now: Instant) {
+        let Some(source) = source else { return };
+        if let Some(item) = &source.item {
+            self.recollection = Some(Recollection {
+                label: source.label.clone(),
+                item: item.clone(),
+                at: now,
+            });
+        }
+    }
+
+    fn recent_recollection(&self, now: Instant) -> Option<&Recollection> {
+        self.recollection
+            .as_ref()
+            .filter(|held| now.saturating_duration_since(held.at) <= FORGET_WITHIN)
+    }
+
+    pub fn forget_choice(&self, now: Instant) -> Option<ForgetChoice> {
+        self.recent_recollection(now).map(|held| ForgetChoice {
+            label: held.label.clone(),
+            app: held.item.name.clone(),
+        })
+    }
+
+    pub fn take_remembered(&mut self, now: Instant) -> Option<Remembered> {
+        self.recent_recollection(now)?;
+        self.recollection.take().map(|held| held.item)
+    }
+
     pub fn status_line(&self, prefs: &Preferences) -> String {
         prefs.status_line(&self.model, self.skip, self.notice.as_deref())
     }
@@ -100,14 +144,81 @@ impl Standing {
             foreground: self.app().map(|name| prefs.foreground_app(name)),
             memory: prefs.saved().uses_memory(),
             memory_pause: prefs.shown_memory_pause(),
+            forget: self.forget_choice(Instant::now()),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
-    use crate::Transfer;
+    use crate::{Attribution, Remembered, Transfer};
+
+    const MINUTE: Duration = Duration::from_secs(60);
+
+    fn remembered(text: &str) -> Attribution {
+        Attribution {
+            label: "from Teams: Chat".into(),
+            item: Some(Remembered {
+                text: text.into(),
+                app: "ms-teams".into(),
+                name: "Teams".into(),
+            }),
+        }
+    }
+
+    fn recent() -> Attribution {
+        Attribution {
+            label: "from Chrome: Calendar".into(),
+            item: None,
+        }
+    }
+
+    #[test]
+    fn a_remembered_source_can_be_forgotten_for_five_minutes_and_not_after() {
+        let mut standing = Standing::new(None);
+        let start = Instant::now();
+        assert_eq!(standing.forget_choice(start), None);
+        standing.note_source(Some(&remembered("Flight on Monday")), start);
+        assert_eq!(
+            standing.forget_choice(start + MINUTE),
+            Some(ForgetChoice {
+                label: "from Teams: Chat".into(),
+                app: "Teams".into(),
+            })
+        );
+        assert!(standing.forget_choice(start + FORGET_WITHIN).is_some());
+        let late = start + FORGET_WITHIN + Duration::from_secs(1);
+        assert_eq!(standing.forget_choice(late), None);
+        assert_eq!(standing.take_remembered(late), None);
+    }
+
+    #[test]
+    fn a_label_without_a_remembered_item_keeps_the_last_remembered_one() {
+        let mut standing = Standing::new(None);
+        let start = Instant::now();
+        standing.note_source(Some(&remembered("Flight on Monday")), start);
+        standing.note_source(Some(&recent()), start + MINUTE);
+        standing.note_source(None, start + MINUTE);
+        let kept = standing.forget_choice(start + 2 * MINUTE).unwrap();
+        assert_eq!(kept.label, "from Teams: Chat");
+        standing.note_source(Some(&remembered("Dinner on Friday")), start + 2 * MINUTE);
+        let taken = standing.take_remembered(start + 3 * MINUTE).unwrap();
+        assert_eq!(taken.text, "Dinner on Friday");
+        assert_eq!(taken.app, "ms-teams");
+    }
+
+    #[test]
+    fn forgetting_takes_the_choice_away_so_a_second_click_does_nothing() {
+        let mut standing = Standing::new(None);
+        let start = Instant::now();
+        standing.note_source(Some(&remembered("Flight on Monday")), start);
+        assert!(standing.take_remembered(start).is_some());
+        assert_eq!(standing.take_remembered(start), None);
+        assert_eq!(standing.forget_choice(start), None);
+    }
 
     #[test]
     fn a_finished_download_is_announced_once_and_a_plain_load_is_not() {

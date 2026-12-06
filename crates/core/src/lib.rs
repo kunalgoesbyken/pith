@@ -43,8 +43,8 @@ pub use memory::{
     export_json, matches_query,
 };
 pub use recent::{
-    Glimpse, RAW_CHARS, RECALL_TOKENS, Recall, Recalled, Recent, WINDOW, is_private_title,
-    may_look, may_recall,
+    Attribution, Glimpse, RAW_CHARS, RECALL_TOKENS, Recall, Recalled, Recent, Remembered, WINDOW,
+    is_private_title, may_look, may_recall,
 };
 pub use redact::{hide_paths, hide_remote};
 pub use render::color::{CHANNEL_MAX, Rgb, argb};
@@ -73,8 +73,9 @@ pub use session::status::{
     DOWNLOADING_TITLE, MODEL_READY_NOTICE, Model, Status, model_failed_notice,
 };
 pub use session::tray::{
-    ForegroundApp, PAUSE_MEMORY_LABEL, QUIT_LABEL, RESUME_LABEL, RESUME_MEMORY_LABEL, RETRY_LABEL,
-    TrayCommand, TrayView, auto_paused_label, menu_line,
+    FORGET_ITEM_LABEL, FORGET_MENU_LABEL, ForegroundApp, ForgetChoice, PAUSE_MEMORY_LABEL,
+    QUIT_LABEL, RESUME_LABEL, RESUME_MEMORY_LABEL, RETRY_LABEL, TrayCommand, TrayView,
+    auto_paused_label, menu_line,
 };
 pub use session::updates::{CheckOrigin, CheckResult, UpdateWatch};
 pub use style::{

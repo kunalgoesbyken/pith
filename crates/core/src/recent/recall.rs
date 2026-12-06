@@ -9,20 +9,33 @@ use super::{Recent, WINDOW};
 use crate::context::budget::fit_each;
 use crate::context::field::FieldKey;
 use crate::text::{open_sentence, tail_chars};
-use crate::{ABOUT_SOURCE, Config, FieldSnapshot, Memory, Profile, SignOff, app_name};
+use crate::{ABOUT_SOURCE, Config, FieldSnapshot, Memory, Profile, SignOff};
 
 const TITLE_GRAPHEMES: usize = 40;
 const LENT_CHARS: usize = 600;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Source {
-    pub(super) app: String,
+    pub(super) name: String,
     pub(super) title: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Remembered {
+    pub text: String,
+    pub app: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Attribution {
+    pub label: String,
+    pub item: Option<Remembered>,
 }
 
 impl Source {
     fn label(&self) -> String {
-        let app = app_name(&self.app);
+        let app = &self.name;
         let title: String = self.title.graphemes(true).take(TITLE_GRAPHEMES).collect();
         let ellipsis = if title.len() < self.title.len() {
             "\u{2026}"
@@ -42,6 +55,7 @@ pub(super) struct Pick {
     pub(super) text: String,
     pub(super) distinctive: HashSet<String>,
     pub(super) source: Source,
+    pub(super) item: Option<Remembered>,
     pub(super) at: Option<Instant>,
 }
 
@@ -63,7 +77,7 @@ impl Recalled {
 
     pub(crate) fn standing(profile: &Profile) -> Self {
         let source = Source {
-            app: ABOUT_SOURCE.to_string(),
+            name: ABOUT_SOURCE.to_string(),
             title: String::new(),
         };
         Self::new(
@@ -74,6 +88,7 @@ impl Recalled {
                     text: line.clone(),
                     distinctive: HashSet::new(),
                     source: source.clone(),
+                    item: None,
                     at: None,
                 })
                 .collect(),
@@ -103,7 +118,7 @@ impl Recalled {
         })
     }
 
-    pub fn source_of(&self, shown: &str, before: &str) -> Option<String> {
+    pub fn source_of(&self, shown: &str, before: &str) -> Option<Attribution> {
         let typed: HashSet<String> = terms(tail_chars(before, LENT_CHARS)).into_iter().collect();
         let fresh: Vec<String> = terms(shown)
             .into_iter()
@@ -112,7 +127,10 @@ impl Recalled {
         self.0
             .iter()
             .find(|pick| fresh.iter().any(|word| pick.distinctive.contains(word)))
-            .map(|pick| pick.source.label())
+            .map(|pick| Attribution {
+                label: pick.source.label(),
+                item: pick.item.clone(),
+            })
     }
 }
 
@@ -121,9 +139,10 @@ fn sign_off_pick(sign_off: &SignOff) -> Pick {
         text: sign_off.example(),
         distinctive: terms(&sign_off.name).into_iter().collect(),
         source: Source {
-            app: ABOUT_SOURCE.to_string(),
+            name: ABOUT_SOURCE.to_string(),
             title: String::new(),
         },
+        item: None,
         at: None,
     }
 }
@@ -143,7 +162,7 @@ impl Recall {
         self.0 = None;
     }
 
-    pub fn source_of(&self, field: &FieldSnapshot, shown: &str) -> Option<String> {
+    pub fn source_of(&self, field: &FieldSnapshot, shown: &str) -> Option<Attribution> {
         let held = self.0.as_ref().filter(|held| held.key.matches(field))?;
         held.recalled.source_of(shown, &field.before)
     }

@@ -49,7 +49,9 @@ fn a_recent_window_reaches_the_prompt_and_the_shown_suggestion_names_it() {
     let Some(Action::Show { source, .. }) = out.first() else {
         panic!("{out:?}")
     };
-    assert_eq!(source.as_deref(), Some("from chrome: Calendar"));
+    let source = source.as_ref().unwrap();
+    assert_eq!(source.label, "from Chrome: Calendar");
+    assert_eq!(source.item, None);
 }
 
 #[test]
