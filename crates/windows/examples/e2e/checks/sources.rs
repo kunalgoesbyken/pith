@@ -301,7 +301,7 @@ fn matching_rows(rig: &mut Rig, store: &Path) {
     let last = prompts.last().cloned().unwrap_or_default();
     rig.check(
         "typing about the meeting puts the event detail in the prompt",
-        last.contains("vendor shortlist and the travel budget"),
+        last.contains("Quarterly offsite planning") && last.contains("Priya Shah"),
         format!("{prompts:?}"),
     );
     rig.check(
@@ -309,13 +309,7 @@ fn matching_rows(rig: &mut Rig, store: &Path) {
         !last.contains("meet.example.com") && !last.contains("123456789012345678"),
         last.clone(),
     );
-    let label = label_for(
-        rig,
-        &on,
-        store,
-        OFFSITE_TEXT,
-        "the vendor shortlist and the travel budget",
-    );
+    let label = label_for(rig, &on, store, OFFSITE_TEXT, "with Priya Shah");
     rig.check(
         "the suggestion is labelled with its source",
         label.as_deref() == Some("from Calendar: Quarterly offsite planning"),
@@ -331,7 +325,7 @@ fn matching_rows(rig: &mut Rig, store: &Path) {
     };
     let gated = [&remote, &paused].iter().all(|config| {
         !config.uses_source(SourceKind::Calendar)
-            && label_for(rig, config, store, OFFSITE_TEXT, "the vendor shortlist").is_none()
+            && label_for(rig, config, store, OFFSITE_TEXT, "with Priya Shah").is_none()
     });
     rig.check(
         "a remote server or a pause keeps connected sources out of matching",
@@ -348,7 +342,7 @@ fn matching_rows(rig: &mut Rig, store: &Path) {
         !during.is_empty()
             && during
                 .iter()
-                .all(|prompt| !prompt.contains("vendor shortlist and the travel")),
+                .all(|prompt| !prompt.contains("Quarterly offsite planning")),
         format!("{during:?}"),
     );
 }
@@ -521,13 +515,7 @@ fn thunderbird_rows(rig: &mut Rig, dir: &Path, store: &Path) {
         source_thunderbird: true,
         ..rig_config()
     };
-    let label = label_for(
-        rig,
-        &on,
-        store,
-        INVOICE_TEXT,
-        "the transfer date for invoice 4471",
-    );
+    let label = label_for(rig, &on, store, INVOICE_TEXT, "still unpaid");
     rig.check(
         "Thunderbird: the suggestion is labelled with the mail subject",
         label.as_deref() == Some("from Thunderbird: Re: Harbour invoice 4471 overdue"),
@@ -538,7 +526,7 @@ fn thunderbird_rows(rig: &mut Rig, dir: &Path, store: &Path) {
         "Thunderbird: typing about the invoice puts the mail detail in the prompt",
         prompts
             .last()
-            .is_some_and(|prompt| prompt.contains("invoice 4471 for the harbour crane rental")),
+            .is_some_and(|prompt| prompt.contains("still unpaid")),
         format!("{prompts:?}"),
     );
 }
@@ -580,9 +568,7 @@ fn forget_rows(rig: &mut Rig, store: &Path) {
     let after = prompts_for(rig, INVOICE_TEXT);
     rig.check(
         "an off source adds nothing to the prompt",
-        after
-            .iter()
-            .all(|prompt| !prompt.contains("harbour crane rental")),
+        after.iter().all(|prompt| !prompt.contains("still unpaid")),
         format!("{after:?}"),
     );
     rig.inbox

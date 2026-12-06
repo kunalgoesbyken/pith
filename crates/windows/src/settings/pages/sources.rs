@@ -8,15 +8,23 @@ use super::privacy::event_row;
 use super::switch;
 use crate::ui::Tone;
 
-const INTRO: &str = "Lets Pith use your calendar and mail when they fit what you write, and say where each fact came from. Everything is off until you turn it on. Data goes from the source straight to this PC, is encrypted with your Windows account, is kept for at most 30 days, never goes in the log and is never sent anywhere. Not used while Pith is paused or when a remote server is set.";
+const INTRO: &str = "Off until you turn each one on. Read straight from the source to this PC, encrypted with your Windows account, kept 30 days at most, never sent. Details are in using-pith.md.";
 
-const CALENDAR: &str = "Events from a .ics file or folder, or from the private address of Google Calendar or Outlook. The only network use is that one address you paste. Reads yesterday to two weeks ahead, every 30 minutes.";
+const CALENDAR: &str = "Events from a .ics file or a private iCal address. That address is the only network use. Reads yesterday to two weeks ahead.";
 
-const CALENDAR_LINK: &str = "Paste the secret iCal address (Google Calendar: Settings, Integrate calendar) or pick a .ics file. The address is kept encrypted and never shown again.";
+const CALENDAR_LINK: &str = "Paste a secret iCal address (Google Calendar, Outlook on the web) or pick a .ics file. An address is kept encrypted and not shown again.";
 
-const OUTLOOK: &str = "Classic Outlook, only while it is already running (Pith never starts it). Reads the next two weeks of events and the subject and sender of mail from the last 14 days in Inbox and Sent, every 15 minutes. Never reads mail bodies, so Outlook shows no security prompt. New Outlook is not supported.";
+const OUTLOOK: &str = "Classic Outlook, only while it is already open. Reads events and the subject and sender of recent mail. Never mail bodies.";
 
-const THUNDERBIRD: &str = "Reads the last part of the Inbox and Sent folders of your Thunderbird profile, read-only: sender, subject and the first lines of mail from the last 14 days, every 15 minutes. Skips deleted, spam and private mail.";
+const THUNDERBIRD: &str = "Reads your Thunderbird Inbox and Sent files, read-only: sender, subject and first lines of recent mail.";
+
+fn title(kind: SourceKind) -> &'static str {
+    match kind {
+        SourceKind::Calendar => "Calendar",
+        SourceKind::Outlook => "Outlook desktop mail and calendar",
+        SourceKind::Thunderbird => "Thunderbird mail",
+    }
+}
 
 fn description(kind: SourceKind) -> &'static str {
     match kind {
@@ -50,9 +58,9 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
     for kind in SourceKind::ALL {
         let caption = format!("{} {}", description(kind), detail(model, kind));
         rows.push(
-            Row::titled(kind.label())
+            Row::titled(title(kind))
                 .caption(caption.trim())
-                .control(switch(kind.label(), on(model, kind), move |on| {
+                .control(switch(title(kind), on(model, kind), move |on| {
                     Setting::Source(kind, on)
                 })),
         );
@@ -81,7 +89,7 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
             ""
         };
         forget.push(event_row(
-            &format!("Forget {}", kind.label()),
+            &format!("Forget {}", title(kind)),
             &format!("Turns it off and removes what Pith read from it{tail}."),
             ("Forget", Tone::Danger),
             UiEvent::ForgetSource(kind),
