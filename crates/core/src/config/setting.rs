@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::stored::{patch, read, write_atomically};
 use super::{MAX_GHOST_OPACITY, MIN_GHOST_OPACITY};
@@ -119,6 +119,8 @@ pub enum Setting {
     Bind(KeyAction, usize, Option<Chord>),
     DefaultKeys,
     Model(ModelPreset),
+    ModelPath(Option<PathBuf>),
+    ModelsDir(Option<PathBuf>),
     IdleUnload(u64),
     BatterySaver(bool),
     Threads(usize),
@@ -174,6 +176,8 @@ impl Setting {
             Self::Bind(action, slot, chord) => config.set_chord(*action, *slot, *chord),
             Self::DefaultKeys => *config = config.default_keys(),
             Self::Model(preset) => config.model = Some(*preset),
+            Self::ModelPath(path) => config.model_path.clone_from(path),
+            Self::ModelsDir(path) => config.models_dir.clone_from(path),
             Self::IdleUnload(seconds) => config.idle_unload_secs = *seconds,
             Self::BatterySaver(on) => config.pause_on_battery_saver = *on,
             Self::Threads(threads) => config.threads = *threads,
@@ -238,6 +242,7 @@ impl Config {
 
     pub fn same_backend(&self, other: &Self, recommended: ModelPreset) -> bool {
         self.backend(recommended) == other.backend(recommended)
+            && self.models_dir == other.models_dir
             && self.threads == other.threads
             && self.context_tokens == other.context_tokens
             && self.idle_unload_secs == other.idle_unload_secs
@@ -246,8 +251,6 @@ impl Config {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::*;
     use crate::Chord;
 
@@ -315,6 +318,62 @@ mod tests {
                 assert!(!external.uses_preset(recommended, preset), "{preset:?}");
             }
         }
+    }
+
+    #[test]
+    fn the_models_folder_and_the_own_file_are_saved_and_cleared_without_touching_other_lines() {
+        let dir = scratch("folders");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        let file = dir.join("own.gguf");
+        std::fs::write(&file, "x").unwrap();
+        std::fs::write(
+            &path,
+            "# mine
+max_words = 9
+",
+        )
+        .unwrap();
+        let folder = PathBuf::from("D:/Pith models");
+        let steps = [
+            (Setting::ModelsDir(Some(folder.clone())), "models_dir"),
+            (Setting::ModelPath(Some(file.clone())), "model_path"),
+        ];
+        for (setting, key) in &steps {
+            setting.persist(&path, &AppCatalog::EMPTY).unwrap();
+            assert!(stored(&path).contains(key), "{}", stored(&path));
+        }
+        let loaded = Config::from_toml(&stored(&path), &AppCatalog::EMPTY).unwrap();
+        assert_eq!(loaded.models_dir, Some(folder));
+        assert_eq!(loaded.model_path, Some(file));
+        let before = stored(&path);
+        Setting::ModelsDir(loaded.models_dir.clone())
+            .persist(&path, &AppCatalog::EMPTY)
+            .unwrap();
+        assert_eq!(stored(&path), before);
+        for (setting, key) in [
+            (Setting::ModelPath(None), "model_path"),
+            (Setting::ModelsDir(None), "models_dir"),
+        ] {
+            setting.persist(&path, &AppCatalog::EMPTY).unwrap();
+            assert!(!stored(&path).contains(key), "{}", stored(&path));
+        }
+        assert!(stored(&path).starts_with(
+            "# mine
+max_words = 9"
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_new_models_folder_makes_the_worker_resolve_the_model_again() {
+        let recommended = ModelPreset::Standard;
+        let moved = Config {
+            models_dir: Some(PathBuf::from("elsewhere")),
+            ..Config::default()
+        };
+        assert!(!Config::default().same_backend(&moved, recommended));
+        assert!(moved.same_backend(&moved.clone(), recommended));
     }
 
     #[test]

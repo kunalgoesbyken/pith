@@ -86,6 +86,9 @@ impl Diagnostics<'_> {
         if let Some(name) = self.config.model_path.as_deref().and_then(Path::file_name) {
             document["model_path"] = value(name.to_string_lossy().into_owned());
         }
+        if let Some(name) = self.config.models_dir.as_deref().and_then(Path::file_name) {
+            document["models_dir"] = value(name.to_string_lossy().into_owned());
+        }
         self.hide(&document.to_string())
     }
 

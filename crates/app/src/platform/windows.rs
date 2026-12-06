@@ -9,16 +9,14 @@ use pith_windows::{
 };
 
 use super::updates::{self, Installed};
-use crate::setup::{
-    Cli, Extra, Paths, WorkerMessage, directories, load_config, recommend, spawn_worker,
-};
+use crate::setup::{Cli, Extra, Paths, Roots, WorkerMessage, load_config, recommend, spawn_worker};
 
 const SINGLE_INSTANCE_NAME: &str = "Local\\PithSingleInstance";
 const POLL_MS: u32 = 250;
 
 fn start() -> Result<(), String> {
-    let dirs = directories()?;
-    let paths = Paths::of(&dirs);
+    let roots = Roots::resolve()?;
+    let paths = Paths::of(&roots);
     init_log(&paths.log);
     let args: Vec<String> = std::env::args().collect();
     let background = Extra {
@@ -36,7 +34,9 @@ fn start() -> Result<(), String> {
     if let Some(installed) = &installed {
         installed.apply_pending(config.check_updates);
     }
-    if let Err(error) = ensure_start_menu_shortcut() {
+    if !roots.portable
+        && let Err(error) = ensure_start_menu_shortcut()
+    {
         log(&format!("start menu shortcut not created: {error}"));
     }
     if let Err(error) = refresh_start_with_windows() {
@@ -45,7 +45,7 @@ fn start() -> Result<(), String> {
     let (inbox, receiver) = Inbox::channel();
     let recommended = recommend(hardware());
     let events = inbox.clone();
-    let worker = spawn_worker(&config, recommended, paths.models.clone(), move |message| {
+    let worker = spawn_worker(&config, recommended, roots.folders(), move |message| {
         events.post(match message {
             WorkerMessage::Preparing(stage) => Inbound::Preparing(stage),
             WorkerMessage::Ready(status) => Inbound::Ready(status),
@@ -68,7 +68,7 @@ fn start() -> Result<(), String> {
         observer: Observer::default(),
         global_keys: true,
         start,
-        data_dir: Some(dirs.data_local_dir().to_path_buf()),
+        data_dir: Some(roots.data.clone()),
         notice: config_error,
         recommended,
         updater: installed.map(|installed| Arc::new(installed) as Arc<dyn Updater>),

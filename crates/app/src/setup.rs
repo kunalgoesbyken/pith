@@ -2,30 +2,59 @@ use std::path::{Path, PathBuf};
 
 use directories::ProjectDirs;
 use pith_core::{AppCatalog, Completion, Config, Hardware, ModelPreset, log};
-use pith_infer::{Stage, Worker, models_dir, resolve_backend};
+use pith_infer::{Folders, Stage, Worker, resolve_backend};
 
 const MODEL_FLAG: &str = "--model";
 const THREADS_FLAG: &str = "--threads";
 const ONBOARDED_MARKER: &str = "onboarded";
+const PORTABLE_FOLDER: &str = "data";
+
+pub struct Roots {
+    pub config: PathBuf,
+    pub data: PathBuf,
+    pub portable: bool,
+}
+
+fn portable_data(exe: &Path) -> Option<PathBuf> {
+    Some(exe.parent()?.join(PORTABLE_FOLDER)).filter(|dir| dir.is_dir())
+}
+
+impl Roots {
+    pub fn resolve() -> Result<Self, String> {
+        let exe = std::env::current_exe().ok();
+        if let Some(data) = exe.as_deref().and_then(portable_data) {
+            return Ok(Self {
+                config: data.clone(),
+                data,
+                portable: true,
+            });
+        }
+        let dirs = ProjectDirs::from("", "", "Pith")
+            .ok_or_else(|| "no home directory was found".to_string())?;
+        Ok(Self {
+            config: dirs.config_dir().to_path_buf(),
+            data: dirs.data_local_dir().to_path_buf(),
+            portable: false,
+        })
+    }
+
+    pub fn folders(&self) -> Folders {
+        Folders::new(self.config.clone(), self.data.clone())
+    }
+}
 
 pub struct Paths {
     pub config: PathBuf,
-    pub models: PathBuf,
     pub log: PathBuf,
     pub onboarded: PathBuf,
 }
 
-pub fn directories() -> Result<ProjectDirs, String> {
-    ProjectDirs::from("", "", "Pith").ok_or_else(|| "no home directory was found".to_string())
-}
-
 impl Paths {
-    pub fn of(dirs: &ProjectDirs) -> Self {
+    pub fn of(roots: &Roots) -> Self {
         Self {
-            config: dirs.config_dir().join("config.toml"),
-            models: models_dir(dirs.data_local_dir()),
-            log: dirs.data_local_dir().join("pith.log"),
-            onboarded: dirs.data_local_dir().join(ONBOARDED_MARKER),
+            config: roots.config.join("config.toml"),
+            log: roots.data.join("pith.log"),
+            onboarded: roots.data.join(ONBOARDED_MARKER),
         }
     }
 }
@@ -135,13 +164,14 @@ pub enum WorkerMessage {
 pub fn spawn_worker(
     config: &Config,
     recommended: ModelPreset,
-    models: PathBuf,
+    folders: Folders,
     notify: impl Fn(WorkerMessage) + Clone + Send + 'static,
 ) -> Worker {
     let (preparing, ready, done) = (notify.clone(), notify.clone(), notify);
     Worker::spawn(
         config.clone(),
         Box::new(move |config, superseded| {
+            let models = folders.models(config);
             resolve_backend(config, recommended, &models, superseded, &|stage| {
                 preparing(WorkerMessage::Preparing(stage))
             })
@@ -149,4 +179,30 @@ pub fn spawn_worker(
         Box::new(move |status| ready(WorkerMessage::Ready(status))),
         Box::new(move |generation, result| done(WorkerMessage::Done(generation, result))),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("pith-app-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_data_folder_next_to_the_program_makes_it_portable_and_nothing_else_does() {
+        let dir = scratch("portable");
+        let exe = dir.join("pith.exe");
+        assert_eq!(portable_data(&exe), None);
+        std::fs::write(dir.join("data"), "not a folder").unwrap();
+        assert_eq!(portable_data(&exe), None);
+        std::fs::remove_file(dir.join("data")).unwrap();
+        std::fs::create_dir(dir.join("data")).unwrap();
+        assert_eq!(portable_data(&exe), Some(dir.join("data")));
+        assert_eq!(portable_data(Path::new("")), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

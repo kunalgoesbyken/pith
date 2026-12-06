@@ -8,9 +8,7 @@ use pith_linux::{
 };
 
 use crate::hooks;
-use crate::setup::{
-    Cli, Extra, Paths, WorkerMessage, directories, load_config, recommend, spawn_worker,
-};
+use crate::setup::{Cli, Extra, Paths, Roots, WorkerMessage, load_config, recommend, spawn_worker};
 
 const ALLOW_ACCESSIBILITY: &str = "--allow-accessibility";
 const OPEN_SETTINGS: &str = "--settings";
@@ -47,8 +45,8 @@ fn autostart(cli: &Cli) -> Option<Autostart> {
 }
 
 fn diagnostics() -> Result<(), String> {
-    let dirs = directories()?;
-    let paths = Paths::of(&dirs);
+    let roots = Roots::resolve()?;
+    let paths = Paths::of(&roots);
     let (config, status) = match Config::peek(&paths.config, &APPS) {
         Ok(config) => (config, NOT_CHECKED.to_string()),
         Err(_) => (
@@ -59,7 +57,7 @@ fn diagnostics() -> Result<(), String> {
     let private: Vec<PathBuf> = std::env::var_os(HOME_VARIABLE)
         .map(PathBuf::from)
         .into_iter()
-        .chain([dirs.data_local_dir().to_path_buf(), paths.config.clone()])
+        .chain([roots.data.clone(), paths.config.clone()])
         .collect();
     let report = Diagnostics {
         os: &os_name(),
@@ -83,8 +81,8 @@ fn start() -> Result<(), String> {
     if on_wayland() {
         return Err(WAYLAND_MESSAGE.to_string());
     }
-    let dirs = directories()?;
-    let paths = Paths::of(&dirs);
+    let roots = Roots::resolve()?;
+    let paths = Paths::of(&roots);
     init_log(&paths.log);
     let (config, notice) = load_config(&paths.config, &cli, &APPS)?;
     let (inbox, receiver) = Inbox::channel();
@@ -100,10 +98,14 @@ fn start() -> Result<(), String> {
         paths.config.clone(),
         recommended,
     );
-    options.data_dir = Some(dirs.data_local_dir().to_path_buf());
+    options.data_dir = Some(roots.data.clone());
     hooks::apply(&cli, &mut options)?;
     options.notice = notice;
-    options.autostart = autostart(&cli);
+    options.autostart = if roots.portable {
+        None
+    } else {
+        autostart(&cli)
+    };
     options.start = if cli.has(OPEN_SETTINGS) {
         Start::Home
     } else if paths.onboarded.exists() {
@@ -112,7 +114,7 @@ fn start() -> Result<(), String> {
         Start::Welcome(paths.onboarded.clone())
     };
     let events = inbox.clone();
-    let worker = spawn_worker(&config, recommended, paths.models.clone(), move |message| {
+    let worker = spawn_worker(&config, recommended, roots.folders(), move |message| {
         events.post(match message {
             WorkerMessage::Preparing(stage) => Inbound::Preparing(stage),
             WorkerMessage::Ready(status) => Inbound::Ready(status),

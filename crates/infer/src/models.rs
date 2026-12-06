@@ -5,7 +5,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 pub use pith_core::ModelSpec;
-use pith_core::{Meter, ModelPreset, Transfer, log};
+use pith_core::{Config, Meter, ModelPreset, Transfer, log};
 use sha2::{Digest, Sha256};
 use ureq::http::Response;
 
@@ -56,6 +56,25 @@ fn exclusive<T>(work: impl FnOnce() -> T) -> T {
 
 pub fn models_dir(data_dir: &Path) -> PathBuf {
     data_dir.join(MODELS_FOLDER)
+}
+
+#[derive(Clone, Debug)]
+pub struct Folders {
+    config: PathBuf,
+    data: PathBuf,
+}
+
+impl Folders {
+    pub fn new(config: PathBuf, data: PathBuf) -> Self {
+        Self { config, data }
+    }
+
+    pub fn models(&self, config: &Config) -> PathBuf {
+        match &config.models_dir {
+            Some(dir) => self.config.join(dir),
+            None => models_dir(&self.data),
+        }
+    }
 }
 
 pub fn find_local(dir: &Path, spec: &ModelSpec) -> Option<PathBuf> {
@@ -480,6 +499,29 @@ mod tests {
     fn a_damaged_download_is_never_retried_by_itself() {
         assert!(!Failure::from(Fault::damaged("x")).retry_automatically);
         assert!(Failure::from(Fault::resumable("x")).retry_automatically);
+    }
+
+    #[test]
+    fn the_models_folder_is_the_data_folders_unless_the_settings_name_one() {
+        let folders = Folders::new(PathBuf::from("settings"), PathBuf::from("data"));
+        let named = |dir: &Path| Config {
+            models_dir: Some(dir.to_path_buf()),
+            ..Config::default()
+        };
+        assert_eq!(
+            folders.models(&Config::default()),
+            Path::new("data").join("models")
+        );
+        assert_eq!(
+            folders.models(&named(Path::new("mine"))),
+            Path::new("settings").join("mine")
+        );
+        assert_eq!(
+            folders.models(&named(Path::new("../shared"))),
+            Path::new("settings").join("../shared")
+        );
+        let absolute = std::env::temp_dir().join("pith models");
+        assert_eq!(folders.models(&named(&absolute)), absolute);
     }
 
     fn scratch(name: &str) -> PathBuf {

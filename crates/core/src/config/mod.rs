@@ -118,6 +118,10 @@ force_trigger_key = \"WIN+shift+Space\"",
             ("remote_url = \"http://127.0.0.1@evil.com\"", false),
             ("model_path = \"\"", true),
             ("model_path = \"Z:/missing/model.gguf\"", false),
+            ("models_dir = \"\"", true),
+            ("models_dir = \"D:/Pith models\"", true),
+            ("models_dir = \"models\"", true),
+            ("models_dir = 3", false),
             ("context_tokens = 32", false),
             ("min_first_word_logprob = nan", false),
             ("min_continue_logprob = nan", false),
@@ -173,6 +177,15 @@ force_trigger_key = \"WIN+shift+Space\"",
                 .model_path,
             None
         );
+        for (toml, expected) in [
+            ("", None),
+            ("models_dir = \"\"", None),
+            ("models_dir = \"models\"", Some("models")),
+            ("models_dir = \"D:/Pith models\"", Some("D:/Pith models")),
+        ] {
+            let loaded = Config::from_toml(toml, &AppCatalog::EMPTY).unwrap();
+            assert_eq!(loaded.models_dir, expected.map(PathBuf::from), "{toml}");
+        }
     }
 
     #[test]
@@ -297,6 +310,7 @@ pub struct Config {
     pub enabled: bool,
     pub model: Option<ModelPreset>,
     pub model_path: Option<PathBuf>,
+    pub models_dir: Option<PathBuf>,
     pub threads: usize,
     pub context_tokens: u32,
     pub idle_unload_secs: u64,
@@ -350,6 +364,7 @@ impl Default for Config {
             enabled: true,
             model: None,
             model_path: None,
+            models_dir: None,
             threads: 0,
             context_tokens: 1024,
             idle_unload_secs: 300,
@@ -503,6 +518,7 @@ impl Config {
             .filter(|app| !blocked.iter().any(|name| self.apps.same_app(name, app)))
             .collect();
         self.model_path = self.model_path.filter(|p| !p.as_os_str().is_empty());
+        self.models_dir = self.models_dir.filter(|p| !p.as_os_str().is_empty());
         self.nearby_tokens = self.nearby_tokens.min(self.context_tokens / 2);
         self.remote_url = self
             .remote_url
