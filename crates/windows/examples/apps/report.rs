@@ -4,7 +4,7 @@ use std::io::Write;
 use std::path::Path;
 
 const RESULTS_FILE: &str = "results.md";
-const RESULTS_HEADER: &str = "| App | Field | Variant | Reads text before caret | Caret | Ghost suggestion | Accept inserts | Nearby text | Result |\n|---|---|---|---|---|---|---|---|---|\n";
+const RESULTS_HEADER: &str = "| App | Field | Variant | Reads text before caret | Caret | Ghost suggestion | Accept inserts | Undo | Memory | Empty box | Nearby text | Result |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n";
 const NONE: &str = "-";
 
 #[derive(Clone, Copy)]
@@ -37,6 +37,10 @@ fn layout_cases() -> Vec<Case> {
             Case {
                 field: Field::Textarea,
                 variant: Variant::Chat,
+            },
+            Case {
+                field: Field::Quill,
+                variant: Variant::Bare,
             },
         ])
         .collect()
@@ -121,6 +125,7 @@ pub enum Variant {
     Compose,
     GhostText,
     GhostMark,
+    Bare,
 }
 
 impl Variant {
@@ -128,8 +133,12 @@ impl Variant {
         match self {
             Variant::Email | Variant::Compose => Some("email"),
             Variant::Chat => Some("chat"),
-            Variant::Default | Variant::GhostText | Variant::GhostMark => None,
+            Variant::Default | Variant::GhostText | Variant::GhostMark | Variant::Bare => None,
         }
+    }
+
+    pub fn bare(self) -> bool {
+        self == Variant::Bare
     }
 
     pub fn look(self) -> Option<&'static str> {
@@ -140,7 +149,11 @@ impl Variant {
         match self {
             Variant::GhostText => Some("text"),
             Variant::GhostMark => Some("mark"),
-            Variant::Default | Variant::Email | Variant::Chat | Variant::Compose => None,
+            Variant::Default
+            | Variant::Email
+            | Variant::Chat
+            | Variant::Compose
+            | Variant::Bare => None,
         }
     }
 }
@@ -154,6 +167,7 @@ impl fmt::Display for Variant {
             Variant::Compose => "compose",
             Variant::GhostText => "ghost-text",
             Variant::GhostMark => "ghost-mark",
+            Variant::Bare => "bare",
         })
     }
 }
@@ -187,6 +201,9 @@ pub struct Row {
     pub caret: String,
     pub ghost: String,
     pub accept: String,
+    pub undo: String,
+    pub memory: String,
+    pub empty: String,
     pub nearby: String,
     outcome: Outcome,
 }
@@ -200,6 +217,9 @@ impl Row {
             caret: NONE.to_string(),
             ghost: NONE.to_string(),
             accept: NONE.to_string(),
+            undo: NONE.to_string(),
+            memory: NONE.to_string(),
+            empty: NONE.to_string(),
             nearby: NONE.to_string(),
             outcome: Outcome::Pass,
         }
@@ -237,6 +257,9 @@ impl Row {
             self.caret.clone(),
             self.ghost.clone(),
             self.accept.clone(),
+            self.undo.clone(),
+            self.memory.clone(),
+            self.empty.clone(),
             self.nearby.clone(),
             self.outcome.to_string(),
         ];

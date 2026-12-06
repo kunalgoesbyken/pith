@@ -5,6 +5,11 @@ permissions:
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: Apps to run, separated by commas (an empty value runs every app)
+        type: string
+        default: ""
   schedule:
     - cron: "0 5 * * 1"
 
@@ -52,6 +57,8 @@ jobs:
           "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
       - name: Run every app
         shell: pwsh
+        env:
+          ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || '' }}
         run: |
           $apps = @(
             @{ name = "chrome"; exe = "C:\Program Files\Google\Chrome\Application\chrome.exe" },
@@ -60,6 +67,7 @@ jobs:
             @{ name = "electron"; exe = "$env:GITHUB_WORKSPACE\$env:FIXTURES\electron\node_modules\electron\dist\electron.exe" },
             @{ name = "electron-legacy"; exe = "$env:GITHUB_WORKSPACE\$env:FIXTURES\electron\node_modules\electron-legacy\dist\electron.exe" }
           )
+          if ($env:ONLY) { $apps = $apps | Where-Object { $env:ONLY.Split(",").Trim() -contains $_.name } }
           $failed = @()
           $versions = @()
           foreach ($app in $apps) {

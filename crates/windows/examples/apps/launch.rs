@@ -212,12 +212,13 @@ fn arguments(target: &Target, case: Case, profile: Option<&Profile>) -> Vec<Stri
     } else {
         String::new()
     };
+    let bare = if case.variant.bare() { "&bare=1" } else { "" };
     let look = case
         .variant
         .look()
         .map_or(String::new(), |look| format!("&look={look}"));
     let url = format!(
-        "file:///{}?field={}&title={}{layout}{look}",
+        "file:///{}?field={}&title={}{layout}{look}{bare}",
         page.display().to_string().replace('\\', "/"),
         case.field,
         fixture_title(case)

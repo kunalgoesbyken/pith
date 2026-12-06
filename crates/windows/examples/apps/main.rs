@@ -124,6 +124,7 @@ fn main() {
     let config = Config {
         model: Some(ModelPreset::Granite4),
         hide_from_capture: false,
+        long_memory: true,
         ..Config::with_apps(&APPS)
     };
     let (inbox, receiver) = Inbox::channel();

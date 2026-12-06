@@ -2,18 +2,24 @@ use std::path::Path;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
-use pith_core::{Action, Config, FieldSnapshot, Placement, Primer, Recalled, Rect, build, check};
+use pith_core::{
+    Action, Config, FieldSnapshot, MemoryKind, Note, Placement, Primer, Recalled, Rect, build,
+    check,
+};
 use pith_windows::Reader;
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
 };
-use windows::Win32::UI::Accessibility::{CUIAutomation8, IUIAutomation, UIA_TextPatternId};
-use windows::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_TAB};
+use windows::Win32::UI::Accessibility::{
+    CUIAutomation8, IUIAutomation, IUIAutomationTextPattern, IUIAutomationValuePattern,
+    UIA_IsReadOnlyAttributeId, UIA_TextPatternId, UIA_ValuePatternId,
+};
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_ESCAPE, VK_TAB, VK_Z};
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
 
 use crate::common::{overlay_visible, screenshot, tail, window_rect};
-use crate::input::{POLL, focus_field, press, type_text, visible_titles, wait_for_window};
+use crate::input::{POLL, chord, focus_field, press, type_text, visible_titles, wait_for_window};
 use crate::launch::{Target, launch, marker};
 use crate::report::{Case, Field, Row, Variant};
 
@@ -27,6 +33,8 @@ const ACCEPT_SETTLE: Duration = Duration::from_millis(3000);
 const QUIET_WAIT: Duration = Duration::from_secs(10);
 const CONTINUED: &str = " Let me know if that works for";
 const TAIL_CHARS: usize = 40;
+const SAVED_SENTENCE: &str = "revised contract";
+const SAME_SIZE_PX: f32 = 1.0;
 
 pub struct Rig {
     pub config: Config,
@@ -126,10 +134,11 @@ impl Rig {
         None
     }
 
-    fn wait_show(&self) -> Option<(Duration, String, Placement)> {
+    fn wait_show(&self) -> (Vec<Action>, Option<(Duration, String, Placement)>) {
         let (seen, latency) = self.until_show();
-        let (text, placement) = latest_show(&seen)?;
-        Some((latency?, text, placement))
+        let shown =
+            latest_show(&seen).and_then(|(text, placement)| Some((latency?, text, placement)));
+        (seen, shown)
     }
 }
 
@@ -153,6 +162,66 @@ fn inserted(seen: &[Action]) -> String {
             _ => None,
         })
         .collect()
+}
+
+fn remembered(seen: &[Action]) -> Vec<Note> {
+    seen.iter()
+        .filter_map(|action| match action {
+            Action::Remember(notes) => Some(notes.iter().cloned()),
+            _ => None,
+        })
+        .flatten()
+        .collect()
+}
+
+fn focused_bounds() -> Option<RECT> {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let automation =
+            CoCreateInstance::<_, IUIAutomation>(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)
+                .ok()?;
+        automation
+            .GetFocusedElement()
+            .and_then(|element| element.CurrentBoundingRectangle())
+            .ok()
+    }
+}
+
+fn empty_facts() -> String {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let Ok(automation) =
+            CoCreateInstance::<_, IUIAutomation>(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)
+        else {
+            return "uia unavailable".to_string();
+        };
+        let Ok(element) = automation.GetFocusedElement() else {
+            return "no focused element".to_string();
+        };
+        let name = element.CurrentName().map(|v| v.to_string()).ok();
+        let help = element.CurrentHelpText().map(|v| v.to_string()).ok();
+        let value = element
+            .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
+            .and_then(|pattern| pattern.CurrentValue())
+            .map(|v| v.to_string())
+            .ok();
+        let document = element
+            .GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)
+            .and_then(|pattern| pattern.DocumentRange());
+        let text = document
+            .as_ref()
+            .ok()
+            .and_then(|range| range.GetText(-1).ok())
+            .map(|v| v.to_string());
+        let read_only = document
+            .as_ref()
+            .ok()
+            .and_then(|range| range.GetAttributeValue(UIA_IsReadOnlyAttributeId).ok())
+            .and_then(|v| bool::try_from(&v).ok());
+        format!(
+            "name {name:?} help {help:?} value {value:?} document {text:?} read-only {read_only:?}"
+        )
+    }
 }
 
 fn rect_cell(kind: &str, rect: Rect, window: RECT) -> String {
@@ -283,7 +352,7 @@ fn exact_cell(snapshot: Option<&FieldSnapshot>, config: &Config) -> Result<(), S
     }
 }
 
-fn type_typed(rig: &mut Rig, row: &mut Row, window: RECT, field: Field) -> String {
+fn type_typed(rig: &mut Rig, row: &mut Row, window: RECT, field: Field) -> Option<FieldSnapshot> {
     type_text(TYPED);
     let typed = rig.read_until(TEXT_READ_WAIT, |snapshot| {
         snapshot.before.trim_end().ends_with(TYPED)
@@ -300,7 +369,90 @@ fn type_typed(rig: &mut Rig, row: &mut Row, window: RECT, field: Field) -> Strin
         }
     }
     row.caret = caret_cell(typed.as_ref().and_then(|s| s.placement), window);
-    typed.map(|s| s.before).unwrap_or_default()
+    typed
+}
+
+fn before_of(typed: Option<&FieldSnapshot>) -> String {
+    typed.map(|s| s.before.clone()).unwrap_or_default()
+}
+
+fn empty_box(rig: &mut Rig, row: &mut Row) -> Option<FieldSnapshot> {
+    let Some(empty) = rig.read_until(TEXT_READ_WAIT, |snapshot| snapshot.before.is_empty()) else {
+        row.empty = "no, the empty box was not read".to_string();
+        row.fail("empty box: not read");
+        return None;
+    };
+    let editor = focused_bounds();
+    let at_caret = match (empty.placement, editor) {
+        (Some(Placement::Inline(caret)), Some(editor)) => {
+            let (x, y) = (caret.x, caret.y + caret.height / 2);
+            (editor.left..=editor.right).contains(&x) && (editor.top..=editor.bottom).contains(&y)
+        }
+        _ => false,
+    };
+    row.empty = format!(
+        "{}; before {:?} {} font {:?} {:?} editor {:?}",
+        empty_facts(),
+        tail(&empty.before, TAIL_CHARS),
+        caret_cell(empty.placement, editor.unwrap_or_default()),
+        empty.style.family,
+        empty.style.px,
+        editor.map(|e| (e.left, e.top, e.right, e.bottom)),
+    );
+    if !at_caret {
+        row.fail("empty box: the caret is not inline inside the editor");
+    }
+    Some(empty)
+}
+
+fn same_size_as_typed(row: &mut Row, empty: &FieldSnapshot, typed: Option<&FieldSnapshot>) {
+    let typed_px = typed.and_then(|snapshot| snapshot.style.px);
+    let same = match (empty.style.px, typed_px) {
+        (Some(a), Some(b)) => (a - b).abs() <= SAME_SIZE_PX,
+        _ => false,
+    };
+    row.empty = format!("{}, typed font {typed_px:?}", row.empty);
+    if !same {
+        row.fail(format!(
+            "empty box: font size {:?} px is not the typed text's {typed_px:?} px",
+            empty.style.px
+        ));
+    }
+}
+
+fn saved_cell(row: &mut Row, saved: &[Note]) {
+    let wrote: Vec<&str> = saved
+        .iter()
+        .filter(|note| note.kind == MemoryKind::Wrote)
+        .map(|note| note.text.as_str())
+        .collect();
+    if wrote.iter().any(|text| text.contains(SAVED_SENTENCE)) {
+        row.memory = format!("yes, wrote {wrote:?}");
+    } else {
+        row.memory = format!(
+            "no, wrote {wrote:?}, {} other notes",
+            saved.len() - wrote.len()
+        );
+        row.fail("the typed sentence was not saved to Memory");
+    }
+}
+
+fn undo_cell(rig: &mut Rig, row: &mut Row, before: &str) {
+    rig.drain();
+    chord(VK_CONTROL, VK_Z);
+    let undone = rig.read_until(TEXT_READ_WAIT, |snapshot| {
+        snapshot.before.len() <= before.len()
+    });
+    match undone {
+        Some(snapshot) if snapshot.before == before => {
+            row.undo = "yes, one Ctrl+Z restores the text".to_string();
+        }
+        other => {
+            let got = other.map(|snapshot| tail(&snapshot.before, TAIL_CHARS));
+            row.undo = format!("no, expected `{}` got {got:?}", tail(before, TAIL_CHARS));
+            row.fail("one Ctrl+Z did not restore the text before the accept");
+        }
+    }
 }
 
 fn tab_goes_to_page(rig: &mut Rig, before: &str, row: &mut Row) {
@@ -335,7 +487,7 @@ fn exercise_other_tool(
         return;
     }
     rig.drain();
-    let before = type_typed(rig, row, window, field);
+    let before = before_of(type_typed(rig, row, window, field).as_ref());
     let focus_then = focused_element();
     let seen = rig.watch(QUIET_WAIT);
     let visible = overlay_visible();
@@ -399,14 +551,23 @@ fn exercise(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row, fi
         return;
     }
     row.nearby = nearby_cell(rig);
+    let empty = matches!(field, Field::Quill)
+        .then(|| empty_box(rig, row))
+        .flatten();
     rig.drain();
-    let before = type_typed(rig, row, window, field);
-    let Some((latency, first, first_placement)) = rig.wait_show() else {
+    let typed = type_typed(rig, row, window, field);
+    if let Some(empty) = &empty {
+        same_size_as_typed(row, empty, typed.as_ref());
+    }
+    let before = before_of(typed.as_ref());
+    let (mut seen, shown) = rig.wait_show();
+    seen.extend(rig.settle(SHOW_SETTLE));
+    saved_cell(row, &remembered(&seen));
+    let Some((latency, first, first_placement)) = shown else {
         row.ghost = format!("no, nothing in {} s", SHOW_WAIT.as_secs());
         row.fail("no ghost suggestion");
         return;
     };
-    let seen = rig.settle(SHOW_SETTLE);
     let visible = overlay_visible();
     screenshot(whole_screen(), &out.join(format!("{shot}.png")));
     let (text, placement) = latest_show(&seen).unwrap_or((first, first_placement));
@@ -439,6 +600,9 @@ fn exercise(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row, fi
         row.fail("accept inserted nothing");
     } else if landed {
         row.accept = "yes".to_string();
+        if !matches!(field, Field::Native) {
+            undo_cell(rig, row, &before);
+        }
     } else {
         let got = after.map(|snapshot| tail(&snapshot.before, TAIL_CHARS));
         row.accept = format!("no, expected `{}` got {got:?}", tail(&insert, TAIL_CHARS));

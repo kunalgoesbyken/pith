@@ -31,6 +31,7 @@
   #quill .ql-editor.ql-blank::before { content: attr(data-placeholder); position: absolute; left: 31px; right: 31px; color: rgba(0, 0, 0, 0.6); font-style: italic; pointer-events: none; }
   #quill .ql-clipboard { display: block; position: fixed; left: -100000px; top: 50%; height: 1px; padding: 0; overflow-y: hidden; }
   #quill .ql-toolbar { display: flex; gap: 8px; padding: 8px 15px; font: 16px "Segoe UI", system-ui, sans-serif; }
+  #quill .ql-toolbar button { font: inherit; }
   #bar, #foot { display: none; }
   .compose { background: #fff; color: #1f1f1f; font-family: "Segoe UI", system-ui, sans-serif; }
   .compose #bar { display: flex; align-items: center; height: 76px; padding: 0 32px; background: #f2f6fc; font-size: 28px; font-weight: 500; }
@@ -57,6 +58,7 @@
 </section>
 <textarea id="textarea"></textarea>
 <div id="quill">
+  <div class="ql-toolbar ql-above"><button type="button" aria-label="Bold">B</button><button type="button" aria-label="Italic">I</button><button type="button" aria-label="Link">Link</button></div>
   <div id="quill-editor" class="ql-editor ql-blank" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message to social" data-placeholder="Message #social"><p><br></p></div>
   <div class="ql-clipboard" contenteditable="true" tabindex="-1"></div>
   <div class="ql-toolbar"><button type="button" aria-label="Bold">B</button><button type="button" aria-label="Italic">I</button><button type="button" aria-label="Send">Send</button></div>
@@ -109,6 +111,7 @@
   }
   if (field === "quill") {
     document.getElementById("quill").style.display = "block";
+    if (params.get("bare")) target.dataset.placeholder = "";
     target.addEventListener("input", () => {
       target.classList.toggle("ql-blank", target.textContent === "");
     });
