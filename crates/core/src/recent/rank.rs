@@ -276,11 +276,8 @@ pub(super) fn select(
         .into_iter()
         .flatten();
     let standing = config.uses_about().then(|| about.window()).into_iter();
-    let remembered = config
-        .uses_memory()
-        .then(|| memory.windows())
-        .into_iter()
-        .flatten();
+    let recalls = config.uses_memory() && config.uses_memory_in(&field.app);
+    let remembered = recalls.then(|| memory.windows()).into_iter().flatten();
     let documents: Vec<(&Window, &Snippet)> = recent
         .chain(standing)
         .chain(remembered)
@@ -315,8 +312,7 @@ pub(super) fn select(
             .total_cmp(&a.score)
             .then(b.window.at.cmp(&a.window.at))
     });
-    let near = config
-        .uses_meaning()
+    let near = (recalls && config.uses_meaning())
         .then(|| semantic_query(field))
         .flatten()
         .and_then(|text| memory.embed(&text))

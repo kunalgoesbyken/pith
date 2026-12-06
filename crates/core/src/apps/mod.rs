@@ -64,6 +64,24 @@ impl AppCatalog {
         lowered(self.canonical(a)).eq(lowered(self.canonical(b)))
     }
 
+    pub fn is_listed(&self, list: &[String], app: &str) -> bool {
+        list.iter().any(|listed| self.same_app(listed, app))
+    }
+
+    pub(crate) fn add_listed(&self, list: &mut Vec<String>, app: &str) -> bool {
+        let added = !self.is_listed(list, app) && !app_name(app).is_empty();
+        if added {
+            list.push(app_name(app).to_string());
+        }
+        added
+    }
+
+    pub(crate) fn remove_listed(&self, list: &mut Vec<String>, app: &str) -> bool {
+        let before = list.len();
+        list.retain(|listed| !self.same_app(listed, app));
+        list.len() != before
+    }
+
     fn canonical<'a>(&self, app: &'a str) -> &'a str {
         let name = app_name(app);
         self.alias_of(name).unwrap_or(name)

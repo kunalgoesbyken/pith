@@ -108,6 +108,8 @@ pub enum Setting {
     MemoryMeaning(bool),
     MemorySkip(String),
     MemoryUnskip(String),
+    MemoryUnuse(String),
+    MemoryReuse(String),
     CheckUpdates(bool),
     Suggestions(Suggestions),
     Length(Length),
@@ -157,6 +159,12 @@ impl Setting {
             }
             Self::MemoryUnskip(app) => {
                 config.unskip_memory(app);
+            }
+            Self::MemoryUnuse(app) => {
+                config.unuse_memory(app);
+            }
+            Self::MemoryReuse(app) => {
+                config.reuse_memory(app);
             }
             Self::CheckUpdates(on) => config.check_updates = *on,
             Self::Suggestions(level) => level.apply(config),

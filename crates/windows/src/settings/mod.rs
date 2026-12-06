@@ -137,6 +137,7 @@ pub enum UiEvent {
     DropNoticed(String),
     ForgetMemory(String),
     ForgetAllMemory,
+    ExportMemory(PathBuf),
     RetryMeaning,
     OpenTypingSettings,
     Closed,

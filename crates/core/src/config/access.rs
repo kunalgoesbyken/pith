@@ -55,25 +55,27 @@ impl Config {
     }
 
     pub fn remembers(&self, app: &str) -> bool {
-        !self
-            .memory_skip_apps
-            .iter()
-            .any(|skipped| self.apps.same_app(skipped, app))
+        !self.apps.is_listed(&self.memory_skip_apps, app)
     }
 
     pub fn skip_memory(&mut self, app: &str) -> bool {
-        let added = self.remembers(app) && !app_name(app).is_empty();
-        if added {
-            self.memory_skip_apps.push(app_name(app).to_string());
-        }
-        added
+        self.apps.add_listed(&mut self.memory_skip_apps, app)
     }
 
     pub fn unskip_memory(&mut self, app: &str) -> bool {
-        let before = self.memory_skip_apps.len();
-        self.memory_skip_apps
-            .retain(|skipped| !self.apps.same_app(skipped, app));
-        self.memory_skip_apps.len() != before
+        self.apps.remove_listed(&mut self.memory_skip_apps, app)
+    }
+
+    pub fn uses_memory_in(&self, app: &str) -> bool {
+        !self.apps.is_listed(&self.memory_unused_apps, app)
+    }
+
+    pub fn unuse_memory(&mut self, app: &str) -> bool {
+        self.apps.add_listed(&mut self.memory_unused_apps, app)
+    }
+
+    pub fn reuse_memory(&mut self, app: &str) -> bool {
+        self.apps.remove_listed(&mut self.memory_unused_apps, app)
     }
 
     pub fn block_app(&mut self, app: &str) -> bool {

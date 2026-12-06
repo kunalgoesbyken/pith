@@ -40,7 +40,7 @@ pub use input::keys::{Binding, KeyAction, Keys, Press, PressQueue, Registrar};
 pub use log::{current_log, init_log, log, log_completion, log_tail};
 pub use memory::{
     Embed, Item as MemoryItem, Kind as MemoryKind, Memory, MemoryStore, Note, age_text,
-    matches_query,
+    export_json, matches_query,
 };
 pub use recent::{
     Glimpse, RAW_CHARS, RECALL_TOKENS, Recall, Recalled, Recent, WINDOW, is_private_title,

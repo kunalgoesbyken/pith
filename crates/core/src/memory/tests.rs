@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use super::{
     Embed, Item, Kind, MAX_BYTES, MAX_ITEMS, Memory, MemoryStore, Note, RETENTION,
-    SAVED_PER_WINDOW, age_text, matches_query,
+    SAVED_PER_WINDOW, age_text, export_json, matches_query,
 };
 use crate::apps::TESTED;
 use crate::{Config, FieldSnapshot, PlainVault, Profile, Recall, Recent};
@@ -471,4 +471,214 @@ fn memory_from_another_window_of_the_same_app_is_used_but_not_from_this_one() {
         [FLIGHT]
     );
     assert!(picked_in(&memory, "notepad", "Trip plan", before).is_empty());
+}
+
+fn picked_under(memory: &Memory, config: &Config, app: &str, before: &str) -> Vec<String> {
+    let field = FieldSnapshot {
+        app: app.into(),
+        ..field(before)
+    };
+    Recall::default()
+        .pick(
+            (&Recent::default(), &Profile::default(), memory),
+            &field,
+            config,
+            Instant::now(),
+        )
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
+fn unused_in(apps: &[&str]) -> Config {
+    Config {
+        memory_unused_apps: apps.iter().map(|app| app.to_string()).collect(),
+        ..config()
+    }
+}
+
+#[test]
+fn no_memory_is_used_while_writing_in_an_app_marked_not_to_use_it() {
+    let before = "Do you remember when my Lisbon flight departs on Monday at";
+    for meaning in [false, true] {
+        let memory = memory_of(&[FLIGHT, CATERING], meaning);
+        let wanted = |listed: &[&str], app: &str| {
+            let config = Config {
+                memory_meaning: meaning,
+                ..unused_in(listed)
+            };
+            picked_under(&memory, &config, app, before)
+        };
+        for app in [
+            "notepad",
+            "NOTEPAD.EXE",
+            r"C:\Windows\notepad.exe",
+            "Notepad",
+        ] {
+            assert!(wanted(&["notepad"], app).is_empty(), "{meaning} {app}");
+        }
+        for (listed, app) in [
+            (vec![], "notepad"),
+            (vec!["chrome"], "notepad"),
+            (vec!["note"], "notepad"),
+            (vec!["notepad"], "notepad-plus"),
+            (vec!["__proto__", "constructor"], "notepad"),
+        ] {
+            assert_eq!(wanted(&listed, app), [FLIGHT], "{meaning} {listed:?} {app}");
+        }
+    }
+}
+
+#[test]
+fn the_meaning_search_also_stays_out_of_an_app_marked_not_to_use_memory() {
+    let memory = memory_of(&[FLIGHT, CATERING], true);
+    assert_eq!(
+        picked_under(&memory, &config(), "notepad", TRIP_QUERY),
+        [FLIGHT]
+    );
+    assert!(picked_under(&memory, &unused_in(&["notepad"]), "notepad", TRIP_QUERY).is_empty());
+}
+
+#[test]
+fn memory_saved_from_an_app_still_helps_in_other_apps_when_that_app_does_not_use_it() {
+    let memory = Memory::default().sync(&[wrote_in(FLIGHT, "outlook", "Re: trip")]);
+    let before = "Do you remember when my Lisbon flight departs on Monday at";
+    let config = unused_in(&["outlook"]);
+    assert_eq!(picked_under(&memory, &config, "notepad", before), [FLIGHT]);
+    assert!(picked_under(&memory, &config, "outlook", before).is_empty());
+}
+
+#[test]
+fn the_use_choice_never_adds_what_the_switch_server_and_blocks_already_refuse() {
+    let memory = memory_of(&[FLIGHT], false);
+    let before = "Do you remember when my Lisbon flight departs on Monday at";
+    let off = Config {
+        long_memory: false,
+        ..unused_in(&[])
+    };
+    let remote = Config {
+        remote_url: Some("https://example.com/v1".into()),
+        ..unused_in(&[])
+    };
+    let blocked = Config {
+        blocked_apps: vec!["notepad".into()],
+        ..unused_in(&[])
+    };
+    for config in [off, remote, blocked] {
+        assert!(picked_under(&memory, &config, "notepad", before).is_empty());
+    }
+}
+
+#[test]
+fn an_app_that_does_not_use_memory_is_still_remembered_from_and_only_removing_forgets() {
+    let dir = directory("unused");
+    let mut store = open(&dir.join("m.bin"), NOW);
+    store.add(vec![wrote(FLIGHT)], NOW);
+    let unused = unused_in(&["outlook"]);
+    assert!(unused.remembers("outlook"));
+    assert!(!store.forget_excluded(&unused).unwrap());
+    assert_eq!(store.items().len(), 1);
+    let both = Config {
+        memory_skip_apps: vec!["outlook".into()],
+        ..unused
+    };
+    assert!(store.forget_excluded(&both).unwrap());
+    assert!(store.items().is_empty());
+}
+
+fn exported(items: &[Item]) -> serde_json::Value {
+    serde_json::from_str(&export_json(items).unwrap()).unwrap()
+}
+
+fn at(seconds: u64) -> Item {
+    item(FLIGHT, seconds)
+}
+
+#[test]
+fn an_export_lists_every_item_with_its_kind_app_window_and_utc_time() {
+    let seen = note(Kind::Saw, CATERING, "chrome", "Quote - Google Chrome").at(86_400 + 3_661);
+    let items = [item(FLIGHT, 0), seen];
+    assert_eq!(
+        exported(&items),
+        serde_json::json!([
+            {
+                "kind": "wrote",
+                "text": FLIGHT,
+                "app": "outlook",
+                "title": "Re: Q3 offsite",
+                "time": "1970-01-01T00:00:00Z"
+            },
+            {
+                "kind": "saw",
+                "text": CATERING,
+                "app": "chrome",
+                "title": "Quote - Google Chrome",
+                "time": "1970-01-02T01:01:01Z"
+            }
+        ])
+    );
+}
+
+#[test]
+fn an_empty_memory_exports_an_empty_list() {
+    assert_eq!(exported(&[]), serde_json::json!([]));
+}
+
+#[test]
+fn export_times_are_right_on_leap_days_century_years_and_the_far_future() {
+    for (seconds, expected) in [
+        (951_827_696, "2000-02-29T12:34:56Z"),
+        (1_709_210_096, "2024-02-29T12:34:56Z"),
+        (4_107_542_400, "2100-03-01T00:00:00Z"),
+        (1_798_761_599, "2026-12-31T23:59:59Z"),
+        (1_798_761_600, "2027-01-01T00:00:00Z"),
+    ] {
+        assert_eq!(exported(&[at(seconds)])[0]["time"], expected, "{seconds}");
+    }
+    let far = exported(&[at(u64::MAX)]);
+    assert!(far[0]["time"].as_str().unwrap().ends_with('Z'));
+}
+
+#[test]
+fn an_export_keeps_awkward_text_empty_fields_repeats_and_order_and_leaves_the_items_alone() {
+    let awkward = "She said \"hi\"\\ and left.\nNew line\ttab \u{1} \u{1F600} मेरी उड़ान";
+    let items = vec![
+        note(Kind::Wrote, awkward, "", "").at(NOW),
+        note(Kind::Wrote, FLIGHT, "outlook", "A").at(NOW + 1),
+        note(Kind::Wrote, FLIGHT, "chrome", "B").at(NOW + 2),
+    ];
+    let before = items.clone();
+    let text = export_json(&items).unwrap();
+    assert_eq!(items, before);
+    let back = exported(&items);
+    assert_eq!(back[0]["text"], awkward);
+    assert_eq!(back[0]["app"], "");
+    assert_eq!(back[0]["title"], "");
+    assert_eq!(back[1]["app"], "outlook");
+    assert_eq!(back[2]["app"], "chrome");
+    assert_eq!(back.as_array().unwrap().len(), 3);
+    assert!(text.contains("मेरी उड़ान") && text.contains('\u{1F600}'));
+    assert!(text.contains("\n  "));
+}
+
+#[test]
+fn an_export_at_the_store_limit_holds_every_item() {
+    let items: Vec<Item> = (0..MAX_ITEMS as u64)
+        .map(|n| item(&format!("Sentence number {n} that I wrote today"), NOW + n))
+        .collect();
+    assert_eq!(exported(&items).as_array().unwrap().len(), MAX_ITEMS);
+}
+
+#[test]
+fn an_export_includes_items_from_apps_that_are_not_remembered_or_not_used() {
+    let dir = directory("export");
+    let mut store = open(&dir.join("m.bin"), NOW);
+    store.add(vec![wrote(FLIGHT)], NOW);
+    let config = Config {
+        memory_skip_apps: vec!["bank".into()],
+        memory_unused_apps: vec!["outlook".into()],
+        ..config()
+    };
+    assert!(!store.forget_excluded(&config).unwrap());
+    assert_eq!(exported(store.items()).as_array().unwrap().len(), 1);
 }

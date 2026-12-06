@@ -16,7 +16,15 @@ const USE: &str = "Remembers sentences you write and short notes from windows yo
 
 const MEANING: &str = "Also finds notes that mean the same with different words. Downloads a 31 MB model once and works on English text. Without it, search uses words only.";
 
-const APPS: &str = "Pith remembers only from these apps. Remove one to forget what it saved from that app and stop saving more.";
+const APPS: &str = "Each app gets two choices: whether Pith saves from it, and whether suggestions in it use what was saved.";
+
+const REMEMBER: &str = "Turn off to forget what it saved from this app and stop saving more.";
+
+const NOT_REMEMBERED: &str = "Nothing is saved from this app. Turn on to save from it again.";
+
+const USE_IN_APP: &str = "Turn off to keep saved text out of suggestions in this app. It still saves, and other apps can still use it.";
+
+const EXPORT: &str = "Saves every item as a JSON file. The file is plain text, not encrypted, so anyone who opens it can read it.";
 
 const SEARCH: &str = "Type words from the text, the app or the window title.";
 
@@ -53,56 +61,81 @@ fn meaning_rows(model: &Model) -> Vec<Row> {
     rows
 }
 
-fn app_counts(lines: &[MemoryLine]) -> Vec<(String, usize)> {
-    let mut counts: Vec<(String, usize)> = Vec::new();
-    for line in lines {
-        match counts.iter_mut().find(|(app, _)| *app == line.app) {
-            Some((_, count)) => *count += 1,
-            None => counts.push((line.app.clone(), 1)),
+fn app_names(model: &Model) -> Vec<String> {
+    let config = &model.config;
+    let named = model
+        .overview
+        .memory
+        .lines
+        .iter()
+        .map(|line| &line.app)
+        .chain(&config.memory_skip_apps)
+        .chain(&config.memory_unused_apps);
+    let mut apps: Vec<String> = Vec::new();
+    for app in named {
+        if !config.apps.is_listed(&apps, app) {
+            apps.push(app.clone());
         }
     }
-    counts
+    apps
 }
 
-fn app_row(app: &str, count: usize) -> Row {
-    let items = if count == 1 {
-        "1 item"
+fn saved_in(model: &Model, app: &str) -> usize {
+    model
+        .overview
+        .memory
+        .lines
+        .iter()
+        .filter(|line| model.config.apps.same_app(&line.app, app))
+        .count()
+}
+
+fn remember_row(model: &Model, app: &str) -> Row {
+    let title = format!("Remember from {app}");
+    let remembers = model.config.remembers(app);
+    let caption = if remembers {
+        let saved = saved_in(model, app);
+        let items = if saved == 1 {
+            "1 item".to_string()
+        } else {
+            format!("{saved} items")
+        };
+        format!("{items} saved. {REMEMBER}")
     } else {
-        &format!("{count} items")
+        NOT_REMEMBERED.to_string()
     };
-    let remove = Item::button(
-        "Remove",
-        Tone::Standard,
-        Action::Apply(Setting::MemorySkip(app.to_string())),
-    )
-    .named(&format!("Remove {app}"));
-    Row::titled(app).caption(items).control(remove)
+    Row::titled(&title)
+        .caption(&caption)
+        .control(switch(&title, remembers, |on| {
+            if on {
+                Setting::MemoryUnskip(app.to_string())
+            } else {
+                Setting::MemorySkip(app.to_string())
+            }
+        }))
 }
 
-fn skipped_row(app: &str) -> Row {
-    let allow = Item::button(
-        "Allow",
-        Tone::Standard,
-        Action::Apply(Setting::MemoryUnskip(app.to_string())),
-    )
-    .named(&format!("Allow {app}"));
-    Row::titled(app).caption("Not remembered").control(allow)
+fn use_row(model: &Model, app: &str) -> Row {
+    let title = format!("Use memory in {app}");
+    let uses = model.config.uses_memory_in(app);
+    Row::titled(&title)
+        .caption(USE_IN_APP)
+        .control(switch(&title, uses, |on| {
+            if on {
+                Setting::MemoryReuse(app.to_string())
+            } else {
+                Setting::MemoryUnuse(app.to_string())
+            }
+        }))
 }
 
 fn app_rows(model: &Model) -> Vec<Row> {
-    let mut rows: Vec<Row> = app_counts(&model.overview.memory.lines)
+    let rows: Vec<Row> = app_names(model)
         .iter()
-        .map(|(app, count)| app_row(app, *count))
+        .flat_map(|app| [remember_row(model, app), use_row(model, app)])
         .collect();
-    rows.extend(
-        model
-            .config
-            .memory_skip_apps
-            .iter()
-            .map(|app| skipped_row(app)),
-    );
     if rows.is_empty() {
-        rows.push(Row::titled("No apps yet").caption(APPS));
+        return vec![Row::titled("No apps yet").caption(APPS)];
     }
     rows
 }
@@ -185,8 +218,16 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
     sheet.list(vec![Row::titled("Search").caption(SEARCH)]);
     sheet.field((Field::Search, "Search memory"), "", 1);
     sheet.list(remembered_rows(model));
-    sheet.heading("Forget");
     let count = model.overview.memory.lines.len();
+    sheet.heading("Export");
+    sheet.list(vec![
+        Row::titled("Export memory").caption(EXPORT).control(
+            Item::button("Export\u{2026}", Tone::Standard, Action::ChooseMemoryExport)
+                .named("Export memory")
+                .enabled(count > 0),
+        ),
+    ]);
+    sheet.heading("Forget");
     sheet.list(vec![event_row(
         "Forget everything",
         &format!("Removes all {count} items and the saved file."),

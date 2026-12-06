@@ -38,6 +38,11 @@ const SCREEN_SHARE_PERCENT: i32 = 90;
 const TEXT_BLEED: i32 = 2;
 const MODEL_FILE_LABEL: &str = "Model files";
 const MODEL_FILE_PATTERN: &str = "*.gguf";
+const MEMORY_EXPORT_TITLE: &str = "Export Pith memory (plain text, not encrypted)";
+const MEMORY_EXPORT_LABEL: &str = "JSON files";
+const MEMORY_EXPORT_PATTERN: &str = "*.json";
+const MEMORY_EXPORT_NAME: &str = "pith-memory.json";
+const MEMORY_EXPORT_EXTENSION: &str = "json";
 const UNUSABLE_KEY: &str = "That key can not be used for a shortcut.";
 
 fn frame_for(scale: Scale, logical: (i32, i32)) -> (i32, i32) {
@@ -255,6 +260,20 @@ fn click(window: HWND, id: i32) {
             };
             if let Some(file) = ui::choose_file(window, kind) {
                 apply(window, Setting::ModelPath(Some(file)));
+            }
+        }
+        Action::ChooseMemoryExport => {
+            let save = ui::SaveAs {
+                title: MEMORY_EXPORT_TITLE,
+                kind: ui::FileKind {
+                    label: MEMORY_EXPORT_LABEL,
+                    pattern: MEMORY_EXPORT_PATTERN,
+                },
+                name: MEMORY_EXPORT_NAME,
+                extension: MEMORY_EXPORT_EXTENSION,
+            };
+            if let Some(file) = ui::choose_save_path(window, save) {
+                dispatch(window, UiEvent::ExportMemory(file));
             }
         }
     }

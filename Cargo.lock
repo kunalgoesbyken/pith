@@ -2099,6 +2099,7 @@ version = "0.3.4"
 dependencies = [
  "icu_properties",
  "serde",
+ "serde_json",
  "toml_edit 0.25.19+spec-1.1.0",
  "unicode-segmentation",
 ]

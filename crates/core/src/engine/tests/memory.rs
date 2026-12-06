@@ -201,6 +201,10 @@ fn memory_with(text: &str) -> Arc<Memory> {
 
 fn request_prompt(engine: &mut Engine, before: &str) -> (u64, String) {
     let out = engine.handle(Event::Field(Some(field(before))));
+    prompt_after(engine, out)
+}
+
+fn prompt_after(engine: &mut Engine, out: Vec<Action>) -> (u64, String) {
     let Some(Action::ScheduleDebounce { generation, .. }) = out.last().cloned() else {
         panic!("{out:?}")
     };
@@ -367,4 +371,53 @@ fn a_sentence_typed_in_one_app_survives_a_restart_and_helps_in_another() {
     };
     assert_eq!(source.as_deref(), Some("from ms-teams: Chat | Priya"));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_app_marked_not_to_use_memory_gets_none_in_its_prompt_but_other_apps_do() {
+    for (listed, used) in [
+        ("notepad", false),
+        ("NOTEPAD.EXE", false),
+        ("outlook", true),
+    ] {
+        let mut engine = Engine::new(Config {
+            memory_unused_apps: vec![listed.into()],
+            ..enabled()
+        });
+        engine.handle(Event::Memory(memory_with(FLIGHT)));
+        let (_, prompt) = request_prompt(&mut engine, ASK);
+        assert_eq!(prompt.contains(FLIGHT), used, "{listed}");
+    }
+}
+
+#[test]
+fn switching_the_use_choice_changes_the_next_prompt_without_a_restart() {
+    let mut engine = Engine::new(enabled());
+    engine.handle(Event::Memory(memory_with(FLIGHT)));
+    assert!(request_prompt(&mut engine, ASK).1.contains(FLIGHT));
+    let out = engine.handle(Event::SetConfig(Config {
+        memory_unused_apps: vec!["notepad".into()],
+        ..enabled()
+    }));
+    assert!(!prompt_after(&mut engine, out).1.contains(FLIGHT));
+    let out = engine.handle(Event::SetConfig(enabled()));
+    assert!(prompt_after(&mut engine, out).1.contains(FLIGHT));
+}
+
+#[test]
+fn an_app_marked_not_to_use_memory_is_still_remembered_from() {
+    let page = "Offsite kickoff on Thursday 14 March at 3 pm in Room B. \
+        The catering quote for thirty people came to a fair price. \
+        Please send the agenda to the whole team before Friday morning. \
+        Flights to Lisbon leave every day of the week at eight. \
+        Dinner is booked at the harbour restaurant for all of us.";
+    let config = Config {
+        memory_unused_apps: vec!["notepad".into(), "chrome".into()],
+        ..enabled()
+    };
+    let mut engine = Engine::new(config);
+    let notes = type_in(&mut engine, snapshot(1, ""), "", SENTENCE);
+    assert_eq!(texts(&notes), [SENTENCE.trim()]);
+    let out = engine.handle(glimpse("chrome", "Calendar - Google Chrome", page));
+    assert_eq!(remembered(&out).len(), crate::memory::NOTES_PER_LOOK);
 }

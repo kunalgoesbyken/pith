@@ -69,6 +69,7 @@ impl App {
             UiEvent::ForgetAbout => self.forget_all_about(),
             UiEvent::ForgetMemory(text) => self.forget_memory(&text),
             UiEvent::ForgetAllMemory => self.forget_all_memory(),
+            UiEvent::ExportMemory(path) => self.export_memory(&path),
             UiEvent::RetryMeaning => self.retry_meaning(),
             UiEvent::KeepNoticed(line) => self.keep_noticed(line),
             UiEvent::DropNoticed(line) => self.drop_noticed(&line),

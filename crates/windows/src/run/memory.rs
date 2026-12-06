@@ -3,7 +3,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use pith_core::{Embed, Event, Memory, MemoryItem, MemoryStore, Note, Transfer, age_text, log};
+use pith_core::{
+    Embed, Event, Memory, MemoryItem, MemoryStore, Note, Transfer, age_text, export_json, log,
+};
 use pith_infer::{EMBEDDER_FOLDER, StaticEmbedder, download_embedder};
 
 use super::{App, Inbound};
@@ -14,6 +16,8 @@ const MEMORY_FILE: &str = "memory.bin";
 const SAVE_EVERY: Duration = Duration::from_secs(120);
 const AGES_EVERY: Duration = Duration::from_secs(30);
 const NOT_SAVED: &str = "Memory could not be saved.";
+const NOT_EXPORTED: &str = "Memory could not be exported.";
+const EXPORTED: &str = "Memory exported. The file is plain text, not encrypted.";
 
 pub enum Meaning {
     Downloading(Transfer),
@@ -150,6 +154,18 @@ impl App {
     pub(super) fn forget_excluded_memory(&mut self) {
         let config = self.prefs.saved().clone();
         self.edit_memory(|store| store.forget_excluded(&config));
+    }
+
+    pub(super) fn export_memory(&mut self, path: &Path) {
+        let written = export_json(self.memories.items())
+            .and_then(|json| std::fs::write(path, json).map_err(|error| error.to_string()));
+        match written {
+            Ok(()) => self.presenter.notify(EXPORTED),
+            Err(error) => {
+                log(&format!("memory not exported: {error}"));
+                self.presenter.notify(NOT_EXPORTED);
+            }
+        }
     }
 
     pub(super) fn forget_all_memory(&mut self) {

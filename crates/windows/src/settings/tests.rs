@@ -753,14 +753,18 @@ fn the_memory_page_lists_filters_and_forgets_items_and_apps() {
         long_memory: true,
         memory_meaning: true,
         memory_skip_apps: vec!["Banking".into()],
+        memory_unused_apps: vec!["Chrome".into(), "Slack".into()],
         ..Config::default()
     };
     let window = SettingsWindow::open(&config, ModelPreset::Standard, &overview).unwrap();
     window.show_page(Page::Memory);
     take_events();
     click(&window, &format!("Delete {KICKOFF}"));
-    click(&window, "Remove Outlook");
-    click(&window, "Allow Banking");
+    click(&window, "Remember from Outlook");
+    click(&window, "Remember from Banking");
+    click(&window, "Use memory in Outlook");
+    click(&window, "Use memory in Chrome");
+    click(&window, "Use memory in Slack");
     click(&window, "Retry");
     click(&window, "Forget everything");
     assert_eq!(
@@ -769,6 +773,9 @@ fn the_memory_page_lists_filters_and_forgets_items_and_apps() {
             UiEvent::ForgetMemory(KICKOFF.to_string()),
             UiEvent::Apply(Setting::MemorySkip("Outlook".into())),
             UiEvent::Apply(Setting::MemoryUnskip("Banking".into())),
+            UiEvent::Apply(Setting::MemoryUnuse("Outlook".into())),
+            UiEvent::Apply(Setting::MemoryReuse("Chrome".into())),
+            UiEvent::Apply(Setting::MemoryReuse("Slack".into())),
             UiEvent::RetryMeaning,
             UiEvent::ForgetAllMemory,
         ]
@@ -789,6 +796,86 @@ fn the_memory_page_lists_filters_and_forgets_items_and_apps() {
         Some("")
     );
     assert!(has_control(&format!("Delete {CATERING}")));
+}
+
+fn memory_item<'a>(layout: &'a layout::Layout, name: &str) -> Vec<&'a layout::Item> {
+    layout
+        .controls
+        .iter()
+        .map(|placed| &placed.item)
+        .filter(|item| item.name == name)
+        .collect()
+}
+
+#[test]
+fn every_app_on_the_memory_page_has_both_switches_once_whichever_list_it_is_in() {
+    let _ui = ui::one_window_at_a_time();
+    let overview = Overview {
+        memory: MemoryView {
+            lines: Arc::new(vec![
+                memory_line(MemoryKind::Wrote, KICKOFF, "Outlook", ""),
+                memory_line(MemoryKind::Saw, CATERING, "outlook", "Quote"),
+            ]),
+            meaning: MeaningView::Off,
+        },
+        ..Overview::default()
+    };
+    let config = Config {
+        long_memory: true,
+        memory_skip_apps: vec!["outlook.exe".into(), "Banking".into()],
+        memory_unused_apps: vec!["OUTLOOK".into(), "Slack".into()],
+        ..Config::default()
+    };
+    let layout = built(Page::Memory, &config, &overview);
+    for (app, remembered, used) in [
+        ("Outlook", false, false),
+        ("Banking", false, true),
+        ("Slack", true, false),
+    ] {
+        for (name, on) in [
+            (format!("Remember from {app}"), remembered),
+            (format!("Use memory in {app}"), used),
+        ] {
+            let found = memory_item(&layout, &name);
+            assert_eq!(found.len(), 1, "{name}");
+            assert_eq!(found[0].checked, on, "{name}");
+        }
+    }
+    let titles = list_rows(&layout)
+        .iter()
+        .filter(|row| {
+            row.title
+                .as_ref()
+                .is_some_and(|(_, text)| text.ends_with("Outlook"))
+        })
+        .count();
+    assert_eq!(titles, 2);
+}
+
+#[test]
+fn the_export_button_is_off_with_nothing_saved_and_opens_the_picker_otherwise() {
+    let _ui = ui::one_window_at_a_time();
+    let config = Config::default();
+    let empty = built(Page::Memory, &config, &Overview::default());
+    let [button] = memory_item(&empty, "Export memory")[..] else {
+        panic!("no export button");
+    };
+    assert!(!button.enabled);
+    let overview = Overview {
+        memory: MemoryView {
+            lines: Arc::new(vec![memory_line(MemoryKind::Wrote, KICKOFF, "Outlook", "")]),
+            meaning: MeaningView::Off,
+        },
+        ..Overview::default()
+    };
+    let full = built(Page::Memory, &config, &overview);
+    let [button] = memory_item(&full, "Export memory")[..] else {
+        panic!("no export button");
+    };
+    assert!(button.enabled);
+    assert_eq!(button.action, action::Action::ChooseMemoryExport);
+    let captions = texts_of(Page::Memory, &full).captions;
+    assert!(captions.iter().any(|line| line.contains("not encrypted")));
 }
 
 fn by_message(button: HWND) {

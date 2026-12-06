@@ -38,6 +38,102 @@ mod tests {
         }
     }
 
+    static ALIASED: AppCatalog = AppCatalog {
+        secure: &[],
+        terminal: &[],
+        editor: &[],
+        aliases: &[("msedge", "Edge")],
+        ids: None,
+    };
+
+    fn unused_in(apps: &'static AppCatalog, listed: &[&str]) -> Config {
+        Config {
+            memory_unused_apps: listed.iter().map(|app| app.to_string()).collect(),
+            apps,
+            ..Config::default()
+        }
+    }
+
+    #[test]
+    fn memory_is_used_in_every_app_unless_that_app_is_listed() {
+        for (listed, app, used) in [
+            (vec![], "notepad", true),
+            (vec!["Outlook"], "outlook", false),
+            (vec!["Outlook"], "OUTLOOK.EXE", false),
+            (
+                vec!["Outlook"],
+                r"C:\Program Files\Office\outlook.exe",
+                false,
+            ),
+            (vec!["outlook.exe"], "Outlook", false),
+            (vec!["Outlook"], "notepad", true),
+            (vec!["Outlook"], "outlook-helper", true),
+            (vec!["Outlook"], "out", true),
+            (
+                vec!["__proto__", "constructor", "toString"],
+                "notepad",
+                true,
+            ),
+            (vec!["__proto__"], "__proto__", false),
+            (vec!["constructor"], "Constructor.exe", false),
+            (vec!["msedge"], "Edge", false),
+            (vec!["Edge"], "msedge.exe", false),
+        ] {
+            let config = unused_in(&ALIASED, &listed);
+            assert_eq!(config.uses_memory_in(app), used, "{listed:?} {app}");
+        }
+    }
+
+    #[test]
+    fn the_use_list_refuses_empty_names_and_repeats_and_clears_every_spelling() {
+        let mut config = unused_in(&ALIASED, &[]);
+        for empty in ["", "  ", ".exe", r"C:\x\"] {
+            assert!(!config.unuse_memory(empty), "{empty:?}");
+        }
+        assert!(config.memory_unused_apps.is_empty());
+        assert!(config.unuse_memory(r"C:\Office\Outlook.exe"));
+        assert!(!config.unuse_memory("outlook"));
+        assert!(!config.unuse_memory("OUTLOOK.EXE"));
+        assert_eq!(config.memory_unused_apps, ["Outlook"]);
+        let mut spelled = unused_in(&ALIASED, &["Outlook", "outlook.exe", "notepad"]);
+        assert!(!spelled.reuse_memory("slack"));
+        assert!(spelled.reuse_memory("OUTLOOK"));
+        assert_eq!(spelled.memory_unused_apps, ["notepad"]);
+        assert!(!spelled.reuse_memory("outlook"));
+    }
+
+    #[test]
+    fn the_use_list_and_the_remember_list_are_independent() {
+        let mut config = Config {
+            memory_skip_apps: vec!["chrome".into()],
+            ..unused_in(&ALIASED, &["chrome"])
+        };
+        assert!(!config.remembers("chrome") && !config.uses_memory_in("chrome"));
+        assert!(config.reuse_memory("chrome"));
+        assert!(!config.remembers("chrome") && config.uses_memory_in("chrome"));
+        assert!(config.unuse_memory("chrome"));
+        assert!(config.unskip_memory("chrome"));
+        assert!(config.remembers("chrome") && !config.uses_memory_in("chrome"));
+    }
+
+    #[test]
+    fn an_old_config_without_the_use_list_loads_and_the_list_round_trips() {
+        let old = Config::from_toml(
+            "long_memory = true\nmemory_skip_apps = [\"chrome\"]",
+            &AppCatalog::EMPTY,
+        )
+        .unwrap();
+        assert!(old.memory_unused_apps.is_empty() && old.uses_memory_in("chrome"));
+        let set = Config::from_toml(
+            "memory_unused_apps = [\"Outlook\", \"msedge\"]",
+            &AppCatalog::EMPTY,
+        )
+        .unwrap();
+        assert_eq!(set.memory_unused_apps, ["Outlook", "msedge"]);
+        let reloaded = Config::from_toml(&set.to_toml(), &AppCatalog::EMPTY).unwrap();
+        assert_eq!(reloaded.memory_unused_apps, set.memory_unused_apps);
+    }
+
     #[test]
     fn keys_are_parsed_once_replace_the_defaults_and_round_trip() {
         let defaults = Config::default().to_toml();
@@ -355,6 +451,7 @@ pub struct Config {
     pub long_memory: bool,
     pub memory_meaning: bool,
     pub memory_skip_apps: Vec<String>,
+    pub memory_unused_apps: Vec<String>,
     pub check_updates: bool,
 }
 
@@ -419,6 +516,7 @@ impl Default for Config {
             long_memory: false,
             memory_meaning: false,
             memory_skip_apps: Vec::new(),
+            memory_unused_apps: Vec::new(),
             check_updates: true,
         }
     }

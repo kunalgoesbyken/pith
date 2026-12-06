@@ -10,8 +10,9 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
-    FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog,
-    IShellItem, SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
+    FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_OVERWRITEPROMPT, FOS_PICKFOLDERS, FileOpenDialog,
+    FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog, IShellItem,
+    SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     IDYES, MB_DEFBUTTON2, MB_ICONWARNING, MB_YESNO, MessageBoxW,
@@ -37,9 +38,37 @@ pub struct FileKind<'a> {
     pub pattern: &'a str,
 }
 
+pub struct SaveAs<'a> {
+    pub title: &'a str,
+    pub kind: FileKind<'a>,
+    pub name: &'a str,
+    pub extension: &'a str,
+}
+
 fn folder_item(folder: &Path) -> Option<IShellItem> {
     let text = wide(&folder.to_string_lossy());
     unsafe { SHCreateItemFromParsingName(PCWSTR(text.as_ptr()), None::<&IBindCtx>) }.ok()
+}
+
+fn set_kind(dialog: &IFileDialog, kind: &FileKind) -> windows::core::Result<()> {
+    let (label, pattern) = (wide(kind.label), wide(kind.pattern));
+    let spec = COMDLG_FILTERSPEC {
+        pszName: PCWSTR(label.as_ptr()),
+        pszSpec: PCWSTR(pattern.as_ptr()),
+    };
+    unsafe { dialog.SetFileTypes(&[spec]) }
+}
+
+fn answer(owner: HWND, dialog: &IFileDialog) -> windows::core::Result<Option<PathBuf>> {
+    match unsafe { dialog.Show(Some(owner)) } {
+        Err(error) if error.code() == HRESULT::from_win32(ERROR_CANCELLED.0) => return Ok(None),
+        shown => shown?,
+    }
+    let item = unsafe { dialog.GetResult() }?;
+    let name = unsafe { item.GetDisplayName(SIGDN_FILESYSPATH) }?;
+    let path = PathBuf::from(OsString::from_wide(unsafe { name.as_wide() }));
+    unsafe { CoTaskMemFree(Some(name.0.cast())) };
+    Ok(Some(path))
 }
 
 fn show(
@@ -55,30 +84,35 @@ fn show(
     }
     unsafe { dialog.SetOptions(options) }?;
     if let Some(kind) = kind {
-        let (label, pattern) = (wide(kind.label), wide(kind.pattern));
-        let spec = COMDLG_FILTERSPEC {
-            pszName: PCWSTR(label.as_ptr()),
-            pszSpec: PCWSTR(pattern.as_ptr()),
-        };
-        unsafe { dialog.SetFileTypes(&[spec]) }?;
+        set_kind(&dialog, &kind)?;
     }
     if let Some(folder) = start.and_then(folder_item) {
         let _ = unsafe { dialog.SetFolder(&folder) };
     }
-    match unsafe { dialog.Show(Some(owner)) } {
-        Err(error) if error.code() == HRESULT::from_win32(ERROR_CANCELLED.0) => return Ok(None),
-        shown => shown?,
-    }
-    let item = unsafe { dialog.GetResult() }?;
-    let name = unsafe { item.GetDisplayName(SIGDN_FILESYSPATH) }?;
-    let path = PathBuf::from(OsString::from_wide(unsafe { name.as_wide() }));
-    unsafe { CoTaskMemFree(Some(name.0.cast())) };
-    Ok(Some(path))
+    answer(owner, &dialog)
 }
 
-fn choose(owner: HWND, kind: Option<FileKind>, start: Option<&Path>) -> Option<PathBuf> {
+fn show_save(owner: HWND, save: SaveAs) -> windows::core::Result<Option<PathBuf>> {
+    let dialog: IFileSaveDialog =
+        unsafe { CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER) }?;
+    let options = unsafe { dialog.GetOptions() }?
+        | FOS_FORCEFILESYSTEM
+        | FOS_NOCHANGEDIR
+        | FOS_OVERWRITEPROMPT;
+    unsafe { dialog.SetOptions(options) }?;
+    set_kind(&dialog, &save.kind)?;
+    let (title, name, extension) = (wide(save.title), wide(save.name), wide(save.extension));
+    unsafe {
+        dialog.SetTitle(PCWSTR(title.as_ptr()))?;
+        dialog.SetFileName(PCWSTR(name.as_ptr()))?;
+        dialog.SetDefaultExtension(PCWSTR(extension.as_ptr()))?;
+    }
+    answer(owner, &dialog)
+}
+
+fn choose(show: impl FnOnce() -> windows::core::Result<Option<PathBuf>>) -> Option<PathBuf> {
     let initialised = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
-    let chosen = show(owner, kind, start);
+    let chosen = show();
     if initialised {
         unsafe { CoUninitialize() };
     }
@@ -89,9 +123,13 @@ fn choose(owner: HWND, kind: Option<FileKind>, start: Option<&Path>) -> Option<P
 }
 
 pub fn choose_folder(owner: HWND, start: &Path) -> Option<PathBuf> {
-    choose(owner, None, Some(start))
+    choose(|| show(owner, None, Some(start)))
 }
 
 pub fn choose_file(owner: HWND, kind: FileKind) -> Option<PathBuf> {
-    choose(owner, Some(kind), None)
+    choose(|| show(owner, Some(kind), None))
+}
+
+pub fn choose_save_path(owner: HWND, save: SaveAs) -> Option<PathBuf> {
+    choose(|| show_save(owner, save))
 }

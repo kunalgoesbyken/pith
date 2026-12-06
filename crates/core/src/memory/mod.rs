@@ -1,4 +1,5 @@
 mod capture;
+mod export;
 mod index;
 mod item;
 mod store;
@@ -8,6 +9,7 @@ mod tests;
 use std::time::Duration;
 
 pub(crate) use capture::{Writer, seen};
+pub use export::export_json;
 pub use index::{Embed, Memory};
 pub use item::{Item, Kind, Note, age_text, matches_query};
 pub use store::MemoryStore;

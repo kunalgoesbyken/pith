@@ -13,6 +13,7 @@ pub enum Action {
     ChooseApp,
     ChooseModelsFolder,
     ChooseModelFile,
+    ChooseMemoryExport,
     ListPage(usize),
     SaveAbout,
     ForgetLine(usize),

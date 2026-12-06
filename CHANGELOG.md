@@ -4,9 +4,15 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- Memory (Windows). Each app on the Memory page now has two switches. Remember from this app is what Remove did before: turn it off to forget what was saved from that app and stop saving more. Use memory in this app is new: turn it off and suggestions in that app use no saved text, while Pith keeps saving from it and other apps can still use what it saved. Setting: `memory_unused_apps`. A settings file without it loads as before. See [using-pith.md](docs/using-pith.md).
+- Memory (Windows). Export on the Memory page saves every item (text, wrote or saw, app, window title and time in UTC) to a JSON file you choose with the Windows Save dialog. Nothing is written if you cancel. The file is plain text and is not encrypted, and the page and the Save dialog say so.
+
 ### Changed
 
 - Pause memory in the tray menu now asks how long: 30 minutes, an hour, until tomorrow or until you resume. The pause ends by itself, with no need to restart Pith. While it lasts the tray reads `Memory paused until 14:35 — Resume`, and Resume starts Memory again at once. Pausing memory still stops saving and using it, does not pause suggestions, and ends when you quit Pith. See [using-pith.md](docs/using-pith.md).
+- Memory (Windows). The Remove and Allow buttons on the Memory page are now the Remember from this app switch. An app you turned off stays in the list so you can turn it back on.
 
 ## [0.3.4] - 2026-12-06
 
