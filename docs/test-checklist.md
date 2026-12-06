@@ -70,7 +70,7 @@ For each app, check: grey text shows in the right place, Tab, Shift+Tab and Esc 
 | Discord | | | | |
 | Slack | | | | |
 
-Only apps that pass every column go on the website and in the README's Works row. Move the rest to Not tested yet or Not yet.
+Only apps that pass every column go on the website and in the README's Works row. List an app that fails under Not yet with its bug, and leave untested apps out.
 
 ## 6. Tray and shortcuts
 
