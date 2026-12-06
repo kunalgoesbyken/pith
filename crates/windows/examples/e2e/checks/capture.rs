@@ -25,11 +25,8 @@ struct Reading {
 fn changed_share(shown: &[u8], baseline: &[u8], width: usize) -> f64 {
     let mut counted = 0usize;
     let mut changed = 0usize;
-    for (index, (a, b)) in shown
-        .chunks_exact(4)
-        .zip(baseline.chunks_exact(4))
-        .enumerate()
-    {
+    let pixels = shown.as_chunks::<4>().0.iter();
+    for (index, (a, b)) in pixels.zip(baseline.as_chunks::<4>().0).enumerate() {
         if index % width < LEFT_SKIP_PX {
             continue;
         }
