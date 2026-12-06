@@ -133,16 +133,50 @@ pub fn collapse_selection(element: &IUIAutomationElement, text: &str) -> Result<
     }
 }
 
+fn document_range(element: &IUIAutomationElement) -> Option<IUIAutomationTextRange> {
+    unsafe {
+        element
+            .GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)
+            .and_then(|pattern| pattern.DocumentRange())
+            .ok()
+    }
+}
+
+fn keep_inside(range: &IUIAutomationTextRange, bounds: &IUIAutomationTextRange) {
+    unsafe {
+        let start = TextPatternRangeEndpoint_Start;
+        if range
+            .CompareEndpoints(start, bounds, start)
+            .is_ok_and(|order| order < 0)
+        {
+            let _ = range.MoveEndpointByRange(start, bounds, start);
+        }
+        let end = TextPatternRangeEndpoint_End;
+        if range
+            .CompareEndpoints(end, bounds, end)
+            .is_ok_and(|order| order > 0)
+        {
+            let _ = range.MoveEndpointByRange(end, bounds, end);
+        }
+    }
+}
+
 pub fn text_around(
+    element: &IUIAutomationElement,
     caret: &IUIAutomationTextRange,
     before: i32,
     after: i32,
 ) -> Result<(String, String)> {
     unsafe {
+        let bounds = document_range(element);
         let left = caret.Clone()?;
         left.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -before)?;
         let right = caret.Clone()?;
         right.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, after)?;
+        if let Some(bounds) = &bounds {
+            keep_inside(&left, bounds);
+            keep_inside(&right, bounds);
+        }
         Ok((
             left.GetText(-1)?.to_string(),
             right.GetText(-1)?.to_string(),

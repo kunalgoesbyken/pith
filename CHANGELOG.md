@@ -20,6 +20,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - Teams: accepting a suggestion no longer drops the space before it. Teams removes a leading space from pasted text, so Pith now types any leading spaces as keys and pastes the rest ([#64](https://github.com/kunalgoesbyken/pith/issues/64)).
+- Slack, Teams, Discord and other apps built on Chrome: Ctrl+Right now keeps one word. Pith read past the end of the message box into the buttons below it, decided there was more text after the caret and let the key move the caret instead. For the same reason the text before a short message included button labels such as Bold and Italic, which went to the model as if you had typed them. Pith now reads only the text inside the box you are typing in.
 
 ## [0.3.4] - 2026-12-06
 

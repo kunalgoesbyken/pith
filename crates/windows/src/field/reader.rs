@@ -266,6 +266,7 @@ fn read(
         } else {
             let lookback = config.lookback_chars();
             let (before, after) = text_around(
+                &element,
                 &caret,
                 i32::try_from(lookback).unwrap_or(i32::MAX),
                 i32::try_from(AFTER_CHARS).unwrap_or(i32::MAX),
