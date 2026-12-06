@@ -81,7 +81,7 @@ Pause while you type and Pith shows the rest of your sentence in grey at the car
 
 ### Windows 10 and 11
 
-Download [`pith-setup.exe`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-setup.exe) and run it. It installs Pith for your account, without admin rights, and Pith then updates itself: it downloads each new version in the background and applies it the next time you start Pith (the tray says Update ready). Or download [`pith.exe`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith.exe) and run it: no install, and Pith only tells you about new versions. On first start Pith downloads a model and shows a tray icon.
+Download [`pith-setup.exe`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-setup.exe) and run it. It installs Pith for your account, without admin rights, and Pith then updates itself: it downloads each new version in the background and applies it the next time you start Pith (the tray says Update ready). Or download [`pith.exe`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith.exe) and run it: no install, and Pith only tells you about new versions. For a portable copy that keeps its settings and models next to it, unzip the `pith-<version>-x64-portable.zip` from the [latest release](https://github.com/kunalgoesbyken/pith/releases/latest) into a folder of your own and add a folder named `data` beside `pith.exe` ([how it works](docs/config.md)). On first start Pith downloads a model and shows a tray icon.
 
 The files are not code-signed yet, so Windows may say the publisher is unknown. Click **More info**, then **Run anyway**. You can [verify the download](docs/verify.md) first, and read the [code-signing plan](docs/code-signing.md).
 
@@ -102,7 +102,7 @@ Paste this in a terminal. It needs no sudo, checks the download against `SHA256S
 curl -fsSL https://github.com/kunalgoesbyken/pith/releases/latest/download/install.sh | sh
 ```
 
-Or use [`pith_amd64.deb`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith_amd64.deb) on Ubuntu and Debian, or [`pith-x86_64.AppImage`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-x86_64.AppImage) anywhere.
+Or use [`pith_amd64.deb`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith_amd64.deb) on Ubuntu and Debian, [`pith-x86_64.AppImage`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-x86_64.AppImage) anywhere, or the [`pith-linux-x86_64.tar.gz`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-linux-x86_64.tar.gz) tarball. Arch users can build the `pith-bin` package from `packaging/aur/PKGBUILD`; see [docs/linux.md](docs/linux.md).
 
 Linux support is experimental and X11 only. Pith will not start in a Wayland session, and Wayland is the default on GNOME, Ubuntu 26.04 and Fedora. Pick an X11 session at login if your desktop still offers one. See [docs/linux.md](docs/linux.md).
 

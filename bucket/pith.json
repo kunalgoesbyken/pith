@@ -6,12 +6,6 @@
     "url": "https://github.com/kunalgoesbyken/pith/releases/download/v0.3.3/pith-0.3.3-x64-portable.zip",
     "hash": "6a3fb413f928a54d96675a6de21822f14d1dc6eedabc8604bc12c74077cf9ac9",
     "bin": "pith.exe",
-    "shortcuts": [
-        [
-            "pith.exe",
-            "Pith"
-        ]
-    ],
     "checkver": {
         "github": "https://github.com/kunalgoesbyken/pith"
     },

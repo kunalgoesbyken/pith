@@ -9,6 +9,7 @@
 | Ubuntu, Debian, Mint | [pith_amd64.deb](https://github.com/{{repo}}/releases/download/{{tag}}/pith_amd64.deb) | `sudo apt install ./pith_amd64.deb`, then open Pith from the app menu. |
 | Any Linux, no sudo | [install.sh](https://github.com/{{repo}}/releases/download/{{tag}}/install.sh) | `curl -fsSL https://github.com/{{repo}}/releases/latest/download/install.sh \| sh` |
 | Any Linux, one file | [pith-x86_64.AppImage](https://github.com/{{repo}}/releases/download/{{tag}}/pith-x86_64.AppImage) | Make it executable and double-click it. |
+| Any Linux, tarball | [pith-linux-x86_64.tar.gz](https://github.com/{{repo}}/releases/download/{{tag}}/pith-linux-x86_64.tar.gz) | Unpack it and run `pith --allow-accessibility`. |
 
 Linux needs an X11 session; Pith does not run on Wayland yet. Check every file against `SHA256SUMS`, or with `gh attestation verify <file> --repo {{repo}}`. More in [verify.md](https://github.com/{{repo}}/blob/master/docs/verify.md).
 
