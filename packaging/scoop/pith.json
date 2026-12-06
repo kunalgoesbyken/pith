@@ -1,7 +1,7 @@
 {
     "version": "{{version}}",
     "description": "Local autocomplete for every text box on Windows.",
-    "homepage": "https://github.com/kunalgoesbyken/pith",
+    "homepage": "https://pithtype.com",
     "license": "GPL-3.0-only",
     "url": "https://github.com/kunalgoesbyken/pith/releases/download/v{{version}}/pith-{{version}}-x64-portable.zip",
     "hash": "{{sha256}}",
