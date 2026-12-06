@@ -15,6 +15,13 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 - Settings redraws a whole page about two and a half times faster (about 5 to 8 ms instead of 11 to 26 ms), because the buttons, toggles and other controls are now drawn in the same drawing pass as the page instead of one pass each.
 
+### Fixed
+
+- Restarting to finish an update from the tray now keeps the options Pith was started with, such as `--model` or `--threads`, instead of starting with none of them.
+- Uninstalling the copy installed by `pith-setup.exe` no longer turns off Start with Windows for another copy of Pith, such as the portable zip, when that copy is the one set to start.
+- The Scoop package no longer adds a second Start menu entry next to the one Pith adds itself.
+- docs/uninstall.md now covers Scoop and winget, a portable copy's `data` folder and a Models folder you picked.
+
 ## [0.3.3] - 2026-12-04
 
 ### Added

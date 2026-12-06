@@ -9,7 +9,9 @@ What Pith writes:
 | What | Where |
 |---|---|
 | Settings | `%APPDATA%\Pith\config\config.toml` |
-| Models, `pith.log`, `stats.toml`, `style.bin` (only if you turned on Your style) and a small `onboarded` file | `%LOCALAPPDATA%\Pith\data\` (the models are in its `models` folder) |
+| Models, `pith.log`, `stats.toml`, `updates.toml`, a small `onboarded` file, and the files of Your style, About you and Memory if you turned them on | `%LOCALAPPDATA%\Pith\data\` (the models are in its `models` folder) |
+| Models, if you picked another Models folder | The folder you picked (`models_dir` in `config.toml`). Delete model and data leaves it alone. |
+| Everything above except the shortcut and the registry value, in a portable copy | The `data` folder next to `pith.exe` |
 | Start menu shortcut | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Pith.lnk`. Pith adds it each time it starts, if it is missing. |
 | Start at login | One value named `Pith` in `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. It exists only if you turned on Start with Windows in Settings. It is off by default. |
 
@@ -17,7 +19,11 @@ That is all for the single exe. Pith adds no other registry keys, no services an
 
 ### If you installed it with pith-setup.exe
 
-The installer puts Pith in `%LOCALAPPDATA%\PithApp` (the program, a copy of each downloaded update in its `packages` folder, and `Update.exe`) and adds a Start menu shortcut and an entry in Settings, Apps, Installed apps. It does not use administrator rights and keeps its files apart from the folders in the table above. Remove it from Settings, Apps, Installed apps, Pith, Uninstall. That removes the program, the shortcut and the Start with Windows value. It leaves your settings, the model and everything else in the table: do the **Delete model and data** step below first if you want those gone too, then delete `%APPDATA%\Pith` and `%LOCALAPPDATA%\Pith`.
+The installer puts Pith in `%LOCALAPPDATA%\PithApp` (the program, a copy of each downloaded update in its `packages` folder, and `Update.exe`) and adds a Start menu shortcut and an entry in Settings, Apps, Installed apps. It does not use administrator rights and keeps its files apart from the folders in the table above. Remove it from Settings, Apps, Installed apps, Pith, Uninstall. That removes the program, the shortcut and the Start with Windows value when it starts this copy (one that starts another copy of Pith is left alone). It leaves your settings, the model and everything else in the table: do the **Delete model and data** step below first if you want those gone too, then delete `%APPDATA%\Pith` and `%LOCALAPPDATA%\Pith`.
+
+### If you installed it with Scoop or winget
+
+Quit Pith first, then run `scoop uninstall pith` or `winget uninstall KunalRoyChoudhury.Pith`. They remove the program, but not what Pith wrote. Turn off Start with Windows in Settings before you uninstall, then delete the Start menu shortcut and the two folders as in steps 4 and 5 below. Quit Pith before `scoop update` or `winget upgrade` too, because Windows does not let them replace a running program.
 
 ### By hand
 
@@ -26,7 +32,7 @@ The installer puts Pith in `%LOCALAPPDATA%\PithApp` (the program, a copy of each
 3. Turn off **Start with Windows** in Settings, if it was on. Do this before you delete `pith.exe`: it removes the registry value.
 4. Delete the Start menu shortcut, `Pith.lnk`, from the folder above. Do it while Pith is not running, or it comes back at the next start.
 5. Delete the folders `%APPDATA%\Pith` and `%LOCALAPPDATA%\Pith`.
-6. Delete `pith.exe`, or the folder you unpacked the portable zip into.
+6. Delete `pith.exe`, or the folder you unpacked the portable zip into (with its `data` folder, if it is a portable copy). If you picked another Models folder, delete it too.
 
 ### In one step
 

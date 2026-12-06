@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use pith_core::log;
 use pith_infer::{Release, UpdateCheck, UpdateFailure, Updater};
-use pith_windows::{BACKGROUND_FLAG, set_start_with_windows};
+use pith_windows::{BACKGROUND_FLAG, forget_start_with_windows_under};
 use url::Url;
 use velopack::locator::{LocationContext, auto_locate_app_manifest};
 use velopack::sources::GithubSource;
@@ -24,7 +24,9 @@ pub fn run_hooks() {
         .set_auto_apply_on_startup(false)
         .on_restarted(|_| RESTARTED.store(true, Ordering::Relaxed))
         .on_before_uninstall_fast_callback(|_| {
-            let _ = set_start_with_windows(false);
+            if let Ok(locator) = auto_locate_app_manifest(LocationContext::FromCurrentExe) {
+                let _ = forget_start_with_windows_under(&locator.get_root_dir());
+            }
         })
         .run();
 }
@@ -34,6 +36,14 @@ pub fn replaced_on_update(exe: &Path) -> bool {
         exe.to_path_buf(),
     ))
     .is_ok()
+}
+
+fn restart_args(args: impl Iterator<Item = String>) -> Vec<String> {
+    let mut kept: Vec<String> = args.skip(1).collect();
+    if !kept.iter().any(|arg| arg == BACKGROUND_FLAG) {
+        kept.push(BACKGROUND_FLAG.to_string());
+    }
+    kept
 }
 
 fn failed(error: &Error) -> UpdateCheck {
@@ -106,7 +116,7 @@ impl Updater for Installed {
             .get_update_pending_restart()
             .ok_or("no update is waiting")?;
         self.0
-            .wait_exit_then_apply_updates(&pending, true, true, [BACKGROUND_FLAG])
+            .wait_exit_then_apply_updates(&pending, true, true, restart_args(std::env::args()))
             .map_err(|error| error.to_string())
     }
 }
@@ -114,6 +124,23 @@ impl Updater for Installed {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_restart_keeps_the_flags_and_starts_in_the_tray_once() {
+        let args = |list: &[&str]| list.iter().map(|arg| arg.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            restart_args(args(&["pith.exe"]).into_iter()),
+            args(&[BACKGROUND_FLAG])
+        );
+        assert_eq!(
+            restart_args(args(&["pith.exe", "--threads", "2"]).into_iter()),
+            args(&["--threads", "2", BACKGROUND_FLAG])
+        );
+        assert_eq!(
+            restart_args(args(&["pith.exe", BACKGROUND_FLAG, "--model", "a b.gguf"]).into_iter()),
+            args(&[BACKGROUND_FLAG, "--model", "a b.gguf"])
+        );
+    }
 
     #[test]
     fn the_package_repository_is_accepted() {

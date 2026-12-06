@@ -161,6 +161,17 @@ fn registered_exe(command: &str) -> Option<&Path> {
     Some(Path::new(exe))
 }
 
+fn registered_under(command: &str, root: &Path) -> bool {
+    registered_exe(command).is_some_and(|exe| exe.starts_with(root))
+}
+
+pub fn forget_start_with_windows_under(root: &Path) -> Result<()> {
+    if read_string(RUN_KEY, RUN_VALUE).is_some_and(|command| registered_under(&command, root)) {
+        return write_string(RUN_KEY, RUN_VALUE, None);
+    }
+    Ok(())
+}
+
 pub fn refresh_start_with_windows() -> Result<()> {
     let stale = read_string(RUN_KEY, RUN_VALUE)
         .is_some_and(|command| !registered_exe(&command).is_some_and(Path::is_file));
@@ -181,6 +192,21 @@ pub fn system_uses_dark_theme() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_run_entry_inside_the_folder_counts_as_its_own() {
+        let root = Path::new(r"C:\Users\a\AppData\Local\PithApp");
+        let inside = run_command(&root.join("current").join("pith.exe"));
+        assert!(registered_under(&inside, root));
+        for other in [
+            run_command(Path::new(r"D:\tools\pith\pith.exe")),
+            run_command(Path::new(r"C:\Users\a\AppData\Local\PithAppOld\pith.exe")),
+            String::new(),
+            "pith.exe".to_string(),
+        ] {
+            assert!(!registered_under(&other, root), "{other}");
+        }
+    }
 
     fn scratch_key() -> String {
         format!(r"Software\PithTest\{}", std::process::id())

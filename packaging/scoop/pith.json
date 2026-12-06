@@ -6,12 +6,6 @@
     "url": "https://github.com/kunalgoesbyken/pith/releases/download/v{{version}}/pith-{{version}}-x64-portable.zip",
     "hash": "{{sha256}}",
     "bin": "pith.exe",
-    "shortcuts": [
-        [
-            "pith.exe",
-            "Pith"
-        ]
-    ],
     "checkver": {
         "github": "https://github.com/kunalgoesbyken/pith"
     },
