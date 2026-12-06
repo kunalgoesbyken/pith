@@ -53,18 +53,18 @@ const clips = [
           </figcaption>
         </figure>
       ))}
-    </div>
-    <div class="proof__foot" data-reveal data-rule>
-      <div class="proof__works">
-        <p class="proof__label" id="use-it-in">Use it in</p>
-        <ul class="apps" aria-labelledby="use-it-in">
-          {apps.map((app, i) => (
-            <li class="app" data-reveal style={`--i:${i}`} title={app.name}><span class="app__mark" set:html={app.mark} /><span class="visually-hidden">{app.name}</span></li>
-          ))}
-        </ul>
-        <p class="proof__fine">It also works in text boxes, search boxes and rich text boxes in Chrome and Edge on Windows. The recording shows Slack on Windows, and the names and messages in it are made up.</p>
+      <div class="proof__foot" data-reveal data-rule>
+        <div class="proof__works">
+          <p class="proof__label" id="use-it-in">Use it in</p>
+          <ul class="apps" aria-labelledby="use-it-in">
+            {apps.map((app, i) => (
+              <li class="app" data-reveal style={`--i:${i}`} title={app.name}><span class="app__mark" set:html={app.mark} /><span class="visually-hidden">{app.name}</span></li>
+            ))}
+          </ul>
+          <p class="proof__fine">It also works in text boxes, search boxes and rich text boxes in Chrome and Edge on Windows. The recording shows Slack on Windows, and the names and messages in it are made up.</p>
+        </div>
+        <button class="proof__toggle" type="button" data-proof-toggle hidden>Pause recordings</button>
       </div>
-      <button class="proof__toggle" type="button" data-proof-toggle hidden>Pause recordings</button>
     </div>
   </div>
 </section>
@@ -136,10 +136,10 @@ const clips = [
 </script>
 
 <style>
-  .proof { padding-block: 0 calc(var(--section-gap-s) + var(--radius-band)); }
-  .proof__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2xl); }
+  .proof { padding-block: 0 calc(var(--space-xl) + var(--radius-band)); }
+  .proof__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-md); align-items: center; }
   .proof__clip { margin: 0; }
-  .proof__stage { max-width: 1080px; margin-inline: auto; padding: clamp(16px, 4.5vw, 56px); border-radius: var(--radius-card); background: linear-gradient(160deg, var(--color-sky) 0%, var(--color-paper-2) 55%, var(--color-butter) 100%); }
+  .proof__stage { padding: clamp(12px, 3vw, 32px); border-radius: var(--radius-card); background: linear-gradient(160deg, var(--color-sky) 0%, var(--color-paper-2) 55%, var(--color-butter) 100%); }
   .proof__frame { overflow: hidden; border-radius: var(--radius-key); background: var(--color-paper); box-shadow: 0 0 0 1px var(--color-shadow), 0 24px 48px -28px var(--color-shadow); }
   .proof__frame:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
   .proof__video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; }
@@ -147,11 +147,11 @@ const clips = [
   .proof__pan { display: none; margin-top: var(--space-2xs); color: var(--color-muted); font-size: var(--text-sm); }
   .proof__app { font-weight: 600; }
   .proof__note { margin-top: var(--space-2xs); color: var(--color-muted); font-size: var(--text-sm); }
-  .proof__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md) var(--space-lg); margin-top: var(--space-2xl); padding-top: var(--space-lg); --rule-color: var(--color-rule); }
+  .proof__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md) var(--space-lg); padding-top: var(--space-md); --rule-color: var(--color-rule); }
   .proof__works { display: grid; gap: var(--space-xs) var(--space-lg); max-width: 62ch; color: var(--color-ink-2); }
   .proof__label { margin-top: var(--space-sm); font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
   .proof__label:first-child { margin-top: 0; }
-  .apps { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-xl); margin: 0; padding: 0; list-style: none; }
+  .apps { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-lg); margin: 0; padding: 0; list-style: none; }
   .app { display: inline-flex; align-items: center; }
   .app__mark { display: block; width: 1.75rem; height: 1.75rem; }
   .app__mark :global(svg) { width: 100%; height: 100%; fill: currentColor; }
@@ -160,10 +160,14 @@ const clips = [
   .proof__toggle:hover { background: var(--color-paper-2); border-color: var(--color-ink-2); }
   .proof__toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
   .proof__toggle:active { background: var(--color-paper-3); }
+  @media (min-width: 60rem) {
+    .proof__grid { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: var(--space-xl) var(--space-2xl); }
+    .proof__foot { align-items: flex-start; flex-direction: column; }
+  }
   @media (max-width: 40rem) {
     .proof__stage { border-radius: 18px; }
     .proof__frame { overflow-x: auto; overscroll-behavior-x: contain; }
-    .proof__video { min-width: calc(var(--native) * 0.85px); }
+    .proof__video { min-width: calc(var(--native) * 0.5px); }
     .proof__pan { display: block; }
   }
 </style>
