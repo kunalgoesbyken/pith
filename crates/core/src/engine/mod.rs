@@ -68,6 +68,7 @@ pub struct Engine {
 
 impl Engine {
     pub fn new(config: Config) -> Self {
+        let ignores = IgnoreTracker::new(config.apps);
         Self {
             config,
             field: None,
@@ -76,7 +77,7 @@ impl Engine {
             dismissed: None,
             crowded_at: None,
             armed: false,
-            ignores: IgnoreTracker::default(),
+            ignores,
             forced: None,
             unlanded: Vec::new(),
             replacing: None,

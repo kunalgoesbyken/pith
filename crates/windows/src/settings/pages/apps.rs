@@ -30,12 +30,14 @@ fn allowed_row(apps: &AppCatalog, name: &str) -> Row {
 fn rule_rows(model: &Model) -> Vec<Row> {
     let config = &model.config;
     let rows: Vec<Row> = config
-        .blocked_apps
+        .apps
+        .distinct(&config.blocked_apps)
         .iter()
         .map(|name| blocked_row(config.apps, name))
         .chain(
             config
-                .allowed_apps
+                .apps
+                .distinct(&config.allowed_apps)
                 .iter()
                 .map(|name| allowed_row(config.apps, name)),
         )

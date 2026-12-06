@@ -68,8 +68,22 @@ impl AppCatalog {
         lowered(self.canonical(a)).eq(lowered(self.canonical(b)))
     }
 
+    pub fn id_of(&self, app: &str) -> String {
+        lowered(self.canonical(app)).collect()
+    }
+
     pub fn is_listed(&self, list: &[String], app: &str) -> bool {
         list.iter().any(|listed| self.same_app(listed, app))
+    }
+
+    pub fn distinct(&self, list: &[String]) -> Vec<String> {
+        let mut kept: Vec<String> = Vec::with_capacity(list.len());
+        for app in list {
+            if !self.is_listed(&kept, app) {
+                kept.push(app.clone());
+            }
+        }
+        kept
     }
 
     pub(crate) fn add_listed(&self, list: &mut Vec<String>, app: &str) -> bool {

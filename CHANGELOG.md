@@ -16,6 +16,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - Settings (Windows): the mouse wheel now scrolls the page when the pointer is over a text box (the Search box on Memory, Your facts and Pasted memories on About). The box used to take the wheel and do nothing with it.
+- Teams (Windows): new Teams (`ms-teams`) and classic Teams (`teams`) are now one app. Before, the Apps and Memory pages could show Teams twice, and a switch you turned off for one did nothing for the other. A settings file that lists both keeps working: the page shows one row, and turning it back on clears both names. The auto-pause counter is shared too.
 
 ## [0.3.5] - 2026-12-07
 

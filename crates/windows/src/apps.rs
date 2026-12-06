@@ -30,6 +30,6 @@ pub static APPS: AppCatalog = AppCatalog {
         "rider64",
         "zed",
     ],
-    aliases: &[],
+    aliases: &[("ms-teams", "teams")],
     ids: None,
 };
