@@ -190,6 +190,7 @@ What the others do better:
 - [Code signing policy](docs/code-signing.md): where signing stands
 - [Troubleshooting](docs/troubleshooting.md): why a suggestion is not showing
 - [Uninstall](docs/uninstall.md): everything Pith writes, and how to remove it
+- [Test checklist](docs/test-checklist.md): what to test before a release or a launch
 - [Changelog](CHANGELOG.md)
 - [Security policy](SECURITY.md) and [Code of conduct](CODE_OF_CONDUCT.md)
 
