@@ -14,6 +14,7 @@ pub enum KeyAction {
     Toggle,
     TabThrough,
     Dictate,
+    Ask,
 }
 
 impl KeyAction {
@@ -23,12 +24,15 @@ impl KeyAction {
             KeyAction::AcceptWord => Some(Event::AcceptWord),
             KeyAction::Dismiss => Some(Event::Dismiss),
             KeyAction::Trigger => Some(Event::Trigger),
-            KeyAction::Toggle | KeyAction::TabThrough | KeyAction::Dictate => None,
+            KeyAction::Toggle | KeyAction::TabThrough | KeyAction::Dictate | KeyAction::Ask => None,
         }
     }
 
     pub fn acts_alone(self) -> bool {
-        matches!(self, KeyAction::Toggle | KeyAction::TabThrough)
+        matches!(
+            self,
+            KeyAction::Toggle | KeyAction::TabThrough | KeyAction::Ask
+        )
     }
 }
 
@@ -51,6 +55,7 @@ fn bindings(keymap: &Keymap) -> Vec<Binding> {
         .iter()
         .map(|c| (KeyAction::TabThrough, *c));
     let dictate = keymap.dictate.iter().map(|c| (KeyAction::Dictate, *c));
+    let ask = keymap.ask.iter().map(|c| (KeyAction::Ask, *c));
     accept_all
         .chain(accept_word)
         .chain([(KeyAction::Dismiss, Chord::ESCAPE)])
@@ -58,6 +63,7 @@ fn bindings(keymap: &Keymap) -> Vec<Binding> {
         .chain(toggle)
         .chain(tab_through)
         .chain(dictate)
+        .chain(ask)
         .map(|(action, chord)| Binding { action, chord })
         .collect()
 }
@@ -74,6 +80,7 @@ struct Live {
     toggle: bool,
     dictate: bool,
     listening: bool,
+    ask: bool,
 }
 
 fn is_wanted(binding: &Binding, live: Live) -> bool {
@@ -82,6 +89,7 @@ fn is_wanted(binding: &Binding, live: Live) -> bool {
         KeyAction::Toggle => live.toggle,
         KeyAction::Dictate => live.dictate,
         KeyAction::Dismiss => live.armed || live.listening,
+        KeyAction::Ask => live.ask,
         _ => live.armed,
     }
 }
@@ -185,6 +193,11 @@ impl<R: Registrar> Keys<R> {
         self.reconcile();
     }
 
+    pub fn set_ask(&mut self, on: bool) {
+        self.live.ask = on;
+        self.reconcile();
+    }
+
     pub fn rebind(&mut self, keymap: &Keymap) {
         let unchanged = bindings(keymap)
             .into_iter()
@@ -212,9 +225,11 @@ pub struct Press<T> {
 impl<T> Press<T> {
     pub fn handled_by(&self, engine: &Engine) -> bool {
         match self.action {
-            KeyAction::Trigger | KeyAction::Toggle | KeyAction::TabThrough | KeyAction::Dictate => {
-                true
-            }
+            KeyAction::Trigger
+            | KeyAction::Toggle
+            | KeyAction::TabThrough
+            | KeyAction::Dictate
+            | KeyAction::Ask => true,
             KeyAction::Dismiss => engine.is_visible(),
             KeyAction::Accept | KeyAction::AcceptWord => {
                 engine.can_accept(self.at, self.chord.key == Key::Right)

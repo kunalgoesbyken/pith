@@ -3,6 +3,7 @@ mod apps;
 mod config;
 mod context;
 mod engine;
+mod facts;
 mod input;
 mod log;
 mod memory;
@@ -35,7 +36,7 @@ pub use context::other::only_closers_after;
 pub use context::policy::{SkipReason, check};
 pub use context::prompt::{CompletionRequest, Gate, build, suggestion};
 pub use context::reply::{build_reply, reply_suggestion};
-pub use engine::{Action, Engine, Event, SelectOutcome};
+pub use engine::{Action, AskReport, Engine, Event, MAX_ASK_HITS, SelectOutcome};
 pub use input::chord::{Chord, Key};
 pub use input::keys::{Binding, KeyAction, Keys, Press, PressQueue, Registrar};
 pub use log::{current_log, init_log, log, log_completion, log_panics, log_tail};
@@ -44,8 +45,8 @@ pub use memory::{
     export_json, matches_query,
 };
 pub use recent::{
-    Attribution, Glimpse, RAW_CHARS, RECALL_TOKENS, Recall, Recalled, Recent, Remembered, WINDOW,
-    is_private_title, may_look, may_recall,
+    Attribution, Glimpse, Hit, RAW_CHARS, RECALL_TOKENS, Recall, Recalled, Recent, Remembered,
+    WINDOW, is_private_title, may_ask, may_look, may_recall,
 };
 pub use redact::{hide_paths, hide_remote};
 pub use render::color::{CHANNEL_MAX, Rgb, argb};

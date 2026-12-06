@@ -1,28 +1,35 @@
 use crate::{Chord, Config, KeyAction};
 
 impl KeyAction {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Accept,
         Self::AcceptWord,
         Self::Trigger,
         Self::Toggle,
         Self::TabThrough,
         Self::Dictate,
+        Self::Ask,
         Self::Dismiss,
     ];
-    pub const REBINDABLE: [Self; 6] = [
+    pub const REBINDABLE: [Self; 7] = [
         Self::Accept,
         Self::AcceptWord,
         Self::Trigger,
         Self::Toggle,
         Self::TabThrough,
         Self::Dictate,
+        Self::Ask,
     ];
 
     pub const fn slots(self) -> usize {
         match self {
             Self::Accept | Self::AcceptWord => 2,
-            Self::Trigger | Self::Dismiss | Self::Toggle | Self::TabThrough | Self::Dictate => 1,
+            Self::Trigger
+            | Self::Dismiss
+            | Self::Toggle
+            | Self::TabThrough
+            | Self::Dictate
+            | Self::Ask => 1,
         }
     }
 }
@@ -39,7 +46,7 @@ pub(crate) fn ensure_bindable(action: KeyAction, chord: Option<Chord>) -> Result
     }
     chord.ensure_safe(&chord.to_string())?;
     match action {
-        KeyAction::Toggle | KeyAction::Dictate => chord.ensure_global(),
+        KeyAction::Toggle | KeyAction::Dictate | KeyAction::Ask => chord.ensure_global(),
         KeyAction::TabThrough => chord.ensure_tab_through(),
         _ => Ok(()),
     }
@@ -69,6 +76,7 @@ impl Config {
             KeyAction::Toggle => self.toggle_key.filter(|_| slot == 0),
             KeyAction::TabThrough => self.tab_through_key.filter(|_| slot == 0),
             KeyAction::Dictate => self.dictate_key.filter(|_| slot == 0),
+            KeyAction::Ask => self.ask_key.filter(|_| slot == 0),
         }
     }
 
@@ -84,6 +92,7 @@ impl Config {
             (KeyAction::Toggle, chord) => self.toggle_key = chord,
             (KeyAction::TabThrough, chord) => self.tab_through_key = chord,
             (KeyAction::Dictate, chord) => self.dictate_key = chord,
+            (KeyAction::Ask, chord) => self.ask_key = chord,
             (KeyAction::Dismiss, _) => {}
         }
     }
@@ -98,6 +107,7 @@ impl Config {
             toggle_key: defaults.toggle_key,
             tab_through_key: defaults.tab_through_key,
             dictate_key: defaults.dictate_key,
+            ask_key: defaults.ask_key,
             ..self.clone()
         }
     }

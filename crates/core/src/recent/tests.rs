@@ -26,6 +26,7 @@ fn seen(recent: &mut Recent, config: &Config, app: &str, title: &str, text: &str
             title: title.into(),
             text: text.into(),
             at,
+            window: 0,
         },
         config,
     );

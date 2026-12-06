@@ -58,6 +58,7 @@ impl Engine {
         let offer = self.notice.observe(&field, &self.config);
         self.offer_sign_off(offer, out);
         let finished = self.finished_word(&field);
+        let cue = self.fact_cue(&field);
         let suggestable = field.placement.is_some() && check(&field, &self.config).is_ok();
         let released = self
             .dismissed
@@ -110,7 +111,9 @@ impl Engine {
             self.note_ignored(&app, out);
         }
         self.field = Some(field);
-        if !self.start_check(finished, out) {
+        if let Some(correction) = cue {
+            self.offer_cue(correction, out);
+        } else if !self.start_check(finished, out) {
             self.schedule(out);
         }
     }

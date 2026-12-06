@@ -4,6 +4,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::fuse::{fuse, semantic_query};
+use super::hits::Hit;
 use super::recall::{Pick, Recalled, Remembered, Source};
 use super::store::{Recent, Snippet, Window};
 use crate::context::nearby::{plain, repeats};
@@ -15,6 +16,7 @@ use crate::{Memory, Profile};
 const K1: f32 = 1.2;
 const B: f32 = 0.75;
 const MIN_SCORE: f32 = 3.0;
+const ASK_MIN_SCORE: f32 = 2.0;
 const SENTENCE_WEIGHT: f32 = 2.0;
 const SECOND_PICK_SHARE: f32 = 0.5;
 const MAX_PICKS: usize = 2;
@@ -22,6 +24,7 @@ const MAX_QUERY_TERMS: usize = 64;
 const QUERY_CHARS: usize = 300;
 const MIN_TERM_CHARS: usize = 4;
 const MIN_MATCHES: usize = 2;
+const SOLO_ASK_CHARS: usize = 7;
 const MEMORY_MIN_MATCHES: usize = 4;
 const MIN_CORPUS: usize = 20;
 const COMMON_SHARE: f32 = 0.10;
@@ -240,17 +243,45 @@ fn carries_match(window: &Window, snippet: &Snippet, matched: &[&Term]) -> bool 
         .any(|term| term.rare && (whole || has_substance(&term.text)))
 }
 
-fn matched_enough(window: &Window, snippet: &Snippet, terms: &[Term]) -> bool {
-    let needed = if window.noted.is_some() {
-        MEMORY_MIN_MATCHES
-    } else {
-        MIN_MATCHES
-    };
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Intent {
+    Typing,
+    Asking,
+}
+
+impl Intent {
+    fn min_score(self) -> f32 {
+        match self {
+            Self::Typing => MIN_SCORE,
+            Self::Asking => ASK_MIN_SCORE,
+        }
+    }
+
+    fn needed(self, window: &Window) -> usize {
+        match (self, window.noted.is_some()) {
+            (Self::Asking, _) => MIN_MATCHES,
+            (Self::Typing, true) => MEMORY_MIN_MATCHES,
+            (Self::Typing, false) => MIN_MATCHES,
+        }
+    }
+}
+
+fn matched_enough(window: &Window, snippet: &Snippet, terms: &[Term], intent: Intent) -> bool {
+    let needed = intent.needed(window);
     let matched: Vec<&Term> = terms
         .iter()
         .filter(|term| snippet.tf.contains_key(&term.text))
         .collect();
-    matched.len() >= needed && carries_match(window, snippet, &matched)
+    let alone = intent == Intent::Asking
+        && matched.len() == 1
+        && matched
+            .iter()
+            .any(|term| term.rare && is_solo_term(&term.text));
+    (matched.len() >= needed || alone) && carries_match(window, snippet, &matched)
+}
+
+fn is_solo_term(term: &str) -> bool {
+    term.chars().count() >= SOLO_ASK_CHARS || has_digit(term)
 }
 
 fn score_of(snippet: &Snippet, terms: &[Term], average: f32) -> f32 {
@@ -265,11 +296,98 @@ fn score_of(snippet: &Snippet, terms: &[Term], average: f32) -> f32 {
 }
 
 pub(super) fn select(
-    (recent, about, memory): (&Recent, &Profile, &Memory),
+    stores: (&Recent, &Profile, &Memory),
     field: &FieldSnapshot,
     config: &Config,
     now: Instant,
 ) -> Recalled {
+    let ranked = rank(stores, None, (field, config, now), Intent::Typing);
+    let picks = ranked
+        .winners(MAX_PICKS)
+        .map(|candidate| Pick {
+            text: candidate.snippet.text.clone(),
+            distinctive: distinctive(candidate.window, candidate.snippet, &ranked.documents),
+            item: candidate.window.noted.map(|_| Remembered {
+                text: candidate.snippet.text.clone(),
+                app: candidate.window.app.clone(),
+                name: config.apps.display_name(&candidate.window.app),
+            }),
+            source: Source {
+                name: config.apps.display_name(&candidate.window.app),
+                title: candidate.window.title.clone(),
+            },
+            at: candidate.window.at,
+        })
+        .collect();
+    Recalled::new(picks)
+}
+
+pub(crate) fn search(
+    stores: (&Recent, &Profile, &Memory),
+    fresh: &Recent,
+    (field, config, now): (&FieldSnapshot, &Config, Instant),
+    limit: usize,
+) -> Vec<Hit> {
+    let ranked = rank(stores, Some(fresh), (field, config, now), Intent::Asking);
+    ranked
+        .winners(limit)
+        .map(|candidate| {
+            let source = Source {
+                name: config.apps.display_name(&candidate.window.app),
+                title: candidate.window.title.clone(),
+            };
+            Hit {
+                label: source.label(),
+                excerpt: candidate.snippet.text.clone(),
+                app: candidate.window.app.clone(),
+                title: candidate.window.title.clone(),
+                remembered: candidate.window.noted.is_some(),
+                window: candidate.window.handle,
+            }
+        })
+        .collect()
+}
+
+struct Ranked<'a> {
+    documents: Vec<(&'a Window, &'a Snippet)>,
+    scored: Vec<Candidate<'a>>,
+}
+
+impl<'a> Ranked<'a> {
+    fn winners(&self, limit: usize) -> impl Iterator<Item = &Candidate<'a>> {
+        let best = self.scored.first().map_or(0.0, |top| top.score);
+        self.scored
+            .iter()
+            .filter(move |candidate| candidate.score >= best * SECOND_PICK_SHARE)
+            .take(limit)
+    }
+}
+
+fn distinct<'a>(documents: Vec<(&'a Window, &'a Snippet)>) -> Vec<(&'a Window, &'a Snippet)> {
+    let mut seen: HashSet<(&str, &str, &str)> = HashSet::new();
+    documents
+        .into_iter()
+        .filter(|(window, snippet)| {
+            seen.insert((
+                window.app.as_str(),
+                window.title.as_str(),
+                snippet.text.as_str(),
+            ))
+        })
+        .collect()
+}
+
+fn rank<'a>(
+    (recent, about, memory): (&'a Recent, &'a Profile, &'a Memory),
+    fresh: Option<&'a Recent>,
+    (field, config, now): (&FieldSnapshot, &'a Config, Instant),
+    intent: Intent,
+) -> Ranked<'a> {
+    let empty = Ranked {
+        documents: Vec::new(),
+        scored: Vec::new(),
+    };
+    let fresh = fresh.map(|fresh| fresh.live(now)).into_iter().flatten();
     let recent = config
         .uses_recent()
         .then(|| recent.live(now))
@@ -283,16 +401,22 @@ pub(super) fn select(
         .then(|| memory.connected(config))
         .into_iter()
         .flatten();
-    let documents: Vec<(&Window, &Snippet)> = recent
+    let documents: Vec<(&Window, &Snippet)> = fresh
+        .chain(recent)
         .chain(standing)
         .chain(remembered)
         .chain(connected)
         .filter(|window| !is_own(config, window, field))
         .flat_map(|window| window.snippets.iter().map(move |snippet| (window, snippet)))
         .collect();
+    let documents = if intent == Intent::Asking {
+        distinct(documents)
+    } else {
+        documents
+    };
     let query = query_of(field);
     if query.is_empty() || documents.is_empty() {
-        return Recalled::default();
+        return empty;
     }
     let average =
         documents.iter().map(|(_, s)| s.len).sum::<usize>() as f32 / documents.len() as f32;
@@ -303,8 +427,8 @@ pub(super) fn select(
         .iter()
         .filter_map(|&(window, snippet)| {
             let score = score_of(snippet, &terms, average);
-            let kept = score >= MIN_SCORE
-                && matched_enough(window, snippet, &terms)
+            let kept = score >= intent.min_score()
+                && matched_enough(window, snippet, &terms, intent)
                 && !vetoes.rejects(&snippet.text);
             kept.then(|| Candidate {
                 score: score * boost(window, field, config, clock),
@@ -336,29 +460,8 @@ pub(super) fn select(
             })
         })
         .collect();
-    let scored = fuse(scored, semantic);
-    let best = scored.first().map_or(0.0, |top| top.score);
-    let picks: Vec<Pick> = scored
-        .into_iter()
-        .filter(|candidate| candidate.score >= best * SECOND_PICK_SHARE)
-        .take(MAX_PICKS)
-        .map(|candidate| {
-            let name = config.apps.display_name(&candidate.window.app);
-            Pick {
-                text: candidate.snippet.text.clone(),
-                distinctive: distinctive(candidate.window, candidate.snippet, &documents),
-                item: candidate.window.noted.map(|_| Remembered {
-                    text: candidate.snippet.text.clone(),
-                    app: candidate.window.app.clone(),
-                    name: name.clone(),
-                }),
-                source: Source {
-                    name,
-                    title: candidate.window.title.clone(),
-                },
-                at: candidate.window.at,
-            }
-        })
-        .collect();
-    Recalled::new(picks)
+    Ranked {
+        documents,
+        scored: fuse(scored, semantic),
+    }
 }

@@ -45,6 +45,7 @@ pub(crate) struct Rig {
     pub(crate) locked: Field,
     pub(crate) form: Field,
     pub(crate) thread: Field,
+    pub(crate) page: Field,
     pub(crate) actions: Receiver<Action>,
     pub(crate) inbox: Inbox,
     pub(crate) keymap: Keymap,
@@ -254,6 +255,15 @@ fn hotkey_id(keymap: &Keymap, action: KeyAction) -> i32 {
                 + usize::from(keymap.trigger.is_some())
                 + usize::from(keymap.toggle.is_some())
                 + usize::from(keymap.tab_through.is_some())
+        }
+        KeyAction::Ask => {
+            accept_all
+                + accept_word
+                + 1
+                + usize::from(keymap.trigger.is_some())
+                + usize::from(keymap.toggle.is_some())
+                + usize::from(keymap.tab_through.is_some())
+                + usize::from(keymap.dictate.is_some())
         }
     };
     before as i32 + 1

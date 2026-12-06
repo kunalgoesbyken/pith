@@ -154,6 +154,7 @@ fn glimpse(app: &str, title: &str, text: &str) -> Event {
         title: title.into(),
         text: text.into(),
         at: Instant::now(),
+        window: 0,
     })
 }
 

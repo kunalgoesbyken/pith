@@ -34,7 +34,7 @@ pub struct Attribution {
 }
 
 impl Source {
-    fn label(&self) -> String {
+    pub(super) fn label(&self) -> String {
         let app = &self.name;
         let title: String = self.title.graphemes(true).take(TITLE_GRAPHEMES).collect();
         let ellipsis = if title.len() < self.title.len() {
@@ -57,6 +57,16 @@ pub(super) struct Pick {
     pub(super) source: Source,
     pub(super) item: Option<Remembered>,
     pub(super) at: Option<Instant>,
+}
+
+impl Pick {
+    fn attributed(&self) -> (&str, Attribution) {
+        let attribution = Attribution {
+            label: self.source.label(),
+            item: self.item.clone(),
+        };
+        (self.text.as_str(), attribution)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -101,6 +111,17 @@ impl Recalled {
 
     pub fn lines(&self) -> impl Iterator<Item = &str> {
         self.0.iter().map(|pick| pick.text.as_str())
+    }
+
+    pub fn evidence(&self) -> impl Iterator<Item = (&str, Attribution)> {
+        self.0.iter().map(Pick::attributed)
+    }
+
+    pub fn recent_evidence(&self) -> impl Iterator<Item = (&str, Attribution)> {
+        self.0
+            .iter()
+            .filter(|pick| pick.at.is_some())
+            .map(Pick::attributed)
     }
 
     pub fn fit(&self, tokens: usize) -> Vec<&str> {
@@ -178,6 +199,20 @@ impl Recall {
             .collect::<Vec<_>>()
             .join("\n");
         held.recalled.attribute(shown, &known)
+    }
+
+    pub fn peek(
+        &self,
+        stores: (&Recent, &Profile, &Memory),
+        field: &FieldSnapshot,
+        config: &Config,
+        now: Instant,
+    ) -> Recalled {
+        let wanted = config.uses_recent() || config.uses_about() || config.uses_memory();
+        if !wanted || field.is_password || config.is_blocked(&field.app) {
+            return Recalled::default();
+        }
+        select(stores, field, config, now)
     }
 
     fn hold(&mut self, field: &FieldSnapshot, open: usize, recalled: Recalled) -> Recalled {

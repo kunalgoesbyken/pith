@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::replacing::SelectOutcome;
 use crate::{
     Attribution, Completion, CompletionRequest, Config, Correction, Drawn, FieldSnapshot, Glimpse,
-    Memory, Note, Placement, Profile, Sample, SignOff, Spelling, StyleMemory, TextStyle,
+    Hit, Memory, Note, Placement, Profile, Sample, SignOff, Spelling, StyleMemory, TextStyle,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -36,6 +36,13 @@ pub enum Event {
     Seen(Glimpse),
     Wipe,
     SetConfig(Config),
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AskReport {
+    pub refused: bool,
+    pub read_chars: usize,
+    pub hits: Vec<Hit>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -87,4 +94,5 @@ pub enum Action {
     Learn(Sample),
     Noticed(SignOff),
     Remember(Vec<Note>),
+    Asked(AskReport),
 }

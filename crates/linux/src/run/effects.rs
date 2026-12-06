@@ -133,7 +133,7 @@ impl App {
                 | Action::Overwrite(_)
                 | Action::Collapse { .. } => {}
                 Action::Learn(sample) => self.learn(sample),
-                Action::Noticed(_) | Action::Remember(_) => {}
+                Action::Noticed(_) | Action::Remember(_) | Action::Asked(_) => {}
                 Action::Hide => self.overlay.hide(),
                 Action::Insert(text) => self.insert(text),
                 Action::AutoPaused(apps) => {

@@ -13,6 +13,7 @@ use super::App;
 use super::dictation::{Spoken, VoiceEvent};
 use super::memory::MeaningEvent;
 use crate::control::Waker;
+use crate::field::glance::Look;
 use crate::onboarding::Event as OnboardingEvent;
 use crate::settings::UiEvent;
 use crate::sources::Pull;
@@ -24,6 +25,7 @@ pub enum Inbound {
     Spelled(u64, Spelling),
     Selected(u64, SelectOutcome),
     Seen(Glimpse),
+    AskRead(Look, isize, isize),
     Meaning(u64, MeaningEvent),
     Synced(SourceKind, u64, Box<Result<Option<Pull>, String>>),
     Voice(u64, VoiceEvent),
@@ -80,6 +82,9 @@ impl App {
                     self.dispatch(Event::Selected { id, outcome });
                 }
                 Inbound::Seen(glimpse) => self.dispatch(Event::Seen(glimpse)),
+                Inbound::AskRead(look, window, pressed_on) => {
+                    self.ask_read(look, window, pressed_on)
+                }
                 Inbound::Meaning(epoch, event) => self.meaning_event(epoch, event),
                 Inbound::Synced(kind, id, result) => self.sources_read(kind, id, *result),
                 Inbound::Voice(epoch, event) => self.voice_event(epoch, event),

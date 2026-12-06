@@ -48,6 +48,7 @@ pub struct Glimpse {
     pub title: String,
     pub text: String,
     pub at: Instant,
+    pub window: isize,
 }
 
 pub fn is_private_title(title: &str) -> bool {
@@ -65,6 +66,10 @@ pub(crate) fn is_guarded(config: &Config, app: &str, title: &str) -> bool {
 
 pub fn admits(config: &Config, app: &str, title: &str) -> bool {
     config.uses_recent() && !is_guarded(config, app, title)
+}
+
+pub fn may_ask(config: &Config, app: &str, title: &str) -> bool {
+    config.uses_ask() && !is_guarded(config, app, title)
 }
 
 pub fn may_look(config: &Config, app: &str, title: &str) -> bool {

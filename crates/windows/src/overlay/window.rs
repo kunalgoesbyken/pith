@@ -40,6 +40,32 @@ unsafe extern "system" fn procedure(
     }
 }
 
+pub(crate) fn set_capture_exclusion(hwnd: HWND, hidden: bool) -> bool {
+    let affinity = if hidden {
+        WDA_EXCLUDEFROMCAPTURE
+    } else {
+        WDA_NONE
+    };
+    match unsafe { SetWindowDisplayAffinity(hwnd, affinity) } {
+        Ok(()) => {
+            if hidden && os::build().is_some_and(|build| build < EXCLUDE_FROM_CAPTURE_BUILD) {
+                AFFINITY_EMPTY_BOX.call_once(|| {
+                    log("this Windows build cannot hide Pith from screen capture completely: a capture shows an empty box where a suggestion is");
+                });
+            }
+            true
+        }
+        Err(error) => {
+            AFFINITY_FAILED.call_once(|| {
+                log(&format!(
+                    "could not hide Pith from screen capture: {error}; suggestions stay visible in captures"
+                ));
+            });
+            false
+        }
+    }
+}
+
 pub struct Layered {
     hwnd: HWND,
     visible: bool,
@@ -78,28 +104,8 @@ impl Layered {
     }
 
     pub fn hide_from_capture(&mut self, hidden: bool) {
-        if hidden == self.hidden_from_capture {
-            return;
-        }
-        let affinity = if hidden {
-            WDA_EXCLUDEFROMCAPTURE
-        } else {
-            WDA_NONE
-        };
-        match unsafe { SetWindowDisplayAffinity(self.hwnd, affinity) } {
-            Ok(()) => {
-                self.hidden_from_capture = hidden;
-                if hidden && os::build().is_some_and(|build| build < EXCLUDE_FROM_CAPTURE_BUILD) {
-                    AFFINITY_EMPTY_BOX.call_once(|| {
-                        log("this Windows build cannot hide Pith from screen capture completely: a capture shows an empty box where a suggestion is");
-                    });
-                }
-            }
-            Err(error) => AFFINITY_FAILED.call_once(|| {
-                log(&format!(
-                    "could not hide Pith from screen capture: {error}; suggestions stay visible in captures"
-                ));
-            }),
+        if hidden != self.hidden_from_capture && set_capture_exclusion(self.hwnd, hidden) {
+            self.hidden_from_capture = hidden;
         }
     }
 

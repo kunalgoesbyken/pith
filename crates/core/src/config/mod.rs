@@ -400,6 +400,7 @@ pub struct Keymap {
     pub toggle: Option<Chord>,
     pub tab_through: Option<Chord>,
     pub dictate: Option<Chord>,
+    pub ask: Option<Chord>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -439,6 +440,9 @@ pub struct Config {
     pub tab_through_key: Option<Chord>,
     pub dictation: bool,
     pub dictate_key: Option<Chord>,
+    pub ask: bool,
+    pub ask_key: Option<Chord>,
+    pub fact_check: bool,
     pub blocked_apps: Vec<String>,
     pub allowed_apps: Vec<String>,
     #[serde(skip)]
@@ -512,6 +516,9 @@ impl Default for Config {
             tab_through_key: None,
             dictation: false,
             dictate_key: None,
+            ask: false,
+            ask_key: None,
+            fact_check: false,
             blocked_apps: Vec::new(),
             allowed_apps: Vec::new(),
             apps: &AppCatalog::EMPTY,
@@ -595,6 +602,7 @@ impl Config {
             toggle: self.toggle_key,
             tab_through: self.tab_through_key,
             dictate: self.dictate_key,
+            ask: self.ask_key,
         }
     }
 
@@ -612,6 +620,9 @@ impl Config {
         if let Some(chord) = keymap.dictate {
             chord.ensure_global()?;
         }
+        if let Some(chord) = keymap.ask {
+            chord.ensure_global()?;
+        }
         let mut taken = vec![Chord::ESCAPE];
         for chord in keymap
             .accept_all
@@ -621,6 +632,7 @@ impl Config {
             .chain(&keymap.toggle)
             .chain(&keymap.tab_through)
             .chain(&keymap.dictate)
+            .chain(&keymap.ask)
         {
             if taken.contains(chord) {
                 return Err(format!(
@@ -752,6 +764,14 @@ impl Config {
 
     pub fn uses_about(&self) -> bool {
         self.local(self.about_you)
+    }
+
+    pub fn uses_ask(&self) -> bool {
+        self.local(self.ask)
+    }
+
+    pub fn uses_fact_check(&self) -> bool {
+        self.local(self.fact_check)
     }
 
     pub fn uses_memory(&self) -> bool {

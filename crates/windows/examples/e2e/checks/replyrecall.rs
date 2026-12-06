@@ -96,6 +96,7 @@ fn glimpse(app: &str, title: &str, text: &str) -> Inbound {
         title: title.to_string(),
         text: text.to_string(),
         at: Instant::now(),
+        window: 0,
     })
 }
 

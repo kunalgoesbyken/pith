@@ -20,6 +20,7 @@ use screen::{Monitor, ScreenDc, focused_field, sample_background};
 use window::{LISTENING_CLASS, Layered, SOURCE_CLASS};
 
 pub use preview::{Picture, Sample, preview};
+pub(crate) use window::set_capture_exclusion;
 pub use window::{LISTENING_CLASS as INDICATOR_CLASS, OVERLAY_CLASS};
 
 use crate::system::appearance::Appearance;
@@ -155,18 +156,22 @@ impl Overlay {
         self.indicator.hide();
     }
 
-    pub fn offer(&mut self, label: &Label, placement: Placement) -> Drawn {
+    pub fn offer(&mut self, label: &Label, placement: Placement, source: Option<&str>) -> Drawn {
         self.chip.hide();
         let placement = match placement {
             Placement::Inline(caret) => Placement::BelowCaret(caret),
             other => other,
         };
-        self.draw(
+        let drawn = self.draw(
             std::slice::from_ref(label),
             placement,
             &TextStyle::default(),
             None,
-        )
+        );
+        if let (Drawn::Shown(_), Some(text), Some(anchor)) = (drawn, source, self.shown) {
+            self.attach(text, anchor);
+        }
+        drawn
     }
 
     fn draw(

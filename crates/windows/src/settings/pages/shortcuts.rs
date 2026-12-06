@@ -26,6 +26,10 @@ pub(super) fn describe(binding: KeyAction) -> (&'static str, &'static str) {
             "Hold to dictate",
             "Hold it, speak, let go. Needs Dictation in General.",
         ),
+        KeyAction::Ask => (
+            "Ask about this screen",
+            "Opens a small window to ask about what is on this screen. Turn on Ask in Privacy first. Ctrl+Shift+F7 is a good choice.",
+        ),
         KeyAction::Dismiss => ("Hide the suggestion", "This key cannot be changed."),
     }
 }

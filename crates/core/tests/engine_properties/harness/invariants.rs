@@ -288,7 +288,8 @@ impl Harness {
                 Action::AutoPaused(_)
                 | Action::Learn(_)
                 | Action::Noticed(_)
-                | Action::Remember(_) => {}
+                | Action::Remember(_)
+                | Action::Asked(_) => {}
                 Action::Insert(inserted_text) => {
                     self.expect(
                         self.shown.is_some() && self.armed,

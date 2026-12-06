@@ -25,6 +25,7 @@ pub struct Correction {
     pub word: String,
     pub replacement: String,
     pub boundary: String,
+    pub cue: Option<crate::Attribution>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,6 +46,13 @@ impl Label {
 impl Correction {
     pub fn current(&self) -> String {
         format!("{}{}", self.word, self.boundary)
+    }
+
+    pub fn decline_key(&self) -> String {
+        match self.cue {
+            Some(_) => format!("{} {ARROW_FORWARD} {}", self.word, self.replacement),
+            None => self.word.clone(),
+        }
     }
 
     pub fn corrected(&self) -> String {
@@ -180,6 +188,7 @@ impl Finished {
             word: self.word,
             replacement,
             boundary: self.boundary,
+            cue: None,
         })
     }
 }

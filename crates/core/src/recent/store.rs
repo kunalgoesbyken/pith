@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 use super::WINDOW;
-use super::glimpse::{Glimpse, MAX_TITLE_CHARS, admits, snippets};
+use super::glimpse::{Glimpse, MAX_TITLE_CHARS, admits, may_ask, snippets};
 use super::rank::terms;
 use crate::Config;
 use crate::context::title;
@@ -39,6 +39,7 @@ pub(crate) struct Window {
     pub(super) at: Option<Instant>,
     pub(super) noted: Option<u64>,
     pub(super) connected: bool,
+    pub(super) handle: isize,
 }
 
 impl Window {
@@ -50,6 +51,7 @@ impl Window {
             at: None,
             noted: None,
             connected: false,
+            handle: 0,
         }
     }
 
@@ -61,6 +63,7 @@ impl Window {
             at: None,
             noted: Some(noted),
             connected: false,
+            handle: 0,
         }
     }
 
@@ -77,6 +80,7 @@ impl Window {
             at: None,
             noted: None,
             connected: true,
+            handle: 0,
         })
     }
 
@@ -137,6 +141,15 @@ impl Recent {
 
     pub fn see(&mut self, glimpse: Glimpse, config: &Config) {
         let admitted = admits(config, &glimpse.app, &glimpse.title);
+        self.keep(glimpse, config, admitted);
+    }
+
+    pub fn see_for_ask(&mut self, glimpse: Glimpse, config: &Config) {
+        let admitted = may_ask(config, &glimpse.app, &glimpse.title);
+        self.keep(glimpse, config, admitted);
+    }
+
+    fn keep(&mut self, glimpse: Glimpse, config: &Config, admitted: bool) {
         let raw: String = glimpse.title.chars().take(MAX_TITLE_CHARS).collect();
         let title = title::clean(&raw, "");
         let same = |window: &Window| {
@@ -169,6 +182,7 @@ impl Recent {
             at: Some(glimpse.at),
             noted: None,
             connected: false,
+            handle: glimpse.window,
         });
         while self.windows.len() > MAX_WINDOWS || self.bytes() > MAX_TEXT_BYTES {
             self.windows.remove(0);

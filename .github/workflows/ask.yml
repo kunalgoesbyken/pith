@@ -1,0 +1,122 @@
+name: Ask and cue
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/ask.yml"
+      - "crates/core/src/facts/**"
+      - "crates/core/src/engine/**"
+      - "crates/core/src/recent/**"
+      - "crates/windows/src/ask/**"
+      - "crates/windows/src/run/**"
+      - "crates/windows/examples/e2e/**"
+
+concurrency:
+  group: ask-and-cue-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  LIBCLANG_PATH: C:\Program Files\LLVM\bin
+  MODEL_FILE: granite-4.0-350m-base-Q4_K_M.gguf
+  MODEL_URL: https://huggingface.co/ibm-granite/granite-4.0-350m-base-GGUF/resolve/b2628819fb4e3ee4a42988e532483124b3366bd2/granite-4.0-350m-base-Q4_K_M.gguf
+  MODEL_SHA256: 2c22ed74d6c11791eb017886e1356ae11a6b8207b1ab2c1dfee047370110389a
+
+jobs:
+  e2e:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - id: image
+        shell: pwsh
+        run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ steps.image.outputs.version }}
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}\pith-ask-model
+          key: ask-model-${{ env.MODEL_SHA256 }}
+      - name: Build the e2e
+        run: cargo build --locked --release -p pith-windows --example e2e
+      - name: Get the model
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\pith-ask-model"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          $file = "$dir\$env:MODEL_FILE"
+          if (-not (Test-Path $file)) { Invoke-WebRequest $env:MODEL_URL -OutFile $file }
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $env:MODEL_SHA256) { throw "model hash $hash" }
+      - name: Block the network for the e2e program
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path ".\target\release\examples\e2e.exe").Path
+          New-NetFirewallRule -DisplayName "block e2e out" -Direction Outbound -Program $exe -Action Block | Out-Null
+          New-NetFirewallRule -DisplayName "block e2e in" -Direction Inbound -Program $exe -Action Block | Out-Null
+          try {
+            Invoke-WebRequest "https://api.github.com" -TimeoutSec 10 | Out-Null
+            "the runner can still reach the network (only the e2e program is blocked)"
+          } catch { "the runner has no network" }
+      - name: Describe the session
+        shell: pwsh
+        run: |
+          "interactive: $([Environment]::UserInteractive)"
+          "session id: $((Get-Process -Id $PID).SessionId)"
+      - name: Ask
+        shell: pwsh
+        env:
+          PITH_E2E_ONLY: ask
+        run: |
+          $model = "$env:RUNNER_TEMP\pith-ask-model\$env:MODEL_FILE"
+          New-Item -ItemType Directory -Force ask-out | Out-Null
+          .\target\release\examples\e2e.exe $model ask-out *> ask-out\ask.log
+          $code = $LASTEXITCODE
+          Get-Content ask-out\ask.log | Select-String -Pattern "ask:|FAIL|passed|failed"
+          if ($code -ne 0) { Get-Content ask-out\ask.log -Tail 60; throw "ask e2e failed" }
+      - name: Cue
+        shell: pwsh
+        env:
+          PITH_E2E_ONLY: cue
+        run: |
+          $model = "$env:RUNNER_TEMP\pith-ask-model\$env:MODEL_FILE"
+          New-Item -ItemType Directory -Force cue-out | Out-Null
+          .\target\release\examples\e2e.exe $model cue-out *> cue-out\cue.log
+          $code = $LASTEXITCODE
+          Get-Content cue-out\cue.log | Select-String -Pattern "cue|FAIL|passed|failed"
+          if ($code -ne 0) { Get-Content cue-out\cue.log -Tail 80; throw "cue e2e failed" }
+      - name: Nothing from the questions or the page was kept
+        shell: pwsh
+        run: |
+          $data = Join-Path $env:TEMP "pith-e2e-data"
+          $needles = @("quarterly offsite planning dinner", "Room Fig", "3:30 pm")
+          $found = @()
+          foreach ($needle in $needles) {
+            if (Test-Path $data) {
+              Get-ChildItem $data -Recurse -File | ForEach-Object {
+                $bytes = [IO.File]::ReadAllBytes($_.FullName)
+                foreach ($encoding in @([Text.Encoding]::UTF8, [Text.Encoding]::Unicode)) {
+                  if ($encoding.GetString($bytes).Contains($needle)) { $found += "$($_.FullName): $needle" }
+                }
+              }
+            }
+            $logged = Get-Content ask-out\ask.log | Where-Object { $_ -match '^\d{10,} ' -and $_.Contains($needle) }
+            if ($logged) { $found += "Pith log line: $needle" }
+          }
+          if ($found) { $found; throw "text from the question or the page was kept" }
+          "data folder files: $((Get-ChildItem $data -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count), no match"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: ask-and-cue
+          path: |
+            ask-out
+            cue-out

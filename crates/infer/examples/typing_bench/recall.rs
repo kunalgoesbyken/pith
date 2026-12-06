@@ -93,6 +93,7 @@ pub fn store(corpus: Corpus, config: &Config) -> Recent {
                 title: title.into(),
                 text: text.into(),
                 at: Instant::now(),
+                window: 0,
             },
             config,
         );

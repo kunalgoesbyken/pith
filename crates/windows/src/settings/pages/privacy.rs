@@ -14,6 +14,9 @@ const READS: &str = "Reads the text around your caret to write a suggestion. Ski
 const RECENT: &str = "Uses text from windows you looked at in the last 45 minutes, and says where it came from. Kept in memory only, cleared when you pause, lock or quit. Skips password boxes, sign-in pages, private windows and blocked apps.";
 
 const HIDE: &str = "Keeps suggestions out of screen sharing (Zoom, Meet, Teams), screenshots and the Snipping Tool. You still see them. Windows 10 version 2004 or newer; older builds show an empty box.";
+const ASK: &str = "Press a key you set in Shortcuts to ask about the window in front of you. Read once, only on that key, and shown with where it was found. Skips password boxes and private windows. Nothing is saved or sent.";
+
+const FACT_CHECK: &str = "Offers a fix when a day, date, time, amount or number you type differs from a window you looked at or Memory. Careful on purpose: quiet when unsure.";
 
 const NEARBY: &str = "Reads the subject, labels and last message near the box you type in. Never password boxes. Stays on this PC.";
 
@@ -52,6 +55,20 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
                 "Use what I worked on recently",
                 model.config.recent_work,
                 Setting::RecentWork,
+            )),
+        Row::titled("Ask about what is on screen")
+            .caption(ASK)
+            .control(switch(
+                "Ask about what is on screen",
+                model.config.ask,
+                Setting::Ask,
+            )),
+        Row::titled("Flag a different date, time or amount")
+            .caption(FACT_CHECK)
+            .control(switch(
+                "Flag a different date, time or amount",
+                model.config.fact_check,
+                Setting::FactCheck,
             )),
     ]);
     super::style::build(model, sheet);

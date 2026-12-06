@@ -21,6 +21,7 @@ fn glimpse(app: &str) -> Event {
         title: "Calendar - Google Chrome".into(),
         text: CALENDAR.into(),
         at: Instant::now(),
+        window: 0,
     })
 }
 

@@ -1,6 +1,6 @@
 use std::sync::mpsc::Sender;
 
-use crate::{Action, Attribution, Correction, Drawn, Placement, TextStyle};
+use crate::{Action, AskReport, Attribution, Correction, Drawn, Placement, TextStyle};
 
 #[derive(Clone, Debug, Default)]
 pub struct Observer(Option<Sender<Action>>);
@@ -11,7 +11,10 @@ impl Observer {
     }
 
     pub fn observe(&self, action: &Action) {
-        if matches!(action, Action::Show { .. } | Action::Offer { .. }) {
+        if matches!(
+            action,
+            Action::Show { .. } | Action::Offer { .. } | Action::Asked(_)
+        ) {
             return;
         }
         self.send(|| action.clone());
@@ -35,6 +38,10 @@ impl Observer {
             style,
             source,
         });
+    }
+
+    pub fn observe_asked(&self, report: AskReport) {
+        self.send(|| Action::Asked(report));
     }
 
     pub fn observe_offered(&self, outcome: Drawn, correction: Correction, placement: Placement) {

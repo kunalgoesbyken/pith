@@ -1,12 +1,12 @@
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
-use pith_core::{Config, Glimpse, RAW_CHARS, log, may_look};
+use pith_core::{Config, Glimpse, RAW_CHARS, log, may_ask, may_look};
 use windows::Win32::Foundation::{E_FAIL, HWND};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
-use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetForegroundWindow};
 use windows::core::Result;
 
 use crate::field::foreground::is_shell;
@@ -94,7 +94,14 @@ impl Budget {
     }
 }
 
-enum Look {
+#[derive(Clone, Copy)]
+struct Rules {
+    admit: fn(&Config, &str, &str) -> bool,
+    own_pid: Option<u32>,
+    reason: &'static str,
+}
+
+pub enum Look {
     Refused,
     Failed,
     Seen(Glimpse),
@@ -143,7 +150,12 @@ fn serve(configs: Receiver<Config>, on_seen: SeenCallback) {
         if !watch.due(window.0 as isize, &title, now) || !quiet() {
             continue;
         }
-        let look = look(&automation, &config, own_pid, window, &title);
+        let rules = Rules {
+            admit: may_look,
+            own_pid: Some(own_pid),
+            reason: "recent work",
+        };
+        let look = look(&automation, &config, rules, window, &title);
         watch.rest(now, look.settled());
         let still_here =
             unsafe { GetForegroundWindow() } == window && window_title(window) == title;
@@ -155,30 +167,54 @@ fn serve(configs: Receiver<Config>, on_seen: SeenCallback) {
     }
 }
 
+pub(crate) fn look_now(source: Source, config: &Config) -> (Look, isize) {
+    let Ok(automation) = automation() else {
+        return (Look::Failed, 0);
+    };
+    let (window, own_pid) = match source {
+        Source::Focused => (unsafe { GetForegroundWindow() }, Some(std::process::id())),
+        Source::Window(target) => {
+            let field = HWND(target.load(std::sync::atomic::Ordering::SeqCst) as _);
+            (unsafe { GetAncestor(field, GA_ROOT) }, None)
+        }
+    };
+    if window.is_invalid() {
+        return (Look::Refused, 0);
+    }
+    let rules = Rules {
+        admit: may_ask,
+        own_pid,
+        reason: "ask",
+    };
+    let seen = look(&automation, config, rules, window, &window_title(window));
+    (seen, window.0 as isize)
+}
+
 fn look(
     automation: &IUIAutomation,
     config: &Config,
-    own_pid: u32,
+    rules: Rules,
     window: HWND,
     title: &str,
 ) -> Look {
     let Some(pid) = window_pid(window) else {
         return Look::Refused;
     };
-    if pid == own_pid || is_elevated(pid) || is_shell(window) {
+    if rules.own_pid == Some(pid) || is_elevated(pid) || is_shell(window) {
         return Look::Refused;
     }
     let Some(app) = process_name(pid) else {
         return Look::Refused;
     };
-    if !may_look(config, &app, title) {
+    if !(rules.admit)(config, &app, title) {
         return Look::Refused;
     }
     let started = Instant::now();
-    match read(automation, config, &app, window) {
+    match read(automation, config, rules.admit, &app, window) {
         Ok(Some(text)) => {
             log(&format!(
-                "recent work: {} chars, {} ms",
+                "{}: {} chars, {} ms",
+                rules.reason,
                 text.chars().count(),
                 started.elapsed().as_millis()
             ));
@@ -187,6 +223,7 @@ fn look(
                 title: title.to_string(),
                 text,
                 at: Instant::now(),
+                window: window.0 as isize,
             })
         }
         Ok(None) => Look::Refused,
@@ -226,6 +263,7 @@ fn has_password(automation: &IUIAutomation, root: &IUIAutomationElement) -> Resu
 fn read(
     automation: &IUIAutomation,
     config: &Config,
+    admit: fn(&Config, &str, &str) -> bool,
     app: &str,
     window: HWND,
 ) -> Result<Option<String>> {
@@ -233,7 +271,7 @@ fn read(
     unsafe {
         let root = automation.ElementFromHandle(window)?;
         let accessible = root.CurrentName()?.to_string();
-        if !may_look(config, app, &accessible)
+        if !admit(config, app, &accessible)
             || focused_is_password(automation)
             || has_password(automation, &root)?
         {

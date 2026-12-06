@@ -13,6 +13,7 @@ use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
 
+use crate::checks::ask::ask_panel;
 use crate::checks::capture::capture_exclusion;
 use crate::checks::diagnostics::copy_diagnostics;
 use crate::checks::document::{long_document, read_cost};
@@ -24,6 +25,7 @@ use crate::checks::expand::{
     acronyms_are_not_notes, drifting_rewrites_fall_back, expand_notes,
     tab_takes_the_phrase_over_an_abbreviation,
 };
+use crate::checks::fact::{cue_applies, cue_stays_quiet};
 use crate::checks::input::{
     paste_clipboard_care, paste_follows_focus, session_end_hides_the_overlay,
     suggest_chord_reaches_the_app,
@@ -57,13 +59,18 @@ use crate::harness::memory::print_memory;
 use crate::harness::rig::{Attempts, Report, Rig, Scenario};
 use crate::harness::window::{
     ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE, ES_PASSWORD, spawn_form_window,
-    spawn_test_window, spawn_thread_window,
+    spawn_page_window, spawn_test_window, spawn_thread_window,
 };
 
 mod checks;
 #[path = "../common/mod.rs"]
 mod common;
 mod harness;
+
+const PAGE_LINES: [&str; 2] = [
+    "Quarterly offsite planning dinner is scheduled for Thursday 14 March at 3:30 pm in Room Fig.",
+    "The marketing budget approved for the offsite dinner is 42,000 USD according to finance.",
+];
 
 use crate::checks::typo;
 
@@ -118,9 +125,11 @@ fn main() {
     let locked = spawn_test_window("Pith e2e locked", 60, 750, ES_PASSWORD | ES_AUTOHSCROLL);
     let form = spawn_form_window("Pith e2e form", 1000, 60);
     let thread = spawn_thread_window("Pith e2e thread", 1000, 290, REPLY_MESSAGE);
+    let page = spawn_page_window("Pith e2e page", 60, 300, &PAGE_LINES);
     TARGET.store(a.edit, Ordering::SeqCst);
     let config = Config {
         toggle_key: Chord::parse("Ctrl+F9").ok(),
+        ask_key: Chord::parse("Ctrl+Shift+F7").ok(),
         accept_race_ms: 0,
         ..rig_config()
     };
@@ -207,6 +216,7 @@ fn main() {
             locked,
             form,
             thread,
+            page,
             actions,
             inbox: driver_inbox,
             keymap,
@@ -224,7 +234,7 @@ fn main() {
             latencies: Vec::new(),
             attempts,
         };
-        let scenarios: [(&str, Scenario); 47] = [
+        let scenarios: [(&str, Scenario); 50] = [
             ("basic", basic_suggestions),
             ("accept", accept_word_then_rest),
             ("undo", accept_is_one_undo_step),
@@ -272,6 +282,9 @@ fn main() {
             ("replyrecall", reply_uses_recall),
             ("sources", connected_sources),
             ("lock", session_end_hides_the_overlay),
+            ("ask", ask_panel),
+            ("cue", cue_applies),
+            ("cuequiet", cue_stays_quiet),
         ];
         for (name, scenario) in scenarios {
             if !selected(only.as_deref(), name) {

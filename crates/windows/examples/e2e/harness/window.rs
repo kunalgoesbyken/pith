@@ -155,6 +155,32 @@ pub(crate) fn spawn_thread_window(title: &str, left: i32, top: i32, message: &st
     })
 }
 
+pub(crate) fn spawn_page_window(title: &str, left: i32, top: i32, lines: &[&str]) -> Field {
+    let lines: Vec<Vec<u16>> = lines.iter().map(|line| wide(line)).collect();
+    spawn_window(title, left, top, PINNED, move |host, instance| unsafe {
+        let mut y = 8;
+        for line in &lines {
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("STATIC"),
+                PCWSTR(line.as_ptr()),
+                WS_CHILD | WS_VISIBLE,
+                10,
+                y,
+                860,
+                22,
+                Some(host),
+                None,
+                Some(instance),
+                None,
+            )
+            .unwrap();
+            y += 24;
+        }
+        rich_edit(host, instance, ES_AUTOHSCROLL, (10, y, 400, 24))
+    })
+}
+
 unsafe fn rich_edit(
     host: HWND,
     instance: HINSTANCE,

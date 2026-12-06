@@ -309,6 +309,7 @@ fn recent_windows_never_leak_when_only_about_you_is_on() {
             text: "Offsite kickoff on Thursday 14 March at 3 pm in Room B with the whole team."
                 .into(),
             at: now,
+            window: 0,
         },
         &only_recent,
     );

@@ -82,6 +82,12 @@ impl Keyboard {
         }
     }
 
+    pub fn set_ask(&mut self, on: bool) {
+        if self.global {
+            self.keys.set_ask(on);
+        }
+    }
+
     pub fn rebind(&mut self, keymap: &Keymap) {
         self.keys.rebind(keymap);
     }
@@ -92,6 +98,7 @@ impl Keyboard {
         self.keys.set_toggle(false);
         self.keys.set_dictate(false);
         self.keys.set_listening(false);
+        self.keys.set_ask(false);
     }
 
     pub fn serves(&self, served: Option<u64>) -> bool {
@@ -109,6 +116,7 @@ impl App {
             KeyAction::TabThrough => self.tab_through(chord),
             KeyAction::Dictate => self.dictate_pressed(chord),
             KeyAction::Dismiss if self.dictation_listening() => self.abandon_dictation(),
+            KeyAction::Ask => self.ask_pressed(),
             _ => self.hotkey(Press {
                 action,
                 chord,

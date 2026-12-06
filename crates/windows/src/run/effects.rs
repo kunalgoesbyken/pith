@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use pith_core::{
-    Action, Chord, Completion, Correction, Drawn, Event, Observer, log, log_completion,
+    Action, AskReport, Chord, Completion, Correction, Drawn, Event, Observer, log, log_completion,
 };
 
 use super::{App, Inbound, Inbox, InsertMode, TIMER_DEBOUNCE, TIMER_REPLACE};
@@ -39,6 +39,10 @@ impl Effects {
             }
             InsertMode::Custom(insert) => insert(text),
         }
+    }
+
+    pub fn asked(&self, report: AskReport) {
+        self.observer.observe_asked(report);
     }
 
     pub fn log_result(&mut self, result: &Result<Completion, String>) {
@@ -88,7 +92,8 @@ impl App {
                     correction,
                     placement,
                 } => {
-                    let outcome = self.overlay.offer(&correction.label(), placement);
+                    let source = correction.cue.as_ref().map(|cue| cue.label.as_str());
+                    let outcome = self.overlay.offer(&correction.label(), placement, source);
                     self.effects
                         .observer
                         .observe_offered(outcome, correction, placement);
@@ -128,6 +133,7 @@ impl App {
                 }
                 Action::Learn(sample) => self.learn(sample),
                 Action::Noticed(sign_off) => self.note_sign_off(sign_off),
+                Action::Asked(_) => {}
                 Action::Remember(notes) => self.remember(notes),
                 Action::Hide => self.overlay.hide(),
                 Action::Insert(text) => self.effects.insert(text),

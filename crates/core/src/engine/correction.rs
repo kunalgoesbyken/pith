@@ -27,7 +27,7 @@ impl Engine {
 
     pub(super) fn decline_offer(&mut self) {
         if let Phase::Offering(offer) = &self.phase {
-            self.declined.insert(&offer.correction.word);
+            self.declined.insert(&offer.correction.decline_key());
         }
     }
 
@@ -120,6 +120,7 @@ impl Engine {
                 word: note.body,
                 replacement,
                 boundary: note.boundary,
+                cue: None,
             },
             shown_at: Instant::now(),
         });
@@ -173,7 +174,7 @@ impl Engine {
             }
             SelectOutcome::Unsupported => {
                 if let Some(replacing) = replacing.filter(|replacing| !replacing.aborted) {
-                    self.declined.insert(&replacing.correction.word);
+                    self.declined.insert(&replacing.correction.decline_key());
                 }
                 self.schedule(out);
             }

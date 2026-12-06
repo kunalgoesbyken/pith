@@ -106,6 +106,8 @@ pub enum Setting {
     PeopleMemory(bool),
     RecentWork(bool),
     AboutYou(bool),
+    Ask(bool),
+    FactCheck(bool),
     LongMemory(bool),
     MemoryMeaning(bool),
     Source(Kind, bool),
@@ -158,6 +160,8 @@ impl Setting {
             Self::PeopleMemory(on) => config.people_memory = *on,
             Self::RecentWork(on) => config.recent_work = *on,
             Self::AboutYou(on) => config.about_you = *on,
+            Self::Ask(on) => config.ask = *on,
+            Self::FactCheck(on) => config.fact_check = *on,
             Self::LongMemory(on) => config.long_memory = *on,
             Self::MemoryMeaning(on) => config.memory_meaning = *on,
             Self::Source(kind, on) => match kind {

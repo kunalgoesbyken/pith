@@ -1,4 +1,5 @@
 mod about;
+mod ask;
 mod commands;
 mod diagnostics;
 mod dictation;
@@ -42,6 +43,7 @@ use crate::ui::release_resources;
 use crate::voice::AudioInput;
 
 use about::About;
+use ask::Asking;
 use dictation::Dictation;
 use effects::Effects;
 pub use inbox::{Inbound, Inbox};
@@ -121,6 +123,9 @@ struct App {
     dictation: Dictation,
     inbox: Inbox,
     inbound: Receiver<Inbound>,
+    source: Source,
+    asking: Option<Asking>,
+    reading: bool,
     updates: UpdateWatch,
     updater: Option<Arc<dyn Updater>>,
 }
@@ -174,9 +179,13 @@ impl App {
             erasing: None,
             inbox,
             inbound,
+            source: options.source,
+            asking: None,
+            reading: false,
         };
         app.keyboard.set_trigger(config.enabled);
         app.keyboard.set_toggle(true);
+        app.keyboard.set_ask(app.engine.config().uses_ask());
         if app.prefs.paused() {
             app.sync();
         }
@@ -257,6 +266,7 @@ impl App {
         if self.ui_events() {
             return true;
         }
+        self.ask_events();
         while let Some(signal) = next_signal() {
             if self.signal(signal) {
                 return true;
@@ -274,7 +284,7 @@ impl App {
     fn pump(&mut self) {
         let mut message = MSG::default();
         while unsafe { GetMessageW(&mut message, None, 0, 0) }.as_bool() {
-            if !self.presenter.handles_dialog(&message) {
+            if !self.presenter.handles_dialog(&message) && !self.ask_handles(&message) {
                 unsafe {
                     let _ = TranslateMessage(&message);
                     DispatchMessageW(&message);

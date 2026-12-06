@@ -129,7 +129,7 @@ Pith needs a CPU with AVX2 (most PCs since 2015).
   </tr>
 </table>
 
-More in [Using Pith](docs/using-pith.md): the tray, the pill, typo fixes, nearby text and your style.
+More in [Using Pith](docs/using-pith.md): the tray, the pill, typo fixes, nearby text, asking about what is on screen and your style.
 
 ## Privacy
 

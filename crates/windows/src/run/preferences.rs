@@ -28,9 +28,14 @@ impl App {
         self.glance.set_config(&config);
         self.overlay.set_opacity(config.ghost_opacity);
         self.overlay.set_hide_from_capture(config.hide_from_capture);
+        self.hide_ask_from_capture(config.hide_from_capture);
         let enabled = config.enabled;
         self.dispatch(Event::SetConfig(config));
         self.keyboard.set_trigger(enabled);
+        self.keyboard.set_ask(self.engine.config().uses_ask());
+        if !self.engine.config().uses_ask() {
+            self.close_ask();
+        }
         if self.prefs.release_model() {
             self.worker.unload();
         }
