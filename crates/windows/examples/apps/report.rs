@@ -17,7 +17,7 @@ pub enum App {
 }
 
 fn plain_cases() -> Vec<Case> {
-    [Field::Textarea, Field::Editable]
+    [Field::Textarea, Field::Editable, Field::Quill]
         .into_iter()
         .map(|field| Case {
             field,
@@ -98,6 +98,7 @@ impl fmt::Display for App {
 pub enum Field {
     Textarea,
     Editable,
+    Quill,
     Native,
 }
 
@@ -106,6 +107,7 @@ impl fmt::Display for Field {
         out.write_str(match self {
             Field::Textarea => "textarea",
             Field::Editable => "editable",
+            Field::Quill => "quill",
             Field::Native => "native",
         })
     }

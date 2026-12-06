@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
-use pith_core::{Action, Config, FieldSnapshot, Placement, Rect, check};
+use pith_core::{Action, Config, FieldSnapshot, Placement, Primer, Recalled, Rect, build, check};
 use pith_windows::Reader;
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::System::Com::{
@@ -15,7 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_
 use crate::common::{overlay_visible, screenshot, tail, window_rect};
 use crate::input::{POLL, focus_field, press, type_text, visible_titles, wait_for_window};
 use crate::launch::{Target, launch, marker};
-use crate::report::{Case, Row, Variant};
+use crate::report::{Case, Field, Row, Variant};
 
 const TYPED: &str = "Hi Sarah, thanks for sending the revised contract. I reviewed the payment terms and they look good to";
 const FIELD_READY_WAIT: Duration = Duration::from_secs(20);
@@ -266,12 +266,33 @@ fn field_ready(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row)
     false
 }
 
-fn type_typed(rig: &mut Rig, row: &mut Row, window: RECT) -> String {
+fn exact_cell(snapshot: Option<&FieldSnapshot>, config: &Config) -> Result<(), String> {
+    let snapshot = snapshot.ok_or_else(|| "the reader returned nothing".to_string())?;
+    let request = build(snapshot, config, &Primer::default(), &Recalled::default());
+    let sent = format!("{}{}", request.prompt, request.forced_prefix);
+    if snapshot.before.ends_with(TYPED) && snapshot.after.text().is_empty() && sent.ends_with(TYPED)
+    {
+        Ok(())
+    } else {
+        Err(format!(
+            "before ends `{:?}` after `{:?}` prompt ends `{:?}`",
+            tail(&snapshot.before, TAIL_CHARS),
+            tail(snapshot.after.text(), TAIL_CHARS),
+            tail(&sent, TAIL_CHARS)
+        ))
+    }
+}
+
+fn type_typed(rig: &mut Rig, row: &mut Row, window: RECT, field: Field) -> String {
     type_text(TYPED);
     let typed = rig.read_until(TEXT_READ_WAIT, |snapshot| {
         snapshot.before.trim_end().ends_with(TYPED)
     });
-    match reads_cell(typed.as_ref()) {
+    let verdict = match field {
+        Field::Quill => reads_cell(typed.as_ref()).and(exact_cell(typed.as_ref(), &rig.config)),
+        _ => reads_cell(typed.as_ref()),
+    };
+    match verdict {
         Ok(()) => row.reads = "yes".to_string(),
         Err(reason) => {
             row.reads = format!("no, {reason}");
@@ -307,13 +328,14 @@ fn exercise_other_tool(
     shot: &str,
     row: &mut Row,
     variant: Variant,
+    field: Field,
 ) {
     let window = window_rect(hwnd);
     if !field_ready(rig, hwnd, out, shot, row) {
         return;
     }
     rig.drain();
-    let before = type_typed(rig, row, window);
+    let before = type_typed(rig, row, window, field);
     let focus_then = focused_element();
     let seen = rig.watch(QUIET_WAIT);
     let visible = overlay_visible();
@@ -371,14 +393,14 @@ fn describe(snapshot: &FieldSnapshot, config: &Config) -> String {
     )
 }
 
-fn exercise(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row) {
+fn exercise(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row, field: Field) {
     let window = window_rect(hwnd);
     if !field_ready(rig, hwnd, out, shot, row) {
         return;
     }
     row.nearby = nearby_cell(rig);
     rig.drain();
-    let before = type_typed(rig, row, window);
+    let before = type_typed(rig, row, window, field);
     let Some((latency, first, first_placement)) = rig.wait_show() else {
         row.ghost = format!("no, nothing in {} s", SHOW_WAIT.as_secs());
         row.fail("no ghost suggestion");
@@ -438,9 +460,9 @@ pub fn run_case(rig: &mut Rig, target: &Target, case: Case, out: &Path) -> Row {
         Some(hwnd) => {
             let shot = format!("{}-{}-{}", target.app, case.field, case.variant);
             if case.variant.ghost().is_some() {
-                exercise_other_tool(rig, hwnd, out, &shot, &mut row, case.variant);
+                exercise_other_tool(rig, hwnd, out, &shot, &mut row, case.variant, case.field);
             } else {
-                exercise(rig, hwnd, out, &shot, &mut row);
+                exercise(rig, hwnd, out, &shot, &mut row, case.field);
             }
         }
         None => row.fail(format!("no window titled `{title}`: {}", visible_titles())),
