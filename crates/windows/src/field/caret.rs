@@ -133,12 +133,48 @@ pub fn collapse_selection(element: &IUIAutomationElement, text: &str) -> Result<
     }
 }
 
-fn document_range(element: &IUIAutomationElement) -> Option<IUIAutomationTextRange> {
+pub fn document_range(element: &IUIAutomationElement) -> Option<IUIAutomationTextRange> {
     unsafe {
         element
             .GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)
             .and_then(|pattern| pattern.DocumentRange())
             .ok()
+    }
+}
+
+fn is_collapsed(range: &IUIAutomationTextRange) -> bool {
+    unsafe {
+        range
+            .CompareEndpoints(
+                TextPatternRangeEndpoint_Start,
+                range,
+                TextPatternRangeEndpoint_End,
+            )
+            .is_ok_and(|order| order == 0)
+    }
+}
+
+fn neighbour(
+    caret: &IUIAutomationTextRange,
+    bounds: Option<&IUIAutomationTextRange>,
+    endpoint: TextPatternRangeEndpoint,
+    units: i32,
+) -> Option<IUIAutomationTextRange> {
+    unsafe {
+        let range = caret.Clone().ok()?;
+        let moved = range
+            .MoveEndpointByUnit(endpoint, TextUnit_Character, units)
+            .ok()?;
+        if moved != units {
+            return None;
+        }
+        if let Some(bounds) = bounds {
+            keep_inside(&range, bounds);
+            if is_collapsed(&range) {
+                return None;
+            }
+        }
+        Some(range)
     }
 }
 
@@ -203,17 +239,15 @@ fn rects(range: &IUIAutomationTextRange) -> Vec<Rect> {
     }
 }
 
-fn uia_caret(caret: &IUIAutomationTextRange) -> Option<Rect> {
+fn uia_caret(
+    caret: &IUIAutomationTextRange,
+    bounds: Option<&IUIAutomationTextRange>,
+) -> Option<Rect> {
     if let Some(rect) = rects(caret).into_iter().next().filter(|r| r.height > 0) {
         return Some(rect);
     }
     unsafe {
-        let previous = caret.Clone().ok()?;
-        if previous
-            .MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -1)
-            .unwrap_or(0)
-            == -1
-        {
+        if let Some(previous) = neighbour(caret, bounds, TextPatternRangeEndpoint_Start, -1) {
             let text = previous
                 .GetText(-1)
                 .map(|s| s.to_string())
@@ -229,11 +263,7 @@ fn uia_caret(caret: &IUIAutomationTextRange) -> Option<Rect> {
                 });
             }
         }
-        let next = caret.Clone().ok()?;
-        if next
-            .MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, 1)
-            .unwrap_or(0)
-            == 1
+        if let Some(next) = neighbour(caret, bounds, TextPatternRangeEndpoint_End, 1)
             && let Some(first) = rects(&next).into_iter().next()
         {
             return Some(Rect {
@@ -340,8 +370,12 @@ fn accessible_caret(foreground: HWND) -> Option<Rect> {
     }
 }
 
-pub fn caret_rect(caret: &IUIAutomationTextRange, foreground: Option<HWND>) -> Option<Rect> {
-    let uia = uia_caret(caret);
+pub fn caret_rect(
+    caret: &IUIAutomationTextRange,
+    bounds: Option<&IUIAutomationTextRange>,
+    foreground: Option<HWND>,
+) -> Option<Rect> {
+    let uia = uia_caret(caret, bounds);
     let system = foreground.and_then(system_caret);
     match (uia, system) {
         (Some(u), Some(s)) if (u.x - s.x).abs() <= 6 && s.height < u.height => Some(s),
@@ -351,18 +385,18 @@ pub fn caret_rect(caret: &IUIAutomationTextRange, foreground: Option<HWND>) -> O
     }
 }
 
-pub fn font(caret: &IUIAutomationTextRange, dpi: u32) -> TextStyle {
+pub fn font(
+    caret: &IUIAutomationTextRange,
+    bounds: Option<&IUIAutomationTextRange>,
+    dpi: u32,
+) -> TextStyle {
     unsafe {
-        let Ok(range) = caret.Clone() else {
+        let Some(range) = neighbour(caret, bounds, TextPatternRangeEndpoint_Start, -1)
+            .or_else(|| neighbour(caret, bounds, TextPatternRangeEndpoint_End, 1))
+            .or_else(|| caret.Clone().ok())
+        else {
             return TextStyle::default();
         };
-        if range
-            .MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -1)
-            .unwrap_or(0)
-            == 0
-        {
-            let _ = range.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, 1);
-        }
         let family = range
             .GetAttributeValue(UIA_FontNameAttributeId)
             .ok()
@@ -389,14 +423,11 @@ fn foreground(range: &IUIAutomationTextRange) -> Option<Rgb> {
     }
 }
 
-pub fn after_color(caret: &IUIAutomationTextRange) -> Option<Rgb> {
-    unsafe {
-        let range = caret.Clone().ok()?;
-        let moved = range
-            .MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, 1)
-            .ok()?;
-        if moved == 1 { foreground(&range) } else { None }
-    }
+pub fn after_color(
+    caret: &IUIAutomationTextRange,
+    bounds: Option<&IUIAutomationTextRange>,
+) -> Option<Rgb> {
+    neighbour(caret, bounds, TextPatternRangeEndpoint_End, 1).and_then(|range| foreground(&range))
 }
 
 pub fn composing(element: &IUIAutomationElement) -> bool {

@@ -18,8 +18,8 @@ use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetForegroun
 use windows::core::{Interface, Result};
 
 use crate::field::caret::{
-    after_color, caret_range, caret_rect, collapse_selection, composing, font, has_selection,
-    runtime_id, select_before_caret, text_around,
+    after_color, caret_range, caret_rect, collapse_selection, composing, document_range, font,
+    has_selection, runtime_id, select_before_caret, text_around,
 };
 use crate::field::language::input_language;
 use crate::field::nearby;
@@ -260,6 +260,7 @@ fn read(
         let Ok(caret) = caret_range(&element) else {
             return Ok(None);
         };
+        let bounds = document_range(&element);
         let redacted = is_redacted(config, app.as_deref(), is_password);
         let surrounding = if redacted {
             None
@@ -276,7 +277,7 @@ fn read(
         let ahead = surrounding
             .as_ref()
             .filter(|text| only_closers_after(&text.after))
-            .and_then(|_| after_color(&caret));
+            .and_then(|_| after_color(&caret, bounds.as_ref()));
         let title = window_title(root);
         let private_window = config.uses_memory()
             && automation
@@ -296,7 +297,7 @@ fn read(
                 .fresh(&key, before_empty)
                 .unwrap_or_else(|| nearby.store(key, nearby::read(automation, &element, root)))
         };
-        let style = font(&caret, GetDpiForWindow(root).max(96));
+        let style = font(&caret, bounds.as_ref(), GetDpiForWindow(root).max(96));
         let element_rect = element.CurrentBoundingRectangle().ok().map(rect_of);
         Ok(Some(FieldSnapshot::from_parts(
             config,
@@ -310,7 +311,11 @@ fn read(
                 composing: composing(&element),
                 private_window,
                 language: input_language(root),
-                placement: place(caret_rect(&caret, foreground), element_rect, &work_areas()),
+                placement: place(
+                    caret_rect(&caret, bounds.as_ref(), foreground),
+                    element_rect,
+                    &work_areas(),
+                ),
                 style,
                 after_color: ahead,
                 nearby: cues,
