@@ -124,7 +124,7 @@ struct Fault {
 impl From<Fault> for Failure {
     fn from(fault: Fault) -> Self {
         if fault.keep_partial {
-            Failure::from(fault.message)
+            Failure::download(fault.message)
         } else {
             Failure::once(fault.message)
         }

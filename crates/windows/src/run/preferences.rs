@@ -65,7 +65,7 @@ impl App {
     }
 
     pub(super) fn fall_back_from(&mut self, failure: &Failure) -> bool {
-        if failure.retry_automatically {
+        if failure.keeps_model {
             return false;
         }
         let Some(previous) = self.prefs.fall_back() else {

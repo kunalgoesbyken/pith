@@ -4,6 +4,7 @@ use std::fmt;
 pub struct Failure {
     pub message: String,
     pub retry_automatically: bool,
+    pub keeps_model: bool,
 }
 
 impl Failure {
@@ -11,6 +12,15 @@ impl Failure {
         Self {
             message: message.into(),
             retry_automatically: false,
+            keeps_model: false,
+        }
+    }
+
+    pub fn download(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            retry_automatically: true,
+            keeps_model: true,
         }
     }
 }
@@ -20,6 +30,7 @@ impl From<String> for Failure {
         Self {
             message,
             retry_automatically: true,
+            keeps_model: false,
         }
     }
 }
