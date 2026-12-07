@@ -485,6 +485,7 @@ pub(crate) fn end_of_session(rig: &mut Rig) {
         title: "Team".into(),
         text: SESSION_NOTE.into(),
         at: Instant::now(),
+        window: 0,
     }));
     rig.settle(Duration::from_millis(1500));
     rig.check(
