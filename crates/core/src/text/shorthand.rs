@@ -13,6 +13,8 @@ const MIN_SPELLED_LETTERS: usize = 3;
 const MIN_STEM_LETTERS: usize = 3;
 const MAX_STEM_CUT: usize = 3;
 const MAX_STRETCH: usize = 3;
+const MAX_ENCLITIC_LETTERS: usize = 2;
+const APOSTROPHE: char = '\'';
 const VOWELS: &str = "aeiouy";
 const CLOCK_UNITS: [&str; 6] = ["am", "pm", "hr", "hrs", "min", "mins"];
 
@@ -157,28 +159,46 @@ fn numbers(text: &str) -> Vec<&str> {
         .collect()
 }
 
-fn letters(text: &str) -> Vec<String> {
+fn spoken(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut word = String::new();
     for c in text.chars().chain(std::iter::once(' ')) {
-        let inside = matches!(c, '\'' | '\u{2019}') && !word.is_empty();
         if c.is_alphabetic() {
             word.extend(c.to_lowercase());
-        } else if !inside && !word.is_empty() {
-            found.push(std::mem::take(&mut word));
+        } else if matches!(c, '\'' | '\u{2019}') && !word.is_empty() {
+            word.push(APOSTROPHE);
+        } else if !word.is_empty() {
+            let finished = std::mem::take(&mut word);
+            found.push(finished.trim_end_matches(APOSTROPHE).to_string());
         }
     }
     found
 }
 
+fn joined(word: &str) -> String {
+    word.chars().filter(|c| *c != APOSTROPHE).collect()
+}
+
+fn letters(text: &str) -> Vec<String> {
+    spoken(text).iter().map(|word| joined(word)).collect()
+}
+
 fn is_function(word: &str) -> bool {
-    word.chars().count() < MIN_CONTENT_LETTERS || FUNCTION_WORDS.contains(&word)
+    match word.split_once(APOSTROPHE) {
+        Some((stem, tail)) => {
+            tail.chars().count() <= MAX_ENCLITIC_LETTERS
+                && (is_function(stem) || stem.strip_suffix('n').is_some_and(is_function))
+        }
+        None => word.chars().count() < MIN_CONTENT_LETTERS || FUNCTION_WORDS.contains(&word),
+    }
 }
 
 fn content(text: &str) -> Vec<String> {
-    let mut found = letters(text);
-    found.retain(|word| !is_function(word));
-    found
+    spoken(text)
+        .iter()
+        .filter(|word| !is_function(word))
+        .map(|word| joined(word))
+        .collect()
 }
 
 fn is_subsequence(short: &str, long: &str) -> bool {
@@ -211,27 +231,27 @@ struct Term {
 impl Term {
     fn is_kept(&self, written: &[String]) -> bool {
         let found = |word: &String| written.iter().any(|w| counterpart(word, w));
-        found(&self.word)
-            || self
-                .spelled
-                .as_ref()
-                .is_some_and(|spelled| spelled.iter().all(found))
+        match &self.spelled {
+            Some(spelled) => written.contains(&self.word) || spelled.iter().all(found),
+            None => found(&self.word),
+        }
     }
 
     fn allows(&self, written: &str) -> bool {
-        counterpart(&self.word, written)
-            || self
-                .spelled
-                .iter()
-                .flatten()
-                .any(|spelled| counterpart(spelled, written))
+        match &self.spelled {
+            Some(spelled) => {
+                self.word == written || spelled.iter().any(|long| counterpart(long, written))
+            }
+            None => counterpart(&self.word, written),
+        }
     }
 }
 
 fn terms(note: &str) -> Vec<Term> {
-    letters(note)
-        .into_iter()
+    spoken(note)
+        .iter()
         .filter(|word| !is_function(word))
+        .map(|word| joined(word))
         .map(|word| Term {
             spelled: abbreviation(&word).map(content),
             word,
@@ -242,11 +262,12 @@ fn terms(note: &str) -> Vec<Term> {
 pub(crate) fn adds_nothing(note: &str, expansion: &str) -> bool {
     let (kept, written) = (numbers(note), numbers(expansion));
     let terms = terms(note);
-    let words = content(expansion);
+    let every_word = letters(expansion);
+    let new_words = content(expansion);
     kept.iter().all(|n| written.contains(n))
         && written.iter().all(|n| kept.contains(n))
-        && terms.iter().all(|term| term.is_kept(&words))
-        && words
+        && terms.iter().all(|term| term.is_kept(&every_word))
+        && new_words
             .iter()
             .all(|word| terms.iter().any(|term| term.allows(word)))
 }

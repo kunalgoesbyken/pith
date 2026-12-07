@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use pith_core::{Config, Reach, Transfer};
+use pith_core::{Config, Model, Reach, Transfer};
 use pith_windows::{Controls, Onboarding, OnboardingEvent, OnboardingStep, Outcome};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -164,6 +164,12 @@ fn onboarding_failure() -> usize {
         "closing after failure still writes the marker so the window does not return",
         window.poll() == Outcome::Closed && marker.exists(),
         format!("{:?}", window.step()),
+    );
+    let notice = Model::Failed("offline & retry".into()).welcome_closed_notice();
+    report.check(
+        "closing the welcome window with a failed model shows the failure notice that points to Retry",
+        notice.contains("could not") && notice.contains("Retry") && !notice.contains("still getting"),
+        notice.to_string(),
     );
     let _ = std::fs::remove_file(&marker);
     report.failed

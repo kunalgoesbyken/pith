@@ -320,6 +320,16 @@ fn guard(rig: &mut Rig, field: Field) {
             "Thanks, I will send it by Monday.",
         ),
         (
+            "a longer word the shorthand does not mean",
+            "cant make it, resched to mon?",
+            "Can't make it, reschedule to this month?",
+        ),
+        (
+            "a friend where the day was meant",
+            "thx will send by fri",
+            "Thanks, I will send it by my friend.",
+        ),
+        (
             "the line unchanged",
             "thx will send by fri",
             "thx will send by fri",
@@ -350,6 +360,31 @@ fn guard(rig: &mut Rig, field: Field) {
     );
     rig.key(KeyAction::Dismiss);
     rig.settle(Duration::from_millis(300));
+    contractions(rig, field);
+}
+
+fn contractions(rig: &mut Rig, field: Field) {
+    for (name, line, written) in [
+        (
+            "a contraction with will",
+            "thx, will do eod",
+            "Thanks, I'll do it by EOD",
+        ),
+        (
+            "I am written as I'm",
+            "pls note i am out tmrw",
+            "Please note I'm out tomorrow.",
+        ),
+    ] {
+        let offer = offer_for(rig, field, line, &format!(" {written}"));
+        rig.check(
+            &format!("expand contractions: a rewrite with {name} is offered"),
+            offer.as_ref().is_some_and(|c| c.replacement == written),
+            format!("{line:?}: {offer:?}"),
+        );
+        rig.key(KeyAction::Dismiss);
+        rig.settle(Duration::from_millis(300));
+    }
 }
 
 fn stale(rig: &mut Rig, field: Field) {
@@ -569,6 +604,12 @@ pub(crate) fn tab_takes_the_phrase_over_an_abbreviation(rig: &mut Rig) {
             " to St. Louis,",
         ),
         ("I met", " J. Smith for lunch, ok", " J. Smith for lunch,"),
+        (
+            "Sounds good,",
+            " see you at 5. Thanks for the update, bye",
+            " see you at 5.",
+        ),
+        ("The upload", " took 5 ms. Then we left", " took 5 ms."),
     ];
     for (prefix, fake, expected) in rows {
         rig.fresh(field, prefix);

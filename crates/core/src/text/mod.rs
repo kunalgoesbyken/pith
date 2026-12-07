@@ -21,7 +21,8 @@ pub(crate) fn is_inline_space(c: char) -> bool {
 
 const CLOSED_SENTENCE_ENDS: [char; 3] = ['。', '！', '？'];
 const SPACED_SENTENCE_ENDS: [char; 7] = ['.', '!', '?', '।', '॥', '؟', '…'];
-const TITLES: [&str; 8] = ["dr", "mr", "mrs", "ms", "prof", "st", "mt", "vs"];
+const TITLES: [&str; 4] = ["dr", "mr", "mrs", "prof"];
+const NAME_PREFIXES: [&str; 3] = ["Ms", "St", "Mt"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SentenceEnd {
@@ -44,6 +45,10 @@ fn ends_with_initialism(text: &str) -> bool {
 
 pub(crate) fn is_title(word: &str) -> bool {
     TITLES.contains(&word.to_lowercase().as_str())
+}
+
+pub(crate) fn is_name_prefix(word: &str) -> bool {
+    NAME_PREFIXES.contains(&word)
 }
 
 fn ends_with_title(text: &str) -> bool {

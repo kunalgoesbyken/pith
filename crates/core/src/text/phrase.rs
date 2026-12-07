@@ -1,7 +1,7 @@
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::suffix::{TERMINAL, is_closer};
-use super::{SPACED_SENTENCE_ENDS, ends_with_initialism, is_title, is_word_like};
+use super::{SPACED_SENTENCE_ENDS, ends_with_initialism, is_name_prefix, is_title, is_word_like};
 use crate::style::spaces_words;
 
 fn clause_mark(segment: &str) -> Option<char> {
@@ -15,10 +15,6 @@ fn is_number(word: &str) -> bool {
     word.chars().all(char::is_numeric)
 }
 
-fn continues_after_period(before_mark: &str, last_word: &str) -> bool {
-    ends_with_initialism(before_mark) || is_number(last_word)
-}
-
 fn is_initial(word: &str) -> bool {
     word.chars().count() == 1 && word.chars().all(char::is_uppercase)
 }
@@ -27,7 +23,11 @@ fn period_continues(rest: &str, last_word: &str) -> bool {
     match rest.trim_start().chars().next() {
         None => false,
         Some(next) if next.is_lowercase() => true,
-        Some(next) => next.is_uppercase() && (is_title(last_word) || is_initial(last_word)),
+        Some(next) if next.is_numeric() => is_number(last_word),
+        Some(next) => {
+            next.is_uppercase()
+                && (is_title(last_word) || is_name_prefix(last_word) || is_initial(last_word))
+        }
     }
 }
 
@@ -62,7 +62,7 @@ pub fn next_phrase(suggestion: &str) -> &str {
             continue;
         };
         let mark_end = start + segment.len();
-        if segment == "." && continues_after_period(&suggestion[..mark_end], last_word) {
+        if segment == "." && ends_with_initialism(&suggestion[..mark_end]) {
             continue;
         }
         let end = closers_end(suggestion, mark_end);
@@ -121,7 +121,9 @@ mod tests {
                 "\u{597D}\u{3002}\u{201D}\u{0301}",
             ),
             (" well\u{2026} I think so", " well\u{2026}"),
-            (" am 3. Mai, ok", " am 3. Mai,"),
+            (" am 3. Mai, ok", " am 3."),
+            (" see you at 5. Thanks, bye", " see you at 5."),
+            (" took 5 ms. Then we left", " took 5 ms."),
             (" 1. buy milk, 2. eggs", " 1. buy milk,"),
             (" and then 3.5. ok", " and then 3.5. ok"),
             (

@@ -16,6 +16,14 @@ impl Failure {
         }
     }
 
+    pub fn damaged(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            retry_automatically: false,
+            keeps_model: true,
+        }
+    }
+
     pub fn download(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),

@@ -18,8 +18,8 @@ use crate::checks::capture::{capture_exclusion, settings_capture_exclusion};
 use crate::checks::diagnostics::copy_diagnostics;
 use crate::checks::document::{long_document, read_cost};
 use crate::checks::downloads::{
-    choice_survives_a_network_failure, erase_during_a_download, rapid_voice_toggle,
-    unloadable_model_falls_back,
+    choice_survives_a_network_failure, damaged_download_keeps_the_choice, erase_during_a_download,
+    prepare_other_model, rapid_voice_toggle, unloadable_model_falls_back,
 };
 use crate::checks::expand::{
     acronyms_are_not_notes, drifting_rewrites_fall_back, expand_notes,
@@ -50,7 +50,7 @@ use crate::checks::sources::{Scripted, connected_sources};
 use crate::checks::storage::{
     config_recovery, end_of_session, erase_everything, memory_age, set_aside_rules, settings_notice,
 };
-use crate::checks::style::{learning_respects_privacy, style_learning};
+use crate::checks::style::{learning_respects_privacy, sign_off_respects_privacy, style_learning};
 use crate::checks::suggestion::{
     basic_suggestions, caret_moves, escape_then_flicker, multi_line, selection_while_visible,
     switching_fields, typing_through_and_escape,
@@ -168,7 +168,7 @@ fn main() {
                     idle_unload_secs,
                 })
             } else {
-                resolve_backend(config, ModelPreset::Standard, &models, superseded, &|_| {})
+                prepare_other_model(config, &models, superseded)
             };
             if let Ok(mut seen) = attempted.lock() {
                 seen.push((preset, backend.as_ref().err().map(|f| f.message.clone())));
@@ -237,7 +237,7 @@ fn main() {
             latencies: Vec::new(),
             attempts,
         };
-        let scenarios: [(&str, Scenario); 57] = [
+        let scenarios: [(&str, Scenario); 58] = [
             ("basic", basic_suggestions),
             ("accept", accept_word_then_rest),
             ("undo", accept_is_one_undo_step),
@@ -276,6 +276,7 @@ fn main() {
             ("typoskip", typo::skips),
             ("style", style_learning),
             ("styleprivate", learning_respects_privacy),
+            ("signoff", sign_off_respects_privacy),
             ("capture", capture_exclusion),
             ("expand", expand_notes),
             ("expandacronym", acronyms_are_not_notes),
@@ -328,9 +329,10 @@ fn main() {
             rig.resume_target();
             overlay_anchors_without_a_usable_caret(&mut rig);
         }
-        let downloads: [(&str, Scenario); 4] = [
+        let downloads: [(&str, Scenario); 5] = [
             ("voicetoggle", rapid_voice_toggle),
             ("netfail", choice_survives_a_network_failure),
+            ("damaged", damaged_download_keeps_the_choice),
             ("loadfail", unloadable_model_falls_back),
             ("erase", erase_during_a_download),
         ];

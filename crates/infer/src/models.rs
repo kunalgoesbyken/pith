@@ -126,7 +126,7 @@ impl From<Fault> for Failure {
         if fault.keep_partial {
             Failure::download(fault.message)
         } else {
-            Failure::once(fault.message)
+            Failure::damaged(fault.message)
         }
     }
 }
@@ -145,6 +145,13 @@ impl Fault {
             keep_partial: false,
         }
     }
+}
+
+fn stop_if_cancelled(cancelled: &dyn Fn() -> bool) -> Result<(), Fault> {
+    if cancelled() {
+        return Err(Fault::resumable(CANCELLED));
+    }
+    Ok(())
 }
 
 fn disk_fault(error: io::Error) -> Fault {
@@ -245,6 +252,7 @@ pub fn download_with_idle_limit(
     cancelled: &dyn Fn() -> bool,
     progress: &dyn Fn(Transfer),
 ) -> Result<PathBuf, Failure> {
+    stop_if_cancelled(cancelled)?;
     fs::create_dir_all(dir).map_err(|e| Failure::from(disk_fault(e)))?;
     let target = dir.join(spec.file);
     let partial = partial_path(spec, dir);
@@ -290,9 +298,7 @@ fn hash_saved(
     let mut file = File::open(partial).map_err(disk_fault)?;
     let mut buffer = vec![0u8; READ_BUFFER];
     loop {
-        if cancelled() {
-            return Err(Fault::resumable(CANCELLED));
-        }
+        stop_if_cancelled(cancelled)?;
         let read = file.read(&mut buffer).map_err(disk_fault)?;
         if read == 0 {
             return Ok(());
@@ -393,9 +399,7 @@ fn open_unless_cancelled(
     cancelled: &dyn Fn() -> bool,
 ) -> Result<File, Fault> {
     exclusive(|| {
-        if cancelled() {
-            return Err(Fault::resumable(CANCELLED));
-        }
+        stop_if_cancelled(cancelled)?;
         open_partial(partial, keep).map_err(disk_fault)
     })
 }
@@ -406,9 +410,7 @@ fn keep_unless_cancelled(
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), Fault> {
     exclusive(|| {
-        if cancelled() {
-            return Err(Fault::resumable(CANCELLED));
-        }
+        stop_if_cancelled(cancelled)?;
         fs::rename(partial, target).map_err(disk_fault)
     })
 }
@@ -422,6 +424,7 @@ fn receive(
     cancelled: &dyn Fn() -> bool,
     progress: &dyn Fn(Transfer),
 ) -> Result<u64, Fault> {
+    stop_if_cancelled(cancelled)?;
     let mut response = request(spec, agent, saved)?;
     let start = accepted_start(&response, spec, saved)?;
     if start == 0 {
@@ -438,9 +441,7 @@ fn receive(
     let mut buffer = vec![0u8; READ_BUFFER];
     let mut written = start;
     loop {
-        if cancelled() {
-            return Err(Fault::resumable(CANCELLED));
-        }
+        stop_if_cancelled(cancelled)?;
         let read = reader.read(&mut buffer).map_err(read_fault)?;
         if read == 0 {
             break;
@@ -510,6 +511,7 @@ mod tests {
     #[test]
     fn a_damaged_download_is_never_retried_by_itself() {
         assert!(!Failure::from(Fault::damaged("x")).retry_automatically);
+        assert!(Failure::from(Fault::damaged("x")).keeps_model);
         assert!(Failure::from(Fault::resumable("x")).retry_automatically);
     }
 

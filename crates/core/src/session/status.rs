@@ -3,6 +3,12 @@ use crate::{Pause, SkipReason, Transfer};
 pub const MODEL_READY_NOTICE: &str = "The model is downloaded and checked. Pith is ready.";
 pub const DOWNLOADING_TITLE: &str = "Downloading the model";
 
+const RUNNING_NOTICE: &str = "Pith is running in the tray";
+const PREPARING_NOTICE: &str =
+    "Pith is still getting its model ready. Open Settings, Model to see the progress or retry.";
+const FAILED_NOTICE: &str =
+    "Pith could not get its model ready. Open Settings, Model, then choose Retry.";
+
 pub fn model_failed_notice(error: &str) -> String {
     format!("Pith could not load its model: {error}")
 }
@@ -13,6 +19,16 @@ pub enum Model {
     Downloading(Transfer),
     Ready,
     Failed(String),
+}
+
+impl Model {
+    pub fn welcome_closed_notice(&self) -> &'static str {
+        match self {
+            Self::Ready => RUNNING_NOTICE,
+            Self::Failed(_) => FAILED_NOTICE,
+            Self::Loading | Self::Downloading(_) => PREPARING_NOTICE,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

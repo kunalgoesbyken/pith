@@ -8,6 +8,7 @@ use windows::core::PCWSTR;
 
 use crate::common::wide;
 use crate::harness::actions::{inserted, requests};
+use crate::harness::edit::send_text;
 use crate::harness::fixtures::PROSE;
 use crate::harness::rig::Rig;
 use crate::harness::window::{Field, set_title};
@@ -79,6 +80,68 @@ pub(crate) fn learning_respects_privacy(rig: &mut Rig) {
     rig.settle(Duration::from_millis(500));
     rig.apply(Setting::StyleMemory(false));
     rig.use_field(rig.a);
+}
+
+const PRIVATE_TITLE: &str = "Pith e2e target - Incognito";
+const MESSAGE_BODY: &str = "the contract looks fine to me";
+const SIGN_OFFS: [(&str, &str); 2] = [("Best", "Kunal"), ("Cheers", "Maria")];
+
+fn is_noticed(action: &Action) -> bool {
+    matches!(action, Action::Noticed(_))
+}
+
+fn type_message(rig: &mut Rig, field: Field, closing: &str, name: &str) -> bool {
+    rig.place(field, "", 0);
+    rig.drain();
+    rig.type_slowly(field.edit, MESSAGE_BODY, 15);
+    for line in [closing, name] {
+        send_text(field.edit, "\r\n");
+        rig.type_slowly(field.edit, line, 15);
+        if line == closing {
+            rig.type_slowly(field.edit, ",", 15);
+        }
+    }
+    rig.place(field, "", 0);
+    rig.settle(Duration::from_millis(900))
+        .iter()
+        .any(is_noticed)
+}
+
+fn three_messages(rig: &mut Rig, field: Field, closing: &str, name: &str) -> Vec<bool> {
+    (0..3)
+        .map(|_| type_message(rig, field, closing, name))
+        .collect()
+}
+
+pub(crate) fn sign_off_respects_privacy(rig: &mut Rig) {
+    let field = rig.a;
+    rig.apply(Setting::AboutYou(true));
+    let (closing, name) = SIGN_OFFS[0];
+    let normal = three_messages(rig, field, closing, name);
+    rig.check(
+        "sign-off control: the third message with the same sign-off in a normal window is noticed",
+        normal == [false, false, true],
+        format!("{normal:?}"),
+    );
+    set_title(field, PRIVATE_TITLE);
+    std::thread::sleep(Duration::from_millis(400));
+    let (closing, name) = SIGN_OFFS[1];
+    let private = three_messages(rig, field, closing, name);
+    rig.check(
+        "sign-off privacy: three messages in a window titled Incognito are never noticed",
+        private.iter().all(|noticed| !noticed),
+        format!("{private:?}"),
+    );
+    set_title(field, TARGET_TITLE);
+    std::thread::sleep(Duration::from_millis(400));
+    let back = three_messages(rig, field, closing, name);
+    rig.check(
+        "sign-off privacy: the private messages did not count, so a normal window needs three of its own",
+        back == [false, false, true],
+        format!("{back:?}"),
+    );
+    rig.apply(Setting::AboutYou(false));
+    rig.fresh(field, "");
 }
 
 fn is_learn(action: &Action) -> bool {

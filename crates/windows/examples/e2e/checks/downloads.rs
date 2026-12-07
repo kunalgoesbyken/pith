@@ -1,10 +1,16 @@
 use std::cell::Cell;
 use std::fs::{self, File};
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
 use std::path::Path;
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use pith_core::{ModelPreset, Setting};
-use pith_infer::{SPEECH_FILES, SPEECH_FOLDER, models_dir, speech_ready};
+use pith_core::{Config, ModelPreset, Setting, available_cores};
+use pith_infer::{
+    Backend, Failure, ModelSpec, SPEECH_FILES, SPEECH_FOLDER, download, models_dir,
+    resolve_backend, speech_ready,
+};
 use pith_windows::{Inbound, UiEvent};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IDOK, IDYES, PostMessageW, WM_COMMAND};
@@ -24,6 +30,64 @@ const SETTLES: Duration = Duration::from_secs(3);
 const POLL: Duration = Duration::from_millis(2);
 const SLOW_BYTES_PER_SECOND: usize = 3 * 1024 * 1024;
 const GAP: Duration = Duration::from_millis(150);
+const DAMAGED_BYTES: usize = 200_000;
+const HEADER_END: &[u8] = b"\r\n\r\n";
+const NO_SUCH_SHA256: &str = "0000000000000000000000000000000000000000000000000000000000000000";
+
+static DAMAGED_SERVER: Mutex<Option<String>> = Mutex::new(None);
+
+fn answer_with_damaged_file(mut client: TcpStream) {
+    let mut request = Vec::new();
+    let mut byte = [0u8; 1];
+    while !request.ends_with(HEADER_END) {
+        if client.read_exact(&mut byte).is_err() {
+            return;
+        }
+        request.push(byte[0]);
+    }
+    let head =
+        format!("HTTP/1.1 200 OK\r\nContent-Length: {DAMAGED_BYTES}\r\nConnection: close\r\n\r\n");
+    let _ = client.write_all(head.as_bytes());
+    let _ = client.write_all(&vec![7u8; DAMAGED_BYTES]);
+}
+
+fn serve_damaged_file() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("damaged file server");
+    let url = format!(
+        "http://{}/model.gguf",
+        listener.local_addr().expect("address")
+    );
+    std::thread::spawn(move || {
+        for client in listener.incoming().flatten() {
+            std::thread::spawn(move || answer_with_damaged_file(client));
+        }
+    });
+    url
+}
+
+pub(crate) fn prepare_other_model(
+    config: &Config,
+    models: &Path,
+    superseded: &dyn Fn() -> bool,
+) -> Result<Backend, Failure> {
+    let served = DAMAGED_SERVER.lock().ok().and_then(|url| url.clone());
+    let Some(url) = served else {
+        return resolve_backend(config, ModelPreset::Standard, models, superseded, &|_| {});
+    };
+    let spec = ModelSpec {
+        file: ModelPreset::Large.spec().file,
+        url: Box::leak(url.into_boxed_str()),
+        bytes: DAMAGED_BYTES as u64,
+        sha256: NO_SUCH_SHA256,
+    };
+    let model_path = download(&spec, models, superseded, &|_| {})?;
+    Ok(Backend::Local {
+        model_path,
+        threads: config.resolved_threads(available_cores()),
+        context_tokens: config.context_tokens,
+        idle_unload_secs: config.idle_unload_secs,
+    })
+}
 
 fn names(dir: &Path) -> Vec<String> {
     fs::read_dir(dir)
@@ -132,6 +196,57 @@ pub(crate) fn choice_survives_a_network_failure(rig: &mut Rig) {
         "a network error keeps the chosen model and does not switch back",
         attempts.len() == 1,
         format!("{attempts:?}"),
+    );
+    rig.apply(Setting::Model(ModelPreset::Standard));
+    std::thread::sleep(SETTLES);
+}
+
+pub(crate) fn damaged_download_keeps_the_choice(rig: &mut Rig) {
+    let models = models_dir(&rig.data_dir);
+    let previous = ModelPreset::Standard.spec();
+    let kept = models.join(previous.file);
+    let _ = fs::create_dir_all(&models);
+    let planted = File::create(&kept).and_then(|file| file.set_len(previous.bytes));
+    if let Ok(mut served) = DAMAGED_SERVER.lock() {
+        *served = Some(serve_damaged_file());
+    }
+    let before = rig.attempts.lock().map_or(0, |attempts| attempts.len());
+    rig.apply(Setting::Model(ModelPreset::Large));
+    std::thread::sleep(FAILURE_SETTLES);
+    let attempts: Vec<_> = rig
+        .attempts
+        .lock()
+        .map(|attempts| attempts[before..].to_vec())
+        .unwrap_or_default();
+    if let Ok(mut served) = DAMAGED_SERVER.lock() {
+        *served = None;
+    }
+    let left = names(&models);
+    let _ = fs::remove_file(&kept);
+    rig.check(
+        "the previous model is on disk to fall back to",
+        planted.is_ok(),
+        format!("{planted:?}"),
+    );
+    rig.check(
+        "the served file is damaged and the checksum catches it",
+        attempts.first().is_some_and(|(preset, error)| {
+            *preset == ModelPreset::Large
+                && error
+                    .as_deref()
+                    .is_some_and(|message| message.contains("checksum mismatch"))
+        }),
+        format!("{attempts:?}"),
+    );
+    rig.check(
+        "a damaged download keeps the chosen model and does not switch back",
+        attempts.len() == 1,
+        format!("{attempts:?}"),
+    );
+    rig.check(
+        "a damaged download leaves no part behind for Retry to trip over",
+        !left.iter().any(|name| name.ends_with(PART_SUFFIX)),
+        format!("{left:?}"),
     );
     rig.apply(Setting::Model(ModelPreset::Standard));
     std::thread::sleep(SETTLES);

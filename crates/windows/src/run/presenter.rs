@@ -1,5 +1,5 @@
 use pith_core::{
-    Config, Counts, KeyAction, MODEL_READY_NOTICE, Model, Preferences, Standing, TrayView, log,
+    Config, Counts, KeyAction, MODEL_READY_NOTICE, Preferences, Standing, TrayView, log,
     model_failed_notice,
 };
 use pith_infer::{Folders, downloaded, partly_downloaded};
@@ -21,10 +21,6 @@ use crate::system::rival;
 use crate::system::update::Update;
 use crate::tray::{Tray, TrayEvent, TrayFace};
 use crate::ui::confirm_warning;
-
-const RUNNING_NOTICE: &str = "Pith is running in the tray";
-const PREPARING_NOTICE: &str =
-    "Pith is still getting its model ready. Open Settings, Model to see the progress or retry.";
 
 pub struct Presenter {
     tray: Option<Tray>,
@@ -179,12 +175,7 @@ impl Presenter {
             Outcome::Finished | Outcome::Closed => {}
         }
         self.onboarding = None;
-        let notice = if *self.standing.model() == Model::Ready {
-            RUNNING_NOTICE
-        } else {
-            PREPARING_NOTICE
-        };
-        self.notify(notice);
+        self.notify(self.standing.model().welcome_closed_notice());
         self.open_settings(prefs);
         false
     }

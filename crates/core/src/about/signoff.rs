@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::context::typed::TypedRun;
+use crate::recent::may_keep;
 use crate::{Config, FieldSnapshot};
 
 const CLOSINGS: [&str; 22] = [
@@ -188,6 +189,9 @@ impl Notice {
             return None;
         }
         if run.follow(field, TYPED_TAIL_CHARS) {
+            if !may_keep(field, &run.typed) {
+                self.run = None;
+            }
             return None;
         }
         self.restart(field)
