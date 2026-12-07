@@ -560,6 +560,12 @@ impl Config {
         ..Chord::plain(Key::Function(9))
     };
 
+    pub const SUGGESTED_ASK_KEY: Chord = Chord {
+        ctrl: true,
+        shift: true,
+        ..Chord::plain(Key::Function(7))
+    };
+
     pub fn from_toml(source: &str, apps: &'static AppCatalog) -> Result<Self, String> {
         let config = toml_edit::de::from_str::<Self>(source).map_err(|e| e.to_string())?;
         Self { apps, ..config }.validate()

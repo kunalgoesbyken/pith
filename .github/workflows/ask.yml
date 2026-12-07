@@ -81,8 +81,9 @@ jobs:
           .\target\release\examples\e2e.exe $model ask-out *> ask-out\ask.log
           $code = $LASTEXITCODE
           Get-Content ask-out\ask.log | Select-String -Pattern "ask:|FAIL|passed|failed"
-          if ($code -ne 0) { Get-Content ask-out\ask.log -Tail 60; throw "ask e2e failed" }
+          if ($code -ne 0) { Get-Content ask-out\ask.log -Tail 60; Get-Content (Join-Path $env:TEMP "pith-e2e-data\pith.log") -Tail 30; throw "ask e2e failed" }
       - name: Cue
+        if: ${{ !cancelled() }}
         shell: pwsh
         env:
           PITH_E2E_ONLY: cue
@@ -92,7 +93,7 @@ jobs:
           .\target\release\examples\e2e.exe $model cue-out *> cue-out\cue.log
           $code = $LASTEXITCODE
           Get-Content cue-out\cue.log | Select-String -Pattern "cue|FAIL|passed|failed"
-          if ($code -ne 0) { Get-Content cue-out\cue.log -Tail 80; throw "cue e2e failed" }
+          if ($code -ne 0) { Get-Content cue-out\cue.log -Tail 80; Get-Content (Join-Path $env:TEMP "pith-e2e-data\pith.log") -Tail 30; throw "cue e2e failed" }
       - name: Nothing from the questions or the page was kept
         shell: pwsh
         run: |

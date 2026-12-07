@@ -104,7 +104,7 @@ impl Engine {
                 ignored = self.unengaged_app();
             }
         }
-        if self.typed_past(&field) {
+        if self.typed_past(&field) && !self.continues_number(&field) {
             self.decline_offer(false);
         }
         self.reset(out);

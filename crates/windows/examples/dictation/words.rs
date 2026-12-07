@@ -77,3 +77,49 @@ pub fn wav_bytes(samples: &[f32]) -> Vec<u8> {
     }
     bytes
 }
+
+const NOISE_SECONDS: usize = 4;
+const NOISE_LEVEL: f32 = 0.08;
+const HUM_HZ: f32 = 120.0;
+const SYLLABLE_HZ: f32 = 4.0;
+const CLICK_GAP: usize = RATE * 2 / 5;
+const CLICK_LENGTH: usize = RATE / 50;
+
+pub fn noise_clips() -> Vec<(&'static str, Vec<f32>)> {
+    let length = RATE * NOISE_SECONDS;
+    let mut noise = Noise(SEED);
+    let white: Vec<f32> = (0..length)
+        .map(|_| NOISE_LEVEL * noise.gaussian())
+        .collect();
+    let hum: Vec<f32> = (0..length)
+        .map(|at| {
+            let phase = std::f32::consts::TAU * HUM_HZ * at as f32 / RATE as f32;
+            NOISE_LEVEL * phase.sin() + 0.2 * NOISE_LEVEL * noise.gaussian()
+        })
+        .collect();
+    let mut smooth = 0.0f32;
+    let babble: Vec<f32> = (0..length)
+        .map(|at| {
+            smooth = 0.9 * smooth + 0.1 * noise.gaussian();
+            let beat = std::f32::consts::TAU * SYLLABLE_HZ * at as f32 / RATE as f32;
+            4.0 * NOISE_LEVEL * smooth * (0.5 + 0.5 * beat.sin())
+        })
+        .collect();
+    let clicks: Vec<f32> = (0..length)
+        .map(|at| {
+            let inside = at % CLICK_GAP;
+            if inside < CLICK_LENGTH {
+                let fade = 1.0 - inside as f32 / CLICK_LENGTH as f32;
+                3.0 * NOISE_LEVEL * fade * noise.gaussian()
+            } else {
+                0.05 * NOISE_LEVEL * noise.gaussian()
+            }
+        })
+        .collect();
+    vec![
+        ("white noise", white),
+        ("120 Hz hum", hum),
+        ("syllable-rate babble", babble),
+        ("clicks", clicks),
+    ]
+}

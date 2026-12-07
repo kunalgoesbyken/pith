@@ -160,7 +160,12 @@ impl Setting {
             Self::PeopleMemory(on) => config.people_memory = *on,
             Self::RecentWork(on) => config.recent_work = *on,
             Self::AboutYou(on) => config.about_you = *on,
-            Self::Ask(on) => config.ask = *on,
+            Self::Ask(on) => {
+                config.ask = *on;
+                if *on && config.ask_key.is_none() {
+                    config.ask_key = Some(Config::SUGGESTED_ASK_KEY);
+                }
+            }
             Self::FactCheck(on) => config.fact_check = *on,
             Self::LongMemory(on) => config.long_memory = *on,
             Self::MemoryMeaning(on) => config.memory_meaning = *on,

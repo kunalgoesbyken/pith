@@ -28,6 +28,8 @@ const PRIVATE_FIELD: &str =
     "Pith does not dictate into password fields or apps you turned it off in.";
 const MICROPHONE_BLOCKED: &str = "Windows is blocking the microphone for desktop apps. Allow it in Settings, Privacy, Microphone.";
 const NOTHING_HEARD: &str = "Pith did not hear any words. If this keeps happening, check that Windows allows desktop apps to use the microphone.";
+const PAUSED_WHILE_WRITING: &str =
+    "Pith was paused while it wrote, so the words were not inserted.";
 const FIELD_CHANGED: &str =
     "The text box changed while Pith was writing, so the words were not inserted.";
 const WRITE_FAILED: &str = "Pith could not turn the sound into words.";
@@ -123,7 +125,6 @@ struct Target {
 enum Phase {
     Idle,
     Reading {
-        recording: Recording,
         since: Instant,
         chord: Chord,
     },
@@ -354,17 +355,11 @@ impl App {
             self.presenter.notify(PAUSED);
             return;
         }
-        match self.dictation.input.begin() {
-            Ok(recording) => {
-                self.dictation.phase = Phase::Reading {
-                    recording,
-                    since: Instant::now(),
-                    chord,
-                };
-                self.queue_dictation(chord);
-            }
-            Err(error) => self.notify_capture_error(error),
-        }
+        self.dictation.phase = Phase::Reading {
+            since: Instant::now(),
+            chord,
+        };
+        self.queue_dictation(chord);
     }
 
     fn notify_capture_error(&self, error: CaptureError) {
@@ -378,25 +373,26 @@ impl App {
     }
 
     pub(super) fn dictation_field_read(&mut self) {
-        let Phase::Reading {
-            recording,
-            since,
-            chord,
-        } = std::mem::replace(&mut self.dictation.phase, Phase::Idle)
+        let Phase::Reading { since, chord } =
+            std::mem::replace(&mut self.dictation.phase, Phase::Idle)
         else {
             return;
         };
         let Some(field) = self.dictation.field.clone() else {
-            recording.abandon();
             self.presenter.notify(NO_FIELD);
             return;
         };
-        let app = Some(field.app.as_str()).filter(|app| !app.is_empty());
-        if is_redacted(self.prefs.saved(), app, field.is_password) {
-            recording.abandon();
+        if self.private_field(&field) {
             self.presenter.notify(PRIVATE_FIELD);
             return;
         }
+        let recording = match self.dictation.input.begin() {
+            Ok(recording) => recording,
+            Err(error) => {
+                self.notify_capture_error(error);
+                return;
+            }
+        };
         let target = target_of(&field);
         self.dictation.phase = Phase::Listening {
             recording,
@@ -510,9 +506,8 @@ impl App {
         self.overlay.stop_listening();
         self.keyboard.set_listening(false);
         match std::mem::replace(&mut self.dictation.phase, Phase::Idle) {
-            Phase::Listening { recording, .. } | Phase::Reading { recording, .. } => {
-                recording.abandon();
-            }
+            Phase::Listening { recording, .. } => recording.abandon(),
+            Phase::Reading { .. } => {}
             other => self.dictation.phase = other,
         }
         self.arm_unload();
@@ -567,6 +562,10 @@ impl App {
         }
         self.overlay.stop_listening();
         self.arm_unload();
+        if !self.prefs.saved().uses_dictation() {
+            log("dictation was turned off while writing, so nothing was inserted");
+            return;
+        }
         let spoken = match result {
             Ok(spoken) => spoken,
             Err(reason) => {
@@ -591,6 +590,10 @@ impl App {
             self.presenter.notify(NOTHING_HEARD);
             return;
         }
+        if self.prefs.paused() || !self.prefs.saved().enabled {
+            self.presenter.notify(PAUSED_WHILE_WRITING);
+            return;
+        }
         if !self.still_in(&target) {
             self.presenter.notify(FIELD_CHANGED);
             return;
@@ -598,15 +601,17 @@ impl App {
         self.effects.insert(inserted(&target, &spoken.text));
     }
 
+    fn private_field(&self, field: &FieldSnapshot) -> bool {
+        let app = Some(field.app.as_str()).filter(|app| !app.is_empty());
+        is_redacted(self.prefs.saved(), app, field.is_password)
+    }
+
     fn still_in(&self, target: &Target) -> bool {
-        let app = Some(target.app.as_str()).filter(|app| !app.is_empty());
-        let active = !self.prefs.paused() && self.prefs.saved().enabled;
-        active
-            && self.dictation.field.as_ref().is_some_and(|field| {
-                field.field_id == target.field_id
-                    && field.app == target.app
-                    && !is_redacted(self.prefs.saved(), app, field.is_password)
-            })
+        self.dictation.field.as_ref().is_some_and(|field| {
+            field.field_id == target.field_id
+                && field.app == target.app
+                && !self.private_field(field)
+        })
     }
 }
 

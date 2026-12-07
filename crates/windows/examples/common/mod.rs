@@ -166,3 +166,23 @@ pub fn announced_role(hwnd: HWND) -> Option<i32> {
     }
     i32::try_from(&value).ok()
 }
+
+pub fn announced_name(hwnd: HWND) -> Option<String> {
+    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
+    use windows::Win32::System::Variant::VARIANT;
+    use windows::Win32::UI::Accessibility::{
+        HUIANODE, UIA_NamePropertyId, UiaGetPropertyValue, UiaNodeFromHandle, UiaNodeRelease,
+    };
+    use windows::core::BSTR;
+
+    let mut node = HUIANODE::default();
+    let mut value = VARIANT::default();
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        UiaNodeFromHandle(hwnd, &mut node).ok()?;
+        let read = UiaGetPropertyValue(node, UIA_NamePropertyId.0, &mut value);
+        let _ = UiaNodeRelease(node);
+        read.ok()?;
+    }
+    BSTR::try_from(&value).ok().map(|name| name.to_string())
+}

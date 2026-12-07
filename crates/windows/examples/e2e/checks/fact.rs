@@ -23,7 +23,7 @@ struct Evidence {
     text: &'static str,
 }
 
-const EVIDENCE: [Evidence; 10] = [
+const EVIDENCE: [Evidence; 11] = [
     Evidence {
         app: "chrome.exe",
         title: "Calendar - Google Chrome",
@@ -73,6 +73,15 @@ const EVIDENCE: [Evidence; 10] = [
         app: "winword.exe",
         title: "Travel - Word",
         text: "Travel allowance for the Herons trip is 5,000 EUR. Travel allowance for the Kittens trip starts on 1 June.",
+    },
+    Evidence {
+        app: "sheets.exe",
+        title: "Amounts - Sheets",
+        text: "The catering deposit confirmed for the Basilica gala dinner is $1,500.
+The ticket price announced for the Violet recital season is $12.50.
+The seed round closed for the Cobalt startup is $5 million.
+The scholarship fund pledged for the Mango cohort is Rs 1,50,000.
+The vendor retainer agreed for the Quartz summit is $2,000.",
     },
 ];
 
@@ -176,6 +185,41 @@ const OFFERS: [Offers; 15] = [
     },
 ];
 
+const LONG_NUMBERS: [Offers; 2] = [
+    Offers {
+        typed: "the catering deposit confirmed for the basilica gala dinner is $1,200",
+        boundary: ".",
+        word: "$1,200",
+        replacement: "$1,500",
+    },
+    Offers {
+        typed: "the ticket price announced for the violet recital season is $12.30",
+        boundary: ".",
+        word: "$12.30",
+        replacement: "$12.50",
+    },
+];
+
+const MID_NUMBER: [(&str, &str); 5] = [
+    (
+        "the catering deposit confirmed for the basilica gala dinner is $1",
+        ",",
+    ),
+    (
+        "the ticket price announced for the violet recital season is $12",
+        ".",
+    ),
+    ("the seed round closed for the cobalt startup is $5", " "),
+    (
+        "the scholarship fund pledged for the mango cohort is Rs 1",
+        ",",
+    ),
+    (
+        "the scholarship fund pledged for the mango cohort is RS 1",
+        ",",
+    ),
+];
+
 const QUIET: &[&str] = &[
     "the orchard budget review meeting for quarterly planning is on Thursday",
     "the orchard budget review meeting for quarterly planning starts at 15:00",
@@ -248,22 +292,37 @@ fn prepare(rig: &mut Rig) {
     rig.settle(Duration::from_millis(600));
 }
 
+fn typing_on_is_not_declining(rig: &mut Rig) {
+    let field = rig.a;
+    let typed = "the vendor retainer agreed for the quartz summit is $1";
+    type_clause(rig, field, typed, ",");
+    let first = offered(rig);
+    rig.check(
+        "cue: a number that may still grow is flagged only when no source continues it",
+        first.is_some(),
+        format!("{first:?}"),
+    );
+    send_text(field.edit, "5");
+    rig.settle(Duration::from_millis(500));
+    let end = text_length(field.edit);
+    select_range(field.edit, end - 2, end);
+    send_text(field.edit, "");
+    std::thread::sleep(SNAPSHOT_GAP);
+    send_text(field.edit, ",");
+    let again = offered(rig);
+    rig.check(
+        "cue: typing on through a number does not decline the partial",
+        again.is_some(),
+        format!("{again:?}"),
+    );
+    rig.key(KeyAction::Dismiss);
+    rig.settle(Duration::from_millis(500));
+}
+
 pub(crate) fn cue_applies(rig: &mut Rig) {
     let field = rig.a;
     prepare(rig);
-    for case in &OFFERS {
-        type_clause(rig, field, case.typed, case.boundary);
-        let offer = offered(rig);
-        rig.check(
-            &format!("cue: {:?} is offered {:?}", case.word, case.replacement),
-            offer.as_ref().is_some_and(|correction| {
-                correction.word == case.word
-                    && correction.replacement == case.replacement
-                    && correction.boundary == case.boundary
-            }),
-            format!("{offer:?}"),
-        );
-    }
+    offers_are_made(rig, &OFFERS);
     type_clause(
         rig,
         field,
@@ -330,11 +389,34 @@ pub(crate) fn cue_applies(rig: &mut Rig) {
         cue_offers(&seen).is_empty(),
         format!("{seen:?}"),
     );
+    offers_are_made(rig, &LONG_NUMBERS);
+    typing_on_is_not_declining(rig);
+}
+
+fn offers_are_made(rig: &mut Rig, cases: &[Offers]) {
+    let field = rig.a;
+    for case in cases {
+        type_clause(rig, field, case.typed, case.boundary);
+        let offer = offered(rig);
+        rig.check(
+            &format!("cue: {:?} is offered {:?}", case.word, case.replacement),
+            offer.as_ref().is_some_and(|correction| {
+                correction.word == case.word
+                    && correction.replacement == case.replacement
+                    && correction.boundary == case.boundary
+            }),
+            format!("{offer:?}"),
+        );
+    }
 }
 
 fn quiet(rig: &mut Rig, name: &str, typed: &str) {
+    quiet_at(rig, name, typed, " ");
+}
+
+fn quiet_at(rig: &mut Rig, name: &str, typed: &str, boundary: &str) {
     let field = rig.a;
-    type_clause(rig, field, typed, " ");
+    type_clause(rig, field, typed, boundary);
     let seen = rig.settle(QUIET_WAIT);
     rig.check(
         &format!("cue stays quiet: {name}"),
@@ -354,6 +436,14 @@ pub(crate) fn cue_stays_quiet(rig: &mut Rig) {
     prepare(rig);
     for typed in QUIET {
         quiet(rig, typed, typed);
+    }
+    for (typed, boundary) in MID_NUMBER {
+        quiet_at(
+            rig,
+            &format!("{typed}{boundary} could still become a longer number"),
+            typed,
+            boundary,
+        );
     }
     let host = rig.a.host;
     let sentence = "the orchard budget review meeting for quarterly planning is on Sunday";

@@ -34,6 +34,7 @@ impl App {
         self.dispatch(Event::SetConfig(config));
         self.keyboard.set_trigger(enabled);
         self.keyboard.set_ask(self.engine.config().uses_ask());
+        self.hold_ask_key();
         if !self.engine.config().uses_ask() {
             self.close_ask();
         }

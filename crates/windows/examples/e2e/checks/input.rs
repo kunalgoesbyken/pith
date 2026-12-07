@@ -330,9 +330,21 @@ pub(crate) fn suggest_chord_reaches_the_app(rig: &mut Rig) {
     );
 }
 
+pub(crate) fn post_session_change(reason: u32) {
+    let control = unsafe { FindWindowW(w!("PithControl"), None).expect("control window") };
+    unsafe {
+        PostMessageW(
+            Some(control),
+            WM_WTSSESSION_CHANGE,
+            WPARAM(reason as usize),
+            LPARAM(1),
+        )
+        .expect("post session change");
+    }
+}
+
 pub(crate) fn session_end_hides_the_overlay(rig: &mut Rig) {
     let field = rig.a;
-    let control = unsafe { FindWindowW(w!("PithControl"), None).expect("control window") };
     for (name, reason) in [
         ("lock", WTS_SESSION_LOCK),
         ("remote disconnect", WTS_REMOTE_DISCONNECT),
@@ -343,15 +355,7 @@ pub(crate) fn session_end_hides_the_overlay(rig: &mut Rig) {
             continue;
         };
         rig.drain();
-        unsafe {
-            PostMessageW(
-                Some(control),
-                WM_WTSSESSION_CHANGE,
-                WPARAM(reason as usize),
-                LPARAM(1),
-            )
-            .expect("post session change");
-        }
+        post_session_change(reason);
         let seen = rig.settle(Duration::from_millis(600));
         rig.check(
             &format!("{name} hides the suggestion and lets go of the keys"),

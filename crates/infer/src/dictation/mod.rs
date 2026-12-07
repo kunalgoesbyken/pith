@@ -8,6 +8,7 @@ mod wav;
 
 pub use candle_transformers::models::whisper::Config as SpeechConfig;
 pub use files::{SPEECH_FILES, SPEECH_FOLDER, download_speech, speech_bytes, speech_ready};
+pub use text::spoken;
 pub use transcriber::{Transcriber, Transcript};
 pub use wav::read_wav;
 

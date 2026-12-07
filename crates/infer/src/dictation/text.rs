@@ -54,10 +54,5 @@ pub fn spoken(raw: &str) -> String {
         .chars()
         .filter(|character| !MUSIC_NOTES.contains(character))
         .collect();
-    let plain = squeezed(&plain);
-    let unbracketed = squeezed(&without_groups(&plain, ROUND));
-    if unbracketed.is_empty() {
-        return String::new();
-    }
-    plain
+    squeezed(&without_groups(&plain, ROUND))
 }

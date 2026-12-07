@@ -67,6 +67,7 @@ const TIMER_REARM: usize = 3;
 const TIMER_REPLACE: usize = 4;
 const TIMER_DICTATE: usize = 5;
 const TIMER_DICTATE_IDLE: usize = 6;
+const TIMER_ASK_FOCUS: usize = 7;
 const MIN_POLL_MS: u32 = 16;
 
 pub enum InsertMode {
@@ -135,6 +136,7 @@ struct App {
     source: Source,
     asking: Option<Asking>,
     reading: bool,
+    ask_key_reported: bool,
     updates: UpdateWatch,
     updater: Option<Arc<dyn Updater>>,
     stores_tended: Instant,
@@ -194,10 +196,12 @@ impl App {
             asking: None,
             reading: false,
             stores_tended: Instant::now(),
+            ask_key_reported: false,
         };
         app.keyboard.set_trigger(config.enabled);
         app.keyboard.set_toggle(true);
         app.keyboard.set_ask(app.engine.config().uses_ask());
+        app.hold_ask_key();
         if app.prefs.paused() {
             app.sync();
         }
@@ -236,6 +240,7 @@ impl App {
             Signal::Timer(TIMER_REPLACE) => self.replace_timed_out(),
             Signal::Timer(TIMER_DICTATE) => self.dictation_tick(),
             Signal::Timer(TIMER_DICTATE_IDLE) => self.dictation_idle(),
+            Signal::Timer(TIMER_ASK_FOCUS) => self.ask_focus(),
             Signal::Timer(_) => {}
             Signal::Power => self.power_changed(),
             Signal::Locked => self.session_ended(),
@@ -250,6 +255,8 @@ impl App {
     }
 
     fn session_ended(&mut self) {
+        self.close_ask();
+        self.abandon_dictation();
         self.dispatch(Event::Field(None));
         self.dispatch(Event::Wipe);
     }

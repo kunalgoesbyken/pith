@@ -1,7 +1,12 @@
-use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
+use unicode_segmentation::UnicodeSegmentation;
+use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     EndPaint, HDC, InvalidateRect, PAINTSTRUCT, RDW_ALLCHILDREN, RDW_INVALIDATE, RedrawWindow,
 };
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+};
+use windows::Win32::UI::Accessibility::{CAccPropServices, IAccPropServices, PROPID_ACC_NAME};
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, SetFocus, VK_ESCAPE, VK_RETURN};
@@ -9,12 +14,13 @@ use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindow
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::layout::{COPY_LABEL, FOOTER, HINT, Layout, OPEN_LABEL, build};
+use super::layout::{COPY_LABEL, FOOTER, HINT, LINE_SLACK, Layout, OPEN_LABEL, build};
 use super::{AskEvent, MAX_ROWS, Model, Row, clear, emit, install, read, update};
 use crate::overlay::set_capture_exclusion;
+use crate::system::wide::wide;
 use crate::ui::{
-    self, BASE_DPI, Canvas, Corner, FOCUS_RING, Look, Parent, RADIUS_CONTROL, Role, STROKE, Scale,
-    Surface, Text, Theme, Tone, height, rect, width,
+    self, BASE_DPI, Canvas, Corner, FOCUS_RING, Look, Parent, RADIUS_CONTROL, Rgb, Role, STROKE,
+    Scale, Surface, Text, Theme, Tone, height, measure, paint_backdrop, rect, width,
 };
 
 const CLASS: PCWSTR = w!("PithAsk");
@@ -23,7 +29,13 @@ const WINDOW: WINDOW_STYLE =
 const WINDOW_EX: WINDOW_EX_STYLE = WINDOW_EX_STYLE(WS_EX_TOPMOST.0 | WS_EX_TOOLWINDOW.0);
 const EDIT_ID: i32 = 100;
 const COPY_ID: i32 = 101;
+const STATUS_ID: i32 = 102;
+const FOOTER_ID: i32 = 103;
 const OPEN_ID: i32 = 110;
+const ROW_ID: i32 = 120;
+const ELLIPSIS: char = '\u{2026}';
+const QUESTION_NAME: &str = "Ask Pith a question about this screen";
+const COPY_NAME: &str = "Copy these sources to the clipboard";
 const TOP_DIVISOR: i32 = 4;
 const BN_CLICKED_CODE: usize = 0;
 const EN_SETFOCUS_CODE: usize = 0x100;
@@ -71,28 +83,6 @@ fn paint_page(canvas: &Canvas, model: &Model, layout: &Layout, focused: bool) {
     let palette = &model.theme.palette;
     canvas.clear(palette.page);
     paint_field(canvas, model, layout, focused);
-    canvas.text(
-        layout.status,
-        &model.status,
-        Text::new(Role::Caption, palette.text_secondary),
-    );
-    for (row, place) in model.rows.iter().zip(&layout.rows) {
-        canvas.text(
-            place.label,
-            &row.label,
-            Text::new(Role::BodyStrong, palette.text),
-        );
-        canvas.text(
-            place.excerpt,
-            &row.excerpt,
-            Text::new(Role::Caption, palette.text_secondary).wrapping(),
-        );
-    }
-    canvas.text(
-        layout.footer,
-        FOOTER,
-        Text::new(Role::Caption, palette.text_tertiary),
-    );
 }
 
 fn paint_client(window: HWND, hdc: HDC) {
@@ -113,10 +103,62 @@ fn child(window: HWND, id: i32) -> HWND {
     unsafe { GetDlgItem(Some(window), id) }.unwrap_or_default()
 }
 
+fn shifted(bounds: RECT, within: RECT) -> RECT {
+    rect(
+        bounds.left - within.left,
+        bounds.top - within.top,
+        width(bounds),
+        height(bounds),
+    )
+}
+
+fn paint_row(canvas: &Canvas, model: &Model, index: usize) {
+    let palette = &model.theme.palette;
+    let layout = build(model.scale, model.rows.len());
+    let (Some(row), Some(place), Some(excerpt)) = (
+        model.rows.get(index),
+        layout.rows.get(index),
+        model.excerpts.get(index),
+    ) else {
+        return;
+    };
+    canvas.text(
+        shifted(place.label, place.block),
+        &row.label,
+        Text::new(Role::BodyStrong, palette.text),
+    );
+    canvas.text(
+        shifted(place.excerpt, place.block),
+        excerpt,
+        Text::new(Role::Caption, palette.text_secondary).wrapping(),
+    );
+}
+
 fn draw_item(item: &DRAWITEMSTRUCT, model: &Model) {
     let surface = surface(model);
+    let palette = &model.theme.palette;
     let id = item.CtlID as i32;
-    if id == COPY_ID {
+    if id == STATUS_ID {
+        paint_backdrop(item, &surface, |canvas, local| {
+            canvas.text(
+                local,
+                &model.status,
+                Text::new(Role::Caption, palette.text_secondary),
+            );
+        });
+    } else if id == FOOTER_ID {
+        paint_backdrop(item, &surface, |canvas, local| {
+            canvas.text(
+                local,
+                FOOTER,
+                Text::new(Role::Caption, palette.text_tertiary),
+            );
+        });
+    } else if (ROW_ID..ROW_ID + MAX_ROWS as i32).contains(&id) {
+        paint_backdrop(item, &surface, |canvas, _| {
+            paint_row(canvas, model, (id - ROW_ID) as usize);
+        });
+    } else if id == COPY_ID {
         ui::draw(
             item,
             &surface,
@@ -156,22 +198,90 @@ fn place(control: HWND, bounds: windows::Win32::Foundation::RECT, visible: bool)
     }
 }
 
+fn fitted(scale: Scale, text: &str, area: RECT) -> String {
+    let style = Text::new(Role::Caption, Rgb::BLACK).wrapping();
+    let room = height(area) + scale.px(LINE_SLACK);
+    let fits = |candidate: &str| measure(scale, candidate, style, width(area)).1 <= room;
+    if fits(text) {
+        return text.to_string();
+    }
+    let ends: Vec<usize> = text
+        .grapheme_indices(true)
+        .map(|(start, grapheme)| start + grapheme.len())
+        .collect();
+    let trimmed = |count: usize| {
+        let kept = count.checked_sub(1).map_or("", |last| &text[..ends[last]]);
+        format!("{}{ELLIPSIS}", kept.trim_end())
+    };
+    let (mut low, mut high) = (0, ends.len());
+    while low < high {
+        let middle = (low + high).div_ceil(2);
+        if fits(&trimmed(middle)) {
+            low = middle;
+        } else {
+            high = middle - 1;
+        }
+    }
+    trimmed(low)
+}
+
+fn set_name(control: HWND, name: &str) {
+    let name = wide(name);
+    unsafe {
+        let _ = SetWindowTextW(control, PCWSTR(name.as_ptr()));
+    }
+}
+
+fn row_name(index: usize, row: &Row) -> String {
+    format!("Result {}: {}. {}", index + 1, row.label, row.excerpt)
+}
+
+fn open_name(index: usize, row: &Row) -> String {
+    format!("{OPEN_LABEL} {}: {}", index + 1, row.label)
+}
+
 fn relayout(window: HWND) {
-    let Some((layout, scale, open)) = read(|model| {
+    let Some((layout, scale, rows, status)) = read(|model| {
         (
             build(model.scale, model.rows.len()),
             model.scale,
-            model.rows.iter().map(|row| row.open).collect::<Vec<_>>(),
+            model.rows.clone(),
+            model.status.clone(),
         )
     }) else {
         return;
     };
+    let excerpts: Vec<String> = rows
+        .iter()
+        .zip(&layout.rows)
+        .map(|(row, place)| fitted(scale, &row.excerpt, place.excerpt))
+        .collect();
+    update(|model| model.excerpts = excerpts);
+    place(child(window, STATUS_ID), layout.status, true);
+    set_name(child(window, STATUS_ID), &status);
     place(child(window, EDIT_ID), layout.edit, true);
     place(child(window, COPY_ID), layout.copy, !layout.rows.is_empty());
+    place(child(window, FOOTER_ID), layout.footer, true);
     for index in 0..MAX_ROWS {
-        let shown = open.get(index).copied().unwrap_or(false);
-        let bounds = layout.rows.get(index).map_or(layout.copy, |row| row.open);
-        place(child(window, OPEN_ID + index as i32), bounds, shown);
+        let row = rows.get(index);
+        let bounds = layout.rows.get(index);
+        place(
+            child(window, ROW_ID + index as i32),
+            bounds.map_or(layout.copy, |place| place.block),
+            row.is_some(),
+        );
+        place(
+            child(window, OPEN_ID + index as i32),
+            bounds.map_or(layout.copy, |place| place.open),
+            row.is_some_and(|row| row.open),
+        );
+        if let Some(row) = row {
+            set_name(child(window, ROW_ID + index as i32), &row_name(index, row));
+            set_name(
+                child(window, OPEN_ID + index as i32),
+                &open_name(index, row),
+            );
+        }
     }
     let (frame_width, frame_height) = ui::frame_size(layout.client, WINDOW, scale.0);
     unsafe {
@@ -220,6 +330,10 @@ fn button_clicked(id: i32) -> Option<AskEvent> {
         }
         _ => None,
     }
+}
+
+fn focused_button() -> Option<AskEvent> {
+    button_clicked(unsafe { GetDlgCtrlID(GetFocus()) })
 }
 
 fn submitted(window: HWND) {
@@ -278,7 +392,10 @@ unsafe extern "system" fn procedure(
             return LRESULT(0);
         }
         WM_COMMAND if id == IDOK.0 => {
-            submitted(window);
+            match focused_button() {
+                Some(event) => emit(event),
+                None => submitted(window),
+            }
             return LRESULT(0);
         }
         WM_COMMAND if code == BN_CLICKED_CODE => {
@@ -372,6 +489,24 @@ fn centre_on(window: HWND, anchor: HWND) {
     }
 }
 
+fn name_edit(edit: HWND, name: &str) {
+    let name = wide(name);
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        if let Ok(services) =
+            CoCreateInstance::<_, IAccPropServices>(&CAccPropServices, None, CLSCTX_INPROC_SERVER)
+        {
+            let _ = services.SetHwndPropStr(
+                edit,
+                OBJID_CLIENT.0 as u32,
+                CHILDID_SELF,
+                PROPID_ACC_NAME,
+                PCWSTR(name.as_ptr()),
+            );
+        }
+    }
+}
+
 impl AskWindow {
     pub fn open(near: HWND, status: &str, hidden: bool) -> windows::core::Result<Self> {
         unsafe {
@@ -400,15 +535,23 @@ impl AskWindow {
                 scale,
                 status: status.to_string(),
                 rows: Vec::new(),
+                excerpts: Vec::new(),
             });
             let layout = build(scale, 0);
             let parent = Parent { hwnd, instance };
+            parent.label(STATUS_ID, status, layout.status)?;
             let edit = ui::field::create(&parent, EDIT_ID, layout.edit, (true, Some(HINT)))?;
             let _ = SetWindowSubclass(edit, Some(keys_procedure), KEYS_SUBCLASS_ID, 0);
-            parent.button(COPY_ID, COPY_LABEL, layout.copy)?;
+            name_edit(edit, QUESTION_NAME);
+            for index in 0..MAX_ROWS {
+                parent.label(ROW_ID + index as i32, "", layout.copy)?;
+            }
             for index in 0..MAX_ROWS {
                 parent.button(OPEN_ID + index as i32, OPEN_LABEL, layout.copy)?;
             }
+            let copy = parent.button(COPY_ID, COPY_LABEL, layout.copy)?;
+            set_name(copy, COPY_NAME);
+            parent.label(FOOTER_ID, FOOTER, layout.footer)?;
             let panel = Self { hwnd, edit };
             restyle(hwnd);
             relayout(hwnd);
@@ -428,6 +571,10 @@ impl AskWindow {
 
     pub fn focus(&self) {
         self.reveal();
+    }
+
+    pub fn is_foreground(&self) -> bool {
+        unsafe { GetForegroundWindow() == self.hwnd }
     }
 
     pub fn hide_from_capture(&self, hidden: bool) {

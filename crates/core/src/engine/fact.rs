@@ -7,6 +7,7 @@ use crate::facts::Typed;
 use crate::{Attribution, Correction, FieldSnapshot, TriggerMode, check};
 
 const BOUNDARIES: [char; 5] = [' ', '.', ',', ';', '!'];
+const NUMBER_JOINERS: [char; 2] = ['.', ','];
 
 impl Engine {
     pub(super) fn fact_cue(&self, field: &FieldSnapshot) -> Option<Correction> {
@@ -45,7 +46,7 @@ impl Engine {
             recalled.evidence().collect()
         };
         let lines: Vec<&str> = evidence.iter().map(|(line, _)| *line).collect();
-        let fix = typed.contradiction(&lines)?;
+        let fix = typed.contradiction(&lines, boundary)?;
         let correction = Correction {
             word: fix.word,
             replacement: fix.replacement,
@@ -56,6 +57,22 @@ impl Engine {
                 .map(|(_, source)| source),
         };
         (!self.declined.contains(&correction.decline_key())).then_some(correction)
+    }
+
+    pub(super) fn continues_number(&self, field: &FieldSnapshot) -> bool {
+        let (Phase::Offering(offer), Some(previous)) = (&self.phase, &self.field) else {
+            return false;
+        };
+        offer.correction.cue.is_some()
+            && offer
+                .correction
+                .boundary
+                .chars()
+                .all(|c| NUMBER_JOINERS.contains(&c))
+            && field
+                .before
+                .strip_prefix(previous.before.as_str())
+                .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
     }
 
     pub(super) fn offer_cue(&mut self, correction: Correction, out: &mut Vec<Action>) {

@@ -152,6 +152,14 @@ impl Transcriber {
         text
     }
 
+    fn logits_at(&self, states: &Tensor, position: usize) -> Result<Vec<f32>, String> {
+        self.model
+            .decoder
+            .final_linear(&states.i((..1, position..position + 1)).map_err(failed)?)
+            .and_then(|tensor| tensor.i(0)?.i(0)?.to_vec1())
+            .map_err(failed)
+    }
+
     fn decode(&mut self, features: &Tensor) -> Result<String, String> {
         let config = &self.model.config;
         let vocabulary_size = config.vocab_size;
@@ -168,15 +176,13 @@ impl Transcriber {
                 .forward(&input, features, step == 0)
                 .map_err(failed)?;
             let (_, length, _) = states.dims3().map_err(failed)?;
-            let mut logits: Vec<f32> = self
-                .model
-                .decoder
-                .final_linear(&states.i((..1, length - 1..)).map_err(failed)?)
-                .and_then(|tensor| tensor.i(0)?.i(0)?.to_vec1())
-                .map_err(failed)?;
-            if step == 0 && probability(&logits, self.tokens.no_speech) > NO_SPEECH_THRESHOLD {
-                return Ok(String::new());
+            if step == 0 {
+                let start = self.logits_at(&states, 0)?;
+                if probability(&start, self.tokens.no_speech) > NO_SPEECH_THRESHOLD {
+                    return Ok(String::new());
+                }
             }
+            let mut logits = self.logits_at(&states, length - 1)?;
             let config = &self.model.config;
             for token in &config.suppress_tokens {
                 if let Some(logit) = logits.get_mut(*token as usize) {

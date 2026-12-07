@@ -15,7 +15,7 @@ mod worker;
 
 pub use dictation::{
     MAX_SPEECH_SECONDS, SPEECH_FILES, SPEECH_FOLDER, SPEECH_RATE, Transcriber, Transcript,
-    download_speech, read_wav, speech_bytes, speech_ready,
+    download_speech, read_wav, speech_bytes, speech_ready, spoken,
 };
 pub use embed::{
     EMBEDDER_FILES, EMBEDDER_FOLDER, StaticEmbedder, download_embedder, embedder_bytes,

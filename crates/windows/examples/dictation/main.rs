@@ -6,8 +6,8 @@ use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use pith_core::{Chord, Config, ModelPreset, Observer, Setting, TrayCommand, init_log};
-use pith_infer::{Failure, Transcriber, Worker, read_wav, speech_ready};
+use pith_core::{Chord, Config, ModelPreset, Observer, PauseSpan, Setting, TrayCommand, init_log};
+use pith_infer::{Failure, Transcriber, Worker, read_wav, speech_ready, spoken};
 use pith_windows::{
     APPS, AudioInput, INDICATOR_CLASS, Inbound, Inbox, InsertMode, Options, Source, Start, UiEvent,
     run,
@@ -19,12 +19,13 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetWindowDisplayAffinity, IsWindowVisible, PostMessageW, WM_HOTKEY,
+    WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK,
 };
 use windows::core::w;
 
 use crate::edit::{get_text, send, set_text};
 use crate::window::{ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE, ES_PASSWORD, spawn_test_window};
-use crate::words::{normalized, wav_bytes, with_noise, word_error_rate};
+use crate::words::{noise_clips, normalized, wav_bytes, with_noise, word_error_rate};
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -128,6 +129,9 @@ fn watch_indicator(seen: &mut Seen) {
 struct Run {
     inserted: Inserted,
     config: Config,
+    inbox: Inbox,
+    wav: PathBuf,
+    data: PathBuf,
 }
 
 impl Run {
@@ -267,6 +271,152 @@ fn scenarios(run: &Run, check: &mut Check, area: (isize, isize), (expected, data
         ),
     );
     TARGET.store(target, Ordering::SeqCst);
+}
+
+fn log_count(data: &Path, needle: &str) -> usize {
+    std::fs::read_to_string(data.join("pith.log"))
+        .map(|log| log.matches(needle).count())
+        .unwrap_or(0)
+}
+
+fn wait_for(within: Duration, done: impl Fn() -> bool) -> bool {
+    let started = Instant::now();
+    while started.elapsed() < within {
+        if done() {
+            return true;
+        }
+        std::thread::sleep(POLL);
+    }
+    done()
+}
+
+fn post_lock() {
+    let control = unsafe { FindWindowW(w!("PithControl"), None).expect("control window") };
+    unsafe {
+        PostMessageW(
+            Some(control),
+            WM_WTSSESSION_CHANGE,
+            WPARAM(WTS_SESSION_LOCK as usize),
+            LPARAM(1),
+        )
+        .expect("post session change");
+    }
+}
+
+fn lock_and_early_microphone(run: &Run, check: &mut Check, area: (isize, isize)) {
+    let (target, locked) = area;
+    TARGET.store(locked, Ordering::SeqCst);
+    std::thread::sleep(Duration::from_millis(700));
+    let held = run.wav.with_extension("held");
+    let before = log_count(&run.data, "microphone not opened");
+    let moved = std::fs::rename(&run.wav, &held).is_ok();
+    press(&run.config);
+    std::thread::sleep(SETTLE);
+    let _ = std::fs::rename(&held, &run.wav);
+    let opened = log_count(&run.data, "microphone not opened") - before;
+    check.expect(
+        "the microphone is not opened in a password box",
+        moved && opened == 0,
+        &format!("the recording file was unreadable, {opened} attempts to open it"),
+    );
+    TARGET.store(target, Ordering::SeqCst);
+    set_text(target, "");
+    std::thread::sleep(Duration::from_millis(700));
+    let inserts = run.count();
+    press(&run.config);
+    post_lock();
+    let written = wait_for(ATTEMPT, || run.count() > inserts);
+    check.expect(
+        "locking the screen drops a recording that is starting",
+        !written,
+        &format!("{} inserts after the lock", run.count() - inserts),
+    );
+}
+
+fn off_or_paused_while_writing(run: &Run, check: &mut Check, target: isize) {
+    TARGET.store(target, Ordering::SeqCst);
+    set_text(target, "");
+    std::thread::sleep(Duration::from_millis(700));
+    let inserts = run.count();
+    let heard = log_count(&run.data, "dictation heard");
+    press(&run.config);
+    wait_for(ATTEMPT, || log_count(&run.data, "dictation heard") > heard);
+    run.inbox
+        .post(Inbound::Ui(UiEvent::Apply(Setting::Dictation(false))));
+    let written = wait_for(ATTEMPT, || run.count() > inserts);
+    check.expect(
+        "turning dictation off while it is writing inserts nothing",
+        !written,
+        &format!("{} inserts after switching off", run.count() - inserts),
+    );
+    run.inbox
+        .post(Inbound::Ui(UiEvent::Apply(Setting::Dictation(true))));
+    let heard = log_count(&run.data, "dictation heard");
+    let mut seen = Seen::default();
+    run.press_until_inserted(&mut seen);
+    let inserts = run.count();
+    press(&run.config);
+    wait_for(ATTEMPT, || {
+        log_count(&run.data, "dictation heard") > heard + 1
+    });
+    run.inbox.post(Inbound::Command(TrayCommand::Pause(
+        PauseSpan::UntilResumed,
+    )));
+    let written = wait_for(ATTEMPT, || run.count() > inserts);
+    let told = log_count(&run.data, "notice: Pith was paused");
+    run.inbox.post(Inbound::Command(TrayCommand::Resume));
+    check.expect(
+        "pausing Pith while it writes inserts nothing and says it was paused",
+        !written && told > 0,
+        &format!(
+            "{} inserts, {told} notices that Pith was paused",
+            run.count() - inserts
+        ),
+    );
+}
+
+fn noise_is_not_words(data: &Path, check: &mut Check) {
+    let Ok(mut transcriber) = Transcriber::load(&data.join(pith_infer::SPEECH_FOLDER)) else {
+        check.expect("noise is not written as words", false, "model did not load");
+        return;
+    };
+    let mut loud = Vec::new();
+    for (name, clip) in noise_clips() {
+        let heard = transcriber
+            .transcribe(&clip)
+            .map(|transcript| transcript.text)
+            .unwrap_or_default();
+        println!("noise {name}: {heard:?}");
+        if !heard.is_empty() {
+            loud.push(format!("{name}: {heard:?}"));
+        }
+    }
+    check.expect(
+        "noise is not written as words",
+        loud.is_empty(),
+        &format!("{loud:?}"),
+    );
+}
+
+fn tags_are_not_words(check: &mut Check) {
+    let cases = [
+        ("(music) hello", "hello"),
+        ("hello (laughs) there", "hello there"),
+        ("(a (b) c) hi", "hi"),
+        ("[BLANK_AUDIO] yes", "yes"),
+        ("(hi", "(hi"),
+        ("(music)", ""),
+    ];
+    let wrong: Vec<String> = cases
+        .iter()
+        .filter(|(raw, wanted)| spoken(raw) != *wanted)
+        .map(|(raw, wanted)| format!("{raw:?} gave {:?}, wanted {wanted:?}", spoken(raw)))
+        .collect();
+    check.expect(
+        "tags in brackets are not written",
+        wrong.is_empty(),
+        &format!("{wrong:?}"),
+    );
 }
 
 fn bench(clips: &Path, check: &mut Check, data: &Path) -> Option<PathBuf> {
@@ -418,6 +568,7 @@ fn main() {
         clips,
     } = arguments;
     let driver_data = data.clone();
+    let driver_wav = wav.clone();
     let driver = std::thread::spawn(move || {
         let mut check = Check {
             passed: 0,
@@ -426,6 +577,9 @@ fn main() {
         let run = Run {
             inserted,
             config: driver_config,
+            inbox: driver_inbox.clone(),
+            wav: driver_wav,
+            data: driver_data.clone(),
         };
         driver_inbox.post(Inbound::Ui(UiEvent::Apply(Setting::Dictation(true))));
         scenarios(
@@ -434,9 +588,13 @@ fn main() {
             (target.edit, locked.edit),
             (&expected, &driver_data),
         );
+        lock_and_early_microphone(&run, &mut check, (target.edit, locked.edit));
+        tags_are_not_words(&mut check);
+        noise_is_not_words(&driver_data, &mut check);
         if let Some(clips) = &clips {
             bench(clips, &mut check, &driver_data);
         }
+        off_or_paused_while_writing(&run, &mut check, target.edit);
         let words: Vec<String> = normalized(&expected)
             .into_iter()
             .filter(|word| word.len() > 5)

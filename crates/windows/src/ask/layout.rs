@@ -12,11 +12,13 @@ const MARGIN: i32 = S5;
 const FIELD_HEIGHT: i32 = 40;
 const EDIT_INSET: i32 = S3;
 const EDIT_HEIGHT: i32 = 20;
-const EXCERPT_LINES: i32 = 2;
+const EXCERPT_LINES: i32 = 3;
+pub const LINE_SLACK: i32 = 4;
 const ROW_GAP: i32 = S3;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct RowLayout {
+    pub block: RECT,
     pub label: RECT,
     pub excerpt: RECT,
     pub open: RECT,
@@ -58,14 +60,16 @@ pub fn build(scale: Scale, rows: usize) -> Layout {
         .map(|index| {
             let y = top + index as i32 * row_height(scale);
             let label = rect(left, y, text_width, px(Role::BodyStrong.line()));
+            let excerpt = rect(
+                left,
+                label.bottom + px(S1),
+                text_width,
+                px(EXCERPT_LINES * Role::Caption.line()),
+            );
             RowLayout {
+                block: rect(left, y, text_width, excerpt.bottom - y),
                 label,
-                excerpt: rect(
-                    left,
-                    label.bottom + px(S1),
-                    text_width,
-                    px(EXCERPT_LINES * Role::Caption.line()),
-                ),
+                excerpt,
                 open: rect(left + inner - open_width, y, open_width, px(BUTTON_HEIGHT)),
             }
         })

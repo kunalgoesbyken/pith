@@ -29,6 +29,7 @@ pub(crate) struct Model {
     pub scale: Scale,
     pub status: String,
     pub rows: Vec<Row>,
+    pub excerpts: Vec<String>,
 }
 
 thread_local! {

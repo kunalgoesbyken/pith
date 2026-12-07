@@ -160,6 +160,11 @@ impl Slot {
         self.key == other.key
     }
 
+    pub(super) fn extends(&self, typed: &Self, boundary: &str) -> bool {
+        let reached = format!("{}{boundary}", typed.text).to_lowercase();
+        self.text.to_lowercase().starts_with(&reached)
+    }
+
     pub(super) fn opens_a_range(&self, tokens: &[Token]) -> bool {
         let Some(joiner) = self.first.checked_sub(1).map(|at| &tokens[at]) else {
             return false;

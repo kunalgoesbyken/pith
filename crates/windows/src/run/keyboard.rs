@@ -70,6 +70,10 @@ impl Keyboard {
         self.global && self.keys.is_blocked(KeyAction::Dictate)
     }
 
+    pub fn ask_blocked(&self) -> bool {
+        self.global && self.keys.is_blocked(KeyAction::Ask)
+    }
+
     pub fn set_listening(&mut self, on: bool) {
         if self.global {
             self.keys.set_listening(on);

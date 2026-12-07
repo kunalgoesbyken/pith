@@ -4,7 +4,7 @@ use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use pith_core::{Chord, Config, ModelPreset, Observer, TrayCommand};
+use pith_core::{Chord, Config, ModelPreset, Observer, TrayCommand, init_log};
 use pith_infer::{Backend, Worker, models_dir, resolve_backend};
 use pith_windows::{
     AudioInput, Faults, Gateway, Inbound, Inbox, InsertMode, Options, Reader, Source, Start, run,
@@ -113,6 +113,7 @@ fn main() {
         .is_some_and(|o| selected_exactly(o, "chord"));
     let data_dir = std::env::temp_dir().join("pith-e2e-data");
     let _ = std::fs::remove_dir_all(&data_dir);
+    init_log(&data_dir.join("pith.log"));
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }

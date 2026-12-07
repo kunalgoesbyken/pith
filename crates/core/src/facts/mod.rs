@@ -125,7 +125,7 @@ impl Typed {
         matches!(self.ending.kind, Kind::Weekday | Kind::Date | Kind::Time)
     }
 
-    pub(crate) fn contradiction(&self, evidence: &[&str]) -> Option<Fix> {
+    pub(crate) fn contradiction(&self, evidence: &[&str], boundary: &str) -> Option<Fix> {
         let ending = &self.ending;
         let mut verdict: Option<Fix> = None;
         for (source, line) in evidence.iter().enumerate() {
@@ -141,6 +141,9 @@ impl Typed {
                 };
                 if !slot.comparable(ending) {
                     continue;
+                }
+                if slot.extends(ending, boundary) {
+                    return None;
                 }
                 if slot.agrees(ending) {
                     return None;

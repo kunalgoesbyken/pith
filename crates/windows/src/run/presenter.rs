@@ -146,6 +146,7 @@ impl Presenter {
     }
 
     pub fn notify(&self, text: &str) {
+        log(&format!("notice: {text}"));
         if let Some(tray) = &self.tray {
             tray.balloon("Pith", text);
         }

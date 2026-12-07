@@ -103,6 +103,7 @@ struct Rules {
 
 pub enum Look {
     Refused,
+    Withheld,
     Failed,
     Seen(Glimpse),
 }
@@ -167,12 +168,18 @@ fn serve(configs: Receiver<Config>, on_seen: SeenCallback) {
     }
 }
 
-pub(crate) fn look_now(source: Source, config: &Config) -> (Look, isize) {
+pub(crate) fn look_now(source: Source, config: &Config, target: Option<isize>) -> (Look, isize) {
     let Ok(automation) = automation() else {
         return (Look::Failed, 0);
     };
     let (window, own_pid) = match source {
-        Source::Focused => (unsafe { GetForegroundWindow() }, Some(std::process::id())),
+        Source::Focused => (
+            target.map_or_else(
+                || unsafe { GetForegroundWindow() },
+                |target| HWND(target as _),
+            ),
+            Some(std::process::id()),
+        ),
         Source::Window(target) => {
             let field = HWND(target.load(std::sync::atomic::Ordering::SeqCst) as _);
             (unsafe { GetAncestor(field, GA_ROOT) }, None)
@@ -200,13 +207,13 @@ fn look(
     let Some(pid) = window_pid(window) else {
         return Look::Refused;
     };
-    if rules.own_pid == Some(pid) || is_elevated(pid) || is_shell(window) {
-        return Look::Refused;
-    }
     let Some(app) = process_name(pid) else {
         return Look::Refused;
     };
     if !(rules.admit)(config, &app, title) {
+        return Look::Withheld;
+    }
+    if rules.own_pid == Some(pid) || is_elevated(pid) || is_shell(window) {
         return Look::Refused;
     }
     let started = Instant::now();
@@ -226,7 +233,7 @@ fn look(
                 window: window.0 as isize,
             })
         }
-        Ok(None) => Look::Refused,
+        Ok(None) => Look::Withheld,
         Err(_) => Look::Failed,
     }
 }
