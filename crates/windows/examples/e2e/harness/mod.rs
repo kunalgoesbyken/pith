@@ -2,6 +2,7 @@ pub(crate) mod actions;
 pub(crate) mod clipboard;
 pub(crate) mod edit;
 pub(crate) mod fixtures;
+pub(crate) mod focus;
 pub(crate) mod insert;
 pub(crate) mod memory;
 pub(crate) mod rig;

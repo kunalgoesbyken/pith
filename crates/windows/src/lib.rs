@@ -18,7 +18,7 @@ mod voice;
 pub use apps::APPS;
 pub use control::reveal_running_instance;
 pub use field::reader::{Reader, SnapshotCallback, Source};
-pub use input::clipboard::{Trigger, paste};
+pub use input::clipboard::{Trigger, paste, paste_reporting};
 pub use input::keys::KeyAction;
 pub use onboarding::{
     Controls, Event as OnboardingEvent, Onboarding, Outcome, Step as OnboardingStep,

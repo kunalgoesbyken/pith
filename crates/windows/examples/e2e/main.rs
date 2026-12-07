@@ -15,6 +15,10 @@ use crate::checks::capture::capture_exclusion;
 use crate::checks::diagnostics::copy_diagnostics;
 use crate::checks::document::{long_document, read_cost};
 use crate::checks::expand::expand_notes;
+use crate::checks::input::{
+    paste_clipboard_care, paste_follows_focus, session_end_hides_the_overlay,
+    suggest_chord_reaches_the_app,
+};
 use crate::checks::keys::{
     accept_is_one_undo_step, accept_word_then_rest, forced_trigger, keys_without_a_suggestion,
     rapid_accept_chain, stale_keys,
@@ -79,6 +83,9 @@ fn main() {
     ));
     let out_dir = PathBuf::from(args.next().unwrap_or_else(|| ".".into()));
     let only = std::env::var("PITH_E2E_ONLY").ok();
+    let real_keys = only
+        .as_deref()
+        .is_some_and(|o| selected_exactly(o, "chord"));
     let data_dir = std::env::temp_dir().join("pith-e2e-data");
     let _ = std::fs::remove_dir_all(&data_dir);
     unsafe {
@@ -191,7 +198,7 @@ fn main() {
             data_dir: driver_data_dir,
             latencies: Vec::new(),
         };
-        let scenarios: [(&str, Scenario); 40] = [
+        let scenarios: [(&str, Scenario); 41] = [
             ("basic", basic_suggestions),
             ("accept", accept_word_then_rest),
             ("undo", accept_is_one_undo_step),
@@ -232,6 +239,7 @@ fn main() {
             ("expand", expand_notes),
             ("replyrecall", reply_uses_recall),
             ("sources", connected_sources),
+            ("lock", session_end_hides_the_overlay),
         ];
         for (name, scenario) in scenarios {
             if !selected(only.as_deref(), name) {
@@ -240,6 +248,17 @@ fn main() {
             println!("--- {name}");
             rig.resume_target();
             scenario(&mut rig);
+        }
+        for (name, scenario) in [
+            ("pastefocus", paste_follows_focus as Scenario),
+            ("pasteclip", paste_clipboard_care),
+            ("chord", suggest_chord_reaches_the_app),
+        ] {
+            if only.as_deref().is_some_and(|o| selected_exactly(o, name)) {
+                println!("--- {name}");
+                rig.resume_target();
+                scenario(&mut rig);
+            }
         }
         if only.as_deref().is_none_or(|o| selected_exactly(o, "edge")) {
             println!("--- edge");
@@ -286,7 +305,7 @@ fn main() {
         poll_ms: 50,
         config_path: None,
         observer: Observer::new(observer),
-        global_keys: false,
+        global_keys: real_keys,
         data_dir: Some(data_dir),
         notice: None,
         recommended: ModelPreset::Standard,

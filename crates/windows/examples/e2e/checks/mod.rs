@@ -2,6 +2,7 @@ pub(crate) mod capture;
 pub(crate) mod diagnostics;
 pub(crate) mod document;
 pub(crate) mod expand;
+pub(crate) mod input;
 pub(crate) mod keys;
 pub(crate) mod language;
 pub(crate) mod midline;
