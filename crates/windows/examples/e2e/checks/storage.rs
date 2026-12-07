@@ -264,7 +264,7 @@ pub(crate) fn config_recovery(rig: &mut Rig) {
         repaired.is_ok() && copies == ["locked.toml.bad"] && just_now(&dir.join("locked.toml.bad")),
         format!("{copies:?}"),
     );
-    aged(&dir.join("locked.toml.bad"), 31).expect("age the copy");
+    let _ = aged(&dir.join("locked.toml.bad"), 31);
     let _ = Config::load_recovering(&locked, &APPS);
     rig.check(
         "a config .bad copy older than 30 days is deleted when the config loads",
