@@ -1,9 +1,11 @@
 use std::path::PathBuf;
 
 use pith_core::{Config, Reach, Transfer};
-use pith_windows::{Onboarding, OnboardingEvent, OnboardingStep, Outcome};
-use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
+use pith_windows::{Controls, Onboarding, OnboardingEvent, OnboardingStep, Outcome};
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetFocus, IsWindowEnabled, SetFocus, VIRTUAL_KEY, VK_ESCAPE, VK_RETURN, VK_TAB,
+};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::common::window_title;
@@ -143,10 +145,121 @@ fn onboarding_failure() -> usize {
     );
     window.event(OnboardingEvent::Close);
     report.check(
-        "closing after failure leaves no marker",
-        window.poll() == Outcome::Closed && !marker.exists(),
+        "closing after failure still writes the marker so the window does not return",
+        window.poll() == Outcome::Closed && marker.exists(),
         format!("{:?}", window.step()),
     );
+    let _ = std::fs::remove_file(&marker);
+    report.failed
+}
+
+fn pressed(controls: Controls, target: HWND, key: VIRTUAL_KEY) -> bool {
+    let message = MSG {
+        hwnd: target,
+        message: WM_KEYDOWN,
+        wParam: WPARAM(key.0 as usize),
+        lParam: LPARAM(1),
+        ..Default::default()
+    };
+    unsafe { IsDialogMessageW(controls.window, &message) }.as_bool()
+}
+
+fn focused(hwnd: HWND) -> bool {
+    unsafe { GetFocus() == hwnd }
+}
+
+fn keyboard_only(marker: PathBuf) -> usize {
+    let mut report = Report {
+        passed: 0,
+        failed: 0,
+    };
+    let _ = std::fs::remove_file(&marker);
+    let keymap = Config::default().keymap();
+    let mut window =
+        Onboarding::create(marker.clone(), true, &Reach::ThisPc, &keymap).expect("onboarding");
+    let controls = window.controls();
+    window.event(OnboardingEvent::Ready);
+    unsafe {
+        let _ = SetFocus(Some(controls.practice));
+    }
+    report.check(
+        "keyboard: the practice box has focus once the model is ready",
+        focused(controls.practice),
+        String::new(),
+    );
+    pressed(controls, controls.practice, VK_RETURN);
+    report.check(
+        "keyboard: Enter in the practice box stays in the box and does not press Done",
+        focused(controls.practice) && window.poll() == Outcome::Pending,
+        format!("{:?}", window.step()),
+    );
+    report.check(
+        "keyboard: Esc in the practice box does not close the window",
+        {
+            pressed(controls, controls.practice, VK_ESCAPE);
+            window.poll() == Outcome::Pending && !marker.exists()
+        },
+        format!("{:?}", window.step()),
+    );
+    let seeded = get_text(controls.practice.0 as isize);
+    let moved = pressed(controls, controls.practice, VK_TAB);
+    let typed = get_text(controls.practice.0 as isize);
+    report.check(
+        "keyboard: Tab leaves the practice box for Done and types nothing",
+        moved && focused(controls.done) && typed == seeded,
+        format!(
+            "handled {moved}, on Done {}, text {seeded:?} then {typed:?}",
+            focused(controls.done)
+        ),
+    );
+    let again = pressed(controls, controls.done, VK_TAB);
+    report.check(
+        "keyboard: Tab from Done comes back to the practice box",
+        again && focused(controls.practice),
+        format!("handled {again}"),
+    );
+    pressed(controls, controls.practice, VK_TAB);
+    let entered = pressed(controls, controls.done, VK_RETURN);
+    let outcome = window.poll();
+    report.check(
+        "keyboard: Enter on Done finishes and writes the marker",
+        entered && outcome == Outcome::Finished && marker.exists(),
+        format!("handled {entered}, {outcome:?}"),
+    );
+    drop(window);
+    let _ = std::fs::remove_file(&marker);
+
+    let mut window =
+        Onboarding::create(marker.clone(), true, &Reach::ThisPc, &keymap).expect("onboarding");
+    let controls = window.controls();
+    window.event(OnboardingEvent::Failed("offline".into()));
+    let reached = pressed(controls, controls.window, VK_TAB);
+    report.check(
+        "keyboard: Tab reaches Retry after a failed start",
+        reached && focused(controls.done) && window_title(controls.done) == "Retry",
+        format!("handled {reached}, {}", window_title(controls.done)),
+    );
+    pressed(controls, controls.done, VK_RETURN);
+    report.check(
+        "keyboard: Enter on Retry asks the app to try again",
+        window.poll() == Outcome::Retry && window.step() == OnboardingStep::Preparing,
+        format!("{:?}", window.step()),
+    );
+    pressed(controls, controls.done, VK_RETURN);
+    report.check(
+        "keyboard: Enter while the model is still preparing does nothing",
+        window.poll() == Outcome::Pending && !marker.exists(),
+        format!("{:?}", window.step()),
+    );
+    pressed(controls, controls.done, VK_ESCAPE);
+    let outcome = window.poll();
+    report.check(
+        "keyboard: Esc outside the practice box closes the window and writes the marker",
+        outcome == Outcome::Closed && marker.exists(),
+        format!("{outcome:?}"),
+    );
+    drop(window);
+    let _ = std::fs::remove_file(&marker);
     report.failed
 }
 
@@ -154,9 +267,11 @@ pub(crate) fn onboarding_checks() -> usize {
     let marker = std::env::temp_dir().join("pith-e2e-onboarded");
     let _ = std::fs::remove_file(&marker);
     let flow = marker.clone();
-    let failed = std::thread::spawn(move || onboarding_flow(flow) + onboarding_failure())
-        .join()
-        .unwrap_or(1);
+    let failed = std::thread::spawn(move || {
+        onboarding_flow(flow.clone()) + onboarding_failure() + keyboard_only(flow)
+    })
+    .join()
+    .unwrap_or(1);
     let _ = std::fs::remove_file(&marker);
     failed
 }

@@ -1,6 +1,7 @@
 pub(crate) mod capture;
 pub(crate) mod diagnostics;
 pub(crate) mod document;
+pub(crate) mod downloads;
 pub(crate) mod expand;
 pub(crate) mod input;
 pub(crate) mod keys;

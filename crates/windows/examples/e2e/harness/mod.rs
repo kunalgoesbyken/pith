@@ -7,5 +7,6 @@ pub(crate) mod insert;
 pub(crate) mod memory;
 pub(crate) mod rig;
 pub(crate) mod screen;
+pub(crate) mod slow;
 pub(crate) mod text;
 pub(crate) mod window;

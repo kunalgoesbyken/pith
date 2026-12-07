@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use pith_core::Transfer;
+use pith_core::{ModelPreset, Transfer};
 use pith_infer::{Failure, ModelSpec, download, download_with_idle_limit, partial_path};
 use sha2::{Digest, Sha256};
 
@@ -347,21 +347,24 @@ fn a_connection_that_goes_silent_fails_after_the_idle_limit_and_keeps_the_part()
 }
 
 #[test]
-fn starting_a_download_removes_parts_of_other_models_and_keeps_other_files() {
+fn starting_a_download_keeps_every_other_part_and_file_in_the_folder() {
     let dir = folder("sweep");
     let server = serve(&[Plan::Serve]);
     let spec = spec(server.url.clone(), good_sha(), SIZE);
-    let stale = dir.join("Other-Model.gguf.12345678.part");
+    let other_model = partial_path(ModelPreset::Large.spec(), &dir);
+    let stranger = dir.join("Other-Model.gguf.12345678.part");
     let old_format = dir.join("Old-Model.gguf.part");
     let model = dir.join("Finished-Model.gguf");
     let browser = dir.join("movie.mp4.part");
-    for path in [&stale, &old_format, &model, &browser] {
+    let kept = [&other_model, &stranger, &old_format, &model, &browser];
+    for path in kept {
         fs::write(path, b"x").unwrap();
     }
     let (result, _) = run(&spec, &dir);
     result.unwrap();
-    assert!(!stale.exists() && !old_format.exists());
-    assert!(model.exists() && browser.exists());
+    for path in kept {
+        assert_eq!(fs::read(path).unwrap(), b"x", "{}", path.display());
+    }
     server.finish();
 }
 

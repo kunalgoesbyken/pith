@@ -4,7 +4,9 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use pith_core::{Action, Completion, FieldSnapshot, Keymap, PauseSpan, Setting, TrayCommand};
+use pith_core::{
+    Action, Completion, FieldSnapshot, Keymap, ModelPreset, PauseSpan, Setting, TrayCommand,
+};
 use pith_windows::{Inbound, Inbox, KeyAction, Reader, UiEvent};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -34,6 +36,8 @@ impl Report {
 
 pub(crate) type Scenario = fn(&mut Rig);
 
+pub(crate) type Attempts = Arc<Mutex<Vec<(ModelPreset, Option<String>)>>>;
+
 pub(crate) struct Rig {
     pub(crate) a: Field,
     pub(crate) b: Field,
@@ -53,6 +57,7 @@ pub(crate) struct Rig {
     pub(crate) out_dir: PathBuf,
     pub(crate) data_dir: PathBuf,
     pub(crate) latencies: Vec<u128>,
+    pub(crate) attempts: Attempts,
 }
 
 impl Rig {

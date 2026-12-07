@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pith_core::{Chord, Config, ModelPreset, Observer, TrayCommand};
-use pith_infer::{Backend, Worker, resolve_backend};
+use pith_infer::{Backend, Worker, models_dir, resolve_backend};
 use pith_windows::{
     AudioInput, Gateway, Inbound, Inbox, InsertMode, Options, Reader, Source, Start, run,
 };
@@ -16,6 +16,9 @@ use windows::Win32::UI::HiDpi::{
 use crate::checks::capture::capture_exclusion;
 use crate::checks::diagnostics::copy_diagnostics;
 use crate::checks::document::{long_document, read_cost};
+use crate::checks::downloads::{
+    choice_survives_a_network_failure, erase_during_a_download, rapid_voice_toggle,
+};
 use crate::checks::expand::expand_notes;
 use crate::checks::input::{
     paste_clipboard_care, paste_follows_focus, session_end_hides_the_overlay,
@@ -45,7 +48,7 @@ use crate::checks::unload::idle_unload;
 use crate::harness::fixtures::rig_config;
 use crate::harness::insert::{TARGET, insert_after, insert_now};
 use crate::harness::memory::print_memory;
-use crate::harness::rig::{Report, Rig, Scenario};
+use crate::harness::rig::{Attempts, Report, Rig, Scenario};
 use crate::harness::window::{
     ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE, ES_PASSWORD, spawn_form_window,
     spawn_test_window, spawn_thread_window,
@@ -119,6 +122,7 @@ fn main() {
     let (ready_tx, ready_rx) = channel();
     let (status_tx, statuses) = channel();
     let done_inbox = inbox.clone();
+    let ready_inbox = inbox.clone();
     let completions = Arc::new(Mutex::new(Vec::new()));
     let recorded = completions.clone();
     let threads = config.resolved_threads(pith_core::available_cores());
@@ -131,21 +135,34 @@ fn main() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(0);
+    let attempts = Attempts::default();
+    let attempted = attempts.clone();
+    let models = models_dir(&data_dir);
     let worker = Worker::spawn(
         config.clone(),
-        Box::new(move |_, _| {
-            Ok(Backend::Local {
-                model_path: model.clone(),
-                threads,
-                context_tokens,
-                idle_unload_secs,
-            })
+        Box::new(move |config, superseded| {
+            let preset = config.preset(ModelPreset::Standard);
+            let backend = if preset == ModelPreset::Standard {
+                Ok(Backend::Local {
+                    model_path: model.clone(),
+                    threads,
+                    context_tokens,
+                    idle_unload_secs,
+                })
+            } else {
+                resolve_backend(config, ModelPreset::Standard, &models, superseded, &|_| {})
+            };
+            if let Ok(mut seen) = attempted.lock() {
+                seen.push((preset, backend.as_ref().err().map(|f| f.message.clone())));
+            }
+            backend
         }),
         Box::new(move |status| {
             println!("worker status: {status:?}");
             if let Ok(text) = &status {
                 let _ = status_tx.send(text.clone());
             }
+            ready_inbox.post(Inbound::Ready(status.map_err(Into::into)));
             let _ = ready_tx.send(());
         }),
         Box::new(move |generation, result| {
@@ -199,6 +216,7 @@ fn main() {
             out_dir,
             data_dir: driver_data_dir,
             latencies: Vec::new(),
+            attempts,
         };
         let scenarios: [(&str, Scenario); 41] = [
             ("basic", basic_suggestions),
@@ -274,6 +292,21 @@ fn main() {
             println!("--- anchor");
             rig.resume_target();
             overlay_anchors_without_a_usable_caret(&mut rig);
+        }
+        let downloads: [(&str, Scenario); 3] = [
+            ("voicetoggle", rapid_voice_toggle),
+            ("netfail", choice_survives_a_network_failure),
+            ("erase", erase_during_a_download),
+        ];
+        for (name, scenario) in downloads {
+            if only
+                .as_deref()
+                .is_some_and(|only| selected_exactly(only, name))
+            {
+                println!("--- {name}");
+                rig.resume_target();
+                scenario(&mut rig);
+            }
         }
         print_memory("loaded, after scenarios");
         if idle_unload_secs > 0
