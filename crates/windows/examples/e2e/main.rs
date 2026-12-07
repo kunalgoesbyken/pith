@@ -162,7 +162,7 @@ fn main() {
             if let Ok(text) = &status {
                 let _ = status_tx.send(text.clone());
             }
-            ready_inbox.post(Inbound::Ready(status.map_err(Into::into)));
+            ready_inbox.post(Inbound::Ready(status));
             let _ = ready_tx.send(());
         }),
         Box::new(move |generation, result| {
