@@ -94,10 +94,9 @@ impl SourceStore {
     }
 
     pub fn expire(&mut self, now: u64) -> Result<bool, String> {
-        let before = self.entries.len();
         self.trim(now);
         expire_asides(&self.path, ASIDE_KEPT);
-        let expired = self.entries.len() != before;
+        let expired = self.dirty;
         self.flush()?;
         Ok(expired)
     }
@@ -177,7 +176,7 @@ impl SourceStore {
             .filter(|known| known.at < stale)
             .map(|known| known.kind)
             .collect();
-        let before = self.entries.len();
+        let before = (self.entries.len(), self.synced.len());
         self.entries
             .retain(|entry| !entry.expired(now) && !kinds.contains(&entry.kind));
         self.synced.retain(|known| known.at >= stale);
@@ -186,7 +185,7 @@ impl SourceStore {
         while bytes > MAX_BYTES && !self.entries.is_empty() {
             bytes -= self.entries.remove(0).bytes();
         }
-        if self.entries.len() != before {
+        if (self.entries.len(), self.synced.len()) != before {
             self.dirty = true;
         }
     }
