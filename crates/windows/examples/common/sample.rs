@@ -98,6 +98,7 @@ pub fn sample_overview() -> Overview {
         },
         dictation: DictationView::Ready,
         status: "Ready".into(),
+        config_problem: None,
         stats: StatsView {
             today: Counts {
                 shown: 48,

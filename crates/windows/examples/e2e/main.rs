@@ -14,7 +14,7 @@ use windows::Win32::UI::HiDpi::{
 };
 
 use crate::checks::ask::ask_panel;
-use crate::checks::capture::capture_exclusion;
+use crate::checks::capture::{capture_exclusion, settings_capture_exclusion};
 use crate::checks::diagnostics::copy_diagnostics;
 use crate::checks::document::{long_document, read_cost};
 use crate::checks::downloads::{
@@ -47,6 +47,9 @@ use crate::checks::pause::{auto_pause_on_ignore, pause_and_resume, toggle_hotkey
 use crate::checks::privacy::password_field;
 use crate::checks::replyrecall::{REPLY_MESSAGE, reply_uses_recall};
 use crate::checks::sources::{Scripted, connected_sources};
+use crate::checks::storage::{
+    config_recovery, end_of_session, erase_everything, memory_age, set_aside_rules, settings_notice,
+};
 use crate::checks::style::{learning_respects_privacy, style_learning};
 use crate::checks::suggestion::{
     basic_suggestions, caret_moves, escape_then_flicker, multi_line, selection_while_visible,
@@ -285,6 +288,13 @@ fn main() {
             ("ask", ask_panel),
             ("cue", cue_applies),
             ("cuequiet", cue_stays_quiet),
+            ("cfgrecover", config_recovery),
+            ("cfgnotice", settings_notice),
+            ("storeage", memory_age),
+            ("storeerase", erase_everything),
+            ("storeaside", set_aside_rules),
+            ("endsession", end_of_session),
+            ("hidesettings", settings_capture_exclusion),
         ];
         for (name, scenario) in scenarios {
             if !selected(only.as_deref(), name) {
@@ -355,6 +365,7 @@ fn main() {
         rig.command(TrayCommand::Quit);
         rig.report.failed
     });
+    let config_path = data_dir.join("config.toml");
     let options = Options {
         start: Start::Tray,
         source: Source::Window(&TARGET),
@@ -364,11 +375,10 @@ fn main() {
         }),
         tray: false,
         poll_ms: 50,
-        config_path: None,
+        config_path: Some(config_path),
         observer: Observer::new(observer),
         global_keys: real_keys,
         data_dir: Some(data_dir),
-        notice: None,
         recommended: ModelPreset::Standard,
         updater: None,
         audio: AudioInput::Microphone,

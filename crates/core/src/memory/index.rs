@@ -128,15 +128,19 @@ impl Memory {
         }
     }
 
-    pub(crate) fn windows(&self) -> impl Iterator<Item = &Window> {
-        self.entries.iter().map(|entry| &entry.window)
+    pub(crate) fn windows(&self, now: u64) -> impl Iterator<Item = &Window> {
+        self.entries
+            .iter()
+            .filter(move |entry| entry.item.fresh(now))
+            .map(|entry| &entry.window)
     }
 
     pub(crate) fn connected<'a>(
         &'a self,
         config: &'a Config,
+        now: u64,
     ) -> impl Iterator<Item = &'a Window> + 'a {
-        self.sources.used(config)
+        self.sources.used(config, now)
     }
 
     pub(crate) fn embed(&self, text: &str) -> Option<Vec<f32>> {
@@ -146,11 +150,17 @@ impl Memory {
             .map(|embedder| embedder.embed(text))
     }
 
-    pub(crate) fn nearest(&self, query: &[f32], bar: f32, limit: usize) -> Vec<(&Window, f32)> {
+    pub(crate) fn nearest(
+        &self,
+        query: &[f32],
+        bar: f32,
+        limit: usize,
+        now: u64,
+    ) -> Vec<(&Window, f32)> {
         let mut near: Vec<(&Window, f32)> = self
             .entries
             .iter()
-            .filter(|entry| entry.vector.len() == query.len())
+            .filter(|entry| entry.item.fresh(now) && entry.vector.len() == query.len())
             .map(|entry| (&entry.window, dot(&entry.vector, query)))
             .filter(|(_, similarity)| *similarity >= bar)
             .collect();

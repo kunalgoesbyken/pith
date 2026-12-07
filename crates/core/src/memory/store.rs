@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use super::{Item, Kind, MAX_BYTES, MAX_ITEMS, Note, RETENTION, SAVED_PER_WINDOW};
 use crate::Config;
-use crate::config::stored::{aside_path, owned_paths, remove_if_present, set_aside, write_private};
+use crate::config::stored::{
+    ASIDE_KEPT, erase_owned, expire_asides, open_sealed, owns, remove_asides, write_private,
+};
 use crate::log::log;
 use crate::style::Vault;
 
@@ -34,30 +36,8 @@ fn fingerprint(key: &str) -> String {
     format!("{hash:016x}")
 }
 
-fn resolved(path: &Path) -> PathBuf {
-    path.canonicalize().unwrap_or_else(|_| {
-        let parent = path.parent().and_then(|dir| dir.canonicalize().ok());
-        match (parent, path.file_name()) {
-            (Some(parent), Some(name)) => parent.join(name),
-            _ => path.to_path_buf(),
-        }
-    })
-}
-
-fn folded(path: &Path) -> String {
-    let text = resolved(path).to_string_lossy().into_owned();
-    if cfg!(windows) {
-        text.to_lowercase()
-    } else {
-        text
-    }
-}
-
 pub(super) fn is_store_file(store: &Path, target: &Path) -> bool {
-    let target = folded(target);
-    owned_paths(store)
-        .iter()
-        .any(|owned| folded(owned) == target)
+    owns(store, target)
 }
 
 pub struct MemoryStore {
@@ -76,11 +56,6 @@ fn parse(source: &str) -> Result<Document, String> {
     Ok(document)
 }
 
-fn unseal(vault: &dyn Vault, bytes: &[u8]) -> Result<Document, String> {
-    let plain = vault.open(bytes)?;
-    parse(std::str::from_utf8(&plain).map_err(|error| error.to_string())?)
-}
-
 fn render(items: &[Item], gone: &[Gone]) -> Result<String, String> {
     let document = Document {
         version: VERSION,
@@ -92,19 +67,11 @@ fn render(items: &[Item], gone: &[Gone]) -> Result<String, String> {
 
 impl MemoryStore {
     pub fn open(path: PathBuf, vault: Box<dyn Vault>, now: u64) -> Result<Self, String> {
-        let empty = || Document {
+        let document = open_sealed(&path, vault.as_ref(), parse)?.unwrap_or(Document {
             version: VERSION,
             item: Vec::new(),
             gone: Vec::new(),
-        };
-        let document = match std::fs::read(&path) {
-            Ok(bytes) => unseal(vault.as_ref(), &bytes).or_else(|_| {
-                set_aside(&path)?;
-                Ok::<_, String>(empty())
-            })?,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => empty(),
-            Err(error) => return Err(error.to_string()),
-        };
+        });
         let mut store = Self {
             path,
             vault,
@@ -122,6 +89,23 @@ impl MemoryStore {
 
     pub fn items(&self) -> &[Item] {
         &self.items
+    }
+
+    pub fn fresh(&self, now: u64) -> Vec<Item> {
+        self.items
+            .iter()
+            .filter(|item| item.fresh(now))
+            .cloned()
+            .collect()
+    }
+
+    pub fn expire(&mut self, now: u64) -> Result<bool, String> {
+        let before = self.items.len();
+        self.trim(now);
+        expire_asides(&self.path, ASIDE_KEPT);
+        let expired = self.items.len() != before;
+        self.flush()?;
+        Ok(expired)
     }
 
     pub fn is_dirty(&self) -> bool {
@@ -149,18 +133,23 @@ impl MemoryStore {
             at: now,
         });
         self.dirty = true;
-        self.change(|items| items.retain(|item| item.key() != key))
+        let changed = self.change(|items| items.retain(|item| item.key() != key))?;
+        remove_asides(&self.path);
+        Ok(changed)
     }
 
     pub fn forget_excluded(&mut self, config: &Config) -> Result<bool, String> {
-        self.change(|items| {
+        let changed = self.change(|items| {
             items.retain(|item| !config.is_blocked(&item.app) && config.remembers(&item.app))
-        })
+        })?;
+        if changed {
+            remove_asides(&self.path);
+        }
+        Ok(changed)
     }
 
     pub fn erase(&mut self) -> Result<(), String> {
-        let kept = remove_if_present(&aside_path(&self.path));
-        let erased = remove_if_present(&self.path).and(kept);
+        let erased = erase_owned(&self.path);
         self.items.clear();
         self.gone.clear();
         self.dirty = false;
@@ -227,7 +216,7 @@ impl MemoryStore {
     fn trim(&mut self, now: u64) {
         let oldest = now.saturating_sub(RETENTION.as_secs());
         let before = self.items.len();
-        self.items.retain(|item| item.at >= oldest);
+        self.items.retain(|item| item.fresh(now));
         let expired = before - self.items.len();
         self.gone.retain(|gone| gone.at >= oldest);
         let surplus = self.gone.len().saturating_sub(MAX_ITEMS);

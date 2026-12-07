@@ -12,8 +12,8 @@ use super::{App, Options, Start};
 use crate::field::foreground::Foreground;
 use crate::onboarding::{Event as OnboardingEvent, Onboarding, Outcome};
 use crate::settings::{
-    AboutView, DictationView, MemoryView, ModelsView, Overview, PersonLine, SettingsWindow,
-    SourcesView, StyleLine,
+    AboutView, ConfigProblem, DictationView, MemoryView, ModelsView, Overview, PersonLine,
+    SettingsWindow, SourcesView, StyleLine,
 };
 use crate::system::appearance::Appearance;
 use crate::system::registry;
@@ -53,7 +53,12 @@ impl Presenter {
         };
         let onboarding = match &options.start {
             Start::Onboarding(marker) => {
-                Onboarding::create(marker.clone(), true, &config.reach(), &config.keymap())
+                Onboarding::create(marker.clone(), false, &config.reach(), &config.keymap())
+                    .map(|mut onboarding| {
+                        onboarding.hide_from_capture(config.hide_from_capture);
+                        onboarding.reveal();
+                        onboarding
+                    })
                     .map_err(|error| log(&format!("welcome window failed: {error}")))
                     .ok()
             }
@@ -65,7 +70,7 @@ impl Presenter {
             onboarding,
             foreground: Foreground::default(),
             records: Records::open(options.data_dir.as_deref()),
-            standing: Standing::new(options.notice.clone()),
+            standing: Standing::new(),
             update: Update::default(),
             appearance,
             style: Vec::new(),
@@ -75,6 +80,12 @@ impl Presenter {
             dictation: DictationView::default(),
             people: Vec::new(),
             folders: options.folders(),
+        }
+    }
+
+    pub fn hide_from_capture(&self, hidden: bool) {
+        if let Some(onboarding) = &self.onboarding {
+            onboarding.hide_from_capture(hidden);
         }
     }
 
@@ -237,6 +248,10 @@ impl Presenter {
             .map(|folders| folders.models(prefs.saved()));
         Overview {
             status: view.status,
+            config_problem: prefs.notice().map(|notice| ConfigProblem {
+                text: notice.line(),
+                paused: prefs.locked(),
+            }),
             stats: self.records.view(),
             pause: view.pause,
             app: view.foreground,

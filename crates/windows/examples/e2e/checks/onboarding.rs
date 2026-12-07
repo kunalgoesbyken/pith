@@ -120,6 +120,22 @@ fn onboarding_failure() -> usize {
     )
     .expect("onboarding window");
     let controls = window.controls();
+    let affinity = |window: &Onboarding| {
+        let mut found = 0u32;
+        unsafe {
+            let _ = GetWindowDisplayAffinity(window.controls().window, &mut found);
+        }
+        found
+    };
+    window.hide_from_capture(true);
+    let hidden = affinity(&window);
+    window.hide_from_capture(false);
+    let shown_again = affinity(&window);
+    report.check(
+        "the welcome window follows hide from capture: excluded when on, visible when off",
+        hidden == 0x11 && shown_again == 0,
+        format!("{hidden:#x} then {shown_again:#x}"),
+    );
     window.event(OnboardingEvent::Failed("offline & retry".into()));
     report.check(
         "onboarding shows a startup failure",

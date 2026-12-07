@@ -3,7 +3,9 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use super::{Entry, Kind, MAX_ENTRIES, RETENTION_DAYS};
-use crate::config::stored::{aside_path, remove_if_present, set_aside, write_private};
+use crate::config::stored::{
+    ASIDE_KEPT, erase_owned, expire_asides, open_sealed, remove_asides, write_private,
+};
 use crate::style::Vault;
 
 const VERSION: u32 = 1;
@@ -45,11 +47,6 @@ fn parse(source: &str) -> Result<Document, String> {
     Ok(document)
 }
 
-fn unseal(vault: &dyn Vault, bytes: &[u8]) -> Result<Document, String> {
-    let plain = vault.open(bytes)?;
-    parse(std::str::from_utf8(&plain).map_err(|error| error.to_string())?)
-}
-
 fn empty() -> Document {
     Document {
         version: VERSION,
@@ -61,14 +58,7 @@ fn empty() -> Document {
 
 impl SourceStore {
     pub fn open(path: PathBuf, vault: Box<dyn Vault>, now: u64) -> Result<Self, String> {
-        let document = match std::fs::read(&path) {
-            Ok(bytes) => unseal(vault.as_ref(), &bytes).or_else(|_| {
-                set_aside(&path)?;
-                Ok::<_, String>(empty())
-            })?,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => empty(),
-            Err(error) => return Err(error.to_string()),
-        };
+        let document = open_sealed(&path, vault.as_ref(), parse)?.unwrap_or_else(empty);
         let mut store = Self {
             path,
             vault,
@@ -96,11 +86,20 @@ impl SourceStore {
             .map(|known| known.at)
     }
 
-    pub fn count(&self, kind: Kind) -> usize {
+    pub fn count(&self, kind: Kind, now: u64) -> usize {
         self.entries
             .iter()
-            .filter(|entry| entry.kind == kind)
+            .filter(|entry| entry.kind == kind && !entry.expired(now))
             .count()
+    }
+
+    pub fn expire(&mut self, now: u64) -> Result<bool, String> {
+        let before = self.entries.len();
+        self.trim(now);
+        expire_asides(&self.path, ASIDE_KEPT);
+        let expired = self.entries.len() != before;
+        self.flush()?;
+        Ok(expired)
     }
 
     pub fn set_calendar(&mut self, link: &str) -> Result<(), String> {
@@ -127,7 +126,9 @@ impl SourceStore {
         self.entries.retain(|entry| entry.kind != kind);
         self.synced.retain(|known| known.kind != kind);
         self.dirty = true;
-        self.flush()
+        self.flush()?;
+        remove_asides(&self.path);
+        Ok(())
     }
 
     pub fn forget(&mut self, kind: Kind) -> Result<(), String> {
@@ -138,8 +139,7 @@ impl SourceStore {
     }
 
     pub fn erase(&mut self) -> Result<(), String> {
-        let kept = remove_if_present(&aside_path(&self.path));
-        let erased = remove_if_present(&self.path).and(kept);
+        let erased = erase_owned(&self.path);
         self.entries.clear();
         self.synced.clear();
         self.calendar.clear();

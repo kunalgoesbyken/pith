@@ -49,6 +49,7 @@ fn config() -> Config {
         ghost_opacity: 70,
         max_words: 10,
         long_memory: true,
+        hide_from_capture: false,
         memory_meaning: true,
         ..Config::default()
     }

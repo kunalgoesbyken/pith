@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -8,6 +8,7 @@ use super::hits::Hit;
 use super::recall::{Pick, Recalled, Remembered, Source};
 use super::store::{Recent, Snippet, Window};
 use crate::context::nearby::{plain, repeats};
+use crate::memory::unix_now;
 use crate::style::spaces_words;
 use crate::text::{open_sentence, split_partial, tail_chars};
 use crate::{Config, FieldSnapshot};
@@ -148,12 +149,6 @@ fn saturate(frequency: u16, length: usize, average: f32) -> f32 {
 
 fn is_own(config: &Config, window: &Window, field: &FieldSnapshot) -> bool {
     config.apps.same_app(&window.app, &field.app) && window.title == field.window_key
-}
-
-fn unix_now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs())
 }
 
 pub(super) fn boost(window: &Window, field: &FieldSnapshot, config: &Config, now: u64) -> f32 {
@@ -394,11 +389,12 @@ fn rank<'a>(
         .into_iter()
         .flatten();
     let standing = config.uses_about().then(|| about.window()).into_iter();
+    let clock = unix_now();
     let recalls = config.uses_memory() && config.uses_memory_in(&field.app);
-    let remembered = recalls.then(|| memory.windows()).into_iter().flatten();
+    let remembered = recalls.then(|| memory.windows(clock)).into_iter().flatten();
     let connected = config
         .uses_memory_in(&field.app)
-        .then(|| memory.connected(config))
+        .then(|| memory.connected(config, clock))
         .into_iter()
         .flatten();
     let documents: Vec<(&Window, &Snippet)> = fresh
@@ -422,7 +418,6 @@ fn rank<'a>(
         documents.iter().map(|(_, s)| s.len).sum::<usize>() as f32 / documents.len() as f32;
     let terms = weigh(query, &documents);
     let vetoes = Vetoes::of(field);
-    let clock = unix_now();
     let mut scored: Vec<Candidate> = documents
         .iter()
         .filter_map(|&(window, snippet)| {
@@ -446,7 +441,7 @@ fn rank<'a>(
         .then(|| semantic_query(field))
         .flatten()
         .and_then(|text| memory.embed(&text))
-        .map(|vector| memory.nearest(&vector, SIMILARITY_BAR, SEMANTIC_LIMIT))
+        .map(|vector| memory.nearest(&vector, SIMILARITY_BAR, SEMANTIC_LIMIT, clock))
         .unwrap_or_default();
     let semantic: Vec<Candidate> = near
         .into_iter()

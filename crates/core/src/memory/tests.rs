@@ -11,7 +11,11 @@ use crate::apps::TESTED;
 use crate::{Attribution, Config, FieldSnapshot, PlainVault, Profile, Recall, Recent, Remembered};
 
 const DAY: u64 = 24 * 60 * 60;
-const NOW: u64 = 100 * DAY;
+fn now() -> u64 {
+    static AT: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *AT.get_or_init(super::unix_now)
+}
+
 const FLIGHT: &str = "My flight to Lisbon departs on Monday at a quarter to nine.";
 const CATERING: &str = "The catering quote for thirty people came to a fair price.";
 const TRIP_QUERY: &str = "Before the trip I still need to check the travel plan and then";
@@ -119,7 +123,7 @@ fn picked(memory: &Memory, config: &Config, before: &str) -> Vec<String> {
 }
 
 fn memory_of(texts: &[&str], embedder: bool) -> Memory {
-    let items: Vec<Item> = texts.iter().map(|text| item(text, NOW)).collect();
+    let items: Vec<Item> = texts.iter().map(|text| item(text, now())).collect();
     let embedder: Option<Arc<dyn Embed>> = embedder.then(|| Arc::new(Topics) as Arc<dyn Embed>);
     Memory::new(embedder).sync(&items)
 }
@@ -128,19 +132,19 @@ fn memory_of(texts: &[&str], embedder: bool) -> Memory {
 fn the_store_round_trips_sets_garbage_aside_and_erases() {
     let dir = directory("store");
     let path = dir.join("memory.bin");
-    let mut store = open(&path, NOW);
+    let mut store = open(&path, now());
     assert!(store.items().is_empty());
-    assert!(store.add(vec![wrote(FLIGHT)], NOW));
+    assert!(store.add(vec![wrote(FLIGHT)], now()));
     store.flush().unwrap();
     assert!(!dir.join("memory.bin.tmp").exists());
-    assert_eq!(open(&path, NOW).items(), [item(FLIGHT, NOW)]);
+    assert_eq!(open(&path, now()).items(), [item(FLIGHT, now())]);
     std::fs::write(&path, b"not toml at all \xff").unwrap();
-    assert!(open(&path, NOW).items().is_empty());
+    assert!(open(&path, now()).items().is_empty());
     assert!(dir.join("memory.bin.bad").exists());
     std::fs::write(&path, "version = 9\nitem = []").unwrap();
-    assert!(open(&path, NOW).items().is_empty());
-    let mut store = open(&path, NOW);
-    store.add(vec![wrote(FLIGHT)], NOW);
+    assert!(open(&path, now()).items().is_empty());
+    let mut store = open(&path, now());
+    store.add(vec![wrote(FLIGHT)], now());
     store.flush().unwrap();
     store.erase().unwrap();
     assert!(!path.exists() && !dir.join("memory.bin.bad").exists());
@@ -150,11 +154,11 @@ fn the_store_round_trips_sets_garbage_aside_and_erases() {
 #[test]
 fn a_repeated_sentence_is_kept_once_and_moves_to_the_newest_place() {
     let dir = directory("dup");
-    let mut store = open(&dir.join("m.bin"), NOW);
-    store.add(vec![wrote(FLIGHT), wrote(CATERING)], NOW);
+    let mut store = open(&dir.join("m.bin"), now());
+    store.add(vec![wrote(FLIGHT), wrote(CATERING)], now());
     store.add(
         vec![wrote(&format!("  {}!! ", FLIGHT.to_uppercase()))],
-        NOW + 1,
+        now() + 1,
     );
     let texts: Vec<&str> = store.items().iter().map(|i| i.text.as_str()).collect();
     assert_eq!(
@@ -166,10 +170,10 @@ fn a_repeated_sentence_is_kept_once_and_moves_to_the_newest_place() {
 #[test]
 fn a_seen_note_never_replaces_a_written_one_and_each_window_keeps_a_few() {
     let dir = directory("saw");
-    let mut store = open(&dir.join("m.bin"), NOW);
-    store.add(vec![wrote(FLIGHT)], NOW);
+    let mut store = open(&dir.join("m.bin"), now());
+    store.add(vec![wrote(FLIGHT)], now());
     let seen = note(Kind::Saw, FLIGHT, "chrome", "Flights");
-    assert!(!store.add(vec![seen], NOW + 1));
+    assert!(!store.add(vec![seen], now() + 1));
     assert_eq!(store.items()[0].kind, Kind::Wrote);
     let many: Vec<Note> = (0..SAVED_PER_WINDOW + 3)
         .map(|n| {
@@ -181,7 +185,7 @@ fn a_seen_note_never_replaces_a_written_one_and_each_window_keeps_a_few() {
             )
         })
         .collect();
-    store.add(many, NOW + 2);
+    store.add(many, now() + 2);
     let kept = store.items().iter().filter(|i| i.kind == Kind::Saw).count();
     assert_eq!(kept, SAVED_PER_WINDOW);
     assert!(store.items().iter().any(|i| i.text.ends_with("7 here")));
@@ -191,27 +195,27 @@ fn a_seen_note_never_replaces_a_written_one_and_each_window_keeps_a_few() {
 fn items_older_than_the_retention_are_dropped_on_open() {
     let dir = directory("age");
     let path = dir.join("m.bin");
-    let mut store = open(&path, NOW);
-    store.add(vec![wrote(FLIGHT)], NOW - RETENTION.as_secs() - 1);
-    store.add(vec![wrote(CATERING)], NOW - RETENTION.as_secs());
+    let mut store = open(&path, now());
+    store.add(vec![wrote(FLIGHT)], now() - RETENTION.as_secs() - 1);
+    store.add(vec![wrote(CATERING)], now() - RETENTION.as_secs());
     store.flush().unwrap();
-    assert_eq!(open(&path, NOW).items().len(), 1);
-    assert_eq!(open(&path, NOW).items()[0].text, CATERING);
+    assert_eq!(open(&path, now()).items().len(), 1);
+    assert_eq!(open(&path, now()).items()[0].text, CATERING);
 }
 
 #[test]
 fn the_item_and_byte_limits_keep_the_newest() {
     let dir = directory("cap");
-    let mut store = open(&dir.join("m.bin"), NOW);
+    let mut store = open(&dir.join("m.bin"), now());
     let notes: Vec<Note> = (0..MAX_ITEMS + 1)
         .map(|n| wrote(&format!("Sentence number {n} that I wrote today")))
         .collect();
-    store.add(notes, NOW);
+    store.add(notes, now());
     assert_eq!(store.items().len(), MAX_ITEMS);
     assert!(store.items()[0].text.contains("number 1 "));
     let long = "x".repeat(MAX_BYTES / 4);
     let big: Vec<Note> = (0..6).map(|n| wrote(&format!("{long}{n}"))).collect();
-    store.add(big, NOW + 1);
+    store.add(big, now() + 1);
     let bytes: usize = store.items().iter().map(Item::bytes).sum();
     assert!(bytes <= MAX_BYTES);
     assert!(store.items().last().unwrap().text.ends_with('5'));
@@ -221,7 +225,7 @@ fn the_item_and_byte_limits_keep_the_newest() {
 fn forgetting_one_item_blocked_apps_and_everything_write_at_once() {
     let dir = directory("forget");
     let path = dir.join("m.bin");
-    let mut store = open(&path, NOW);
+    let mut store = open(&path, now());
     store.add(
         vec![
             wrote(FLIGHT),
@@ -233,17 +237,17 @@ fn forgetting_one_item_blocked_apps_and_everything_write_at_once() {
                 "",
             ),
         ],
-        NOW,
+        now(),
     );
-    assert!(store.forget(&FLIGHT.to_uppercase(), NOW).unwrap());
-    assert!(!store.forget("never saved", NOW).unwrap());
-    assert_eq!(open(&path, NOW).items().len(), 2);
+    assert!(store.forget(&FLIGHT.to_uppercase(), now()).unwrap());
+    assert!(!store.forget("never saved", now()).unwrap());
+    assert_eq!(open(&path, now()).items().len(), 2);
     let blocked = Config {
         blocked_apps: vec!["bank".into()],
         ..config()
     };
     assert!(store.forget_excluded(&blocked).unwrap());
-    assert_eq!(open(&path, NOW).items(), [item(CATERING, NOW)]);
+    assert_eq!(open(&path, now()).items(), [item(CATERING, now())]);
 }
 
 #[test]
@@ -255,9 +259,9 @@ fn ages_and_search_terms_read_plainly() {
         (DAY + 5, "yesterday"),
         (3 * DAY, "3 days ago"),
     ] {
-        assert_eq!(age_text(NOW, NOW - seconds), expected);
+        assert_eq!(age_text(now(), now() - seconds), expected);
     }
-    assert_eq!(age_text(NOW, NOW + 10), "just now");
+    assert_eq!(age_text(now(), now() + 10), "just now");
     let fields = ["Send the Budget", "outlook", "Re: Q3 offsite"];
     for (query, found) in [
         ("", true),
@@ -276,7 +280,7 @@ fn syncing_reuses_what_it_already_has() {
     let first = memory_of(&[FLIGHT, CATERING], true);
     let items: Vec<Item> = [FLIGHT, CATERING, "A brand new sentence to remember"]
         .iter()
-        .map(|text| item(text, NOW))
+        .map(|text| item(text, now()))
         .collect();
     let next = first.sync(&items);
     assert_eq!(next.len(), 3);
@@ -342,7 +346,7 @@ fn memory_from_the_window_being_written_in_or_already_in_the_box_is_skipped() {
         text: FLIGHT.into(),
         app: "notepad".into(),
         title: "Draft".into(),
-        at: NOW,
+        at: now(),
     };
     let memory = Memory::new(Some(Arc::new(Topics))).sync(&[own]);
     assert!(picked(&memory, &config(), TRIP_QUERY).is_empty());
@@ -378,15 +382,15 @@ fn a_deleted_seen_note_does_not_come_back_but_a_retyped_sentence_does() {
     let dir = directory("gone");
     let path = dir.join("m.bin");
     let seen = || note(Kind::Saw, FLIGHT, "chrome", "Flights");
-    let mut store = open(&path, NOW);
-    assert!(store.add(vec![seen()], NOW));
-    assert!(store.forget(FLIGHT, NOW).unwrap());
-    assert!(!store.add(vec![seen()], NOW + 1));
+    let mut store = open(&path, now());
+    assert!(store.add(vec![seen()], now()));
+    assert!(store.forget(FLIGHT, now()).unwrap());
+    assert!(!store.add(vec![seen()], now() + 1));
     assert!(store.items().is_empty());
-    let mut reopened = open(&path, NOW + 2);
-    assert!(!reopened.add(vec![seen()], NOW + 2));
-    assert!(reopened.add(vec![wrote(FLIGHT)], NOW + 3));
-    let later = NOW + RETENTION.as_secs() + 1;
+    let mut reopened = open(&path, now() + 2);
+    assert!(!reopened.add(vec![seen()], now() + 2));
+    assert!(reopened.add(vec![wrote(FLIGHT)], now() + 3));
+    let later = now() + RETENTION.as_secs() + 1;
     let mut expired = open(&path, later);
     assert!(expired.add(vec![seen()], later));
     expired.erase().unwrap();
@@ -399,7 +403,7 @@ const RENEWAL_QUERY: &str =
     "Can you check whether the vendor contract renewal for the Hyderabad office is due";
 
 fn wrote_in(text: &str, app: &str, title: &str) -> Item {
-    note(Kind::Wrote, text, app, title).at(NOW)
+    note(Kind::Wrote, text, app, title).at(now())
 }
 
 fn picked_in(memory: &Memory, app: &str, title: &str, before: &str) -> Vec<String> {
@@ -573,8 +577,8 @@ fn the_use_choice_never_adds_what_the_switch_server_and_blocks_already_refuse() 
 #[test]
 fn an_app_that_does_not_use_memory_is_still_remembered_from_and_only_removing_forgets() {
     let dir = directory("unused");
-    let mut store = open(&dir.join("m.bin"), NOW);
-    store.add(vec![wrote(FLIGHT)], NOW);
+    let mut store = open(&dir.join("m.bin"), now());
+    store.add(vec![wrote(FLIGHT)], now());
     let unused = unused_in(&["outlook"]);
     assert!(unused.remembers("outlook"));
     assert!(!store.forget_excluded(&unused).unwrap());
@@ -633,7 +637,7 @@ fn other_files_are_fine_to_export_to_including_ones_that_do_not_exist_yet() {
 fn the_store_knows_its_own_files_before_it_has_written_any() {
     let dir = directory("own-new");
     std::fs::create_dir_all(&*dir).unwrap();
-    let store = open(&dir.join("memory.bin"), NOW);
+    let store = open(&dir.join("memory.bin"), now());
     assert!(store.owns(&dir.join("memory.bin")));
     assert!(store.owns(&dir.join("memory.bin.bad")));
     assert!(!store.owns(&dir.join("memory.json")));
@@ -696,9 +700,9 @@ fn export_times_are_right_on_leap_days_century_years_and_the_far_future() {
 fn an_export_keeps_awkward_text_empty_fields_repeats_and_order_and_leaves_the_items_alone() {
     let awkward = "She said \"hi\"\\ and left.\nNew line\ttab \u{1} \u{1F600} मेरी उड़ान";
     let items = vec![
-        note(Kind::Wrote, awkward, "", "").at(NOW),
-        note(Kind::Wrote, FLIGHT, "outlook", "A").at(NOW + 1),
-        note(Kind::Wrote, FLIGHT, "chrome", "B").at(NOW + 2),
+        note(Kind::Wrote, awkward, "", "").at(now()),
+        note(Kind::Wrote, FLIGHT, "outlook", "A").at(now() + 1),
+        note(Kind::Wrote, FLIGHT, "chrome", "B").at(now() + 2),
     ];
     let before = items.clone();
     let text = export_json(&items).unwrap();
@@ -717,7 +721,12 @@ fn an_export_keeps_awkward_text_empty_fields_repeats_and_order_and_leaves_the_it
 #[test]
 fn an_export_at_the_store_limit_holds_every_item() {
     let items: Vec<Item> = (0..MAX_ITEMS as u64)
-        .map(|n| item(&format!("Sentence number {n} that I wrote today"), NOW + n))
+        .map(|n| {
+            item(
+                &format!("Sentence number {n} that I wrote today"),
+                now() + n,
+            )
+        })
         .collect();
     assert_eq!(exported(&items).as_array().unwrap().len(), MAX_ITEMS);
 }
@@ -725,8 +734,8 @@ fn an_export_at_the_store_limit_holds_every_item() {
 #[test]
 fn an_export_includes_items_from_apps_that_are_not_remembered_or_not_used() {
     let dir = directory("export");
-    let mut store = open(&dir.join("m.bin"), NOW);
-    store.add(vec![wrote(FLIGHT)], NOW);
+    let mut store = open(&dir.join("m.bin"), now());
+    store.add(vec![wrote(FLIGHT)], now());
     let config = Config {
         memory_skip_apps: vec!["bank".into()],
         memory_unused_apps: vec!["outlook".into()],
@@ -798,20 +807,20 @@ fn a_memory_found_by_meaning_is_named_like_one_found_by_words() {
 fn removing_an_app_forgets_what_came_from_it_in_any_case_and_keeps_the_rest() {
     let dir = directory("skip-app");
     let path = dir.join("m.bin");
-    let mut store = open(&path, NOW);
+    let mut store = open(&path, now());
     store.add(
         vec![
             note(Kind::Wrote, FLIGHT, "ms-teams", "Chat"),
             note(Kind::Wrote, CATERING, "MS-TEAMS", "Other chat"),
             wrote(MONDAY),
         ],
-        NOW,
+        now(),
     );
     let mut config = config();
     assert!(config.skip_memory("ms-teams"));
     assert!(!config.remembers(r"C:\Apps\MS-Teams.exe"));
     assert!(store.forget_excluded(&config).unwrap());
-    assert_eq!(open(&path, NOW).items(), [item(MONDAY, NOW)]);
+    assert_eq!(open(&path, now()).items(), [item(MONDAY, now())]);
     assert!(!config.skip_memory("MS-TEAMS"));
     assert!(!store.forget_excluded(&config).unwrap());
 }

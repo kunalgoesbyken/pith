@@ -85,7 +85,7 @@ fn start() -> Result<(), String> {
     let paths = Paths::of(&roots);
     init_log(&paths.log);
     log_panics();
-    let (config, notice) = load_config(&paths.config, &cli, &APPS)?;
+    let config = load_config(&paths.config, &cli, &APPS)?;
     let (inbox, receiver) = Inbox::channel();
     let Some(_instance) =
         single_instance(inbox.clone()).map_err(|error| format!("single instance: {error}"))?
@@ -101,7 +101,6 @@ fn start() -> Result<(), String> {
     );
     options.data_dir = Some(roots.data.clone());
     hooks::apply(&cli, &mut options)?;
-    options.notice = notice;
     options.autostart = if roots.portable {
         None
     } else {

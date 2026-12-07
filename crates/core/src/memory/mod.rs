@@ -6,13 +6,19 @@ mod store;
 #[cfg(test)]
 mod tests;
 
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub(crate) use capture::{Writer, seen};
 pub use export::export_json;
 pub use index::{Embed, Memory};
 pub use item::{Item, Kind, Note, age_text, matches_query};
 pub use store::MemoryStore;
+
+pub(crate) fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs())
+}
 
 pub const RETENTION: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 pub const MAX_ITEMS: usize = 2000;

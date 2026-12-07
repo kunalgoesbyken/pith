@@ -1,8 +1,13 @@
 use std::time::Duration;
 
-use pith_core::Setting;
+use pith_core::{Setting, TrayCommand};
 use pith_windows::KeyAction;
-use windows::Win32::UI::WindowsAndMessaging::GetWindowDisplayAffinity;
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowW, GetWindowDisplayAffinity, IsWindow, IsWindowVisible, PostMessageW, SW_HIDE,
+    SW_SHOW, ShowWindow, WM_CLOSE,
+};
+use windows::core::w;
 
 use crate::common::{capture, overlay_visible, overlay_window, png, window_rect};
 use crate::harness::fixtures::PROSE;
@@ -113,4 +118,97 @@ pub(crate) fn capture_exclusion(rig: &mut Rig) {
     report(rig, "key off", false);
     rig.apply(Setting::HideFromCapture(true));
     report(rig, "key back on", true);
+}
+
+fn settings_window() -> Option<HWND> {
+    unsafe { FindWindowW(w!("PithHome"), None).ok() }
+}
+
+fn settings_reading(rig: &mut Rig, mode: &str) -> Option<(f64, u32)> {
+    rig.command(TrayCommand::Open);
+    let started = std::time::Instant::now();
+    let hwnd = loop {
+        match settings_window().filter(|hwnd| unsafe { IsWindowVisible(*hwnd).as_bool() }) {
+            Some(hwnd) => break hwnd,
+            None if started.elapsed() > Duration::from_secs(5) => return None,
+            None => std::thread::sleep(Duration::from_millis(100)),
+        }
+    };
+    std::thread::sleep(Duration::from_millis(900));
+    let rect = window_rect(hwnd);
+    let (width, height) = (
+        (rect.right - rect.left) as usize,
+        (rect.bottom - rect.top) as usize,
+    );
+    let mut affinity = 0u32;
+    unsafe {
+        let _ = GetWindowDisplayAffinity(hwnd, &mut affinity);
+    }
+    let shown = capture(rect);
+    unsafe {
+        let _ = ShowWindow(hwnd, SW_HIDE);
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    let baseline = capture(rect);
+    unsafe {
+        let _ = ShowWindow(hwnd, SW_SHOW);
+    }
+    for (name, pixels) in [("shown", &shown), ("gone", &baseline)] {
+        let _ = std::fs::write(
+            rig.out_dir
+                .join(format!("e2e-capture-settings-{mode}-{name}.png")),
+            png(width as u32, height as u32, pixels),
+        );
+    }
+    Some((changed_share(&shown, &baseline, width), affinity))
+}
+
+fn settings_report(rig: &mut Rig, mode: &str, hidden: bool) {
+    let Some((changed, affinity)) = settings_reading(rig, mode) else {
+        return rig.check(
+            &format!("capture (settings, {mode}): the Settings window opened"),
+            false,
+            "no window".into(),
+        );
+    };
+    let detail = format!(
+        "{:.2}% of the Settings window area changed between the capture with the window and the capture without it, affinity {affinity:#x}",
+        changed * 100.0
+    );
+    if hidden {
+        rig.check(
+            &format!(
+                "capture ({mode}, settings): the desktop capture shows no Settings window pixels"
+            ),
+            affinity == WDA_EXCLUDEFROMCAPTURE && changed < HIDDEN_BELOW,
+            detail,
+        );
+    } else {
+        rig.check(
+            &format!("capture ({mode}, settings): the desktop capture shows the Settings window"),
+            affinity == WDA_NONE && changed >= SHOWN_ABOVE,
+            detail,
+        );
+    }
+}
+
+pub(crate) fn settings_capture_exclusion(rig: &mut Rig) {
+    rig.apply(Setting::HideFromCapture(true));
+    settings_report(rig, "default", true);
+    rig.apply(Setting::HideFromCapture(false));
+    settings_report(rig, "key off", false);
+    rig.apply(Setting::HideFromCapture(true));
+    settings_report(rig, "key back on", true);
+    if let Some(hwnd) = settings_window() {
+        unsafe {
+            let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+        }
+        let started = std::time::Instant::now();
+        while unsafe { IsWindow(Some(hwnd)).as_bool() }
+            && started.elapsed() < Duration::from_secs(3)
+        {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+    rig.settle(Duration::from_millis(300));
 }

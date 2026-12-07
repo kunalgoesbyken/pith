@@ -11,4 +11,4 @@ pub use primer::{Primer, STYLE_TOKENS};
 pub use recipient::Recipient;
 pub(crate) use sentence::is_personal;
 pub use sentence::{Sentence, is_latin, spaces_words};
-pub use vault::{PlainVault, StyleStore, Vault};
+pub use vault::{PlainVault, StyleStore, Vault, VaultError};

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::lines::Tidied;
 use super::profile::Profile;
-use crate::config::stored::{aside_path, remove_if_present, set_aside, write_private};
+use crate::config::stored::{erase_owned, open_sealed, remove_asides, write_private};
 use crate::style::Vault;
 
 const VERSION: u32 = 1;
@@ -30,11 +30,6 @@ fn parse(source: &str) -> Result<Profile, String> {
     Ok(Profile::new(Tidied::typed(&document.line.join("\n")).lines))
 }
 
-fn unseal(vault: &dyn Vault, bytes: &[u8]) -> Result<Profile, String> {
-    let plain = vault.open(bytes)?;
-    parse(std::str::from_utf8(&plain).map_err(|error| error.to_string())?)
-}
-
 fn render(profile: &Profile) -> Result<String, String> {
     let document = Document {
         version: VERSION,
@@ -45,14 +40,7 @@ fn render(profile: &Profile) -> Result<String, String> {
 
 impl ProfileStore {
     pub fn open(path: PathBuf, vault: Box<dyn Vault>) -> Result<Self, String> {
-        let profile = match std::fs::read(&path) {
-            Ok(bytes) => unseal(vault.as_ref(), &bytes).or_else(|_| {
-                set_aside(&path)?;
-                Ok::<_, String>(Profile::default())
-            })?,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Profile::default(),
-            Err(error) => return Err(error.to_string()),
-        };
+        let profile = open_sealed(&path, vault.as_ref(), parse)?.unwrap_or_default();
         Ok(Self {
             path,
             vault,
@@ -71,12 +59,12 @@ impl ProfileStore {
         let sealed = self.vault.seal(render(&profile)?.as_bytes())?;
         write_private(&self.path, &sealed).map_err(|error| error.to_string())?;
         self.profile = profile;
+        remove_asides(&self.path);
         Ok(())
     }
 
     pub fn erase(&mut self) -> Result<(), String> {
-        let kept = remove_if_present(&aside_path(&self.path));
-        let erased = remove_if_present(&self.path).and(kept);
+        let erased = erase_owned(&self.path);
         self.profile = Profile::default();
         erased
     }

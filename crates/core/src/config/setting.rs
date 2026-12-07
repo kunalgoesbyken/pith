@@ -238,7 +238,18 @@ impl Setting {
 
     pub fn persist(&self, path: &Path, apps: &'static AppCatalog) -> Result<(), String> {
         let source = read(path)?.unwrap_or_default();
-        let before = Config::from_toml(&source, apps)?;
+        let recovered = Config::recover(&source, apps);
+        if let Some(reason) = &recovered.unreadable {
+            return Err(format!(
+                "config.toml could not be read ({reason}), so nothing was saved"
+            ));
+        }
+        if recovered.locked() {
+            return Err(
+                "a privacy list in config.toml could not be read, so nothing was saved".into(),
+            );
+        }
+        let before = recovered.config;
         let mut after = before.clone();
         self.apply(&mut after);
         after.clone().validate()?;
@@ -556,11 +567,7 @@ model = \"qwen3.5-2b\"
         let dir = scratch("persist-invalid");
         let path = dir.join("config.toml");
         std::fs::create_dir_all(&dir).unwrap();
-        for broken in [
-            "max_words = 0",
-            "this is = not toml [",
-            "accept_keys = [\"Hyper+Tab\"]\n",
-        ] {
+        for broken in ["this is = not toml [", "blocked_apps = 3"] {
             std::fs::write(&path, broken).unwrap();
             assert!(
                 Setting::Enabled(false)
@@ -568,6 +575,16 @@ model = \"qwen3.5-2b\"
                     .is_err()
             );
             assert_eq!(std::fs::read_to_string(&path).unwrap(), broken);
+        }
+        for broken in ["max_words = 0", "accept_keys = [\"Hyper+Tab\"]"] {
+            std::fs::write(&path, broken).unwrap();
+            assert!(
+                Setting::Enabled(false)
+                    .persist(&path, &AppCatalog::EMPTY)
+                    .is_ok()
+            );
+            let saved = std::fs::read_to_string(&path).unwrap();
+            assert!(saved.contains(broken) && saved.contains("enabled = false"));
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

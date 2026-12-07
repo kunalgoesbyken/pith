@@ -4,7 +4,8 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::config::stored::{set_aside, write_atomically};
+use crate::config::stored::{file_label, set_aside, write_atomically};
+use crate::log::log;
 
 const CHARS_PER_WORD: u64 = 5;
 const SECONDS_PER_MINUTE: u64 = 60;
@@ -178,7 +179,14 @@ impl Stats {
             .and_then(|source| toml_edit::de::from_str(source).ok())
         {
             Some(stats) => Ok(stats),
-            None => set_aside(path).map(|()| Self::default()),
+            None => {
+                let kept = set_aside(path)?;
+                log(&format!(
+                    "stats could not be read; kept as {}",
+                    file_label(&kept)
+                ));
+                Ok(Self::default())
+            }
         }
     }
 
@@ -359,6 +367,7 @@ mod tests {
             assert_eq!(Stats::load(&path), Ok(Stats::default()), "{broken:?}");
             assert!(!path.exists(), "{broken:?}");
             assert_eq!(std::fs::read_to_string(&kept).unwrap(), broken);
+            std::fs::remove_file(&kept).unwrap();
         }
         std::fs::write(&path, [0xff, 0xfe, 0x00]).unwrap();
         assert_eq!(Stats::load(&path), Ok(Stats::default()));

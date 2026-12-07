@@ -470,7 +470,6 @@ fn main() {
         observer: Observer::new(observer),
         global_keys: false,
         data_dir: Some(data),
-        notice: None,
         recommended: ModelPreset::Granite4,
         updater: None,
         audio: AudioInput::File(wav),

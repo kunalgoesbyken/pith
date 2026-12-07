@@ -16,6 +16,7 @@ pub(crate) mod pause;
 pub(crate) mod privacy;
 pub(crate) mod replyrecall;
 pub(crate) mod sources;
+pub(crate) mod storage;
 pub(crate) mod style;
 pub(crate) mod suggestion;
 pub(crate) mod typo;

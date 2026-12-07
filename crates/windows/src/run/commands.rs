@@ -50,6 +50,7 @@ impl App {
                     open_path(path);
                 }
             }
+            UiEvent::RepairConfig => self.repair_config(),
             UiEvent::StartWithWindows(enabled) => {
                 if let Err(error) = registry::set_start_with_windows(enabled) {
                     log(&format!("start with Windows not changed: {error}"));

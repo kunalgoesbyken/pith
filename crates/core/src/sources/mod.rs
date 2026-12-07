@@ -78,16 +78,17 @@ impl Entry {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Sources {
     entries: Vec<Entry>,
-    windows: Vec<(Kind, Window)>,
+    windows: Vec<(usize, Window)>,
 }
 
 impl Sources {
     pub fn new(entries: &[Entry]) -> Self {
         let windows = entries
             .iter()
-            .filter_map(|entry| {
+            .enumerate()
+            .filter_map(|(index, entry)| {
                 Window::connected(entry.kind.label(), &entry.title, &entry.text)
-                    .map(|window| (entry.kind, window))
+                    .map(|window| (index, window))
             })
             .collect();
         Self {
@@ -108,10 +109,17 @@ impl Sources {
         &self.entries
     }
 
-    pub(crate) fn used<'a>(&'a self, config: &'a Config) -> impl Iterator<Item = &'a Window> + 'a {
+    pub(crate) fn used<'a>(
+        &'a self,
+        config: &'a Config,
+        now: u64,
+    ) -> impl Iterator<Item = &'a Window> + 'a {
         self.windows
             .iter()
-            .filter(|(kind, _)| config.uses_source(*kind))
+            .filter(move |(index, _)| {
+                let entry = &self.entries[*index];
+                config.uses_source(entry.kind) && !entry.expired(now)
+            })
             .map(|(_, window)| window)
     }
 }

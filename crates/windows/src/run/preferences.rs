@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-use pith_core::{Event, Model, ModelPreset, PauseSpan, Preferences, Setting, log};
+use pith_core::{Config, Event, Model, ModelPreset, PauseSpan, Preferences, Setting, log};
 use pith_infer::{Failure, find_local, remove_model};
 
 use super::App;
@@ -29,6 +29,7 @@ impl App {
         self.overlay.set_opacity(config.ghost_opacity);
         self.overlay.set_hide_from_capture(config.hide_from_capture);
         self.hide_ask_from_capture(config.hide_from_capture);
+        self.presenter.hide_from_capture(config.hide_from_capture);
         let enabled = config.enabled;
         self.dispatch(Event::SetConfig(config));
         self.keyboard.set_trigger(enabled);
@@ -42,6 +43,17 @@ impl App {
         self.refresh();
     }
 
+    pub(super) fn repair_config(&mut self) {
+        let before = self.prefs.saved().clone();
+        if let Err(error) = self.prefs.repair() {
+            log(&format!("config.toml not repaired: {error}"));
+            self.presenter.notify("Pith could not reset config.toml.");
+        }
+        self.forget_blocked_style();
+        self.forget_excluded_memory();
+        self.applied(&before);
+    }
+
     pub(super) fn change(&mut self, setting: Setting) {
         let before = self.prefs.saved().clone();
         self.prefs.apply(&setting);
@@ -52,10 +64,14 @@ impl App {
             self.presenter.refresh_settings(&self.prefs);
             return;
         }
+        self.applied(&before);
+    }
+
+    fn applied(&mut self, before: &Config) {
         let backend_changed = !before.same_backend(self.prefs.saved(), self.prefs.recommended());
         if backend_changed {
             let was_ready = *self.presenter.standing.model() == Model::Ready;
-            self.prefs.keep_fallback(&before, was_ready);
+            self.prefs.keep_fallback(before, was_ready);
             self.reload_model();
         }
         self.sync();

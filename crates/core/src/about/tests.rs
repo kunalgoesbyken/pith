@@ -597,7 +597,7 @@ fn remembered_notes_made_of_short_words_keep_the_stricter_gate() {
         text: "Lars rode over Oslo with Maja then took Nils home".into(),
         app: "outlook".into(),
         title: String::new(),
-        at: 1,
+        at: crate::memory::unix_now(),
     };
     let memory = Memory::default().sync(&[item]);
     let config = Config {
@@ -622,7 +622,7 @@ fn a_remembered_note_names_its_source_only_for_long_words() {
         text: "Nils paid the Lisbon hotel for Monday morning at reception".into(),
         app: "outlook".into(),
         title: String::new(),
-        at: 1,
+        at: crate::memory::unix_now(),
     };
     let memory = Memory::default().sync(&[item]);
     let config = Config {

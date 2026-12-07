@@ -16,12 +16,34 @@ pub enum Model {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Notice {
+    Ignored(String),
+    NotSaved(String),
+}
+
+impl Notice {
+    pub fn line(&self) -> String {
+        match self {
+            Self::Ignored(detail) => format!("Settings ignored: {detail}"),
+            Self::NotSaved(detail) => format!("Settings not saved: {detail}"),
+        }
+    }
+
+    pub fn summary(&self) -> &'static str {
+        match self {
+            Self::Ignored(_) => "Settings ignored: config.toml has an error",
+            Self::NotSaved(_) => "Settings not saved: config.toml could not be written",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Status {
     pub model: Model,
     pub pause: Option<Pause>,
     pub enabled: bool,
     pub skip: Option<SkipReason>,
-    pub notice: Option<String>,
+    pub notice: Option<Notice>,
 }
 
 pub fn skip_label(reason: SkipReason) -> &'static str {
@@ -53,7 +75,11 @@ impl Status {
             (Some(Pause::Until(clock)), _) => format!("Paused until {clock}"),
             (Some(Pause::UntilResumed), _) => "Paused until you resume".to_string(),
             (Some(Pause::BatterySaver), _) => "Paused while battery saver is on".to_string(),
-            (None, _) if !self.enabled => "Turned off".to_string(),
+            (None, _) if !self.enabled => match &self.notice {
+                Some(notice) if detail => notice.line(),
+                Some(notice) => notice.summary().to_string(),
+                None => "Turned off".to_string(),
+            },
             (None, Model::Failed(error)) if detail => format!("Error: {error}"),
             (None, Model::Failed(_)) => "Error: the model could not start".to_string(),
             (None, Model::Downloading(transfer)) => {
@@ -61,8 +87,8 @@ impl Status {
             }
             (None, Model::Loading) => "Loading model".to_string(),
             (None, Model::Ready) => match (&self.notice, self.skip) {
-                (Some(notice), _) if detail => format!("Settings ignored: {notice}"),
-                (Some(_), _) => "Settings ignored: config.toml has an error".to_string(),
+                (Some(notice), _) if detail => notice.line(),
+                (Some(notice), _) => notice.summary().to_string(),
                 (None, Some(reason)) => format!("Skipped: {}", skip_label(reason)),
                 (None, None) => "Ready".to_string(),
             },
@@ -96,7 +122,7 @@ mod tests {
             (status(Model::Ready, None, true, None), "Ready"),
             (
                 Status {
-                    notice: Some("max_words must be at least 1".into()),
+                    notice: Some(Notice::Ignored("max_words must be at least 1".into())),
                     ..status(Model::Ready, None, true, skip)
                 },
                 "Settings ignored: max_words must be at least 1",

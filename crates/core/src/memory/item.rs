@@ -31,6 +31,10 @@ pub struct Note {
 }
 
 impl Item {
+    pub(crate) fn fresh(&self, now: u64) -> bool {
+        self.at >= now.saturating_sub(super::RETENTION.as_secs())
+    }
+
     pub(crate) fn bytes(&self) -> usize {
         self.text.len() + self.app.len() + self.title.len()
     }

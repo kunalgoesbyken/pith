@@ -1,6 +1,6 @@
 pub(crate) mod messages;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::OnceLock;
@@ -73,8 +73,11 @@ impl Waker {
     }
 }
 
+pub type SessionEnd = unsafe fn(*mut ());
+
 pub enum Signal {
     Wake,
+    SessionEnd,
     Timer(usize),
     Hotkey(i32),
     Power,
@@ -85,6 +88,27 @@ pub enum Signal {
 
 thread_local! {
     static SIGNALS: RefCell<VecDeque<Signal>> = const { RefCell::new(VecDeque::new()) };
+    static ENDING: Cell<Option<(*mut (), SessionEnd)>> = const { Cell::new(None) };
+}
+
+pub struct SessionGuard;
+
+impl Drop for SessionGuard {
+    fn drop(&mut self) {
+        ENDING.with(|hook| hook.set(None));
+    }
+}
+
+pub fn arm_session_end(target: *mut (), handler: SessionEnd) -> SessionGuard {
+    ENDING.with(|hook| hook.set(Some((target, handler))));
+    SessionGuard
+}
+
+fn end_session() {
+    match ENDING.with(|hook| hook.replace(None)) {
+        Some((target, handler)) => unsafe { handler(target) },
+        None => SIGNALS.with(|queue| queue.borrow_mut().push_back(Signal::SessionEnd)),
+    }
 }
 
 unsafe extern "system" fn control_procedure(
@@ -93,6 +117,16 @@ unsafe extern "system" fn control_procedure(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    match message {
+        WM_QUERYENDSESSION => return LRESULT(1),
+        WM_ENDSESSION => {
+            if wparam.0 != 0 {
+                end_session();
+            }
+            return LRESULT(0);
+        }
+        _ => {}
+    }
     let signal = match message {
         _ if message == reveal_message() => Some(Signal::Reveal),
         WM_WAKE => Some(Signal::Wake),

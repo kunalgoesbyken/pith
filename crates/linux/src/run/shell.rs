@@ -15,11 +15,11 @@ pub(super) struct Shell {
 }
 
 impl Shell {
-    pub(super) fn new(tray: Option<Tray>, notice: Option<String>) -> Self {
+    pub(super) fn new(tray: Option<Tray>) -> Self {
         Self {
             tray,
             shown: None,
-            standing: Standing::new(notice),
+            standing: Standing::new(),
             logged_tenth: None,
             auto_paused: Vec::new(),
             welcome_due: false,

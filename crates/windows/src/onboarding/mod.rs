@@ -17,6 +17,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::PCWSTR;
 
 use crate::field::reader;
+use crate::overlay::set_capture_exclusion;
 use crate::system::wide::wide;
 
 pub(crate) use layout::KEYS_NOTE;
@@ -76,6 +77,15 @@ impl Onboarding {
             onboarding.show();
         }
         Ok(onboarding)
+    }
+
+    pub fn hide_from_capture(&self, hidden: bool) {
+        set_capture_exclusion(self.controls.window, hidden);
+    }
+
+    pub fn reveal(&mut self) {
+        self.visible = true;
+        self.show();
     }
 
     pub fn controls(&self) -> Controls {

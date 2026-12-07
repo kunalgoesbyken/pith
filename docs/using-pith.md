@@ -29,7 +29,7 @@ On Windows, the suggestion, the pill and the label under a suggestion are hidden
 
 - It uses `SetWindowDisplayAffinity` with `WDA_EXCLUDEFROMCAPTURE`, which Windows 10 version 2004 (build 19041) and newer support. On an older build Windows shows an empty box where the suggestion is, and Pith says so once in `pith.log`. If Windows refuses the call, Pith logs the reason once and the suggestion stays visible in captures.
 - It works only while the Desktop Window Manager draws the desktop, and it does not stop someone from photographing your screen.
-- Settings, the welcome window and the tray menu are not hidden.
+- Settings and the welcome window are hidden too, because they can show saved Memory sentences and the practice text. The tray menu is not hidden.
 - Turn it off if you record demos of Pith itself.
 - Linux (X11) has no way to exclude one window from a capture, so the setting does nothing there.
 

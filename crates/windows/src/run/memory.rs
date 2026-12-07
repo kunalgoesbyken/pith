@@ -51,7 +51,11 @@ impl Memories {
                 .inspect_err(|error| log(&format!("memory not loaded: {error}")))
                 .ok()
         });
-        let memory = Memory::default().sync(store.as_ref().map_or(&[], |store| store.items()));
+        let memory = Memory::default().sync(
+            &store
+                .as_ref()
+                .map_or_else(Vec::new, |store| store.fresh(now_secs())),
+        );
         Self {
             store,
             memory: Arc::new(memory),
@@ -71,8 +75,10 @@ impl Memories {
         self.fetch.finish_by(deadline);
     }
 
-    fn items(&self) -> &[MemoryItem] {
-        self.store.as_ref().map_or(&[], |store| store.items())
+    fn items(&self) -> Vec<MemoryItem> {
+        self.store
+            .as_ref()
+            .map_or_else(Vec::new, |store| store.fresh(now_secs()))
     }
 
     fn embedder(&self) -> Option<Arc<dyn Embed>> {
@@ -83,7 +89,7 @@ impl Memories {
     }
 
     fn resync(&mut self) {
-        self.memory = Arc::new(self.memory.sync(self.items()));
+        self.memory = Arc::new(self.memory.sync(&self.items()));
     }
 
     pub fn edit(
@@ -130,6 +136,16 @@ impl Memories {
             lines: Arc::new(lines),
             meaning,
         }
+    }
+
+    fn expire(&mut self) -> bool {
+        let Some(store) = self.store.as_mut() else {
+            return false;
+        };
+        store.expire(now_secs()).unwrap_or_else(|error| {
+            log(&format!("memory not saved: {error}"));
+            false
+        })
     }
 
     pub fn flush(&mut self, force: bool) {
@@ -193,7 +209,7 @@ impl App {
             self.presenter.notify(OWN_FILE);
             return;
         }
-        let written = export_json(self.memories.items())
+        let written = export_json(&self.memories.items())
             .and_then(|json| std::fs::write(path, json).map_err(|error| error.to_string()));
         match written {
             Ok(()) => self.presenter.notify(EXPORTED),
@@ -235,7 +251,12 @@ impl App {
     }
 
     pub(super) fn refresh_memory_ages(&mut self) {
-        if self.memories.viewed_at.elapsed() >= AGES_EVERY {
+        if self.memories.viewed_at.elapsed() < AGES_EVERY {
+            return;
+        }
+        if self.memories.expire() {
+            self.memory_changed();
+        } else {
             self.memories.viewed_at = Instant::now();
             self.presenter.set_memory(self.memories.view());
         }

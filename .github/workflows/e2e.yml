@@ -15,7 +15,7 @@ on:
       only:
         description: Scenarios to run, separated by commas (an empty value runs every scenario)
         type: string
-        default: capture,expand,replyrecall
+        default: capture,expand,replyrecall,onboarding,cfgrecover,cfgnotice,storeage,storeerase,storeaside,endsession,hidesettings
 
 env:
   CARGO_TERM_COLOR: always
@@ -54,7 +54,7 @@ jobs:
       - name: Run the scenarios against Pith's own test windows
         shell: pwsh
         env:
-          PITH_E2E_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || 'capture,expand,replyrecall' }}
+          PITH_E2E_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || 'capture,expand,replyrecall,onboarding,cfgrecover,cfgnotice,storeage,storeerase,storeaside,endsession,hidesettings' }}
         run: |
           .\target\release\examples\e2e.exe "$env:RUNNER_TEMP\pith-model" $env:OUT | Tee-Object -FilePath "$env:OUT\e2e.log"
           $code = $LASTEXITCODE

@@ -18,19 +18,23 @@ pub struct Standing {
     downloaded: bool,
     reported: Option<String>,
     skip: Option<SkipReason>,
-    notice: Option<String>,
     app: Option<String>,
     recollection: Option<Recollection>,
 }
 
+impl Default for Standing {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Standing {
-    pub fn new(notice: Option<String>) -> Self {
+    pub fn new() -> Self {
         Self {
             model: Model::Loading,
             downloaded: false,
             reported: None,
             skip: None,
-            notice,
             app: None,
             recollection: None,
         }
@@ -127,11 +131,11 @@ impl Standing {
     }
 
     pub fn status_line(&self, prefs: &Preferences) -> String {
-        prefs.status_line(&self.model, self.skip, self.notice.as_deref())
+        prefs.status_line(&self.model, self.skip)
     }
 
     pub fn status_summary(&self, prefs: &Preferences) -> String {
-        prefs.status_summary(&self.model, self.skip, self.notice.as_deref())
+        prefs.status_summary(&self.model, self.skip)
     }
 
     pub fn tray_view(&self, prefs: &Preferences) -> TrayView {
@@ -178,7 +182,7 @@ mod tests {
 
     #[test]
     fn a_remembered_source_can_be_forgotten_for_five_minutes_and_not_after() {
-        let mut standing = Standing::new(None);
+        let mut standing = Standing::new();
         let start = Instant::now();
         assert_eq!(standing.forget_choice(start), None);
         standing.note_source(Some(&remembered("Flight on Monday")), start);
@@ -197,7 +201,7 @@ mod tests {
 
     #[test]
     fn a_label_without_a_remembered_item_keeps_the_last_remembered_one() {
-        let mut standing = Standing::new(None);
+        let mut standing = Standing::new();
         let start = Instant::now();
         standing.note_source(Some(&remembered("Flight on Monday")), start);
         standing.note_source(Some(&recent()), start + MINUTE);
@@ -212,7 +216,7 @@ mod tests {
 
     #[test]
     fn forgetting_takes_the_choice_away_so_a_second_click_does_nothing() {
-        let mut standing = Standing::new(None);
+        let mut standing = Standing::new();
         let start = Instant::now();
         standing.note_source(Some(&remembered("Flight on Monday")), start);
         assert!(standing.take_remembered(start).is_some());
@@ -222,7 +226,7 @@ mod tests {
 
     #[test]
     fn a_finished_download_is_announced_once_and_a_plain_load_is_not() {
-        let mut standing = Standing::new(None);
+        let mut standing = Standing::new();
         assert!(!standing.set_model(Model::Loading));
         assert!(!standing.set_model(Model::Ready));
         assert!(!standing.set_model(Model::Downloading(Transfer::new(1, 2))));
@@ -233,7 +237,7 @@ mod tests {
 
     #[test]
     fn a_failure_is_new_once_until_the_model_is_ready_or_reloaded() {
-        let mut standing = Standing::new(None);
+        let mut standing = Standing::new();
         assert!(standing.is_new_failure("offline"));
         assert!(!standing.is_new_failure("offline"));
         assert!(standing.is_new_failure("disk full"));
@@ -245,7 +249,7 @@ mod tests {
 
     #[test]
     fn a_failed_download_can_be_retried_and_shows_progress_in_the_tooltip() {
-        let mut standing = Standing::new(None);
+        let mut standing = Standing::new();
         standing.set_model(Model::Downloading(Transfer {
             done: 120_000_000,
             total: 271_000_000,

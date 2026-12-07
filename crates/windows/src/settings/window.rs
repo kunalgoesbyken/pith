@@ -23,6 +23,7 @@ use super::slider::{self, TBM_GETPOS};
 use super::view::{draw_item, paint_page};
 use super::{Overview, UiEvent, emit, picker, scrollbar};
 use crate::control::messages::{WM_CLICKED, WM_RECORDED, WM_RELAYOUT};
+use crate::overlay::set_capture_exclusion;
 use crate::system::appearance::{animations_enabled, is_animation_change};
 use crate::system::wide::wide;
 use crate::ui::field;
@@ -708,6 +709,7 @@ pub fn create(
             None,
         )?
     };
+    set_capture_exclusion(window, config.hide_from_capture);
     let theme = Theme::detect();
     ui::apply_chrome(window, &theme);
     let scale = Scale(unsafe { GetDpiForWindow(window) }.max(BASE_DPI));

@@ -195,7 +195,7 @@ fn memory_with(text: &str) -> Arc<Memory> {
         text: text.into(),
         app: "outlook".into(),
         title: "Re: Q3 offsite".into(),
-        at: 1,
+        at: crate::memory::unix_now(),
     };
     Arc::new(Memory::default().sync(&[item]))
 }
@@ -294,7 +294,7 @@ fn a_memory_with_a_model_but_the_meaning_switch_off_uses_words_only() {
         text: FLIGHT.into(),
         app: "outlook".into(),
         title: String::new(),
-        at: 1,
+        at: crate::memory::unix_now(),
     };
     let memory = Arc::new(Memory::new(Some(Arc::new(Silent))).sync(&[item]));
     let mut engine = Engine::new(enabled());
@@ -360,12 +360,13 @@ fn a_sentence_typed_in_one_app_survives_a_restart_and_helps_in_another() {
     };
     let notes = type_in(&mut writer, in_teams, "", &format!("{FLIGHT} "));
     assert_eq!(texts(&notes), [FLIGHT]);
+    let at = crate::memory::unix_now();
     let mut store =
-        crate::MemoryStore::open(path.clone(), Box::new(crate::PlainVault), 10).unwrap();
-    assert!(store.add(notes, 10));
+        crate::MemoryStore::open(path.clone(), Box::new(crate::PlainVault), at).unwrap();
+    assert!(store.add(notes, at));
     store.flush().unwrap();
     drop(store);
-    let reopened = crate::MemoryStore::open(path, Box::new(crate::PlainVault), 20).unwrap();
+    let reopened = crate::MemoryStore::open(path, Box::new(crate::PlainVault), at + 10).unwrap();
     let mut reader = Engine::new(enabled());
     reader.handle(Event::Memory(Arc::new(
         Memory::default().sync(reopened.items()),

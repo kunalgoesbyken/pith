@@ -127,24 +127,25 @@ impl Cli {
     }
 }
 
-pub fn load_config(
-    path: &Path,
-    cli: &Cli,
-    apps: &'static AppCatalog,
-) -> Result<(Config, Option<String>), String> {
-    let (config, notice) = match Config::load(path, apps) {
-        Ok(config) => (config, None),
-        Err(error) => {
-            log(&format!("settings error, using defaults: {error}"));
-            (Config::with_apps(apps), Some(error))
-        }
-    };
+pub fn load_config(path: &Path, cli: &Cli, apps: &'static AppCatalog) -> Result<Config, String> {
+    let recovered = Config::load_recovering(path, apps);
+    if !recovered.is_clean() {
+        log(&format!(
+            "settings not fully read: {}; paused {}",
+            recovered
+                .unreadable
+                .as_deref()
+                .unwrap_or("some keys ignored"),
+            recovered.locked()
+        ));
+    }
+    let config = recovered.config;
     let overridden = Config {
         model_path: cli.model.clone().or(config.model_path),
         threads: cli.threads.unwrap_or(config.threads),
         ..config
     };
-    overridden.validate().map(|config| (config, notice))
+    overridden.validate()
 }
 
 pub fn recommend(machine: Hardware) -> ModelPreset {

@@ -2,6 +2,7 @@ pub(crate) mod access;
 pub(crate) mod catalog;
 pub(crate) mod preset;
 pub(crate) mod reach;
+pub(crate) mod recover;
 pub(crate) mod setting;
 pub(crate) mod stored;
 

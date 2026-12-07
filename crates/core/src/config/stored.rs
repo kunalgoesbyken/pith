@@ -1,9 +1,12 @@
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use toml_edit::{Array, DocumentMut, Item, Table, Value};
 
-use crate::Config;
+use crate::config::Config;
+use crate::log::log;
+use crate::style::{Vault, VaultError};
 
 fn describe(value: &Value) -> String {
     value.clone().decorated("", "").to_string()
@@ -84,16 +87,152 @@ fn beside(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(named)
 }
 
+const ASIDE: &str = ".bad";
+const STAGING: &str = ".tmp";
+pub(crate) const ASIDE_KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+
 pub(crate) fn aside_path(path: &Path) -> PathBuf {
-    beside(path, ".bad")
+    beside(path, ASIDE)
 }
 
-pub(crate) fn owned_paths(path: &Path) -> [PathBuf; 3] {
-    [path.to_path_buf(), aside_path(path), beside(path, ".tmp")]
+fn is_aside_suffix(rest: &str) -> bool {
+    rest.strip_prefix(ASIDE).is_some_and(|numbered| {
+        numbered.is_empty()
+            || numbered
+                .strip_prefix('.')
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|byte| byte.is_ascii_digit()))
+    })
 }
 
-pub(crate) fn set_aside(path: &Path) -> Result<(), String> {
-    std::fs::rename(path, aside_path(path)).map_err(|error| error.to_string())
+fn resolved(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| {
+        let parent = path.parent().and_then(|dir| dir.canonicalize().ok());
+        match (parent, path.file_name()) {
+            (Some(parent), Some(name)) => parent.join(name),
+            _ => path.to_path_buf(),
+        }
+    })
+}
+
+fn folded(path: &Path) -> String {
+    let text = resolved(path).to_string_lossy().into_owned();
+    if cfg!(windows) {
+        text.to_lowercase()
+    } else {
+        text
+    }
+}
+
+pub(crate) fn owns(path: &Path, target: &Path) -> bool {
+    let (path, target) = (folded(path), folded(target));
+    target
+        .strip_prefix(&path)
+        .is_some_and(|rest| rest.is_empty() || rest == STAGING || is_aside_suffix(rest))
+}
+
+fn asides(path: &Path) -> Vec<PathBuf> {
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str()))
+    else {
+        return Vec::new();
+    };
+    let Ok(entries) = std::fs::read_dir(parent) else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_str()
+                .and_then(|found| found.strip_prefix(name))
+                .is_some_and(is_aside_suffix)
+        })
+        .map(|entry| entry.path())
+        .collect()
+}
+
+pub(crate) fn file_label(path: &Path) -> String {
+    path.file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
+}
+
+pub(crate) fn reserve_aside(path: &Path) -> PathBuf {
+    let mut target = aside_path(path);
+    let mut copy = 0u32;
+    while target.exists() {
+        copy += 1;
+        target = beside(path, &format!("{ASIDE}.{copy}"));
+    }
+    target
+}
+
+pub(crate) fn set_aside(path: &Path) -> Result<PathBuf, String> {
+    let target = reserve_aside(path);
+    std::fs::rename(path, &target).map_err(|error| error.to_string())?;
+    Ok(target)
+}
+
+pub(crate) fn remove_asides(path: &Path) {
+    for aside in asides(path) {
+        if let Err(error) = remove_if_present(&aside) {
+            log(&format!("old copy not removed: {error}"));
+        }
+    }
+}
+
+pub(crate) fn expire_asides(path: &Path, kept: Duration) {
+    let now = SystemTime::now();
+    for aside in asides(path) {
+        let age = std::fs::metadata(&aside)
+            .and_then(|meta| meta.modified())
+            .ok()
+            .and_then(|modified| now.duration_since(modified).ok());
+        if age.is_some_and(|age| age > kept)
+            && let Err(error) = remove_if_present(&aside)
+        {
+            log(&format!("expired copy not removed: {error}"));
+        }
+    }
+}
+
+pub(crate) fn erase_owned(path: &Path) -> Result<(), String> {
+    let mut result = Ok(());
+    let owned = [path.to_path_buf(), beside(path, STAGING)];
+    for file in owned.into_iter().chain(asides(path)) {
+        result = result.and(remove_if_present(&file));
+    }
+    result
+}
+
+pub(crate) fn open_sealed<T>(
+    path: &Path,
+    vault: &dyn Vault,
+    parse: impl FnOnce(&str) -> Result<T, String>,
+) -> Result<Option<T>, String> {
+    expire_asides(path, ASIDE_KEPT);
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
+    let reason = match vault.open(&bytes) {
+        Err(VaultError::Unavailable(message)) => return Err(message),
+        Err(VaultError::Damaged(_)) => "could not be decrypted",
+        Ok(plain) => match std::str::from_utf8(&plain) {
+            Err(_) => "is not text",
+            Ok(text) => match parse(text) {
+                Ok(parsed) => return Ok(Some(parsed)),
+                Err(_) => "is damaged or from another version",
+            },
+        },
+    };
+    let kept = set_aside(path)?;
+    log(&format!(
+        "{} {reason}; kept as {}",
+        file_label(path),
+        file_label(&kept)
+    ));
+    Ok(None)
 }
 
 fn publish(temporary: &Path, path: &Path) -> io::Result<()> {
@@ -102,12 +241,26 @@ fn publish(temporary: &Path, path: &Path) -> io::Result<()> {
     })
 }
 
+fn stage(file: io::Result<std::fs::File>, bytes: &[u8], temporary: &Path) -> io::Result<()> {
+    file.and_then(|mut file| {
+        file.write_all(bytes)?;
+        file.sync_all()
+    })
+    .inspect_err(|_| {
+        let _ = std::fs::remove_file(temporary);
+    })
+}
+
 pub fn write_atomically(path: &Path, text: &str) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let temporary = beside(path, ".tmp");
-    std::fs::write(&temporary, text)?;
+    let temporary = beside(path, STAGING);
+    stage(
+        std::fs::File::create(&temporary),
+        text.as_bytes(),
+        &temporary,
+    )?;
     publish(&temporary, path)
 }
 
@@ -150,11 +303,10 @@ pub(crate) fn remove_if_present(path: &Path) -> Result<(), String> {
 }
 
 pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    use std::io::Write;
     if let Some(parent) = path.parent() {
         private_directory(parent)?;
     }
-    let temporary = beside(path, ".tmp");
-    private_file(&temporary)?.write_all(bytes)?;
+    let temporary = beside(path, STAGING);
+    stage(private_file(&temporary), bytes, &temporary)?;
     publish(&temporary, path)
 }

@@ -27,6 +27,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DestroyWindow, IsIconic, IsWindow, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
 };
 
+use crate::overlay::set_capture_exclusion;
 use crate::system::rival::Rival;
 
 pub use page::Page;
@@ -124,9 +125,16 @@ impl Default for ModelsView {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConfigProblem {
+    pub text: String,
+    pub paused: bool,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Overview {
     pub status: String,
+    pub config_problem: Option<ConfigProblem>,
     pub stats: StatsView,
     pub pause: Option<Pause>,
     pub app: Option<ForegroundApp>,
@@ -146,6 +154,7 @@ pub enum UiEvent {
     Command(TrayCommand),
     OpenDataFolder,
     OpenConfigFile,
+    RepairConfig,
     OpenModelsFolder,
     CopyDiagnostics,
     DeleteData,
@@ -232,6 +241,11 @@ impl SettingsWindow {
     }
 
     pub fn refresh(&self, config: &Config, overview: &Overview) {
+        let capture_changed =
+            model::read(|model| model.config.hide_from_capture != config.hide_from_capture);
+        if capture_changed == Some(true) {
+            set_capture_exclusion(self.hwnd, config.hide_from_capture);
+        }
         let changed = model::update(|model| model.refresh(config, overview));
         if changed == Some(true) {
             window::relayout(self.hwnd);

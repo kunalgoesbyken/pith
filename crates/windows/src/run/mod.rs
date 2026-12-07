@@ -29,7 +29,7 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use crate::control::{Signal, control_window, next_signal};
+use crate::control::{Signal, arm_session_end, control_window, next_signal};
 use crate::field::events::Hooks;
 use crate::field::glance::Glance;
 use crate::field::reader::{Reader, Source};
@@ -82,7 +82,6 @@ pub struct Options {
     pub global_keys: bool,
     pub start: Start,
     pub data_dir: Option<PathBuf>,
-    pub notice: Option<String>,
     pub recommended: ModelPreset,
     pub updater: Option<Arc<dyn Updater>>,
     pub audio: AudioInput,
@@ -227,6 +226,7 @@ impl App {
             Signal::Timer(_) => {}
             Signal::Power => self.power_changed(),
             Signal::Locked => self.session_ended(),
+            Signal::SessionEnd => self.end_session(),
             Signal::Appearance => self.appearance_changed(),
             Signal::Hotkey(id) => self.hotkey_pressed(id),
             Signal::Reveal => {
@@ -304,12 +304,32 @@ impl App {
         self.memories.finish_by(deadline);
     }
 
-    fn shutdown(mut self) {
+    fn next_message(&mut self, message: &mut MSG) -> bool {
+        let target: *mut Self = self;
+        let _armed = arm_session_end(target.cast(), Self::end_session_at);
+        unsafe { GetMessageW(message, None, 0, 0) }.as_bool()
+    }
+
+    unsafe fn end_session_at(target: *mut ()) {
+        unsafe { (*target.cast::<Self>()).end_session() };
+    }
+
+    fn end_session(&mut self) {
         self.collect_stats();
+        self.persist_everything();
+    }
+
+    fn persist_everything(&mut self) {
         if self.erasing.is_none() {
             self.presenter.flush_stats();
             self.save_memory(true);
+            self.save_sources();
         }
+    }
+
+    fn shutdown(mut self) {
+        self.collect_stats();
+        self.persist_everything();
         self.overlay.hide();
         self.keyboard.stop();
         if self.erasing.is_some() {

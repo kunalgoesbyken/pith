@@ -1,10 +1,18 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use crate::config::stored::read;
 use crate::{
-    Backend, Config, ForegroundApp, Model, ModelPreset, Pause, Pauses, Setting, SkipReason, Status,
-    log,
+    Backend, Config, ForegroundApp, Model, ModelPreset, Notice, Pause, Pauses, Setting, SkipReason,
+    Status, log,
 };
+
+#[derive(Default)]
+struct FileState {
+    problem: Option<String>,
+    locked: bool,
+    refused: Option<String>,
+}
 
 pub struct Preferences {
     saved: Config,
@@ -14,6 +22,7 @@ pub struct Preferences {
     spelling: bool,
     replacing: bool,
     fallback: Option<ModelPreset>,
+    file: FileState,
 }
 
 impl Preferences {
@@ -23,7 +32,7 @@ impl Preferences {
         recommended: ModelPreset,
         spelling: bool,
     ) -> Self {
-        Self {
+        let mut prefs = Self {
             saved,
             pauses: Pauses::default(),
             config_path,
@@ -31,7 +40,46 @@ impl Preferences {
             spelling,
             replacing: false,
             fallback: None,
+            file: FileState::default(),
+        };
+        prefs.read_file();
+        prefs
+    }
+
+    fn read_file(&mut self) {
+        let Some(path) = &self.config_path else {
+            return;
+        };
+        let apps = self.saved.apps;
+        let recovered = match read(path) {
+            Ok(source) => Config::recover(&source.unwrap_or_default(), apps),
+            Err(reason) => Config::unreadable(&reason, apps),
+        };
+        self.file.locked = recovered.locked();
+        self.file.problem = recovered.notice();
+    }
+
+    pub fn notice(&self) -> Option<Notice> {
+        match (&self.file.refused, &self.file.problem) {
+            (Some(detail), _) => Some(Notice::NotSaved(detail.clone())),
+            (None, Some(detail)) => Some(Notice::Ignored(detail.clone())),
+            (None, None) => None,
         }
+    }
+
+    pub fn locked(&self) -> bool {
+        self.file.locked
+    }
+
+    pub fn repair(&mut self) -> Result<(), String> {
+        let Some(path) = &self.config_path else {
+            return Ok(());
+        };
+        let recovered = Config::repair(path, self.saved.apps)?;
+        self.saved = recovered.config;
+        self.file = FileState::default();
+        self.read_file();
+        Ok(())
     }
 
     pub fn with_text_replacing(mut self) -> Self {
@@ -56,7 +104,7 @@ impl Preferences {
     }
 
     pub fn enabled(&self) -> bool {
-        self.saved.enabled && !self.paused()
+        self.saved.enabled && !self.paused() && !self.file.locked
     }
 
     pub fn shown_memory_pause(&self) -> Option<Pause> {
@@ -86,32 +134,22 @@ impl Preferences {
         }
     }
 
-    fn status(&self, model: &Model, skip: Option<SkipReason>, notice: Option<&str>) -> Status {
+    fn status(&self, model: &Model, skip: Option<SkipReason>) -> Status {
         Status {
             model: model.clone(),
             pause: self.shown_pause(),
-            enabled: self.saved.enabled,
+            enabled: self.saved.enabled && !self.file.locked,
             skip,
-            notice: notice.map(str::to_string),
+            notice: self.notice(),
         }
     }
 
-    pub fn status_line(
-        &self,
-        model: &Model,
-        skip: Option<SkipReason>,
-        notice: Option<&str>,
-    ) -> String {
-        self.status(model, skip, notice).line()
+    pub fn status_line(&self, model: &Model, skip: Option<SkipReason>) -> String {
+        self.status(model, skip).line()
     }
 
-    pub fn status_summary(
-        &self,
-        model: &Model,
-        skip: Option<SkipReason>,
-        notice: Option<&str>,
-    ) -> String {
-        self.status(model, skip, notice).summary()
+    pub fn status_summary(&self, model: &Model, skip: Option<SkipReason>) -> String {
+        self.status(model, skip).summary()
     }
 
     pub fn foreground_app(&self, name: &str) -> ForegroundApp {
@@ -130,6 +168,7 @@ impl Preferences {
         }
         self.apply(&Setting::Enabled(turn_on));
         match (turn_on, self.enabled()) {
+            _ if self.file.locked => "Pith stays paused until config.toml is fixed",
             (_, true) => "Pith is on",
             (true, false) => "Pith is on, paused while battery saver is on",
             (false, false) => "Pith is off",
@@ -149,9 +188,11 @@ impl Preferences {
         let Some(path) = &self.config_path else {
             return;
         };
-        if let Err(error) = setting.persist(path, self.saved.apps) {
-            log(&format!("settings not saved: {error}"));
-        }
+        self.file.refused = setting
+            .persist(path, self.saved.apps)
+            .err()
+            .inspect(|error| log(&format!("settings not saved: {error}")));
+        self.read_file();
     }
 
     pub fn keep_fallback(&mut self, before: &Config, was_ready: bool) {

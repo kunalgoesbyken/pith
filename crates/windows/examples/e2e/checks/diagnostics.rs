@@ -7,8 +7,8 @@ use crate::harness::rig::Rig;
 
 const WAIT: Duration = Duration::from_secs(3);
 
-pub(crate) fn copy_diagnostics(rig: &mut Rig) {
-    let before = clipboard_text();
+pub(crate) fn fetch_report(rig: &Rig) -> String {
+    set_clipboard_text("");
     rig.inbox.post(Inbound::Ui(UiEvent::CopyDiagnostics));
     let started = Instant::now();
     let mut copied = clipboard_text().filter(|text| text.starts_with("Pith "));
@@ -16,7 +16,25 @@ pub(crate) fn copy_diagnostics(rig: &mut Rig) {
         std::thread::sleep(Duration::from_millis(50));
         copied = clipboard_text().filter(|text| text.starts_with("Pith "));
     }
-    let report = copied.unwrap_or_default();
+    copied.unwrap_or_default()
+}
+
+pub(crate) fn status_line(rig: &Rig) -> String {
+    let before = clipboard_text();
+    let report = fetch_report(rig);
+    if let Some(text) = before {
+        set_clipboard_text(&text);
+    }
+    report
+        .lines()
+        .find_map(|line| line.strip_prefix("Status: "))
+        .unwrap_or_default()
+        .to_string()
+}
+
+pub(crate) fn copy_diagnostics(rig: &mut Rig) {
+    let before = clipboard_text();
+    let report = fetch_report(rig);
     let data_dir = rig.data_dir.display().to_string();
     rig.check(
         "copy diagnostics puts the version, system, model, settings and log section on the clipboard",

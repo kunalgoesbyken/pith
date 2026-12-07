@@ -25,7 +25,7 @@ fn start() -> Result<(), String> {
         takes_value: false,
     };
     let cli = Cli::parse(&args, &[&[background]])?;
-    let (config, config_error) = load_config(&paths.config, &cli, &APPS)?;
+    let config = load_config(&paths.config, &cli, &APPS)?;
     if !single_instance(SINGLE_INSTANCE_NAME) {
         log("another instance is running, asking it to show its window");
         reveal_running_instance();
@@ -70,7 +70,6 @@ fn start() -> Result<(), String> {
         global_keys: true,
         start,
         data_dir: Some(roots.data.clone()),
-        notice: config_error,
         recommended,
         updater: installed.map(|installed| Arc::new(installed) as Arc<dyn Updater>),
         audio: AudioInput::Microphone,

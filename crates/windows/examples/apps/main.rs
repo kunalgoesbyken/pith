@@ -190,7 +190,6 @@ fn main() {
         observer: Observer::new(observer),
         global_keys: true,
         data_dir: None,
-        notice: None,
         recommended: ModelPreset::Granite4,
         updater: None,
         audio: AudioInput::Microphone,

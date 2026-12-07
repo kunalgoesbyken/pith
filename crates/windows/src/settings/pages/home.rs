@@ -7,7 +7,7 @@ use super::super::action::Action;
 use super::super::layout::{Item, Row, Sheet, Voice};
 use super::super::model::Model;
 use super::super::page::Page;
-use super::super::{StatsView, UiEvent};
+use super::super::{ConfigProblem, StatsView, UiEvent};
 use super::{backend_name, switch};
 use crate::system::rival::Rival;
 use crate::text::format::number;
@@ -18,11 +18,35 @@ fn command(command: TrayCommand) -> Action {
 }
 
 fn headline(model: &Model) -> &'static str {
+    let held = model
+        .overview
+        .config_problem
+        .as_ref()
+        .is_some_and(|problem| problem.paused);
     match (model.config.enabled, &model.overview.pause) {
         (false, _) => "Pith is off",
         (true, Some(_)) => "Pith is paused",
+        (true, None) if held => "Pith is paused",
         (true, None) => "Pith is on",
     }
+}
+
+fn problem_row(problem: &ConfigProblem) -> Row {
+    let buttons = vec![
+        Item::button(
+            "Open file",
+            Tone::Standard,
+            Action::Emit(UiEvent::OpenConfigFile),
+        ),
+        Item::button("Reset", Tone::Primary, Action::Emit(UiEvent::RepairConfig))
+            .named("Reset the settings file"),
+    ];
+    Row::titled("Settings file")
+        .caption(&format!(
+            "{} Reset drops the lines Pith could not use and keeps your old file next to it as config.toml.bad.",
+            problem.text
+        ))
+        .buttons(buttons)
 }
 
 fn detail(model: &Model) -> String {
@@ -156,6 +180,9 @@ fn activity(model: &Model, sheet: &mut Sheet) {
 pub fn build(model: &Model, sheet: &mut Sheet) {
     let switch = switch("Suggest as I type", model.config.enabled, Setting::Enabled);
     sheet.banner(headline(model), &detail(model), switch);
+    if let Some(problem) = &model.overview.config_problem {
+        sheet.list(vec![problem_row(problem)]);
+    }
     sheet.list(vec![pause_row(model), app_row(model)]);
     if let Some(rival) = &model.rival {
         sheet.heading("Heads up");

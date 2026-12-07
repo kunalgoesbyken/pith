@@ -25,6 +25,7 @@ pub use config::catalog::{
 };
 pub use config::preset::{Hardware, ModelPreset, available_cores};
 pub use config::reach::Reach;
+pub use config::recover::{Ignored, Recovered};
 pub use config::setting::{
     Backend, IDLE_UNLOAD_CHOICES, Length, Setting, Suggestions, thread_choices,
 };
@@ -72,7 +73,7 @@ pub use session::preferences::Preferences;
 pub use session::standing::Standing;
 pub use session::stats::{Counts, Day, HISTORY_DAYS, Ledger, Stats};
 pub use session::status::{
-    DOWNLOADING_TITLE, MODEL_READY_NOTICE, Model, Status, model_failed_notice,
+    DOWNLOADING_TITLE, MODEL_READY_NOTICE, Model, Notice, Status, model_failed_notice,
 };
 pub use session::tray::{
     FORGET_ITEM_LABEL, FORGET_MENU_LABEL, ForegroundApp, ForgetChoice, PAUSE_MEMORY_LABEL,
@@ -88,7 +89,7 @@ pub use sources::{
 };
 pub use style::{
     PEOPLE_CAPACITY, PERSON_CAPACITY, Person, PlainVault, Primer, Recipient, Sample, Sentence,
-    StyleMemory, StyleStore, Vault,
+    StyleMemory, StyleStore, Vault, VaultError,
 };
 pub use text::suffix::{After, Suffix};
 pub use text::typo::{Correction, Label, Spelling};

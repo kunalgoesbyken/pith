@@ -15,6 +15,7 @@ const CALENDAR_EVERY: Duration = Duration::from_secs(30 * 60);
 const MAIL_EVERY: Duration = Duration::from_secs(15 * 60);
 const RETRY_AFTER: Duration = Duration::from_secs(5 * 60);
 const DAY: i64 = 86_400;
+const AGE_CHECK_EVERY: Duration = Duration::from_secs(30);
 const READING: &str = "Reading now.";
 const NOT_SAVED: &str = "Connected sources could not be saved.";
 
@@ -39,6 +40,7 @@ pub struct Linked {
     armed: Vec<SourceKind>,
     etag: Option<Tag>,
     gateway: Arc<dyn Gateway>,
+    aged_at: Instant,
 }
 
 fn local_day(gateway: &dyn Gateway) -> i64 {
@@ -81,6 +83,7 @@ impl Linked {
             armed: Vec::new(),
             etag: None,
             gateway: gateway.unwrap_or_else(|| Arc::new(Live)),
+            aged_at: Instant::now(),
         }
     }
 
@@ -100,7 +103,7 @@ impl Linked {
         match store.synced(kind) {
             Some(at) => format!(
                 "{} items, read {}.",
-                store.count(kind),
+                store.count(kind, self.gateway.now().unsigned_abs()),
                 age_text(self.gateway.now().unsigned_abs(), at)
             ),
             None => "Waiting for the first read.".to_string(),
@@ -172,7 +175,29 @@ impl App {
         }
     }
 
+    pub(super) fn save_sources(&mut self) {
+        if let Some(Err(error)) = self.linked.store.as_mut().map(SourceStore::flush) {
+            log(&format!("connected sources not saved: {error}"));
+        }
+    }
+
+    fn expire_sources(&mut self) {
+        if self.linked.aged_at.elapsed() < AGE_CHECK_EVERY {
+            return;
+        }
+        self.linked.aged_at = Instant::now();
+        let Some(store) = &mut self.linked.store else {
+            return;
+        };
+        match store.expire(self.linked.gateway.now().unsigned_abs()) {
+            Ok(true) => self.sources_changed(),
+            Ok(false) => {}
+            Err(error) => log(&format!("connected sources not saved: {error}")),
+        }
+    }
+
     pub(super) fn poll_sources(&mut self) {
+        self.expire_sources();
         let now = Instant::now();
         let deadline = self.linked.gateway.deadline();
         for kind in SourceKind::ALL {
