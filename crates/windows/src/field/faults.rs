@@ -30,7 +30,7 @@ impl Faults {
     pub(crate) fn take_failed_read(&self) -> bool {
         self.planned
             .failing_reads
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
                 left.checked_sub(1)
             })
             .is_ok()
