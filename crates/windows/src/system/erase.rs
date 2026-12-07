@@ -10,7 +10,7 @@ use crate::system::wide::wide;
 
 const DELETE_ATTEMPTS: u32 = 8;
 const DELETE_RETRY: Duration = Duration::from_millis(250);
-const RELEASE_WAIT: Duration = Duration::from_secs(5);
+pub const RELEASE_WAIT: Duration = Duration::from_secs(5);
 const LISTED_LEFTOVERS: usize = 5;
 
 pub fn erase(dir: &Path, keep: &[PathBuf], worker: Worker) {

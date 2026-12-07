@@ -1,6 +1,6 @@
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use pith_core::{
@@ -9,6 +9,7 @@ use pith_core::{
 };
 use pith_infer::{EMBEDDER_FOLDER, StaticEmbedder, download_embedder};
 
+use super::fetch::Fetch;
 use super::{App, Inbound};
 use crate::settings::{MeaningView, MemoryLine, MemoryView};
 use crate::system::vault::DpapiVault;
@@ -32,8 +33,7 @@ pub struct Memories {
     store: Option<MemoryStore>,
     memory: Arc<Memory>,
     meaning: Option<Meaning>,
-    epoch: u64,
-    cancel: Arc<AtomicBool>,
+    fetch: Fetch,
     saved_at: Instant,
     viewed_at: Instant,
 }
@@ -56,11 +56,19 @@ impl Memories {
             store,
             memory: Arc::new(memory),
             meaning: None,
-            epoch: 0,
-            cancel: Arc::default(),
+            fetch: Fetch::default(),
             saved_at: Instant::now(),
             viewed_at: Instant::now(),
         }
+    }
+
+    pub fn release(&mut self) {
+        self.fetch.cancel();
+        self.meaning = None;
+    }
+
+    pub fn finish_by(&mut self, deadline: Instant) {
+        self.fetch.finish_by(deadline);
     }
 
     fn items(&self) -> &[MemoryItem] {
@@ -256,14 +264,9 @@ impl App {
         let Some(dir) = self.data_dir.as_ref().map(|dir| dir.join(EMBEDDER_FOLDER)) else {
             return;
         };
-        self.memories.cancel.store(true, Ordering::SeqCst);
-        let cancel = Arc::new(AtomicBool::new(false));
-        self.memories.cancel = Arc::clone(&cancel);
-        self.memories.epoch += 1;
-        let epoch = self.memories.epoch;
         self.memories.meaning = Some(Meaning::Downloading(Transfer::default()));
         let inbox = self.inbox.clone();
-        std::thread::spawn(move || {
+        self.memories.fetch.start(move |epoch, cancel| {
             let post = |event| inbox.post(Inbound::Meaning(epoch, event));
             let fetched = download_embedder(&dir, &|| cancel.load(Ordering::SeqCst), &|transfer| {
                 post(MeaningEvent::Downloading(transfer))
@@ -281,15 +284,14 @@ impl App {
     }
 
     fn stop_meaning(&mut self) {
-        self.memories.cancel.store(true, Ordering::SeqCst);
-        self.memories.epoch += 1;
+        self.memories.fetch.cancel();
         self.memories.meaning = None;
         self.memories.rebuild();
         self.memory_changed();
     }
 
     pub(super) fn meaning_event(&mut self, epoch: u64, event: MeaningEvent) {
-        if epoch != self.memories.epoch || self.memories.meaning.is_none() {
+        if epoch != self.memories.fetch.epoch() || self.memories.meaning.is_none() {
             return;
         }
         let ready = matches!(event, MeaningEvent::Ready(_));

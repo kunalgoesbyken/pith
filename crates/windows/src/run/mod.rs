@@ -3,6 +3,7 @@ mod commands;
 mod diagnostics;
 mod dictation;
 mod effects;
+mod fetch;
 mod inbox;
 mod keyboard;
 mod memory;
@@ -35,7 +36,7 @@ use crate::field::spell::Speller;
 use crate::overlay::Overlay;
 use crate::sources::Gateway;
 use crate::system::appearance::Appearance;
-use crate::system::erase::erase;
+use crate::system::erase::{RELEASE_WAIT, erase};
 use crate::system::power;
 use crate::ui::release_resources;
 use crate::voice::AudioInput;
@@ -285,6 +286,14 @@ impl App {
         }
     }
 
+    fn release_downloads(&mut self) {
+        self.dictation.release();
+        self.memories.release();
+        let deadline = Instant::now() + RELEASE_WAIT;
+        self.dictation.finish_by(deadline);
+        self.memories.finish_by(deadline);
+    }
+
     fn shutdown(mut self) {
         self.collect_stats();
         if self.erasing.is_none() {
@@ -293,6 +302,9 @@ impl App {
         }
         self.overlay.hide();
         self.keyboard.stop();
+        if self.erasing.is_some() {
+            self.release_downloads();
+        }
         let keep: Vec<PathBuf> = self
             .prefs
             .config_path()

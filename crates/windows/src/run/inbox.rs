@@ -6,7 +6,7 @@ use pith_core::{
     CheckOrigin, Completion, Event, FieldSnapshot, Glimpse, Model, SelectOutcome, SourceKind,
     Spelling, TrayCommand, log,
 };
-use pith_infer::{Stage, UpdateCheck, Updater, check_for_update};
+use pith_infer::{Failure, Stage, UpdateCheck, Updater, check_for_update};
 use windows::Win32::Foundation::HWND;
 
 use super::App;
@@ -28,7 +28,7 @@ pub enum Inbound {
     Synced(SourceKind, u64, Box<Result<Option<Pull>, String>>),
     Voice(u64, VoiceEvent),
     Dictated(u64, Result<Spoken, String>),
-    Ready(Result<String, String>),
+    Ready(Result<String, Failure>),
     Preparing(Stage),
     Command(TrayCommand),
     Update(UpdateCheck, CheckOrigin),
@@ -158,18 +158,19 @@ impl App {
         self.dispatch(Event::Completed { generation, result });
     }
 
-    fn model_ready(&mut self, status: Result<String, String>) {
+    fn model_ready(&mut self, status: Result<String, Failure>) {
         match status {
             Ok(name) => {
                 log(&format!("ready ({name})"));
                 self.prefs.settled();
                 self.model_changed(Model::Ready, OnboardingEvent::Ready);
             }
-            Err(error) => {
-                log(&format!("error: {error}"));
-                if self.fall_back_from(&error) {
+            Err(failure) => {
+                log(&format!("error: {failure}"));
+                if self.fall_back_from(&failure) {
                     return;
                 }
+                let error = failure.message;
                 self.model_changed(
                     Model::Failed(error.clone()),
                     OnboardingEvent::Failed(error.clone()),

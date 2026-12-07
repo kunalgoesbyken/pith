@@ -22,7 +22,7 @@ pub enum Backend {
 }
 
 pub type DoneCallback = Box<dyn Fn(u64, Result<Completion, String>) + Send>;
-pub type ReadyCallback = Box<dyn Fn(Result<String, String>) + Send>;
+pub type ReadyCallback = Box<dyn Fn(Result<String, Failure>) + Send>;
 pub type Prepare = Box<dyn Fn(&Config, &dyn Fn() -> bool) -> Result<Backend, Failure> + Send>;
 
 const RETRY_AFTER: Duration = Duration::from_secs(30);
@@ -255,7 +255,7 @@ fn work(
             }
             Err(failure) if !superseded() => {
                 retry_automatically = failure.retry_automatically;
-                on_ready(Err(failure.message));
+                on_ready(Err(failure));
             }
             Err(_) => {}
         }

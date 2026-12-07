@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use pith_core::{Event, Model, ModelPreset, PauseSpan, Preferences, Setting, log};
-use pith_infer::{find_local, remove_model};
+use pith_infer::{Failure, find_local, remove_model};
 
 use super::App;
 use crate::onboarding::Event as OnboardingEvent;
@@ -64,7 +64,10 @@ impl App {
         Some(folders.models(self.prefs.saved()))
     }
 
-    pub(super) fn fall_back_from(&mut self, error: &str) -> bool {
+    pub(super) fn fall_back_from(&mut self, failure: &Failure) -> bool {
+        if failure.retry_automatically {
+            return false;
+        }
         let Some(previous) = self.prefs.fall_back() else {
             return false;
         };
@@ -79,7 +82,7 @@ impl App {
         self.presenter.notify(&format!(
             "{} could not start ({}). Pith went back to {}.",
             failed.label(),
-            error.trim_end_matches('.'),
+            failure.message.trim_end_matches('.'),
             previous.label()
         ));
         true

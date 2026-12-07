@@ -25,8 +25,6 @@ const REQUEST_TIMEOUT: u16 = 408;
 const TOO_EARLY: u16 = 425;
 const TOO_MANY_REQUESTS: u16 = 429;
 const SERVER_ERRORS: std::ops::RangeInclusive<u16> = 500..=599;
-const PARTIAL_SUFFIX: &str = ".part";
-const MODEL_MARK: &str = ".gguf.";
 const MODELS_FOLDER: &str = "models";
 const OVERRUN_PROBE_BYTES: u64 = 1;
 const RANGE_NOT_SATISFIABLE: u16 = 416;
@@ -250,7 +248,6 @@ pub fn download_with_idle_limit(
     fs::create_dir_all(dir).map_err(|e| Failure::from(disk_fault(e)))?;
     let target = dir.join(spec.file);
     let partial = partial_path(spec, dir);
-    remove_other_partials(dir, &partial);
     let agent = agent(idle);
     let result = fetch(spec, &agent, &partial, cancelled, progress)
         .and_then(|()| keep_unless_cancelled(&partial, &target, cancelled));
@@ -272,22 +269,6 @@ fn agent(idle: Duration) -> ureq::Agent {
         .timeout_recv_response(Some(RESPONSE_TIMEOUT))
         .build()
         .into()
-}
-
-fn remove_other_partials(dir: &Path, keep: &Path) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let is_model_part = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| name.contains(MODEL_MARK) && name.ends_with(PARTIAL_SUFFIX));
-        if path != keep && is_model_part {
-            let _ = fs::remove_file(path);
-        }
-    }
 }
 
 fn saved_length(spec: &ModelSpec, partial: &Path) -> u64 {

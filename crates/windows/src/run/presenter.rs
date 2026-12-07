@@ -1,5 +1,5 @@
 use pith_core::{
-    Config, Counts, KeyAction, MODEL_READY_NOTICE, Preferences, Standing, TrayView, log,
+    Config, Counts, KeyAction, MODEL_READY_NOTICE, Model, Preferences, Standing, TrayView, log,
     model_failed_notice,
 };
 use pith_infer::{Folders, downloaded, partly_downloaded};
@@ -21,6 +21,10 @@ use crate::system::rival;
 use crate::system::update::Update;
 use crate::tray::{Tray, TrayEvent, TrayFace};
 use crate::ui::confirm_warning;
+
+const RUNNING_NOTICE: &str = "Pith is running in the tray";
+const PREPARING_NOTICE: &str =
+    "Pith is still getting its model ready. Open Settings, Model to see the progress or retry.";
 
 pub struct Presenter {
     tray: Option<Tray>,
@@ -164,17 +168,27 @@ impl Presenter {
             Outcome::Finished | Outcome::Closed => {}
         }
         self.onboarding = None;
-        if let Some(tray) = &self.tray {
-            tray.balloon("Pith", "Pith is running in the tray");
-        }
+        let notice = if *self.standing.model() == Model::Ready {
+            RUNNING_NOTICE
+        } else {
+            PREPARING_NOTICE
+        };
+        self.notify(notice);
         self.open_settings(prefs);
         false
     }
 
     pub fn handles_dialog(&self, message: &MSG) -> bool {
-        self.settings
-            .as_ref()
-            .is_some_and(|window| unsafe { IsDialogMessageW(window.hwnd(), message) }.as_bool())
+        let windows = [
+            self.settings.as_ref().map(SettingsWindow::hwnd),
+            self.onboarding
+                .as_ref()
+                .map(|window| window.controls().window),
+        ];
+        windows
+            .into_iter()
+            .flatten()
+            .any(|window| unsafe { IsDialogMessageW(window, message) }.as_bool())
     }
 
     pub fn next_tray_event(&self) -> Option<TrayEvent> {

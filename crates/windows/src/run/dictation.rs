@@ -1,4 +1,3 @@
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -9,6 +8,7 @@ use pith_infer::{
     MAX_SPEECH_SECONDS, SPEECH_FOLDER, SPEECH_RATE, Transcriber, Transcript, download_speech,
 };
 
+use super::fetch::Fetch;
 use super::{App, Inbound, TIMER_DICTATE, TIMER_DICTATE_IDLE};
 use crate::input::keys::key_down;
 use crate::settings::DictationView;
@@ -31,7 +31,6 @@ const NOTHING_HEARD: &str = "Pith did not hear any words. If this keeps happenin
 const FIELD_CHANGED: &str =
     "The text box changed while Pith was writing, so the words were not inserted.";
 const WRITE_FAILED: &str = "Pith could not turn the sound into words.";
-const WRITE_CRASHED: &str = "The speech model stopped unexpectedly.";
 const STILL_WRITING: &str = "Pith is still writing the last dictation. Try again in a moment.";
 const MICROPHONE_LOST: &str =
     "The microphone stopped working. Check that it is connected and try again.";
@@ -144,8 +143,7 @@ enum Phase {
 
 pub struct Dictation {
     voice: Option<Voice>,
-    epoch: u64,
-    cancel: Arc<AtomicBool>,
+    fetch: Fetch,
     input: AudioInput,
     phase: Phase,
     field: Option<FieldSnapshot>,
@@ -157,8 +155,7 @@ impl Dictation {
     pub fn new(input: AudioInput) -> Self {
         Self {
             voice: None,
-            epoch: 0,
-            cancel: Arc::default(),
+            fetch: Fetch::default(),
             input,
             phase: Phase::Idle,
             field: None,
@@ -199,6 +196,15 @@ impl Dictation {
             Phase::Listening { target, .. } => target.placement,
             _ => None,
         }
+    }
+
+    pub fn release(&mut self) {
+        self.fetch.cancel();
+        self.voice = None;
+    }
+
+    pub fn finish_by(&mut self, deadline: Instant) {
+        self.fetch.finish_by(deadline);
     }
 
     fn is_locked(&self) -> bool {
@@ -289,30 +295,24 @@ impl App {
         let Some(dir) = self.data_dir.as_deref().map(|dir| dir.join(SPEECH_FOLDER)) else {
             return;
         };
-        self.dictation.cancel.store(true, Ordering::SeqCst);
-        let cancel = Arc::new(AtomicBool::new(false));
-        self.dictation.cancel = Arc::clone(&cancel);
-        self.dictation.epoch += 1;
-        let epoch = self.dictation.epoch;
         self.dictation.voice = Some(Voice::Downloading(Transfer::default()));
         let inbox = self.inbox.clone();
-        std::thread::spawn(move || {
+        self.dictation.fetch.start(move |epoch, cancel| {
             let post = |event| inbox.post(Inbound::Voice(epoch, event));
-            post(VoiceEvent::from(load_voice(&dir, &cancel, &post)));
+            post(VoiceEvent::from(load_voice(&dir, cancel, &post)));
         });
         self.dictation_view_changed();
     }
 
     fn stop_voice(&mut self) {
-        self.dictation.cancel.store(true, Ordering::SeqCst);
-        self.dictation.epoch += 1;
+        self.dictation.fetch.cancel();
         self.dictation.voice = None;
         self.abandon_dictation();
         self.dictation_view_changed();
     }
 
     pub(super) fn voice_event(&mut self, epoch: u64, event: VoiceEvent) {
-        if epoch != self.dictation.epoch || self.dictation.voice.is_none() {
+        if epoch != self.dictation.fetch.epoch() || self.dictation.voice.is_none() {
             return;
         }
         self.dictation.voice = Some(match event {
@@ -544,9 +544,8 @@ impl App {
                 "dictation heard {:.1} s",
                 samples.len() as f64 / SPEECH_RATE as f64
             ));
-            let written = catch_unwind(AssertUnwindSafe(|| speech.write(&mut samples)));
+            let result = speech.write(&mut samples);
             samples.fill(0.0);
-            let result = written.unwrap_or_else(|_| Err(WRITE_CRASHED.to_string()));
             inbox.post(Inbound::Dictated(job, result));
         });
     }

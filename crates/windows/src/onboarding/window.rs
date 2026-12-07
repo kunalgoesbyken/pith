@@ -13,7 +13,7 @@ use windows::Win32::UI::Controls::RichEdit::{
 };
 use windows::Win32::UI::Controls::{DRAWITEMSTRUCT, EM_GETSEL};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::GetFocus;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, VK_RETURN, VK_TAB};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
@@ -88,6 +88,19 @@ fn caret_at_end(edit: HWND) -> bool {
     start == end && end as isize == length.0
 }
 
+fn dialog_code(code: LRESULT, lparam: LPARAM) -> LRESULT {
+    let key = unsafe { (lparam.0 as *const MSG).as_ref() }
+        .filter(|message| message.message == WM_KEYDOWN)
+        .map(|message| message.wParam.0 as u16);
+    match key {
+        Some(key) if key == VK_TAB.0 => {
+            LRESULT(code.0 & !((DLGC_WANTTAB | DLGC_WANTMESSAGE) as isize))
+        }
+        Some(key) if key == VK_RETURN.0 => LRESULT(code.0 | DLGC_WANTMESSAGE as isize),
+        _ => code,
+    }
+}
+
 unsafe extern "system" fn practice_procedure(
     edit: HWND,
     message: u32,
@@ -98,6 +111,7 @@ unsafe extern "system" fn practice_procedure(
 ) -> LRESULT {
     let result = unsafe { DefSubclassProc(edit, message, wparam, lparam) };
     match message {
+        WM_GETDLGCODE => return dialog_code(result, lparam),
         WM_LBUTTONUP if caret_at_end(edit) => SUGGEST.with(|flag| flag.set(true)),
         WM_NCDESTROY => unsafe {
             let _ = RemoveWindowSubclass(edit, Some(practice_procedure), PRACTICE_SUBCLASS_ID);
@@ -414,7 +428,10 @@ unsafe extern "system" fn procedure(
     }
     let (id, code) = (wparam.0 & 0xFFFF, (wparam.0 >> 16) & 0xFFFF);
     let command = match message {
-        WM_COMMAND if id == DONE_ID && code == BN_CLICKED_CODE => Some(action_event()),
+        WM_COMMAND if (id == DONE_ID || id == IDOK.0 as usize) && code == BN_CLICKED_CODE => {
+            Some(action_event())
+        }
+        WM_COMMAND if id == IDCANCEL.0 as usize && !practice_focused(window) => Some(Event::Close),
         WM_CLOSE => Some(Event::Close),
         _ => None,
     };

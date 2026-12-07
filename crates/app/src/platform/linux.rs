@@ -118,7 +118,9 @@ fn start() -> Result<(), String> {
     let worker = spawn_worker(&config, recommended, roots.folders(), move |message| {
         events.post(match message {
             WorkerMessage::Preparing(stage) => Inbound::Preparing(stage),
-            WorkerMessage::Ready(status) => Inbound::Ready(status),
+            WorkerMessage::Ready(status) => {
+                Inbound::Ready(status.map_err(|failure| failure.message))
+            }
             WorkerMessage::Done(generation, result) => Inbound::Done(generation, result),
         });
     });

@@ -129,7 +129,10 @@ impl Onboarding {
                 self.write_marker();
                 Outcome::Finished
             }
-            Step::Closed => Outcome::Closed,
+            Step::Closed => {
+                self.write_marker();
+                Outcome::Closed
+            }
             _ => Outcome::Pending,
         }
     }
