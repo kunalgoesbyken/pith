@@ -20,6 +20,7 @@ const DOWNLOAD_STARTS: Duration = Duration::from_secs(90);
 const DOWNLOAD_FINISHES: Duration = Duration::from_secs(420);
 const ERASE_FINISHES: Duration = Duration::from_secs(30);
 const FAILURE_SETTLES: Duration = Duration::from_secs(8);
+const SETTLES: Duration = Duration::from_secs(3);
 const POLL: Duration = Duration::from_millis(2);
 const SLOW_BYTES_PER_SECOND: usize = 3 * 1024 * 1024;
 const GAP: Duration = Duration::from_millis(150);
@@ -130,6 +131,39 @@ pub(crate) fn choice_survives_a_network_failure(rig: &mut Rig) {
     rig.check(
         "a network error keeps the chosen model and does not switch back",
         attempts.len() == 1,
+        format!("{attempts:?}"),
+    );
+    rig.apply(Setting::Model(ModelPreset::Standard));
+    std::thread::sleep(SETTLES);
+}
+
+pub(crate) fn unloadable_model_falls_back(rig: &mut Rig) {
+    let models = models_dir(&rig.data_dir);
+    let (previous, broken) = (ModelPreset::Standard.spec(), ModelPreset::Large.spec());
+    let _ = fs::create_dir_all(&models);
+    let planted = [previous, broken]
+        .map(|spec| File::create(models.join(spec.file)).and_then(|file| file.set_len(spec.bytes)));
+    rig.apply(Setting::Model(ModelPreset::Standard));
+    std::thread::sleep(SETTLES);
+    let before = rig.attempts.lock().map_or(0, |attempts| attempts.len());
+    rig.apply(Setting::Model(ModelPreset::Large));
+    std::thread::sleep(FAILURE_SETTLES);
+    let attempts: Vec<_> = rig
+        .attempts
+        .lock()
+        .map(|attempts| attempts[before..].to_vec())
+        .unwrap_or_default();
+    for spec in [previous, broken] {
+        let _ = fs::remove_file(models.join(spec.file));
+    }
+    rig.check(
+        "both model files are on disk, the new one is not a real model",
+        planted.iter().all(Result::is_ok),
+        format!("{planted:?}"),
+    );
+    rig.check(
+        "a model file that cannot be loaded falls back to the last working model",
+        attempts == [(ModelPreset::Large, None), (ModelPreset::Standard, None)],
         format!("{attempts:?}"),
     );
 }

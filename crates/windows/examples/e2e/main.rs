@@ -18,6 +18,7 @@ use crate::checks::diagnostics::copy_diagnostics;
 use crate::checks::document::{long_document, read_cost};
 use crate::checks::downloads::{
     choice_survives_a_network_failure, erase_during_a_download, rapid_voice_toggle,
+    unloadable_model_falls_back,
 };
 use crate::checks::expand::expand_notes;
 use crate::checks::input::{
@@ -293,9 +294,10 @@ fn main() {
             rig.resume_target();
             overlay_anchors_without_a_usable_caret(&mut rig);
         }
-        let downloads: [(&str, Scenario); 3] = [
+        let downloads: [(&str, Scenario); 4] = [
             ("voicetoggle", rapid_voice_toggle),
             ("netfail", choice_survives_a_network_failure),
+            ("loadfail", unloadable_model_falls_back),
             ("erase", erase_during_a_download),
         ];
         for (name, scenario) in downloads {
