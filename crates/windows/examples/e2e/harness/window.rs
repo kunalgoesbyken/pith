@@ -255,14 +255,17 @@ unsafe extern "system" fn slow_edit(
 
 pub(crate) fn delay_paste(field: Field, milliseconds: u64) {
     PASTE_DELAY_MS.store(milliseconds, Ordering::SeqCst);
-    if EDIT_PROCEDURE.load(Ordering::SeqCst) == 0 {
-        let previous = unsafe {
-            SetWindowLongPtrW(
-                HWND(field.edit as _),
-                GWLP_WNDPROC,
-                slow_edit as *const () as isize,
-            )
-        };
+    let edit = HWND(field.edit as _);
+    if milliseconds > 0 {
+        let previous =
+            unsafe { SetWindowLongPtrW(edit, GWLP_WNDPROC, slow_edit as *const () as isize) };
         EDIT_PROCEDURE.store(previous, Ordering::SeqCst);
+    } else {
+        let original = EDIT_PROCEDURE.swap(0, Ordering::SeqCst);
+        if original != 0 {
+            unsafe {
+                SetWindowLongPtrW(edit, GWLP_WNDPROC, original);
+            }
+        }
     }
 }

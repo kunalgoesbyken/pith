@@ -161,9 +161,11 @@ pub(crate) fn paste_clipboard_care(rig: &mut Rig) {
 
     set_text(one.edit, "");
     let stored = set_clipboard_object();
+    println!("[INFO] unsavable clipboard stored: {stored}");
     let (report, failed) = dropped();
     paste_reporting("NOT-PASTED".into(), Trigger::Message(one.edit), report);
     let abandoned = failed.recv_timeout(Duration::from_secs(5)).is_ok();
+    println!("[INFO] unsavable paste reported: {abandoned}");
     std::thread::sleep(Duration::from_millis(800));
     rig.check(
         "a clipboard Pith cannot save is left alone, never replaced or emptied",
