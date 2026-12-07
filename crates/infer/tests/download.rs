@@ -323,7 +323,7 @@ fn cancelling_stops_the_download_and_keeps_what_was_saved() {
         &|| {
             let mut count = checks.lock().unwrap();
             *count += 1;
-            *count > 3
+            *count > 5
         },
         &|_| {},
     );
