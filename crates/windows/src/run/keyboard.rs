@@ -8,12 +8,19 @@ use crate::input::keys::{Binding, Hotkeys, Keys, replay, send_tab_instead};
 
 const REARM_MS: u32 = 60;
 
-type Press = pith_core::Press<()>;
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Origin {
+    Hotkey,
+    Practice,
+}
+
+type Press = pith_core::Press<Origin>;
 
 pub struct Keyboard {
     keys: Keys<Hotkeys>,
     global: bool,
-    queue: PressQueue<()>,
+    trigger: bool,
+    queue: PressQueue<Origin>,
 }
 
 impl Keyboard {
@@ -21,6 +28,7 @@ impl Keyboard {
         Self {
             keys: Keys::new(keymap, Hotkeys(control)),
             global,
+            trigger: false,
             queue: PressQueue::default(),
         }
     }
@@ -36,8 +44,19 @@ impl Keyboard {
     }
 
     pub fn set_trigger(&mut self, on: bool) {
+        self.trigger = on;
         if self.global {
             self.keys.set_trigger(on);
+        }
+    }
+
+    fn hold_trigger(&mut self) {
+        self.keys.set_trigger(false);
+    }
+
+    fn release_trigger(&mut self) {
+        if self.global {
+            self.keys.set_trigger(self.trigger);
         }
     }
 
@@ -45,6 +64,10 @@ impl Keyboard {
         if self.global {
             self.keys.set_dictate(on);
         }
+    }
+
+    pub fn dictate_blocked(&self) -> bool {
+        self.global && self.keys.is_blocked(KeyAction::Dictate)
     }
 
     pub fn set_listening(&mut self, on: bool) {
@@ -90,7 +113,7 @@ impl App {
                 action,
                 chord,
                 at: Instant::now(),
-                origin: (),
+                origin: Origin::Hotkey,
             }),
         }
     }
@@ -100,7 +123,7 @@ impl App {
             action: KeyAction::Dictate,
             chord,
             at: Instant::now(),
-            origin: (),
+            origin: Origin::Hotkey,
         });
         self.reader.request(read);
     }
@@ -110,7 +133,7 @@ impl App {
             action: KeyAction::Trigger,
             chord: self.engine.config().force_trigger_key,
             at: Instant::now(),
-            origin: (),
+            origin: Origin::Practice,
         });
     }
 
@@ -134,6 +157,12 @@ impl App {
             {
                 self.presenter.onboard_tried(press.action);
                 self.dispatch(event);
+                if press.action == KeyAction::Trigger
+                    && press.origin == Origin::Hotkey
+                    && !self.engine.is_engaged()
+                {
+                    self.pass_through(press);
+                }
             } else {
                 self.pass_through(press);
             }
@@ -153,14 +182,14 @@ impl App {
             return;
         }
         self.keyboard.disarm();
+        self.keyboard.hold_trigger();
         send();
-        if self.engine.is_visible() {
-            self.set_timer(TIMER_REARM, REARM_MS);
-        }
+        self.set_timer(TIMER_REARM, REARM_MS);
     }
 
     pub(super) fn rearm(&mut self) {
         self.kill_timer(TIMER_REARM);
+        self.keyboard.release_trigger();
         if self.engine.is_visible() {
             self.keyboard.arm();
         }

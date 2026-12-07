@@ -1,76 +1,211 @@
-use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND};
-use windows::Win32::System::DataExchange::*;
+use pith_core::log;
+use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Graphics::Gdi::{
+    DeleteEnhMetaFile, GetEnhMetaFileBits, HENHMETAFILE, SetEnhMetaFileBits,
+};
+use windows::Win32::System::DataExchange::{
+    CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData,
+    GetClipboardSequenceNumber, IsClipboardFormatAvailable, OpenClipboard,
+    RegisterClipboardFormatW, SetClipboardData,
+};
 use windows::Win32::System::Memory::{
     GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
 };
-use windows::Win32::System::Ole::CF_UNICODETEXT;
+use windows::Win32::System::Ole::{
+    CF_BITMAP, CF_DSPBITMAP, CF_DSPENHMETAFILE, CF_DSPMETAFILEPICT, CF_ENHMETAFILE,
+    CF_METAFILEPICT, CF_PALETTE, CF_UNICODETEXT, CLIPBOARD_FORMAT,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_V};
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SendMessageW, WM_PASTE};
-use windows::core::PCWSTR;
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, GUITHREADINFO, GetForegroundWindow,
+    GetGUIThreadInfo, GetWindowThreadProcessId, MSG, MsgWaitForMultipleObjects, PM_REMOVE,
+    PeekMessageW, PostMessageW, QS_ALLINPUT, SendMessageW, WINDOW_EX_STYLE, WM_APP,
+    WM_DESTROYCLIPBOARD, WM_PASTE, WM_RENDERFORMAT, WS_POPUP,
+};
+use windows::core::{PCWSTR, w};
 
 use crate::apps::trims_pasted_space;
-use crate::input::keys::{send_typed_then_chord, wait_for_modifiers_released};
+use crate::input::keys::{modifiers_released, send_typed_then_chord};
 use crate::system::process::{process_name, window_pid, window_title};
 use crate::system::wide::wide;
+use crate::ui;
 
-const GDI_FORMATS: [u32; 7] = [2, 3, 9, 14, 0x80, 0x82, 0x8E];
-const HANDLE_FORMATS: std::ops::RangeInclusive<u32> = 0x200..=0x3FF;
 const MODIFIER_WAIT: Duration = Duration::from_secs(2);
-const RESTORE_AFTER: Duration = Duration::from_millis(600);
+const READ_TIMEOUT: Duration = Duration::from_secs(10);
+const RESTORE_SETTLE: Duration = Duration::from_millis(300);
+const POLL: Duration = Duration::from_millis(5);
+const IDLE: Duration = Duration::from_secs(3600);
+const OPEN_TRIES: u32 = 100;
+const SAVE_BUDGET: usize = 64 << 20;
+const HANDLE_FORMATS: std::ops::RangeInclusive<u32> = 0x200..=0x3FF;
+const WAKE: u32 = WM_APP;
+const OWNER_CLASS: PCWSTR = w!("PithPasteOwner");
 const PRIVACY_FORMATS: [&str; 3] = [
     "ExcludeClipboardContentFromMonitorProcessing",
     "CanIncludeInClipboardHistory",
     "CanUploadToCloudClipboard",
 ];
 
-fn open() -> bool {
-    for _ in 0..50 {
-        if unsafe { OpenClipboard(None) }.is_ok() {
+fn id(format: CLIPBOARD_FORMAT) -> u32 {
+    u32::from(format.0)
+}
+
+fn rebuilt_by_system() -> [u32; 6] {
+    [
+        id(CF_BITMAP),
+        id(CF_METAFILEPICT),
+        id(CF_PALETTE),
+        id(CF_DSPBITMAP),
+        id(CF_DSPMETAFILEPICT),
+        id(CF_DSPENHMETAFILE),
+    ]
+}
+
+#[derive(Default)]
+struct Offer {
+    window: Cell<isize>,
+    bytes: RefCell<Vec<u8>>,
+    rendered: Cell<bool>,
+    lost: Cell<bool>,
+    emptying: Cell<bool>,
+}
+
+thread_local! {
+    static OFFER: Offer = Offer::default();
+}
+
+unsafe extern "system" fn procedure(
+    window: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    match message {
+        WM_RENDERFORMAT => {
+            OFFER.with(|offer| {
+                put(wparam.0 as u32, &offer.bytes.borrow());
+                offer.rendered.set(true);
+            });
+            LRESULT(0)
+        }
+        WM_DESTROYCLIPBOARD => {
+            OFFER.with(|offer| {
+                if !offer.emptying.get() {
+                    offer.lost.set(true);
+                }
+            });
+            LRESULT(0)
+        }
+        _ => unsafe { DefWindowProcW(window, message, wparam, lparam) },
+    }
+}
+
+fn open(owner: Option<HWND>) -> bool {
+    for _ in 0..OPEN_TRIES {
+        if unsafe { OpenClipboard(owner) }.is_ok() {
             return true;
         }
-        std::thread::sleep(Duration::from_millis(5));
+        std::thread::sleep(POLL);
     }
     false
 }
 
-fn save() -> Option<Vec<(u32, Vec<u8>)>> {
-    let mut saved = Vec::new();
-    if !open() {
+fn empty() {
+    OFFER.with(|offer| offer.emptying.set(true));
+    unsafe {
+        let _ = EmptyClipboard();
+    }
+    OFFER.with(|offer| offer.emptying.set(false));
+}
+
+enum Piece {
+    Bytes(u32, Vec<u8>),
+    Metafile(Vec<u8>),
+}
+
+impl Piece {
+    fn len(&self) -> usize {
+        match self {
+            Piece::Bytes(_, data) | Piece::Metafile(data) => data.len(),
+        }
+    }
+}
+
+fn read_metafile(handle: HANDLE) -> Option<Piece> {
+    let metafile = HENHMETAFILE(handle.0);
+    unsafe {
+        let size = GetEnhMetaFileBits(metafile, None) as usize;
+        let mut data = vec![0u8; size];
+        (size > 0 && GetEnhMetaFileBits(metafile, Some(&mut data)) as usize == size)
+            .then_some(Piece::Metafile(data))
+    }
+}
+
+fn read_bytes(format: u32, handle: HANDLE) -> Option<Piece> {
+    let global = HGLOBAL(handle.0);
+    unsafe {
+        let pointer = GlobalLock(global);
+        if pointer.is_null() {
+            return None;
+        }
+        let size = GlobalSize(global);
+        let data = std::slice::from_raw_parts(pointer as *const u8, size).to_vec();
+        let _ = GlobalUnlock(global);
+        (size > 0).then_some(Piece::Bytes(format, data))
+    }
+}
+
+fn read(format: u32) -> Option<Piece> {
+    if HANDLE_FORMATS.contains(&format) {
         return None;
     }
-    unsafe {
-        let mut format = 0u32;
-        loop {
-            format = EnumClipboardFormats(format);
-            if format == 0 {
-                break;
-            }
-            if GDI_FORMATS.contains(&format) || HANDLE_FORMATS.contains(&format) {
-                continue;
-            }
-            if let Ok(handle) = GetClipboardData(format) {
-                let global = HGLOBAL(handle.0);
-                let pointer = GlobalLock(global);
-                if pointer.is_null() {
-                    continue;
-                }
-                let size = GlobalSize(global);
-                if size > 0 {
-                    saved.push((
-                        format,
-                        std::slice::from_raw_parts(pointer as *const u8, size).to_vec(),
-                    ));
-                }
-                let _ = GlobalUnlock(global);
-            }
-        }
-        let _ = CloseClipboard();
+    let handle = unsafe { GetClipboardData(format) }.ok()?;
+    if format == id(CF_ENHMETAFILE) {
+        read_metafile(handle)
+    } else {
+        read_bytes(format, handle)
     }
-    Some(saved)
+}
+
+fn read_all() -> Option<Vec<Piece>> {
+    let skipped = rebuilt_by_system();
+    let mut pieces = Vec::new();
+    let mut seen = 0;
+    let mut size = 0;
+    let mut format = 0;
+    loop {
+        format = unsafe { EnumClipboardFormats(format) };
+        if format == 0 {
+            break;
+        }
+        if skipped.contains(&format) {
+            continue;
+        }
+        seen += 1;
+        if let Some(piece) = read(format) {
+            size += piece.len();
+            if size > SAVE_BUDGET {
+                return None;
+            }
+            pieces.push(piece);
+        }
+    }
+    (seen == 0 || !pieces.is_empty()).then_some(pieces)
+}
+
+fn save() -> Option<Vec<Piece>> {
+    if !open(None) {
+        return None;
+    }
+    let pieces = read_all();
+    let _ = unsafe { CloseClipboard() };
+    pieces
 }
 
 fn put(format: u32, data: &[u8]) {
@@ -91,50 +226,117 @@ fn put(format: u32, data: &[u8]) {
     }
 }
 
+fn put_piece(piece: &Piece) {
+    match piece {
+        Piece::Bytes(format, data) => put(*format, data),
+        Piece::Metafile(data) => unsafe {
+            let metafile = SetEnhMetaFileBits(data);
+            if !metafile.is_invalid()
+                && SetClipboardData(id(CF_ENHMETAFILE), Some(HANDLE(metafile.0))).is_err()
+            {
+                let _ = DeleteEnhMetaFile(Some(metafile));
+            }
+        },
+    }
+}
+
 fn register(name: &str) -> u32 {
     let name = wide(name);
     unsafe { RegisterClipboardFormatW(PCWSTR(name.as_ptr())) }
 }
 
-fn set_text(text: &str) -> bool {
-    if !open() {
+fn mark_private() {
+    for name in PRIVACY_FORMATS {
+        put(register(name), &[0, 0, 0, 0]);
+    }
+}
+
+fn unicode_bytes(text: &str) -> Vec<u8> {
+    text.encode_utf16()
+        .chain(Some(0))
+        .flat_map(u16::to_le_bytes)
+        .collect()
+}
+
+pub fn copy(text: &str) -> bool {
+    if !open(None) {
         return false;
     }
     unsafe {
         let _ = EmptyClipboard();
-        let bytes: Vec<u8> = text
-            .encode_utf16()
-            .chain(Some(0))
-            .flat_map(u16::to_le_bytes)
-            .collect();
-        put(CF_UNICODETEXT.0 as u32, &bytes);
-        for name in PRIVACY_FORMATS {
-            put(register(name), &[0, 0, 0, 0]);
-        }
-        let _ = CloseClipboard();
     }
+    put(id(CF_UNICODETEXT), &unicode_bytes(text));
+    mark_private();
+    let _ = unsafe { CloseClipboard() };
     true
 }
 
-pub fn copy(text: &str) -> bool {
-    set_text(text)
+fn offer(text: &str, unchanged_since: Option<u32>) -> bool {
+    let window = OFFER.with(|offer| {
+        *offer.bytes.borrow_mut() = unicode_bytes(text);
+        offer.rendered.set(false);
+        offer.lost.set(false);
+        HWND(offer.window.get() as _)
+    });
+    if !open(Some(window)) {
+        return false;
+    }
+    let changed =
+        unchanged_since.is_some_and(|sequence| sequence != unsafe { GetClipboardSequenceNumber() });
+    if changed {
+        let _ = unsafe { CloseClipboard() };
+        return false;
+    }
+    empty();
+    unsafe {
+        let _ = SetClipboardData(id(CF_UNICODETEXT), None);
+    }
+    mark_private();
+    let delayed = unsafe { IsClipboardFormatAvailable(id(CF_UNICODETEXT)) }.is_ok();
+    let _ = unsafe { CloseClipboard() };
+    delayed
 }
 
-fn restore(saved: &[(u32, Vec<u8>)]) {
-    if !open() {
+fn restore(saved: &[Piece]) {
+    if !open(None) {
+        log("could not give the clipboard back");
         return;
     }
-    unsafe {
-        let _ = EmptyClipboard();
-        for (format, data) in saved {
-            put(*format, data);
-        }
-        let _ = CloseClipboard();
+    empty();
+    for piece in saved {
+        put_piece(piece);
     }
+    let _ = unsafe { CloseClipboard() };
 }
 
 fn sequence() -> u32 {
     unsafe { GetClipboardSequenceNumber() }
+}
+
+fn rendered() -> bool {
+    OFFER.with(|offer| offer.rendered.get())
+}
+
+fn lost() -> bool {
+    OFFER.with(|offer| offer.lost.get())
+}
+
+fn pump(limit: Duration, poll: Duration, mut done: impl FnMut() -> bool) {
+    let deadline = Instant::now() + limit;
+    while !done() {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return;
+        }
+        let wait = left.min(poll).as_millis() as u32;
+        unsafe {
+            MsgWaitForMultipleObjects(None, false, wait, QS_ALLINPUT);
+            let mut message = MSG::default();
+            while PeekMessageW(&mut message, None, 0, 0, PM_REMOVE).as_bool() {
+                DispatchMessageW(&message);
+            }
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -146,7 +348,14 @@ pub enum Trigger {
 impl Trigger {
     fn ready(self) -> bool {
         match self {
-            Trigger::Chord => wait_for_modifiers_released(MODIFIER_WAIT),
+            Trigger::Chord => {
+                let mut free = false;
+                pump(MODIFIER_WAIT, POLL, || {
+                    free = modifiers_released();
+                    free
+                });
+                free
+            }
             Trigger::Message(_) => true,
         }
     }
@@ -180,15 +389,56 @@ fn split_leading_spaces(text: &str) -> (&str, &str) {
     text.split_at(text.len() - rest.len())
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Target {
+    window: isize,
+    focus: isize,
+}
+
+impl Target {
+    fn current() -> Self {
+        let window = unsafe { GetForegroundWindow() };
+        let thread = unsafe { GetWindowThreadProcessId(window, None) };
+        let mut info = GUITHREADINFO {
+            cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
+            ..Default::default()
+        };
+        let focus = unsafe { GetGUIThreadInfo(thread, &mut info) }
+            .map_or(HWND::default(), |_| info.hwndFocus);
+        Self {
+            window: window.0 as isize,
+            focus: focus.0 as isize,
+        }
+    }
+}
+
 type Dropped = Box<dyn Fn() + Send>;
 
 struct Job {
     trigger: Trigger,
     text: String,
+    target: Option<Target>,
     dropped: Option<Dropped>,
 }
 
 impl Job {
+    fn new(text: String, trigger: Trigger, dropped: Option<Dropped>) -> Self {
+        let target = match trigger {
+            Trigger::Chord => Some(Target::current()),
+            Trigger::Message(_) => None,
+        };
+        Self {
+            trigger,
+            text,
+            target,
+            dropped,
+        }
+    }
+
+    fn aimed_at_the_same_place(&self) -> bool {
+        self.target.is_none_or(|target| target == Target::current())
+    }
+
     fn abandon(self) {
         if let Some(dropped) = self.dropped {
             dropped();
@@ -196,68 +446,144 @@ impl Job {
     }
 }
 
-fn abandon_all(first: Job, queue: &Receiver<Job>) {
+type Queue = Arc<Mutex<VecDeque<Job>>>;
+
+fn next_job(queue: &Queue) -> Option<Job> {
+    queue.lock().ok()?.pop_front()
+}
+
+fn has_job(queue: &Queue) -> bool {
+    queue.lock().is_ok_and(|jobs| !jobs.is_empty())
+}
+
+fn abandon_all(first: Job, queue: &Queue) {
     first.abandon();
-    while let Ok(job) = queue.try_recv() {
+    while let Some(job) = next_job(queue) {
         job.abandon();
     }
 }
 
-fn paste_burst(first: Job, queue: &Receiver<Job>) {
-    let Some(saved) = save() else {
-        return abandon_all(first, queue);
+fn deliver(job: &Job, held: &mut Option<Vec<Piece>>) -> bool {
+    let (typed, pasted) = job.trigger.split(&job.text);
+    if !job.trigger.ready() || !job.aimed_at_the_same_place() {
+        return false;
+    }
+    let mut taken = None;
+    let unchanged_since = match held {
+        Some(_) => None,
+        None => {
+            let Some(pieces) = save() else {
+                return false;
+            };
+            taken = Some(pieces);
+            Some(sequence())
+        }
     };
-    let mut ours = None;
+    if !offer(pasted, unchanged_since) {
+        return false;
+    }
+    if taken.is_some() {
+        *held = taken;
+    }
+    job.trigger.fire(typed);
+    true
+}
+
+fn burst(first: Job, queue: &Queue) {
+    let mut held: Option<Vec<Piece>> = None;
     let mut next = Some(first);
     while let Some(job) = next {
-        let untouched = ours.is_none_or(|seq| seq == sequence());
-        let (typed, pasted) = job.trigger.split(&job.text);
-        if !untouched || !job.trigger.ready() || !set_text(pasted) {
+        if lost() {
+            held = None;
+        }
+        if !deliver(&job, &mut held) {
             abandon_all(job, queue);
             break;
         }
-        ours = Some(sequence());
-        job.trigger.fire(typed);
-        next = queue.recv_timeout(RESTORE_AFTER).ok();
+        pump(READ_TIMEOUT, POLL, || rendered() || lost());
+        pump(RESTORE_SETTLE, POLL, || has_job(queue));
+        next = next_job(queue);
     }
-    if ours.is_some_and(|seq| seq == sequence()) {
+    if let Some(saved) = held.filter(|_| !lost()) {
         restore(&saved);
     }
 }
 
-fn enqueue(job: Job) {
-    static QUEUE: OnceLock<Mutex<Sender<Job>>> = OnceLock::new();
-    let queue = QUEUE.get_or_init(|| {
-        let (sender, receiver) = channel::<Job>();
-        std::thread::spawn(move || {
-            while let Ok(job) = receiver.recv() {
-                paste_burst(job, &receiver);
-            }
-        });
-        Mutex::new(sender)
-    });
-    match queue.lock() {
-        Ok(sender) => {
-            if let Err(error) = sender.send(job) {
-                error.0.abandon();
-            }
+fn create_window() -> Option<HWND> {
+    let instance = ui::instance().ok()?;
+    ui::register_class(&ui::window_class(Some(procedure), instance, OWNER_CLASS));
+    unsafe {
+        CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            OWNER_CLASS,
+            w!("pith-paste"),
+            WS_POPUP,
+            0,
+            0,
+            0,
+            0,
+            None,
+            None,
+            Some(instance),
+            None,
+        )
+    }
+    .ok()
+}
+
+fn serve(queue: Queue, window: Sender<isize>) {
+    let Some(owner) = create_window() else {
+        let _ = window.send(0);
+        return;
+    };
+    OFFER.with(|offer| offer.window.set(owner.0 as isize));
+    let _ = window.send(owner.0 as isize);
+    loop {
+        pump(IDLE, IDLE, || has_job(&queue));
+        while let Some(job) = next_job(&queue) {
+            burst(job, &queue);
         }
-        Err(_) => job.abandon(),
+    }
+}
+
+struct Worker {
+    queue: Queue,
+    window: isize,
+}
+
+fn worker() -> &'static Worker {
+    static WORKER: OnceLock<Worker> = OnceLock::new();
+    WORKER.get_or_init(|| {
+        let queue = Queue::default();
+        let (sender, receiver) = channel();
+        let shared = queue.clone();
+        std::thread::spawn(move || serve(shared, sender));
+        Worker {
+            queue,
+            window: receiver.recv().unwrap_or(0),
+        }
+    })
+}
+
+fn enqueue(job: Job) {
+    let worker = worker();
+    if worker.window == 0 {
+        return job.abandon();
+    }
+    let Ok(mut jobs) = worker.queue.lock() else {
+        return job.abandon();
+    };
+    jobs.push_back(job);
+    drop(jobs);
+    unsafe {
+        let _ = PostMessageW(Some(HWND(worker.window as _)), WAKE, WPARAM(0), LPARAM(0));
     }
 }
 
 pub fn paste(text: String, trigger: Trigger) {
-    enqueue(Job {
-        trigger,
-        text,
-        dropped: None,
-    });
+    enqueue(Job::new(text, trigger, None));
 }
 
 pub fn paste_reporting(text: String, trigger: Trigger, dropped: impl Fn() + Send + 'static) {
-    enqueue(Job {
-        trigger,
-        text,
-        dropped: Some(Box::new(dropped)),
-    });
+    enqueue(Job::new(text, trigger, Some(Box::new(dropped))));
 }

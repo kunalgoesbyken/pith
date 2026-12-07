@@ -150,6 +150,7 @@ pub struct Dictation {
     phase: Phase,
     field: Option<FieldSnapshot>,
     job: u64,
+    key_reported: bool,
 }
 
 impl Dictation {
@@ -162,6 +163,7 @@ impl Dictation {
             phase: Phase::Idle,
             field: None,
             job: 0,
+            key_reported: false,
         }
     }
 
@@ -240,7 +242,11 @@ fn inserted(target: &Target, text: &str) -> String {
 
 impl App {
     pub(super) fn dictation_view_changed(&mut self) {
-        self.presenter.set_dictation(self.dictation.view());
+        let view = match self.dictation.view() {
+            DictationView::Ready if self.keyboard.dictate_blocked() => DictationView::KeyInUse,
+            view => view,
+        };
+        self.presenter.set_dictation(view);
         self.refresh();
     }
 
@@ -251,8 +257,26 @@ impl App {
             (false, true) => self.stop_voice(),
             _ => {}
         }
+        self.hold_dictation_key();
+        self.dictation_view_changed();
+    }
+
+    fn hold_dictation_key(&mut self) -> bool {
         let ready = self.dictation.transcriber().is_some();
         self.keyboard.set_dictate(ready);
+        let blocked = self.keyboard.dictate_blocked();
+        if blocked && !self.dictation.key_reported {
+            let key = self
+                .prefs
+                .saved()
+                .dictate_key
+                .map_or(String::new(), |key| key.label());
+            self.presenter.notify(&format!(
+                "Another program is using {key}, so dictation does nothing. Pick another dictation key in Settings, Shortcuts."
+            ));
+        }
+        self.dictation.key_reported = blocked;
+        ready
     }
 
     pub(super) fn retry_dictation(&mut self) {
@@ -300,9 +324,7 @@ impl App {
                 Voice::Failed(reason)
             }
         });
-        let ready = self.dictation.transcriber().is_some();
-        self.keyboard.set_dictate(ready);
-        if ready {
+        if self.hold_dictation_key() {
             self.arm_unload();
         }
         self.dictation_view_changed();

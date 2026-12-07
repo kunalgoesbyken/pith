@@ -13,7 +13,6 @@ use windows::Win32::System::Com::{
 use windows::Win32::UI::Accessibility::{
     CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationElement,
 };
-use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetForegroundWindow};
 use windows::core::{Interface, Result};
 
@@ -24,7 +23,7 @@ use crate::field::caret::{
 use crate::field::language::input_language;
 use crate::field::nearby;
 use crate::system::instance::is_elevated;
-use crate::system::monitor::{rect_of, work_areas};
+use crate::system::monitor::{monitor_dpi, rect_of, work_areas};
 use crate::system::process::{process_name, window_pid, window_title};
 
 #[derive(Clone, Copy, Debug)]
@@ -297,7 +296,12 @@ fn read(
                 .fresh(&key, before_empty)
                 .unwrap_or_else(|| nearby.store(key, nearby::read(automation, &element, root)))
         };
-        let style = font(&caret, bounds.as_ref(), GetDpiForWindow(root).max(96));
+        let caret_area = caret_rect(&caret, bounds.as_ref(), foreground);
+        let style = font(
+            &caret,
+            bounds.as_ref(),
+            monitor_dpi(caret_area.as_ref(), root),
+        );
         let element_rect = element.CurrentBoundingRectangle().ok().map(rect_of);
         Ok(Some(FieldSnapshot::from_parts(
             config,
@@ -311,11 +315,7 @@ fn read(
                 composing: composing(&element),
                 private_window,
                 language: input_language(root),
-                placement: place(
-                    caret_rect(&caret, bounds.as_ref(), foreground),
-                    element_rect,
-                    &work_areas(),
-                ),
+                placement: place(caret_area, element_rect, &work_areas()),
                 style,
                 after_color: ahead,
                 nearby: cues,

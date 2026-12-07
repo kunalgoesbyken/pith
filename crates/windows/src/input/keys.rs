@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use pith_core::{Chord, Key, Registrar};
 use windows::Win32::Foundation::HWND;
@@ -190,18 +190,8 @@ pub fn send_tab_instead(chord: &Chord) {
     }
 }
 
-pub fn wait_for_modifiers_released(limit: Duration) -> bool {
-    let started = Instant::now();
-    loop {
-        if ![VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
-            .into_iter()
-            .any(is_down)
-        {
-            return true;
-        }
-        if started.elapsed() >= limit {
-            return false;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
+pub fn modifiers_released() -> bool {
+    ![VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
+        .into_iter()
+        .any(is_down)
 }

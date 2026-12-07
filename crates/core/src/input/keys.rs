@@ -126,6 +126,12 @@ impl<R: Registrar> Keys<R> {
             .map(|index| self.slots[index].binding)
     }
 
+    pub fn is_blocked(&self, action: KeyAction) -> bool {
+        self.slots.iter().any(|slot| {
+            slot.binding.action == action && is_wanted(&slot.binding, self.live) && !slot.registered
+        })
+    }
+
     fn reconcile(&mut self) {
         for (index, slot) in self.slots.iter_mut().enumerate() {
             let wanted = is_wanted(&slot.binding, self.live);

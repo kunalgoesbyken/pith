@@ -1,9 +1,13 @@
 use pith_core::Rect;
-use windows::Win32::Foundation::{LPARAM, RECT};
+use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
-    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO,
+    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
+    MonitorFromPoint, MonitorFromWindow,
 };
+use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::core::BOOL;
+
+const BASE_DPI: u32 = 96;
 
 pub fn rect_of(raw: RECT) -> Rect {
     Rect {
@@ -41,4 +45,23 @@ pub fn work_areas() -> Vec<Rect> {
         );
     }
     areas
+}
+
+pub fn monitor_dpi(caret: Option<&Rect>, window: HWND) -> u32 {
+    let monitor = unsafe {
+        match caret {
+            Some(caret) => MonitorFromPoint(
+                POINT {
+                    x: caret.x,
+                    y: caret.y + caret.height / 2,
+                },
+                MONITOR_DEFAULTTONEAREST,
+            ),
+            None => MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST),
+        }
+    };
+    let (mut x, mut y) = (0, 0);
+    unsafe { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut x, &mut y) }
+        .map_or(BASE_DPI, |_| x)
+        .max(BASE_DPI)
 }

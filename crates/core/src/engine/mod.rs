@@ -130,6 +130,10 @@ impl Engine {
         matches!(self.phase, Phase::Showing(_) | Phase::Offering(_))
     }
 
+    pub fn is_engaged(&self) -> bool {
+        !matches!(self.phase, Phase::Idle | Phase::Checking(_))
+    }
+
     fn is_idle(&self) -> bool {
         matches!(self.phase, Phase::Idle)
     }

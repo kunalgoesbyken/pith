@@ -1,11 +1,13 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_SHIFT, VK_SPACE};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetKeyState, VK_CONTROL, VK_SHIFT, VK_SPACE, VK_V,
+};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
@@ -16,9 +18,10 @@ pub(crate) const ES_AUTOVSCROLL: u32 = 0x0040;
 pub(crate) const ES_PASSWORD: u32 = 0x0020;
 pub(crate) const ES_AUTOHSCROLL: u32 = 0x0080;
 
-pub(crate) const BUSY: u32 = WM_APP + 1;
-
 pub(crate) static SUGGEST_CHORDS: AtomicUsize = AtomicUsize::new(0);
+
+static PASTE_DELAY_MS: AtomicU64 = AtomicU64::new(0);
+static EDIT_PROCEDURE: AtomicIsize = AtomicIsize::new(0);
 
 const PINNED: WINDOW_EX_STYLE = WINDOW_EX_STYLE(WS_EX_NOACTIVATE.0 | WS_EX_TOPMOST.0);
 
@@ -39,10 +42,6 @@ unsafe extern "system" fn host_procedure(
     lparam: LPARAM,
 ) -> LRESULT {
     match message {
-        BUSY => {
-            std::thread::sleep(Duration::from_millis(wparam.0 as u64));
-            LRESULT(0)
-        }
         WM_KEYDOWN
             if wparam.0 == usize::from(VK_SPACE.0) && is_down(VK_CONTROL) && is_down(VK_SHIFT) =>
         {
@@ -231,4 +230,39 @@ fn spawn_window(
         }
     });
     rx.recv().unwrap()
+}
+
+unsafe extern "system" fn slow_edit(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    if message == WM_KEYDOWN && wparam.0 == usize::from(VK_V.0) && is_down(VK_CONTROL) {
+        std::thread::sleep(Duration::from_millis(PASTE_DELAY_MS.load(Ordering::SeqCst)));
+    }
+    let original = EDIT_PROCEDURE.load(Ordering::SeqCst);
+    unsafe {
+        CallWindowProcW(
+            std::mem::transmute::<isize, WNDPROC>(original),
+            hwnd,
+            message,
+            wparam,
+            lparam,
+        )
+    }
+}
+
+pub(crate) fn delay_paste(field: Field, milliseconds: u64) {
+    PASTE_DELAY_MS.store(milliseconds, Ordering::SeqCst);
+    if EDIT_PROCEDURE.load(Ordering::SeqCst) == 0 {
+        let previous = unsafe {
+            SetWindowLongPtrW(
+                HWND(field.edit as _),
+                GWLP_WNDPROC,
+                slow_edit as *const () as isize,
+            )
+        };
+        EDIT_PROCEDURE.store(previous, Ordering::SeqCst);
+    }
 }

@@ -21,9 +21,11 @@ use crate::harness::clipboard::{
 };
 use crate::harness::edit::{get_text, set_text};
 use crate::harness::fixtures::PROSE;
-use crate::harness::focus::{chord, focus, hold, release, stall};
+use crate::harness::focus::{chord, focus, hold, release};
 use crate::harness::rig::Rig;
-use crate::harness::window::{Field, SUGGEST_CHORDS, spawn_active_window, spawn_key_window};
+use crate::harness::window::{
+    Field, SUGGEST_CHORDS, delay_paste, spawn_active_window, spawn_key_window,
+};
 
 const OLD: &str = "OLD-CLIPBOARD";
 const SETTLE: Duration = Duration::from_millis(2500);
@@ -119,7 +121,7 @@ pub(crate) fn paste_clipboard_care(rig: &mut Rig) {
 
     set_text(one.edit, "");
     set_clipboard_with(OLD, "PithE2ECustom", b"custom bytes");
-    stall(one, 1500);
+    delay_paste(one, 1500);
     paste("SLOW-TARGET".into(), Trigger::Chord);
     std::thread::sleep(Duration::from_secs(4));
     rig.check(
@@ -138,6 +140,7 @@ pub(crate) fn paste_clipboard_care(rig: &mut Rig) {
         ),
     );
 
+    delay_paste(one, 0);
     set_text(one.edit, "");
     set_clipboard_text(OLD);
     hold(VK_CONTROL);

@@ -189,6 +189,18 @@ fn dictation_status(model: &Model) -> Row {
             );
             Row::titled("Dictation is on").caption(&key)
         }
+        DictationView::KeyInUse => {
+            let key = model
+                .config
+                .dictate_key
+                .map_or(String::new(), |key| key.label());
+            Row::titled("The dictation key is in use").voiced(
+                &format!(
+                    "Another program is using {key}, so holding it does nothing here. Pick another key on the Shortcuts page."
+                ),
+                Voice::Alert,
+            )
+        }
         DictationView::Failed(reason) => Row::titled("The speech model is not ready")
             .voiced(reason, Voice::Alert)
             .control(Item::button(

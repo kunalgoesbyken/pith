@@ -214,7 +214,7 @@ impl App {
             Signal::Timer(TIMER_DICTATE_IDLE) => self.dictation_idle(),
             Signal::Timer(_) => {}
             Signal::Power => self.power_changed(),
-            Signal::Locked => self.dispatch(Event::Wipe),
+            Signal::Locked => self.session_ended(),
             Signal::Appearance => self.appearance_changed(),
             Signal::Hotkey(id) => self.hotkey_pressed(id),
             Signal::Reveal => {
@@ -222,6 +222,11 @@ impl App {
             }
         }
         false
+    }
+
+    fn session_ended(&mut self) {
+        self.dispatch(Event::Field(None));
+        self.dispatch(Event::Wipe);
     }
 
     fn appearance_changed(&mut self) {

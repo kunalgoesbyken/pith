@@ -67,6 +67,7 @@ pub enum DictationView {
     Downloading(Transfer),
     Loading,
     Ready,
+    KeyInUse,
     Failed(String),
 }
 
