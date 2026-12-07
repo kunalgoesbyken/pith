@@ -163,12 +163,17 @@ pub(crate) fn object_format_present() -> bool {
 
 const GDI_OBJECT_FORMAT: u32 = 0x300;
 
-pub(crate) fn empty_while_held(hold: Duration, text: &str) -> Option<Duration> {
+pub(crate) fn empty_while_held(
+    hold: Duration,
+    text: &str,
+    once_open: impl FnOnce(),
+) -> Option<Duration> {
     use windows::Win32::System::DataExchange::EmptyClipboard;
 
     if !open_clipboard() {
         return None;
     }
+    once_open();
     std::thread::sleep(hold);
     println!("[INFO] clipboard owner before emptying: {}", owner_class());
     let started = Instant::now();

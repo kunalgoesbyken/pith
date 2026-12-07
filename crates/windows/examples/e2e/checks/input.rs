@@ -33,7 +33,7 @@ const SETTLE: Duration = Duration::from_millis(2500);
 const FALLBACK: Duration = Duration::from_secs(8);
 const SLOW_READ_MS: u64 = 1500;
 const OTHER_READS_AFTER_MS: u64 = 400;
-const EMPTY_AFTER: Duration = Duration::from_millis(450);
+const EMPTY_AFTER: Duration = Duration::from_millis(250);
 const EMPTY_RETURNS_WITHIN: Duration = Duration::from_millis(150);
 
 fn wait_for_text(edit: isize, wanted: &str, limit: Duration) -> bool {
@@ -231,21 +231,27 @@ pub(crate) fn paste_clipboard_care(rig: &mut Rig) {
 
     set_text(one.edit, "");
     set_clipboard_text(OLD);
-    delay_paste(one, SLOW_READ_MS);
-    paste("RACE".into(), Trigger::Chord);
-    let read = wait_for_text(one.edit, "RACE", Duration::from_secs(6));
-    let took = empty_while_held(EMPTY_AFTER, "THEIR-COPY");
-    std::thread::sleep(SETTLE);
     delay_paste(one, 0);
+    paste("ONE".into(), Trigger::Chord);
+    let first = wait_for_text(one.edit, "ONE", Duration::from_secs(3));
+    hold(VK_CONTROL);
+    paste("TWO".into(), Trigger::Chord);
+    std::thread::sleep(Duration::from_millis(150));
+    let took = empty_while_held(EMPTY_AFTER, "THEIR-COPY", || release(VK_CONTROL));
+    std::thread::sleep(SETTLE);
     rig.check(
         "another program emptying the clipboard while Pith waits to open it is not held up",
-        read && took.is_some_and(|took| took < EMPTY_RETURNS_WITHIN),
-        format!("read {read}, took {took:?}"),
+        first && took.is_some_and(|took| took < EMPTY_RETURNS_WITHIN),
+        format!("first {first}, took {took:?}"),
     );
     rig.check(
         "the clipboard that program wrote is not replaced by the old one",
-        clipboard_text().as_deref() == Some("THEIR-COPY"),
-        format!("clipboard {:?}", clipboard_text()),
+        clipboard_text().as_deref() == Some("THEIR-COPY") && get_text(one.edit) == "ONE",
+        format!(
+            "clipboard {:?}, text {:?}",
+            clipboard_text(),
+            get_text(one.edit)
+        ),
     );
 
     set_text(one.edit, "");
