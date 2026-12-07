@@ -105,12 +105,10 @@ impl App {
     }
 
     pub(super) fn forget_all_about(&mut self) {
-        if self.presenter.confirm_forget_about() {
-            if let Err(message) = self.about.erase() {
-                self.presenter.notify(message);
-            }
-            self.about_changed();
+        if let Err(message) = self.about.erase() {
+            self.presenter.notify(message);
         }
+        self.about_changed();
     }
 
     pub(super) fn note_sign_off(&mut self, sign_off: SignOff) {

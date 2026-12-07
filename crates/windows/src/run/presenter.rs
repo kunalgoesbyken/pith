@@ -5,7 +5,6 @@ use pith_core::{
 use pith_infer::{Folders, downloaded, partly_downloaded};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{IsDialogMessageW, MSG};
-use windows::core::w;
 
 use super::stats::Records;
 use super::{App, Options, Start};
@@ -20,7 +19,6 @@ use crate::system::registry;
 use crate::system::rival;
 use crate::system::update::Update;
 use crate::tray::{Tray, TrayEvent, TrayFace};
-use crate::ui::confirm_warning;
 
 pub struct Presenter {
     tray: Option<Tray>,
@@ -112,7 +110,7 @@ impl Presenter {
 
     pub fn set_appearance(&mut self, appearance: Appearance, prefs: &Preferences) {
         self.appearance = appearance;
-        self.show_tray(self.standing.tray_view(prefs));
+        self.show_tray(self.standing.tray_view(prefs), prefs);
     }
 
     pub fn update(&self) -> &Update {
@@ -209,7 +207,7 @@ impl Presenter {
     pub fn refresh(&self, prefs: &Preferences) {
         let view = self.standing.tray_view(prefs);
         self.show_settings(prefs, &view);
-        self.show_tray(view);
+        self.show_tray(view, prefs);
     }
 
     pub fn refresh_settings(&self, prefs: &Preferences) {
@@ -222,13 +220,14 @@ impl Presenter {
         }
     }
 
-    fn show_tray(&self, view: TrayView) {
+    fn show_tray(&self, view: TrayView, prefs: &Preferences) {
         let Some(tray) = &self.tray else { return };
         tray.show(TrayFace {
             view,
             taskbar: self.appearance.taskbar,
             icon_px: self.appearance.icon_px,
             update: self.update.clone(),
+            hide_detail: prefs.saved().hide_from_capture,
         });
     }
 
@@ -302,44 +301,8 @@ impl Presenter {
         self.settings = None;
     }
 
-    fn settings_owner(&self) -> Option<HWND> {
+    pub(super) fn settings_owner(&self) -> Option<HWND> {
         self.settings.as_ref().map(SettingsWindow::hwnd)
-    }
-
-    pub fn confirm_delete(&self) -> bool {
-        confirm_warning(
-            self.settings_owner(),
-            w!("Delete model and data"),
-            w!(
-                "Delete the downloaded model and the local data of Pith from this PC, then close Pith? Your settings are kept. The model downloads again the next time Pith starts."
-            ),
-        )
-    }
-
-    pub fn confirm_forget_about(&self) -> bool {
-        confirm_warning(
-            self.settings_owner(),
-            w!("Forget what Pith knows about me"),
-            w!("Forget every fact in About you? This cannot be undone."),
-        )
-    }
-
-    pub fn confirm_forget_memory(&self) -> bool {
-        confirm_warning(
-            self.settings_owner(),
-            w!("Forget my memory"),
-            w!(
-                "Forget everything Pith remembers from your writing and your windows? This cannot be undone."
-            ),
-        )
-    }
-
-    pub fn confirm_forget_style(&self) -> bool {
-        confirm_warning(
-            self.settings_owner(),
-            w!("Forget my style"),
-            w!("Forget every sentence Pith learned from you? This cannot be undone."),
-        )
     }
 }
 

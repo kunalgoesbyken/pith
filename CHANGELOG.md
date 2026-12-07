@@ -70,6 +70,13 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Locking the PC or disconnecting a remote desktop now also hides the suggestion and lets go of the Tab and Esc keys (Windows). Before, it only cleared recent work.
 - The suggestion font size is now right for apps that do not scale with the screen on a second monitor with a different zoom (Windows).
 - If another program already uses the dictation key, Settings now says so and Pith shows one notice (Windows). Before, Settings said Dictation is on while the key did nothing.
+- Pasting (Windows): a clipboard manager, remote desktop or virtual machine tool that reads the clipboard right after Pith no longer makes Pith give the old clipboard back too early. Before, a slow app could then paste your old clipboard instead of the text Pith inserted. Pith now waits for the app you are pasting into.
+- Pasting (Windows): something you copy while Pith waits to paste the next suggestion is no longer replaced by your older clipboard, and Pith never gives the old clipboard back over a clipboard another program has written.
+- Pasting (Windows): when Pith cannot offer its text to the clipboard, it now puts your old clipboard back. Before, the clipboard could be left empty.
+- Pasting (Windows): while Pith waits for the clipboard to be free, other programs that clear the clipboard are no longer frozen for up to half a second.
+- Settings (Windows): turning the screen-sharing switch on or off inside Settings now hides or shows the Settings window at once. Before, the window kept its old setting until you closed and reopened it.
+- Logging off, restarting or shutting down (Windows) now saves Memory and stats even while a Forget or Delete confirmation box is open. Before, that save was lost.
+- The tray menu (Windows) now shows only the app name in the Forget item, such as `from Teams`, while hiding from screen sharing is on, because a menu cannot be hidden from a capture. Before, it showed the window title too, such as `from Teams: Chat`.
 
 ## [0.3.5] - 2026-12-07
 

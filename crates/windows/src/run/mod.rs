@@ -1,6 +1,7 @@
 mod about;
 mod ask;
 mod commands;
+mod confirm;
 mod diagnostics;
 mod dictation;
 mod effects;
@@ -15,6 +16,7 @@ mod stats;
 mod style;
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -47,6 +49,7 @@ use crate::voice::AudioInput;
 
 use about::About;
 use ask::Asking;
+use confirm::Confirm;
 use dictation::Dictation;
 use effects::Effects;
 pub use inbox::{Inbound, Inbox};
@@ -119,6 +122,7 @@ struct App {
     data_dir: Option<PathBuf>,
     folders: Option<Folders>,
     erasing: Option<PathBuf>,
+    confirming: VecDeque<Confirm>,
     style: Style,
     about: About,
     memories: Memories,
@@ -180,6 +184,7 @@ impl App {
             data_dir: options.data_dir,
             folders,
             erasing: None,
+            confirming: VecDeque::new(),
             inbox,
             inbound,
             source: options.source,
@@ -347,8 +352,19 @@ fn pump(app: &RefCell<App>) {
                 DispatchMessageW(&message);
             }
         }
-        if app.borrow_mut().serve() {
+        if app.borrow_mut().serve() || confirmed_to_quit(app) {
             break;
+        }
+    }
+}
+
+fn confirmed_to_quit(app: &RefCell<App>) -> bool {
+    loop {
+        let Some((what, owner)) = app.borrow_mut().next_confirmation() else {
+            return false;
+        };
+        if what.ask(owner) && app.borrow_mut().confirmed(what) {
+            return true;
         }
     }
 }

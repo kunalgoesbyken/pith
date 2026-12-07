@@ -2,6 +2,7 @@ use pith_core::{CheckOrigin, Event, TrayCommand, log};
 use pith_infer::UpdateCheck;
 
 use super::App;
+use super::confirm::Confirm;
 use crate::settings::{UiEvent, take_events};
 use crate::system::registry;
 use crate::system::rival;
@@ -33,13 +34,8 @@ impl App {
                 }
             }
             UiEvent::DeleteData => {
-                let confirmed = self
-                    .data_dir
-                    .clone()
-                    .filter(|_| self.presenter.confirm_delete());
-                if confirmed.is_some() {
-                    self.erasing = confirmed;
-                    return true;
+                if let Some(dir) = self.data_dir.clone() {
+                    self.confirm(Confirm::DeleteData(dir));
                 }
             }
             UiEvent::DeleteModel(preset) => self.delete_model(preset),
@@ -60,16 +56,16 @@ impl App {
             UiEvent::ResetStats => self.reset_stats(),
             UiEvent::ForgetSentence { app, text } => self.forget_sentence(&app, &text),
             UiEvent::ForgetPerson { key } => self.forget_person(&key),
-            UiEvent::ForgetStyle => self.forget_all_style(),
+            UiEvent::ForgetStyle => self.confirm(Confirm::ForgetStyle),
             UiEvent::SaveAbout(text) => {
                 self.save_about(&text);
             }
             UiEvent::AddAbout(lines) => {
                 self.add_about(lines);
             }
-            UiEvent::ForgetAbout => self.forget_all_about(),
+            UiEvent::ForgetAbout => self.confirm(Confirm::ForgetAbout),
             UiEvent::ForgetMemory(text) => self.forget_memory(&text),
-            UiEvent::ForgetAllMemory => self.forget_all_memory(),
+            UiEvent::ForgetAllMemory => self.confirm(Confirm::ForgetMemory),
             UiEvent::ExportMemory(path) => self.export_memory(&path),
             UiEvent::RetryMeaning => self.retry_meaning(),
             UiEvent::SetCalendar(link) => self.set_calendar(&link),

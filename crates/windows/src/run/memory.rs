@@ -221,9 +221,6 @@ impl App {
     }
 
     pub(super) fn forget_all_memory(&mut self) {
-        if !self.presenter.confirm_forget_memory() {
-            return;
-        }
         if let Some(Err(error)) = self.memories.store.as_mut().map(MemoryStore::erase) {
             log(&format!("memory not erased: {error}"));
             self.presenter.notify("Memory could not be fully erased.");

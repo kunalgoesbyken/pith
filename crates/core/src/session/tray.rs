@@ -53,6 +53,14 @@ impl ForgetChoice {
             menu_line(&self.app)
         )
     }
+
+    pub fn source_label(&self, hide_detail: bool) -> String {
+        if hide_detail {
+            format!("from {}", menu_line(&self.app))
+        } else {
+            self.label.clone()
+        }
+    }
 }
 
 #[derive(Clone, Default, PartialEq, Eq)]

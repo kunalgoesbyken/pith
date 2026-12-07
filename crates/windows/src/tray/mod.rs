@@ -29,6 +29,7 @@ pub struct TrayFace {
     pub taskbar: Taskbar,
     pub icon_px: u32,
     pub update: Update,
+    pub hide_detail: bool,
 }
 
 pub enum TrayEvent {
@@ -224,10 +225,13 @@ impl Tray {
         if before.is_none_or(|old| old.view.memory_resumable() != view.memory_resumable()) {
             self.memory_resume.set_enabled(view.memory_resumable());
         }
-        if before.is_none_or(|old| old.view.forget != view.forget) {
+        if before
+            .is_none_or(|old| old.view.forget != view.forget || old.hide_detail != face.hide_detail)
+        {
             self.forget.set_enabled(view.can_forget());
             if let Some(choice) = &view.forget {
-                self.forgotten.set_text(menu_text(&choice.label));
+                self.forgotten
+                    .set_text(menu_text(&choice.source_label(face.hide_detail)));
                 self.forget_app
                     .set_text(choice.app_label().replace('&', "&&"));
             }

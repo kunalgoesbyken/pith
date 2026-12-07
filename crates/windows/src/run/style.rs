@@ -94,10 +94,8 @@ impl App {
     }
 
     pub(super) fn forget_all_style(&mut self) {
-        if self.presenter.confirm_forget_style() {
-            self.style.edit(StyleStore::erase);
-            self.style_changed();
-        }
+        self.style.edit(StyleStore::erase);
+        self.style_changed();
     }
 
     pub(super) fn style_changed(&mut self) {

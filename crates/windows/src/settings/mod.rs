@@ -14,7 +14,7 @@ mod tests;
 mod view;
 mod window;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -195,6 +195,7 @@ fn emit(event: UiEvent) {
 
 pub struct SettingsWindow {
     hwnd: HWND,
+    hidden_from_capture: Cell<bool>,
 }
 
 impl SettingsWindow {
@@ -204,7 +205,10 @@ impl SettingsWindow {
         overview: &Overview,
     ) -> windows::core::Result<Self> {
         let hwnd = window::create(config, recommended, overview)?;
-        Ok(Self { hwnd })
+        Ok(Self {
+            hwnd,
+            hidden_from_capture: Cell::new(config.hide_from_capture),
+        })
     }
 
     pub fn hwnd(&self) -> HWND {
@@ -241,10 +245,10 @@ impl SettingsWindow {
     }
 
     pub fn refresh(&self, config: &Config, overview: &Overview) {
-        let capture_changed =
-            model::read(|model| model.config.hide_from_capture != config.hide_from_capture);
-        if capture_changed == Some(true) {
-            set_capture_exclusion(self.hwnd, config.hide_from_capture);
+        if self.hidden_from_capture.get() != config.hide_from_capture
+            && set_capture_exclusion(self.hwnd, config.hide_from_capture)
+        {
+            self.hidden_from_capture.set(config.hide_from_capture);
         }
         let changed = model::update(|model| model.refresh(config, overview));
         if changed == Some(true) {
