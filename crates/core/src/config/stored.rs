@@ -77,7 +77,7 @@ const UTF16_LITTLE_BOM: [u8; 2] = [0xff, 0xfe];
 const UTF16_BIG_BOM: [u8; 2] = [0xfe, 0xff];
 
 fn utf16_text(bytes: &[u8], unit: fn([u8; 2]) -> u16) -> String {
-    char::decode_utf16(bytes.chunks_exact(2).map(|pair| unit([pair[0], pair[1]])))
+    char::decode_utf16(bytes.as_chunks::<2>().0.iter().map(|pair| unit(*pair)))
         .map(|decoded| decoded.unwrap_or(char::REPLACEMENT_CHARACTER))
         .collect()
 }
