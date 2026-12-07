@@ -474,6 +474,7 @@ fn main() {
         updater: None,
         audio: AudioInput::File(wav),
         sources: None,
+        faults: Default::default(),
     };
     run(config, worker, inbox, receiver, options).expect("run");
     let failed = driver.join().unwrap_or(1);

@@ -38,8 +38,9 @@ impl Engine {
         if generation != self.generation {
             return;
         }
-        if matches!(self.phase, Phase::Checking(_)) {
-            self.phase = Phase::Idle;
+        match std::mem::replace(&mut self.phase, Phase::Idle) {
+            Phase::Checking(finished) => self.unspelled = Some(finished),
+            other => self.phase = other,
         }
         if !self.is_idle() {
             return;

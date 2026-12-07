@@ -1,12 +1,13 @@
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use pith_core::{
     AFTER_CHARS, Config, FieldParts, FieldSnapshot, NearbyCache, SelectOutcome, Surrounding,
     is_private_title, is_redacted, only_closers_after, place,
 };
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{E_FAIL, HWND};
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
 };
@@ -20,6 +21,7 @@ use crate::field::caret::{
     after_color, caret_range, caret_rect, collapse_selection, composing, document_range, font,
     has_selection, runtime_id, select_before_caret, text_around,
 };
+use crate::field::faults::Faults;
 use crate::field::language::input_language;
 use crate::field::nearby;
 use crate::system::instance::is_elevated;
@@ -33,6 +35,7 @@ pub enum Source {
 }
 
 const MAX_READ_ERRORS: u32 = 3;
+const READ_RETRY_PAUSE: Duration = Duration::from_millis(30);
 
 static READABLE_OWN_FIELD: AtomicIsize = AtomicIsize::new(0);
 
@@ -67,12 +70,21 @@ pub struct Reader {
 
 impl Reader {
     pub fn spawn(source: Source, config: Config, on_snapshot: SnapshotCallback) -> Self {
+        Self::spawn_with(source, config, Faults::default(), on_snapshot)
+    }
+
+    pub fn spawn_with(
+        source: Source,
+        config: Config,
+        faults: Faults,
+        on_snapshot: SnapshotCallback,
+    ) -> Self {
         let (pokes, rx) = channel();
         let config = Arc::new(Mutex::new(config));
         let shared = config.clone();
         std::thread::Builder::new()
             .name("pith-uia".into())
-            .spawn(move || serve(source, &shared, rx, on_snapshot))
+            .spawn(move || serve(source, &shared, &faults, rx, on_snapshot))
             .expect("spawn uia thread");
         Self { pokes, config }
     }
@@ -121,6 +133,7 @@ pub(crate) fn automation() -> Result<IUIAutomation> {
 fn serve(
     source: Source,
     config: &Mutex<Config>,
+    faults: &Faults,
     rx: Receiver<Poke>,
     on_snapshot: SnapshotCallback,
 ) {
@@ -147,11 +160,23 @@ fn serve(
             .lock()
             .map(|shared| shared.clone())
             .unwrap_or_default();
-        let outcome = if current.enabled {
-            read(&automation, source, &current, own_pid, &mut nearby)
-        } else {
-            Ok(None)
-        };
+        let attempts = if served.is_some() { MAX_READ_ERRORS } else { 1 };
+        let mut outcome = Ok(None);
+        for attempt in 1..=attempts {
+            outcome = if !current.enabled {
+                Ok(None)
+            } else if served.is_some() && faults.take_failed_read() {
+                Err(E_FAIL.into())
+            } else {
+                read(&automation, source, &current, own_pid, &mut nearby)
+            };
+            if outcome.is_ok() {
+                break;
+            }
+            if attempt < attempts {
+                std::thread::sleep(READ_RETRY_PAUSE);
+            }
+        }
         let snapshot = match outcome {
             Ok(snapshot) => {
                 errors = 0;

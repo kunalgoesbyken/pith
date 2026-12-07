@@ -56,7 +56,7 @@ jobs:
         env:
           PITH_E2E_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || 'capture,expand,replyrecall,onboarding,cfgrecover,cfgnotice,storeage,storeerase,storeaside,endsession,hidesettings' }}
         run: |
-          .\target\release\examples\e2e.exe "$env:RUNNER_TEMP\pith-model" $env:OUT | Tee-Object -FilePath "$env:OUT\e2e.log"
+          .\target\release\examples\e2e.exe "$env:RUNNER_TEMP\pith-model" $env:OUT 2>&1 | Tee-Object -FilePath "$env:OUT\e2e.log"
           $code = $LASTEXITCODE
           "## E2E ($env:PITH_E2E_ONLY)" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8

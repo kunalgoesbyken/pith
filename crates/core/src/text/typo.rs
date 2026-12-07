@@ -1,4 +1,5 @@
 use std::ops::Range;
+use std::time::{Duration, Instant};
 
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -9,6 +10,7 @@ use crate::is_rtl;
 const MIN_WORD_GRAPHEMES: usize = 3;
 const MAX_WORD_GRAPHEMES: usize = 32;
 const MAX_DECLINED: usize = 64;
+const DECLINE_MEMORY: Duration = Duration::from_secs(30 * 60);
 const ZERO_WIDTH_NON_JOINER: char = '\u{200C}';
 const ARROW_FORWARD: char = '\u{2192}';
 const ARROW_BACKWARD: char = '\u{2190}';
@@ -153,10 +155,14 @@ fn is_correctable(head: &str, word: &str) -> bool {
 
 impl Finished {
     pub(crate) fn of(previous: &str, current: &str) -> Option<Self> {
-        let boundary = current
-            .strip_prefix(previous)
-            .filter(|boundary| is_single_space(boundary))?;
-        let (head, word) = previous.split_at(word_start(previous)?);
+        let grown = current.strip_prefix(previous)?;
+        let (boundary_at, _) = grown.grapheme_indices(true).next_back()?;
+        let (tail, boundary) = grown.split_at(boundary_at);
+        if !is_single_space(boundary) || tail.contains(char::is_whitespace) {
+            return None;
+        }
+        let typed = &current[..current.len() - boundary.len()];
+        let (head, word) = typed.split_at(word_start(typed)?);
         is_correctable(head, word).then(|| Self {
             word: word.to_string(),
             boundary: boundary.to_string(),
@@ -165,6 +171,11 @@ impl Finished {
 
     pub(crate) fn word(&self) -> &str {
         &self.word
+    }
+
+    pub(crate) fn ends(&self, text: &str) -> bool {
+        text.strip_suffix(self.boundary.as_str())
+            .is_some_and(|rest| rest.ends_with(self.word.as_str()))
     }
 
     pub(crate) fn correct(self, spelling: Spelling) -> Option<Correction> {
@@ -193,21 +204,51 @@ impl Finished {
     }
 }
 
+#[derive(Debug)]
+struct Decline {
+    key: String,
+    at: Instant,
+    app: String,
+    lasting: bool,
+}
+
+impl Decline {
+    fn holds(&self) -> bool {
+        self.lasting || self.at.elapsed() < DECLINE_MEMORY
+    }
+}
+
 #[derive(Debug, Default)]
-pub(crate) struct Declined(Vec<String>);
+pub(crate) struct Declined(Vec<Decline>);
 
 impl Declined {
     pub(crate) fn contains(&self, word: &str) -> bool {
-        self.0.iter().any(|declined| declined == word)
+        self.0
+            .iter()
+            .any(|declined| declined.key == word && declined.holds())
     }
 
-    pub(crate) fn insert(&mut self, word: &str) {
-        if self.contains(word) {
-            return;
-        }
+    pub(crate) fn insert(&mut self, word: &str, app: &str, lasting: bool) {
+        let lasting = lasting
+            || self
+                .0
+                .iter()
+                .any(|declined| declined.key == word && declined.lasting);
+        self.0
+            .retain(|declined| declined.key != word && declined.holds());
         if self.0.len() == MAX_DECLINED {
             self.0.remove(0);
         }
-        self.0.push(word.to_string());
+        self.0.push(Decline {
+            key: word.to_string(),
+            at: Instant::now(),
+            app: app.to_string(),
+            lasting,
+        });
+    }
+
+    pub(crate) fn leave(&mut self, app: &str) {
+        self.0
+            .retain(|declined| declined.holds() && (declined.lasting || declined.app == app));
     }
 }

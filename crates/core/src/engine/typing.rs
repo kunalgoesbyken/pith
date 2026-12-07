@@ -23,6 +23,7 @@ impl Engine {
     }
 
     pub(super) fn on_field(&mut self, mut field: FieldSnapshot, out: &mut Vec<Action>) {
+        self.declined.leave(field.app.as_str());
         if let Some(replacing) = &mut self.replacing {
             replacing.observe(&field);
         }
@@ -104,7 +105,7 @@ impl Engine {
             }
         }
         if self.typed_past(&field) {
-            self.decline_offer();
+            self.decline_offer(false);
         }
         self.reset(out);
         if let Some(app) = ignored {

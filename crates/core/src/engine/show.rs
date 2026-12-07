@@ -34,6 +34,7 @@ impl Engine {
             Phase::Showing(_) | Phase::Offering(_) => self.withdraw(out),
         }
         self.forced = None;
+        self.unspelled = None;
         self.unlanded.clear();
         self.generation += 1;
     }

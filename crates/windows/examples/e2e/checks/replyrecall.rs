@@ -25,6 +25,8 @@ const RECENT_TEXT: &str =
 const MEMORY_TEXT: &str =
     "Priya will ask her manager about the offsite kickoff time and room before Friday.";
 const LEAD: &str = "My reply to this message:";
+const ASK_ATTEMPTS: usize = 3;
+const ASK_WAIT: Duration = Duration::from_secs(4);
 
 struct Reply {
     request: CompletionRequest,
@@ -54,8 +56,10 @@ fn open_thread(rig: &mut Rig, message: &str) {
 }
 
 fn ask(rig: &Rig, text: &str) -> Option<Reply> {
-    rig.key(KeyAction::Trigger);
-    let (action, _) = rig.wait_for(Duration::from_secs(5), is_request)?;
+    let (action, _) = (0..ASK_ATTEMPTS).find_map(|_| {
+        rig.key(KeyAction::Trigger);
+        rig.wait_for(ASK_WAIT, is_request)
+    })?;
     let Action::StartCompletion {
         generation,
         request,

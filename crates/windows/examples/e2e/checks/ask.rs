@@ -12,6 +12,9 @@ use crate::harness::clipboard::clipboard_text;
 use crate::harness::rig::Rig;
 
 const WAIT: Duration = Duration::from_secs(6);
+const QUIET: Duration = Duration::from_millis(1200);
+const PRESS_WAIT: Duration = Duration::from_secs(3);
+const PRESS_ATTEMPTS: usize = 3;
 const COPY_ID: i32 = 101;
 const OPEN_ID: i32 = 110;
 const EXCLUDE_FROM_CAPTURE: u32 = 0x11;
@@ -49,16 +52,31 @@ fn edit_of(panel: HWND) -> Option<HWND> {
     found()
 }
 
+fn stays_closed(limit: Duration) -> bool {
+    !wait_until(limit, || panel_count() > 0)
+}
+
+fn stays_single(limit: Duration) -> bool {
+    !wait_until(limit, || panel_count() != 1)
+}
+
 fn press_ask(rig: &Rig) -> Option<HWND> {
     rig.drain();
     let host = HWND(rig.page.host as _);
-    wait_until(Duration::from_secs(3), || unsafe {
-        let _ = SetForegroundWindow(host);
-        GetForegroundWindow() == host
-    });
-    std::thread::sleep(Duration::from_millis(300));
-    rig.key(KeyAction::Ask);
-    wait_until(WAIT, || panel().is_some()).then(panel).flatten()
+    for _ in 0..PRESS_ATTEMPTS {
+        let focused = wait_until(Duration::from_secs(3), || unsafe {
+            let _ = SetForegroundWindow(host);
+            GetForegroundWindow() == host
+        });
+        if !focused {
+            continue;
+        }
+        rig.key(KeyAction::Ask);
+        if wait_until(PRESS_WAIT, || panel().is_some()) {
+            return panel();
+        }
+    }
+    None
 }
 
 fn submit(rig: &Rig, panel: HWND, question: &str) -> Option<AskReport> {
@@ -132,7 +150,6 @@ fn leave(rig: &Rig, panel: Option<HWND>) {
     if let Some(panel) = panel {
         escape(panel);
         wait_until(Duration::from_secs(2), || panel_count() == 0);
-        std::thread::sleep(Duration::from_millis(400));
     }
     rig.drain();
 }
@@ -142,10 +159,10 @@ pub(crate) fn ask_panel(rig: &mut Rig) {
     rig.use_field(page);
     let question = "when is the quarterly offsite planning dinner";
     rig.key(KeyAction::Ask);
-    std::thread::sleep(Duration::from_millis(1200));
+    let closed = stays_closed(QUIET);
     rig.check(
         "ask: the key opens nothing while Ask is off",
-        panel_count() == 0,
+        closed,
         format!("{} windows", panel_count()),
     );
     rig.apply(Setting::Ask(true));
@@ -178,10 +195,10 @@ pub(crate) fn ask_panel(rig: &mut Rig) {
         format!("affinity {}", affinity(window)),
     );
     rig.key(KeyAction::Ask);
-    std::thread::sleep(Duration::from_millis(900));
+    let single = stays_single(QUIET);
     rig.check(
         "ask: a second press brings the same window forward",
-        panel_count() == 1,
+        single,
         format!("{} windows", panel_count()),
     );
     let report = submit(rig, window, question);
@@ -259,10 +276,10 @@ pub(crate) fn ask_panel(rig: &mut Rig) {
     recent_work(rig);
     rig.apply(Setting::Ask(false));
     rig.key(KeyAction::Ask);
-    std::thread::sleep(Duration::from_millis(900));
+    let closed = stays_closed(QUIET);
     rig.check(
         "ask: turning Ask off stops the key",
-        panel_count() == 0,
+        closed,
         format!("{} windows", panel_count()),
     );
     rig.use_field(rig.a);
@@ -313,10 +330,10 @@ fn refusals(rig: &mut Rig) {
     }
     rig.set_enabled(false);
     rig.key(KeyAction::Ask);
-    std::thread::sleep(Duration::from_millis(900));
+    let closed = stays_closed(QUIET);
     rig.check(
         "ask: nothing opens while Pith is paused",
-        panel_count() == 0,
+        closed,
         format!("{} windows", panel_count()),
     );
     rig.set_enabled(true);

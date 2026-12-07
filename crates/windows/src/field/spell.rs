@@ -15,10 +15,12 @@ use windows::Win32::System::Com::{
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 use windows::core::{PCWSTR, PWSTR};
 
+use crate::field::faults::Faults;
 use crate::field::language::input_language;
 use crate::system::wide::wide;
 
-const WARM_UP_WORD: &str = "the";
+const WARM_UP_WORD: &str = "teh";
+const SLOW_CHECK: Duration = Duration::from_millis(300);
 const FACTORY_RETRY_AFTER: Duration = Duration::from_secs(30);
 
 struct Check {
@@ -32,11 +34,14 @@ pub struct Speller {
 }
 
 impl Speller {
-    pub fn spawn(on_result: impl Fn(u64, Spelling) + Send + 'static) -> Option<Self> {
+    pub fn spawn(
+        faults: Faults,
+        on_result: impl Fn(u64, Spelling) + Send + 'static,
+    ) -> Option<Self> {
         let (requests, queue) = channel();
         std::thread::Builder::new()
             .name("pith-spell".into())
-            .spawn(move || serve(queue, on_result))
+            .spawn(move || serve(queue, &faults, on_result))
             .ok()?;
         Some(Self { requests })
     }
@@ -119,12 +124,18 @@ impl Checkers {
             match checker_for(factory, language) {
                 Some(checker) => {
                     self.unsupported.remove(language);
+                    warm_up(&checker);
                     self.by_language.insert(language.to_string(), checker);
                 }
                 None => self.postpone(language),
             }
         }
         self.by_language.get(language)
+    }
+
+    fn warm(&mut self, language: &str) {
+        self.connect();
+        self.checker(language);
     }
 
     fn spelling(&mut self, language: &str, word: &str) -> Spelling {
@@ -134,7 +145,14 @@ impl Checkers {
     }
 }
 
-fn serve(queue: Receiver<Check>, on_result: impl Fn(u64, Spelling)) {
+fn warm_up(checker: &ISpellChecker) {
+    let word = wide(WARM_UP_WORD);
+    let word = PCWSTR(word.as_ptr());
+    let _ = only_error(checker, word);
+    let _ = top_suggestion(checker, word);
+}
+
+fn serve(queue: Receiver<Check>, faults: &Faults, on_result: impl Fn(u64, Spelling)) {
     let apartment = Apartment::enter();
     if apartment.is_none() {
         log("spell checking unavailable: COM did not start");
@@ -143,13 +161,23 @@ fn serve(queue: Receiver<Check>, on_result: impl Fn(u64, Spelling)) {
     if apartment.is_some()
         && let Some(language) = input_language(unsafe { GetForegroundWindow() })
     {
-        checkers.spelling(&language, WARM_UP_WORD);
+        checkers.warm(&language);
     }
     while let Ok(request) = queue.recv() {
+        let started = Instant::now();
+        std::thread::sleep(faults.spell_delay());
         let spelling = match apartment {
             Some(_) => checkers.spelling(&request.language, &request.word),
             None => Spelling::Correct,
         };
+        let took = started.elapsed();
+        if took >= SLOW_CHECK {
+            log(&format!(
+                "slow spell check: {} ms for {}",
+                took.as_millis(),
+                request.language
+            ));
+        }
         on_result(request.generation, spelling);
     }
 }

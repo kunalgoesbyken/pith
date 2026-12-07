@@ -25,9 +25,36 @@ impl Engine {
         Finished::of(&previous.before, &field.before)
     }
 
-    pub(super) fn decline_offer(&mut self) {
+    pub(super) fn decline_offer(&mut self, lasting: bool) {
         if let Phase::Offering(offer) = &self.phase {
-            self.declined.insert(&offer.correction.decline_key());
+            let app = self.field.as_ref().map_or("", |field| field.app.as_str());
+            self.declined
+                .insert(&offer.correction.decline_key(), app, lasting);
+        }
+    }
+
+    fn offerable(&self) -> bool {
+        self.field
+            .as_ref()
+            .is_some_and(|field| field.placement.is_some() && self.eligible(field).is_ok())
+    }
+
+    fn present(&mut self, correction: Correction, out: &mut Vec<Action>) {
+        self.phase = Phase::Offering(Offer {
+            correction,
+            shown_at: Instant::now(),
+        });
+        self.show_current(out);
+    }
+
+    fn retire_completion(&mut self, out: &mut Vec<Action>) {
+        match self.phase {
+            Phase::Requested => {
+                self.phase = Phase::Idle;
+                out.push(Action::CancelCompletion);
+            }
+            Phase::Showing(_) => self.withdraw(out),
+            Phase::Idle | Phase::Checking(_) | Phase::Offering(_) => {}
         }
     }
 
@@ -76,27 +103,41 @@ impl Engine {
         }
         match std::mem::replace(&mut self.phase, Phase::Idle) {
             Phase::Checking(finished) => self.offer(finished, spelling, out),
-            other => self.phase = other,
+            other => {
+                self.phase = other;
+                self.offer_late(spelling, out);
+            }
         }
     }
 
     fn offer(&mut self, finished: Finished, spelling: Spelling, out: &mut Vec<Action>) {
-        let Some(correction) = finished.correct(spelling) else {
-            return self.schedule(out);
+        match finished.correct(spelling).filter(|_| self.offerable()) {
+            Some(correction) => self.present(correction, out),
+            None => self.schedule(out),
+        }
+    }
+
+    fn offer_late(&mut self, spelling: Spelling, out: &mut Vec<Action>) {
+        let untouched = match &self.phase {
+            Phase::Idle | Phase::Requested => true,
+            Phase::Showing(shown) => !shown.engaged,
+            Phase::Checking(_) | Phase::Offering(_) => false,
         };
-        let offerable = self
+        let Some(finished) = self.unspelled.take().filter(|_| untouched) else {
+            return;
+        };
+        let standing = self
             .field
             .as_ref()
-            .is_some_and(|field| field.placement.is_some() && self.eligible(field).is_ok());
-        if offerable {
-            self.phase = Phase::Offering(Offer {
-                correction,
-                shown_at: Instant::now(),
-            });
-            self.show_current(out);
-        } else {
-            self.schedule(out);
-        }
+            .is_some_and(|field| finished.ends(&field.before));
+        let Some(correction) = finished
+            .correct(spelling)
+            .filter(|_| standing && self.offerable())
+        else {
+            return;
+        };
+        self.retire_completion(out);
+        self.present(correction, out);
     }
 
     pub(super) fn offer_expansion(
@@ -105,26 +146,21 @@ impl Engine {
         note: RoughNote,
         out: &mut Vec<Action>,
     ) {
-        let offerable = self
-            .field
-            .as_ref()
-            .is_some_and(|field| field.placement.is_some() && self.eligible(field).is_ok());
-        if !offerable || completion.stop == StopReason::Cancelled {
+        if !self.offerable() || completion.stop == StopReason::Cancelled {
             return;
         }
         let Some(replacement) = expansion(completion, &note.body) else {
             return self.complete_plainly(out);
         };
-        self.phase = Phase::Offering(Offer {
-            correction: Correction {
+        self.present(
+            Correction {
                 word: note.body,
                 replacement,
                 boundary: note.boundary,
                 cue: None,
             },
-            shown_at: Instant::now(),
-        });
-        self.show_current(out);
+            out,
+        );
     }
 
     pub(super) fn accept_correction(&mut self, correction: Correction, out: &mut Vec<Action>) {
@@ -174,7 +210,9 @@ impl Engine {
             }
             SelectOutcome::Unsupported => {
                 if let Some(replacing) = replacing.filter(|replacing| !replacing.aborted) {
-                    self.declined.insert(&replacing.correction.decline_key());
+                    let app = self.field.as_ref().map_or("", |field| field.app.as_str());
+                    self.declined
+                        .insert(&replacing.correction.decline_key(), app, false);
                 }
                 self.schedule(out);
             }

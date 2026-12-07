@@ -18,6 +18,8 @@ mod voice;
 
 pub use apps::APPS;
 pub use control::reveal_running_instance;
+#[doc(hidden)]
+pub use field::faults::Faults;
 pub use field::reader::{Reader, SnapshotCallback, Source};
 pub use input::clipboard::{Trigger, paste, paste_reporting};
 pub use input::keys::KeyAction;

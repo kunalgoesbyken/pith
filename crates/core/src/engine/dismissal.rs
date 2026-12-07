@@ -54,7 +54,7 @@ impl Engine {
 
     pub(super) fn on_dismiss(&mut self, out: &mut Vec<Action>) {
         let ignored = self.unengaged_app();
-        self.decline_offer();
+        self.decline_offer(true);
         self.reset(out);
         if let Some(app) = ignored {
             self.note_ignored(&app, out);

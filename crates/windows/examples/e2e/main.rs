@@ -7,7 +7,7 @@ use std::time::Duration;
 use pith_core::{Chord, Config, ModelPreset, Observer, TrayCommand};
 use pith_infer::{Backend, Worker, models_dir, resolve_backend};
 use pith_windows::{
-    AudioInput, Gateway, Inbound, Inbox, InsertMode, Options, Reader, Source, Start, run,
+    AudioInput, Faults, Gateway, Inbound, Inbox, InsertMode, Options, Reader, Source, Start, run,
 };
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
@@ -154,6 +154,8 @@ fn main() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(0);
     let attempts = Attempts::default();
+    let faults = Faults::default();
+    let planned_faults = faults.clone();
     let attempted = attempts.clone();
     let models = models_dir(&data_dir);
     let worker = Worker::spawn(
@@ -236,8 +238,9 @@ fn main() {
             data_dir: driver_data_dir,
             latencies: Vec::new(),
             attempts,
+            faults: planned_faults,
         };
-        let scenarios: [(&str, Scenario); 58] = [
+        let scenarios: [(&str, Scenario); 61] = [
             ("basic", basic_suggestions),
             ("accept", accept_word_then_rest),
             ("undo", accept_is_one_undo_step),
@@ -269,6 +272,9 @@ fn main() {
             ("autopause", auto_pause_on_ignore),
             ("typo", typo::offer_and_apply),
             ("typonbsp", typo::fix_after_a_no_break_space),
+            ("typolate", typo::late_spelling),
+            ("typoread", typo::served_read_fails_once),
+            ("typojump", typo::word_arrives_in_one_snapshot),
             ("typodismiss", typo::dismiss_and_decline),
             ("typostale", typo::stale_accept),
             ("typopast", typo::typed_past),
@@ -385,9 +391,13 @@ fn main() {
         updater: None,
         audio: AudioInput::Microphone,
         sources: Some(Arc::new(Scripted) as Arc<dyn Gateway>),
+        faults,
     };
     run(config, worker, inbox, receiver, options).expect("run");
-    let failed = driver.join().unwrap_or(1);
+    let failed = driver.join().unwrap_or_else(|_| {
+        println!("[FAIL] the e2e driver panicked");
+        1
+    });
     std::process::exit(if failed + onboarding_failed == 0 {
         0
     } else {

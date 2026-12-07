@@ -33,6 +33,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::control::{Signal, arm_session_end, control_window, next_signal};
 use crate::field::events::Hooks;
+use crate::field::faults::Faults;
 use crate::field::glance::Glance;
 use crate::field::reader::{Reader, Source};
 use crate::field::spell::Speller;
@@ -88,6 +89,7 @@ pub struct Options {
     pub updater: Option<Arc<dyn Updater>>,
     pub audio: AudioInput,
     pub sources: Option<Arc<dyn Gateway>>,
+    pub faults: Faults,
 }
 
 impl Options {
@@ -142,7 +144,7 @@ impl App {
         options: Options,
     ) -> windows::core::Result<Self> {
         let appearance = Appearance::detect();
-        let speller = Speller::spawn({
+        let speller = Speller::spawn(options.faults.clone(), {
             let spelled = inbox.clone();
             move |generation, spelling| spelled.post(Inbound::Spelled(generation, spelling))
         });
@@ -364,9 +366,10 @@ pub fn run(
     let control = control_window()?;
     inbox.attach(control);
     let snapshots = inbox.clone();
-    let reader = Reader::spawn(
+    let reader = Reader::spawn_with(
         options.source,
         config.clone(),
+        options.faults.clone(),
         Box::new(move |snapshot, served| {
             snapshots.post(Inbound::Snapshot(snapshot.map(Box::new), served))
         }),

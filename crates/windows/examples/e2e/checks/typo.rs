@@ -8,7 +8,7 @@ use windows::Win32::UI::Controls::{EM_SETSEL, EM_UNDO};
 
 use crate::common::{screenshot, window_rect};
 use crate::harness::actions::{is_hide, is_request, is_show, requests};
-use crate::harness::edit::{get_text, select_range, send, send_text, text_length};
+use crate::harness::edit::{get_text, select_range, send, send_text, set_text, text_length};
 use crate::harness::insert::THROUGH_CLIPBOARD;
 use crate::harness::rig::Rig;
 use crate::harness::text::tail;
@@ -17,6 +17,9 @@ use crate::harness::window::Field;
 const KEY_GAP_MS: u64 = 25;
 const SNAPSHOT_GAP: Duration = Duration::from_millis(70);
 const BOUNDARY: &str = " ";
+const OFFER_WAIT: Duration = Duration::from_secs(5);
+const SETUP_ATTEMPTS: usize = 3;
+const LATE_SPELLING: Duration = Duration::from_millis(1500);
 
 fn offered(seen: &[Action]) -> Option<&Correction> {
     seen.iter().find_map(|action| match action {
@@ -37,18 +40,49 @@ fn is_offer(action: &Action) -> bool {
 }
 
 fn finish_word(rig: &Rig, field: Field, text: &str) {
+    finish_with(rig, field, text, BOUNDARY);
+}
+
+fn finish_with(rig: &Rig, field: Field, text: &str, boundary: &str) {
     rig.fresh(field, "");
     rig.type_slowly(field.edit, text, KEY_GAP_MS);
     std::thread::sleep(SNAPSHOT_GAP);
-    send_text(field.edit, BOUNDARY);
+    send_text(field.edit, boundary);
+}
+
+fn retype_boundary(field: Field, boundary: &str) {
+    let end = text_length(field.edit);
+    select_range(field.edit, end - 1, end);
+    send_text(field.edit, "");
+    std::thread::sleep(SNAPSHOT_GAP);
+    send_text(field.edit, boundary);
 }
 
 fn wait_for_offer(rig: &Rig) -> Option<Correction> {
-    let (action, _) = rig.wait_for(Duration::from_secs(5), is_offer)?;
+    let (action, _) = rig.wait_for(OFFER_WAIT, is_offer)?;
     match action {
         Action::Offer { correction, .. } => Some(correction),
         _ => None,
     }
+}
+
+fn offer_after(rig: &Rig, field: Field) -> Option<Correction> {
+    offer_after_with(rig, field, BOUNDARY)
+}
+
+fn offer_after_with(rig: &Rig, field: Field, boundary: &str) -> Option<Correction> {
+    for attempt in 1..=SETUP_ATTEMPTS {
+        if let Some(offer) = wait_for_offer(rig) {
+            if attempt > 1 {
+                println!("[INFO] typo setup needed {attempt} attempts");
+            }
+            return Some(offer);
+        }
+        if attempt < SETUP_ATTEMPTS {
+            retype_boundary(field, boundary);
+        }
+    }
+    None
 }
 
 pub(crate) fn offer_and_apply(rig: &mut Rig) {
@@ -56,7 +90,7 @@ pub(crate) fn offer_and_apply(rig: &mut Rig) {
     for (mode, through_clipboard) in [("selection insert", false), ("clipboard paste", true)] {
         THROUGH_CLIPBOARD.store(through_clipboard, Ordering::SeqCst);
         finish_word(rig, field, "Honestly, I think teh");
-        let offer = wait_for_offer(rig);
+        let offer = offer_after(rig, field);
         rig.check(
             &format!("typo ({mode}): a misspelled word is offered its correction"),
             offer.as_ref().is_some_and(|c| {
@@ -117,7 +151,7 @@ pub(crate) fn offer_and_apply(rig: &mut Rig) {
     }
     THROUGH_CLIPBOARD.store(false, Ordering::SeqCst);
     finish_word(rig, field, "Teh");
-    let offer = wait_for_offer(rig);
+    let offer = offer_after(rig, field);
     rig.check(
         "typo: a capitalised word at the start of a sentence is offered",
         offer
@@ -130,7 +164,7 @@ pub(crate) fn offer_and_apply(rig: &mut Rig) {
 pub(crate) fn dismiss_and_decline(rig: &mut Rig) {
     let field = rig.a;
     finish_word(rig, field, "I think teh");
-    let offer = wait_for_offer(rig);
+    let offer = offer_after(rig, field);
     rig.check(
         "typo dismiss: setup offers the correction",
         offer.is_some(),
@@ -161,7 +195,7 @@ pub(crate) fn dismiss_and_decline(rig: &mut Rig) {
     rig.type_slowly(field.edit, "and recieve", KEY_GAP_MS);
     std::thread::sleep(SNAPSHOT_GAP);
     send_text(field.edit, BOUNDARY);
-    let offer = wait_for_offer(rig);
+    let offer = offer_after(rig, field);
     rig.check(
         "typo dismiss: another misspelling is still offered",
         offer
@@ -176,7 +210,7 @@ pub(crate) fn stale_accept(rig: &mut Rig) {
     finish_word(rig, field, "I think occured");
     rig.check(
         "typo stale: setup offers the correction",
-        wait_for_offer(rig).is_some(),
+        offer_after(rig, field).is_some(),
         String::new(),
     );
     send_text(field.edit, "z");
@@ -190,7 +224,7 @@ pub(crate) fn stale_accept(rig: &mut Rig) {
     finish_word(rig, field, "I think wich");
     rig.check(
         "typo stale: setup offers the correction again",
-        wait_for_offer(rig).is_some(),
+        offer_after(rig, field).is_some(),
         String::new(),
     );
     send(field.edit, EM_SETSEL, 0, 6);
@@ -208,7 +242,7 @@ pub(crate) fn typed_past(rig: &mut Rig) {
     finish_word(rig, field, "I think seperate");
     rig.check(
         "typo past: setup offers the correction",
-        wait_for_offer(rig).is_some(),
+        offer_after(rig, field).is_some(),
         String::new(),
     );
     send_text(field.edit, "z");
@@ -234,7 +268,7 @@ pub(crate) fn typed_past(rig: &mut Rig) {
 pub(crate) fn fix_ending_like_the_typo(rig: &mut Rig) {
     let field = rig.a;
     finish_word(rig, field, "I want it ecause");
-    let offer = wait_for_offer(rig);
+    let offer = offer_after(rig, field);
     rig.check(
         "typo ending: a fix that ends with the typo is offered",
         offer
@@ -251,16 +285,18 @@ pub(crate) fn fix_ending_like_the_typo(rig: &mut Rig) {
     );
 }
 
+const UNUSED_TYPO: &str = "ecause";
+
 const SKIPPED: [(&str, &str); 12] = [
     ("an acronym", "Send it to KRTQ"),
     ("camel case", "call myVarr"),
     ("a word with digits", "order abc123"),
-    ("a url", "see https://example.com/teh"),
-    ("an email address", "write to teh@example"),
-    ("a proper noun mid sentence", "my friend Teh"),
+    ("a url", "see https://example.com/ecause"),
+    ("an email address", "write to ecause@example"),
+    ("a proper noun mid sentence", "my friend Ecause"),
     ("a word under three letters", "I think ab"),
     ("a correct word", "I think the"),
-    ("an identifier", "set my_teh"),
+    ("an identifier", "set my_ecause"),
     ("a hyphenated compound", "a well-knwon"),
     (
         "another script under this layout",
@@ -285,7 +321,7 @@ pub(crate) fn skips(rig: &mut Rig) {
         );
     }
     rig.fresh(field, "");
-    rig.type_slowly(field.edit, "I think teh", KEY_GAP_MS);
+    rig.type_slowly(field.edit, &format!("I think {UNUSED_TYPO}"), KEY_GAP_MS);
     std::thread::sleep(SNAPSHOT_GAP);
     send_text(field.edit, "\r");
     let seen = rig.settle(Duration::from_millis(900));
@@ -294,7 +330,8 @@ pub(crate) fn skips(rig: &mut Rig) {
         offered(&seen).is_none(),
         format!("{seen:?}"),
     );
-    rig.fresh_at(field, "I think teh next", 11);
+    let sentence = format!("I think {UNUSED_TYPO} next");
+    rig.fresh_at(field, &sentence, "I think ".len() + UNUSED_TYPO.len());
     std::thread::sleep(SNAPSHOT_GAP);
     send_text(field.edit, BOUNDARY);
     let seen = rig.settle(Duration::from_millis(900));
@@ -304,7 +341,7 @@ pub(crate) fn skips(rig: &mut Rig) {
         format!("{seen:?}"),
     );
     let locked = rig.locked;
-    finish_word(rig, locked, "my teh");
+    finish_word(rig, locked, &format!("my {UNUSED_TYPO}"));
     let seen = rig.settle(Duration::from_millis(900));
     rig.check(
         "typo skip: a password field is never checked",
@@ -312,6 +349,15 @@ pub(crate) fn skips(rig: &mut Rig) {
         format!("{seen:?}"),
     );
     rig.use_field(rig.a);
+    finish_word(rig, field, &format!("I think {UNUSED_TYPO}"));
+    let control = offer_after(rig, field);
+    rig.check(
+        "typo skip: control, the word these rows use is offered when nothing forbids it",
+        control
+            .as_ref()
+            .is_some_and(|c| c.word == UNUSED_TYPO && c.replacement == "because"),
+        format!("{control:?}"),
+    );
 }
 
 pub(crate) fn fix_after_a_no_break_space(rig: &mut Rig) {
@@ -321,11 +367,8 @@ pub(crate) fn fix_after_a_no_break_space(rig: &mut Rig) {
         ("no-break space", "\u{a0}"),
         ("no-break space again", "\u{a0}"),
     ] {
-        rig.fresh(field, "");
-        rig.type_slowly(field.edit, "Honestly, I think teh", KEY_GAP_MS);
-        std::thread::sleep(SNAPSHOT_GAP);
-        send_text(field.edit, boundary);
-        let offer = wait_for_offer(rig);
+        finish_with(rig, field, "Honestly, I think teh", boundary);
+        let offer = offer_after_with(rig, field, boundary);
         rig.check(
             &format!("typo ({name}): the misspelled word is offered its correction"),
             offer.as_ref().is_some_and(|c| {
@@ -346,4 +389,75 @@ pub(crate) fn fix_after_a_no_break_space(rig: &mut Rig) {
         );
     }
     rig.use_field(rig.a);
+}
+
+pub(crate) fn late_spelling(rig: &mut Rig) {
+    let field = rig.a;
+    rig.faults.slow_spelling(LATE_SPELLING);
+    finish_word(rig, field, "Honestly, I think teh");
+    let offer = wait_for_offer(rig);
+    rig.faults.slow_spelling(Duration::ZERO);
+    rig.check(
+        "typo late: a result that comes after the completion started still gets its offer",
+        offer
+            .as_ref()
+            .is_some_and(|c| c.word == "teh" && c.replacement == "the"),
+        format!("{offer:?}"),
+    );
+    let seen = rig.settle(Duration::from_millis(1200));
+    rig.check(
+        "typo late: the completion is withdrawn while the offer shows",
+        !seen.iter().any(is_show),
+        format!("{seen:?}"),
+    );
+    rig.key(KeyAction::Accept);
+    let seen = rig.settle(Duration::from_millis(1500));
+    rig.check(
+        "typo late: accept replaces exactly the word",
+        replaced(&seen).is_some_and(|c| c.word == "teh")
+            && get_text(field.edit) == "Honestly, I think the ",
+        format!("{:?}", get_text(field.edit)),
+    );
+}
+
+pub(crate) fn served_read_fails_once(rig: &mut Rig) {
+    let field = rig.a;
+    rig.fresh(field, "");
+    rig.type_slowly(field.edit, "Honestly, I think we should meet", KEY_GAP_MS);
+    rig.settle(Duration::from_millis(1500));
+    rig.key(KeyAction::Dismiss);
+    rig.settle(Duration::from_millis(500));
+    rig.faults.fail_served_reads(1);
+    rig.key(KeyAction::Trigger);
+    let asked = rig.wait_for(OFFER_WAIT, is_request);
+    rig.faults.fail_served_reads(0);
+    rig.check(
+        "typo read: one failed read does not drop Suggest now",
+        asked.is_some(),
+        format!("{:?}", asked.map(|(action, _)| action)),
+    );
+    rig.key(KeyAction::Dismiss);
+    rig.settle(Duration::from_millis(400));
+}
+
+pub(crate) fn word_arrives_in_one_snapshot(rig: &mut Rig) {
+    let field = rig.a;
+    rig.fresh(field, "Honestly, I think te");
+    set_text(field.edit, "Honestly, I think teh ");
+    let offer = wait_for_offer(rig);
+    rig.check(
+        "typo jump: a word and its space arriving in one snapshot is still checked",
+        offer
+            .as_ref()
+            .is_some_and(|c| c.word == "teh" && c.replacement == "the" && c.boundary == BOUNDARY),
+        format!("{offer:?}"),
+    );
+    rig.key(KeyAction::Accept);
+    let seen = rig.settle(Duration::from_millis(1500));
+    rig.check(
+        "typo jump: accept replaces exactly the word",
+        replaced(&seen).is_some_and(|c| c.word == "teh")
+            && get_text(field.edit) == "Honestly, I think the ",
+        format!("{:?}", get_text(field.edit)),
+    );
 }

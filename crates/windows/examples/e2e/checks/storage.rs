@@ -473,6 +473,9 @@ pub(crate) fn end_of_session(rig: &mut Rig) {
         MemoryStore::open(file.clone(), Box::new(DpapiVault), now())
             .is_ok_and(|store| store.items().iter().any(|item| item.text.contains(needle)))
     };
+    unsafe {
+        SendMessageW(control(), WM_ENDSESSION, Some(WPARAM(1)), Some(LPARAM(0)));
+    }
     let accepted = unsafe { SendMessageW(control(), WM_QUERYENDSESSION, None, None) };
     rig.check(
         "WM_QUERYENDSESSION is answered yes",

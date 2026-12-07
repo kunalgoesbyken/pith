@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use pith_core::{
     Action, Completion, FieldSnapshot, Keymap, ModelPreset, PauseSpan, Setting, TrayCommand,
 };
-use pith_windows::{Inbound, Inbox, KeyAction, Reader, UiEvent};
+use pith_windows::{Faults, Inbound, Inbox, KeyAction, Reader, UiEvent};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::w;
@@ -59,6 +59,7 @@ pub(crate) struct Rig {
     pub(crate) data_dir: PathBuf,
     pub(crate) latencies: Vec<u128>,
     pub(crate) attempts: Attempts,
+    pub(crate) faults: Faults,
 }
 
 impl Rig {

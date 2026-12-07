@@ -17,6 +17,10 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- Typo fixes (Windows): when the spell checker took longer than a second to answer, the correction was thrown away and the typo was left alone. A late answer is now used while you have not typed on: the fix shows and the suggestion that started in the meantime is taken back. The checker is also warmed up better, for each language the first time it is used, and a check slower than 0.3 seconds is noted in `pith.log` (never with your words).
+- Typo fixes (Windows): a word that arrived with its space in one go, such as `te` becoming `teh ` after a slow read, is now checked. Before, only a single added space counted.
+- Suggest now (Windows): one failed read of the text box no longer makes the key press do nothing. Pith tries the read up to three times before giving up, as it already did while you type.
+- Typo fixes (Windows): a word you typed past or could not be replaced is offered again after 30 minutes or in another app. Before, it was ignored until Pith restarted. A word you dismissed with Esc stays dismissed until Pith restarts.
 - Connected sources (Windows): a calendar event with a time zone, such as a daily 09:00 Los Angeles meeting, now shows at the right time on your PC, and keeps that Los Angeles time when either country changes its clocks. Before, the zone was ignored and the time was read as your own. The zone rules come from the calendar file itself. An event whose zone the file does not describe is skipped, not guessed.
 - Connected sources (Windows): events in the next two weeks that fall after a clock change (summer time) are no longer an hour off. Times written in UTC and times from Outlook now use the clock offset of the event's own day, not today's.
 - Calendar link (Windows): changing or clearing the link now removes the old link's events at once, and a read of the old link that finishes late is thrown away. Before, the old events stayed in use until the new link was read, or for ever after you cleared the link.

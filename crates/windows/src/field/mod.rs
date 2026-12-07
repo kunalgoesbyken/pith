@@ -1,5 +1,6 @@
 pub(crate) mod caret;
 pub(crate) mod events;
+pub(crate) mod faults;
 pub(crate) mod foreground;
 pub(crate) mod glance;
 pub(crate) mod language;

@@ -194,6 +194,7 @@ fn main() {
         updater: None,
         audio: AudioInput::Microphone,
         sources: None,
+        faults: Default::default(),
     };
     run(config, worker, inbox, receiver, options).expect("run");
     let failures = driver.join().unwrap_or(1);
