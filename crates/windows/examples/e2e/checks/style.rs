@@ -10,7 +10,76 @@ use crate::common::wide;
 use crate::harness::actions::{inserted, requests};
 use crate::harness::fixtures::PROSE;
 use crate::harness::rig::Rig;
-use crate::harness::window::Field;
+use crate::harness::window::{Field, set_title};
+
+const TARGET_TITLE: &str = "Pith e2e target";
+const SECRET_TEXTS: [&str; 2] = [
+    "Please do not share the api key with anyone outside the",
+    "Remember that the secret password should be rotated every",
+];
+
+fn finish_and_wait(rig: &mut Rig, field: Field, accepted: &str) -> Option<Action> {
+    let finish = if sentence_end(accepted).is_some() {
+        " "
+    } else {
+        ". "
+    };
+    rig.type_slowly(field.edit, finish, 30);
+    rig.wait_for(Duration::from_secs(3), is_learn)
+        .map(|(action, _)| action)
+}
+
+pub(crate) fn learning_respects_privacy(rig: &mut Rig) {
+    let field = rig.a;
+    rig.apply(Setting::StyleMemory(true));
+    rig.fresh(field, "");
+    let accepted = accept_in(rig, field, &PROSE);
+    let control = accepted
+        .as_deref()
+        .and_then(|accepted| finish_and_wait(rig, field, accepted));
+    rig.check(
+        "style privacy control: a normal window learns the sentence",
+        control.is_some(),
+        format!("{accepted:?} {control:?}"),
+    );
+    rig.settle(Duration::from_millis(300));
+    for title in [
+        "Pith e2e target - InPrivate browsing",
+        "Pith e2e target - Sign in",
+    ] {
+        set_title(field, title);
+        std::thread::sleep(Duration::from_millis(400));
+        rig.fresh(field, "");
+        let accepted = accept_in(rig, field, &PROSE);
+        let learned = accepted
+            .as_deref()
+            .and_then(|accepted| finish_and_wait(rig, field, accepted));
+        rig.check(
+            &format!("style privacy: a window titled {title:?} learns nothing"),
+            accepted.is_some() && learned.is_none(),
+            format!("{accepted:?} {learned:?}"),
+        );
+        rig.settle(Duration::from_millis(300));
+    }
+    set_title(field, TARGET_TITLE);
+    std::thread::sleep(Duration::from_millis(400));
+    rig.fresh(field, "");
+    let accepted = accept_in(rig, field, &SECRET_TEXTS);
+    let learned = accepted
+        .as_deref()
+        .and_then(|accepted| finish_and_wait(rig, field, accepted));
+    rig.check(
+        "style privacy: a sentence that looks like a secret is never learned",
+        accepted.is_some() && learned.is_none(),
+        format!("{accepted:?} {learned:?}"),
+    );
+    let answered = answer_dialog("Forget my style");
+    rig.inbox.post(Inbound::Ui(UiEvent::ForgetStyle));
+    let _ = answered.join();
+    rig.settle(Duration::from_millis(500));
+    rig.apply(Setting::StyleMemory(false));
+    rig.use_field(rig.a);
+}
 
 fn is_learn(action: &Action) -> bool {
     matches!(action, Action::Learn(_))
@@ -36,8 +105,8 @@ fn contains_bytes(haystack: &[u8], needle: &str) -> bool {
         .any(|chunk| chunk == needle.as_bytes())
 }
 
-fn accept_in(rig: &mut Rig, field: Field) -> Option<String> {
-    rig.suggestion_for(field, &PROSE, 2)?;
+fn accept_in(rig: &mut Rig, field: Field, texts: &[&str]) -> Option<String> {
+    rig.suggestion_for(field, texts, 2)?;
     rig.key(KeyAction::Accept);
     let seen = rig.settle(Duration::from_millis(500));
     let accepted = inserted(&seen).concat();
@@ -46,7 +115,7 @@ fn accept_in(rig: &mut Rig, field: Field) -> Option<String> {
 
 fn learn_one(rig: &mut Rig) -> Option<Sample> {
     let field = rig.a;
-    let accepted = accept_in(rig, field)?;
+    let accepted = accept_in(rig, field, &PROSE)?;
     let finish = if sentence_end(&accepted).is_some() {
         " "
     } else {
@@ -137,7 +206,7 @@ pub(crate) fn style_learning(rig: &mut Rig) {
     );
     rig.use_field(field);
     rig.fresh(field, "");
-    let accepted = accept_in(rig, field);
+    let accepted = accept_in(rig, field, &PROSE);
     rig.set_enabled(false);
     rig.type_slowly(field.edit, ". ", 30);
     let seen = rig.settle(Duration::from_millis(1200));

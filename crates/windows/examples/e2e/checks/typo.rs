@@ -313,3 +313,37 @@ pub(crate) fn skips(rig: &mut Rig) {
     );
     rig.use_field(rig.a);
 }
+
+pub(crate) fn fix_after_a_no_break_space(rig: &mut Rig) {
+    let field = rig.a;
+    for (name, boundary) in [
+        ("plain space", " "),
+        ("no-break space", "\u{a0}"),
+        ("no-break space again", "\u{a0}"),
+    ] {
+        rig.fresh(field, "");
+        rig.type_slowly(field.edit, "Honestly, I think teh", KEY_GAP_MS);
+        std::thread::sleep(SNAPSHOT_GAP);
+        send_text(field.edit, boundary);
+        let offer = wait_for_offer(rig);
+        rig.check(
+            &format!("typo ({name}): the misspelled word is offered its correction"),
+            offer.as_ref().is_some_and(|c| {
+                c.word == "teh" && c.replacement == "the" && c.boundary == BOUNDARY
+            }),
+            format!("{offer:?}"),
+        );
+        let before = get_text(field.edit);
+        rig.key(KeyAction::Accept);
+        let seen = rig.settle(Duration::from_millis(1500));
+        let text = get_text(field.edit);
+        rig.check(
+            &format!("typo ({name}): accept replaces the word although the box holds {boundary:?}"),
+            replaced(&seen).is_some_and(|c| c.word == "teh")
+                && before == format!("Honestly, I think teh{boundary}")
+                && text == "Honestly, I think the ",
+            format!("before {before:?}, after {text:?}"),
+        );
+    }
+    rig.use_field(rig.a);
+}

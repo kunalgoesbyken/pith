@@ -269,3 +269,10 @@ pub(crate) fn delay_paste(field: Field, milliseconds: u64) {
         }
     }
 }
+
+pub(crate) fn set_title(field: Field, title: &str) {
+    let title = wide(title);
+    unsafe {
+        let _ = SetWindowTextW(HWND(field.host as _), PCWSTR(title.as_ptr()));
+    }
+}

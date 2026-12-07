@@ -2,14 +2,14 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use pith_core::{
-    Action, Completion, CompletionRequest, Correction, Setting, StopReason, TriggerMode,
+    Action, Completion, CompletionRequest, Correction, Setting, StopReason, TabAccepts, TriggerMode,
 };
 use pith_windows::{Inbound, KeyAction};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Controls::EM_UNDO;
 
 use crate::common::{screenshot, window_rect};
-use crate::harness::actions::{is_hide, is_request, is_show, requests};
+use crate::harness::actions::{inserted, is_hide, is_request, is_show, requests};
 use crate::harness::edit::{get_text, send, send_text};
 use crate::harness::insert::THROUGH_CLIPBOARD;
 use crate::harness::rig::Rig;
@@ -118,6 +118,8 @@ fn silence_for(rig: &mut Rig, field: Field, text: &str, fake: &str) -> (bool, Ve
     answer(rig, generation, fake);
     let seen = rig.settle(Duration::from_millis(1200));
     let line = text.rsplit('\r').next().unwrap_or(text).trim();
+    rig.key(KeyAction::Dismiss);
+    rig.settle(Duration::from_millis(300));
     (is_note_request(&request, line), seen)
 }
 
@@ -328,12 +330,12 @@ fn guard(rig: &mut Rig, field: Field) {
         let (asked_as_note, seen) = silence_for(rig, field, line, fake);
         rig.check(
             &format!(
-                "expand guard: a rewrite with {name} is dropped, nothing shows and nothing changes"
+                "expand guard: a rewrite with {name} is dropped, the line is completed the usual way and nothing changes"
             ),
             asked_as_note
                 && offer_of(&seen).is_none()
-                && !seen.iter().any(is_show)
-                && requests(&seen).is_empty()
+                && requests(&seen).len() == 1
+                && requests(&seen).iter().all(|request| is_plain_request(request))
                 && get_text(field.edit) == line,
             format!("{line:?} / {fake:?}: {seen:?}"),
         );
@@ -423,4 +425,170 @@ fn switched_off(rig: &mut Rig, field: Field) {
         format!("{:?}", on.map(|(_, request)| request.prompt)),
     );
     let_model_finish(rig, before);
+}
+
+const ACRONYM_LINES: [&str; 2] = ["fix the CSS and JS bugs", "Send my CV to HR"];
+const NOTE_WITH_ACRONYM: &str = "pls fix the CSS bug asap";
+const DRIFT_NOTE: &str = "btw deploy is done, lmk if u r free";
+const FOLLOW_UP: &str = " and I will check the logs";
+
+pub(crate) fn acronyms_are_not_notes(rig: &mut Rig) {
+    let field = rig.a;
+    rig.apply(Setting::TriggerMode(TriggerMode::Manual));
+    for line in ACRONYM_LINES {
+        rig.fresh(field, line);
+        let before = rig.completion_count();
+        let request = asked(rig);
+        rig.check(
+            &format!("expand acronym: {line:?} with the force key is a normal completion"),
+            request
+                .as_ref()
+                .is_some_and(|(_, request)| is_plain_request(request)),
+            format!("{:?}", request.map(|(_, request)| request.prompt)),
+        );
+        let_model_finish(rig, before);
+    }
+    rig.fresh(field, NOTE_WITH_ACRONYM);
+    let before = rig.completion_count();
+    let request = asked(rig);
+    rig.check(
+        "expand acronym: a real abbreviation next to an acronym is still a note",
+        request
+            .as_ref()
+            .is_some_and(|(_, request)| is_note_request(request, NOTE_WITH_ACRONYM)),
+        format!("{:?}", request.map(|(_, request)| request.prompt)),
+    );
+    let_model_finish(rig, before);
+    rig.apply(Setting::TriggerMode(TriggerMode::Auto));
+}
+
+fn followed_up(seen: &[Action], note_generation: u64) -> Option<(u64, CompletionRequest)> {
+    seen.iter().find_map(|action| match action {
+        Action::StartCompletion {
+            generation,
+            request,
+        } if *generation != note_generation => Some((*generation, request.clone())),
+        _ => None,
+    })
+}
+
+fn rewrite_dropped(rig: &mut Rig, field: Field, name: &str, line: &str, fake: &str) {
+    rig.fresh(field, line);
+    let Some((generation, request)) = asked(rig) else {
+        return rig.check(&format!("expand drift: {name}"), false, "no request".into());
+    };
+    answer(rig, generation, fake);
+    let follow = rig.wait_for(Duration::from_secs(5), |action| {
+        is_request(action) || matches!(action, Action::Offer { .. })
+    });
+    let seen: Vec<Action> = follow.into_iter().map(|(action, _)| action).collect();
+    let followed = followed_up(&seen, generation);
+    rig.check(
+        &format!(
+            "expand drift: a rewrite that {name} is dropped and the line is completed the usual way"
+        ),
+        is_note_request(&request, line)
+            && offer_of(&seen).is_none()
+            && followed
+                .as_ref()
+                .is_some_and(|(_, request)| is_plain_request(request))
+            && get_text(field.edit) == line,
+        format!("{line:?} / {fake:?}: {seen:?}"),
+    );
+    let Some((follow_generation, _)) = followed else {
+        return;
+    };
+    answer(rig, follow_generation, FOLLOW_UP);
+    let shown = rig.wait_show(Duration::from_secs(5));
+    rig.check(
+        &format!("expand drift: after {name} the usual completion shows"),
+        shown
+            .as_deref()
+            .is_some_and(|text| text.trim_start().starts_with("and I will")),
+        format!("{shown:?}"),
+    );
+    rig.key(KeyAction::Dismiss);
+    rig.settle(Duration::from_millis(300));
+}
+
+pub(crate) fn drifting_rewrites_fall_back(rig: &mut Rig) {
+    let field = rig.a;
+    rig.apply(Setting::TriggerMode(TriggerMode::Manual));
+    rewrite_dropped(
+        rig,
+        field,
+        "adds a sentence of its own",
+        DRIFT_NOTE,
+        "By the way, the deploy is done. Let me know if you want any changes.",
+    );
+    rewrite_dropped(
+        rig,
+        field,
+        "leaves out the question",
+        DRIFT_NOTE,
+        "By the way, the deploy is done.",
+    );
+    rewrite_dropped(
+        rig,
+        field,
+        "turns the meaning around",
+        "mtg tmrw ok?",
+        "Can we not meet tomorrow?",
+    );
+    let offer = offer_for(
+        rig,
+        field,
+        DRIFT_NOTE,
+        " By the way, the deploy is done. Let me know if you are free.",
+    );
+    rig.check(
+        "expand drift: a faithful rewrite is still offered",
+        offer.as_ref().is_some_and(|c| {
+            c.replacement == "By the way, the deploy is done. Let me know if you are free."
+        }),
+        format!("{offer:?}"),
+    );
+    rig.key(KeyAction::Dismiss);
+    rig.settle(Duration::from_millis(300));
+    rig.apply(Setting::TriggerMode(TriggerMode::Auto));
+}
+
+pub(crate) fn tab_takes_the_phrase_over_an_abbreviation(rig: &mut Rig) {
+    let field = rig.a;
+    rig.apply(Setting::TriggerMode(TriggerMode::Manual));
+    rig.apply(Setting::TabAccepts(TabAccepts::Phrase));
+    let rows = [
+        (
+            "Could you please",
+            " ask Dr. Patel about it",
+            " ask Dr. Patel about it",
+        ),
+        (
+            "Please send it",
+            " to St. Louis, then wait",
+            " to St. Louis,",
+        ),
+        ("I met", " J. Smith for lunch, ok", " J. Smith for lunch,"),
+    ];
+    for (prefix, fake, expected) in rows {
+        rig.fresh(field, prefix);
+        let Some((generation, _)) = asked(rig) else {
+            rig.check("tab abbreviation setup", false, format!("{prefix:?}"));
+            continue;
+        };
+        answer(rig, generation, fake);
+        let shown = rig.wait_show(Duration::from_secs(5));
+        rig.key(KeyAction::Accept);
+        let seen = rig.settle(Duration::from_millis(600));
+        let landed = inserted(&seen).concat();
+        rig.check(
+            &format!("tab over {fake:?} takes the phrase {expected:?}"),
+            landed == expected && get_text(field.edit) == format!("{prefix}{expected}"),
+            format!("shown {shown:?}, inserted {landed:?}"),
+        );
+        rig.key(KeyAction::Dismiss);
+        rig.settle(Duration::from_millis(300));
+    }
+    rig.apply(Setting::TabAccepts(TabAccepts::All));
+    rig.apply(Setting::TriggerMode(TriggerMode::Auto));
 }

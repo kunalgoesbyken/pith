@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use pith_core::{Action, Placement, SkipReason, Suffix, check};
 use pith_windows::KeyAction;
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, RECT};
 
 use crate::common::{overlay_visible, window_rect};
 use crate::harness::actions::{inserted, is_request, is_show, last_show, requests, visible_text};
@@ -310,4 +310,65 @@ pub(crate) fn midline(rig: &mut Rig) {
         inserted(&seen).is_empty() && get_text(field.edit) == changed,
         format!("was {suffix:?}, inserts {:?}", inserted(&seen)),
     );
+}
+
+const NEXT_LINE: &str = "Thanks, Sam";
+
+fn rows_overlap(a: RECT, b: RECT) -> bool {
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+}
+
+pub(crate) fn ghost_keeps_off_the_next_line(rig: &mut Rig) {
+    let field = rig.a;
+    for prefix in PROSE {
+        rig.fresh(field, "");
+        rig.place(field, &format!("{prefix}\r{NEXT_LINE}"), utf16_len(prefix));
+        let Some((first, _)) = rig.wait_for(Duration::from_secs(5), is_show) else {
+            continue;
+        };
+        let mut seen = vec![first];
+        seen.extend(rig.settle(Duration::from_millis(600)));
+        let start = utf16_len(prefix) + 1;
+        let (left, top) = caret_screen(field.edit, start);
+        let (right, _) = caret_screen(field.edit, start + utf16_len(NEXT_LINE));
+        let (_, caret_y) = caret_screen(field.edit, utf16_len(prefix));
+        let line_height = top - caret_y;
+        let next_line = RECT {
+            left,
+            top,
+            right,
+            bottom: top + line_height,
+        };
+        let drawn = pill_body();
+        rig.check(
+            "ghost: a suggestion at the end of a line does not draw over the text of the next line",
+            !matches!(last_placement(&seen), Some(Placement::Inline(_)))
+                && drawn.is_some_and(|rect| !rows_overlap(rect, next_line)),
+            format!(
+                "placement {:?}, drawn {:?}, next line {:?}",
+                last_placement(&seen),
+                drawn.map(|r| (r.left, r.top, r.right, r.bottom)),
+                (
+                    next_line.left,
+                    next_line.top,
+                    next_line.right,
+                    next_line.bottom
+                )
+            ),
+        );
+        rig.key(KeyAction::Dismiss);
+        rig.settle(Duration::from_millis(300));
+        rig.place(field, prefix, utf16_len(prefix));
+        let again = rig
+            .wait_for(Duration::from_secs(5), is_show)
+            .map(|(action, _)| vec![action]);
+        let placement = again.as_deref().and_then(last_placement);
+        rig.check(
+            "ghost: with nothing after the caret the suggestion is still drawn inline",
+            matches!(placement, Some(Placement::Inline(_))),
+            format!("{placement:?}"),
+        );
+        return;
+    }
+    rig.check("ghost next line setup", false, "no suggestion".into());
 }

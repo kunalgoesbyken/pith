@@ -20,7 +20,10 @@ use crate::checks::downloads::{
     choice_survives_a_network_failure, erase_during_a_download, rapid_voice_toggle,
     unloadable_model_falls_back,
 };
-use crate::checks::expand::expand_notes;
+use crate::checks::expand::{
+    acronyms_are_not_notes, drifting_rewrites_fall_back, expand_notes,
+    tab_takes_the_phrase_over_an_abbreviation,
+};
 use crate::checks::input::{
     paste_clipboard_care, paste_follows_focus, session_end_hides_the_overlay,
     suggest_chord_reaches_the_app,
@@ -30,7 +33,9 @@ use crate::checks::keys::{
     rapid_accept_chain, stale_keys,
 };
 use crate::checks::language::{prompt_matches_typed_text, reader_fidelity, scripts};
-use crate::checks::midline::{midline, midline_crowded, midline_fit, text_after_caret};
+use crate::checks::midline::{
+    ghost_keeps_off_the_next_line, midline, midline_crowded, midline_fit, text_after_caret,
+};
 use crate::checks::nearby::nearby_context;
 use crate::checks::onboarding::onboarding_checks;
 use crate::checks::overlay::{
@@ -40,7 +45,7 @@ use crate::checks::pause::{auto_pause_on_ignore, pause_and_resume, toggle_hotkey
 use crate::checks::privacy::password_field;
 use crate::checks::replyrecall::{REPLY_MESSAGE, reply_uses_recall};
 use crate::checks::sources::{Scripted, connected_sources};
-use crate::checks::style::style_learning;
+use crate::checks::style::{learning_respects_privacy, style_learning};
 use crate::checks::suggestion::{
     basic_suggestions, caret_moves, escape_then_flicker, multi_line, selection_while_visible,
     switching_fields, typing_through_and_escape,
@@ -219,7 +224,7 @@ fn main() {
             latencies: Vec::new(),
             attempts,
         };
-        let scenarios: [(&str, Scenario); 41] = [
+        let scenarios: [(&str, Scenario); 47] = [
             ("basic", basic_suggestions),
             ("accept", accept_word_then_rest),
             ("undo", accept_is_one_undo_step),
@@ -255,9 +260,15 @@ fn main() {
             ("typopast", typo::typed_past),
             ("typoend", typo::fix_ending_like_the_typo),
             ("typoskip", typo::skips),
+            ("typonbsp", typo::fix_after_a_no_break_space),
             ("style", style_learning),
+            ("styleprivate", learning_respects_privacy),
             ("capture", capture_exclusion),
             ("expand", expand_notes),
+            ("expandacronym", acronyms_are_not_notes),
+            ("expanddrift", drifting_rewrites_fall_back),
+            ("ghostnext", ghost_keeps_off_the_next_line),
+            ("tababbreviation", tab_takes_the_phrase_over_an_abbreviation),
             ("replyrecall", reply_uses_recall),
             ("sources", connected_sources),
             ("lock", session_end_hides_the_overlay),
