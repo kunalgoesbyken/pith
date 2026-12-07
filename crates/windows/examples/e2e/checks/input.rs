@@ -30,6 +30,7 @@ use crate::harness::window::{
 
 const OLD: &str = "OLD-CLIPBOARD";
 const SETTLE: Duration = Duration::from_millis(2500);
+const FALLBACK: Duration = Duration::from_secs(8);
 const SLOW_READ_MS: u64 = 1500;
 const OTHER_READS_AFTER_MS: u64 = 400;
 const EMPTY_AFTER: Duration = Duration::from_millis(450);
@@ -186,13 +187,21 @@ pub(crate) fn paste_clipboard_care(rig: &mut Rig) {
     );
     paste("SLOW-AGAIN".into(), Trigger::Chord);
     std::thread::sleep(Duration::from_secs(4));
+    let early = clipboard_text();
     rig.check(
         "a clipboard reader other than the target does not start the restore early",
-        get_text(one.edit) == "SLOW-AGAIN" && clipboard_text().as_deref() == Some(OLD),
+        get_text(one.edit) == "SLOW-AGAIN" && early.as_deref() == Some("SLOW-AGAIN"),
+        format!("text {:?}, clipboard {early:?}", get_text(one.edit)),
+    );
+    std::thread::sleep(FALLBACK);
+    rig.check(
+        "the old clipboard still comes back once the long wait ends",
+        clipboard_text().as_deref() == Some(OLD)
+            && clipboard_bytes("PithE2ECustom").as_deref() == Some(b"custom bytes".as_slice()),
         format!(
-            "text {:?}, clipboard {:?}",
-            get_text(one.edit),
-            clipboard_text()
+            "text {:?}, custom {:?}",
+            clipboard_text(),
+            clipboard_bytes("PithE2ECustom")
         ),
     );
     drop(other);

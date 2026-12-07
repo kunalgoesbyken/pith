@@ -170,6 +170,7 @@ pub(crate) fn empty_while_held(hold: Duration, text: &str) -> Option<Duration> {
         return None;
     }
     std::thread::sleep(hold);
+    println!("[INFO] clipboard owner before emptying: {}", owner_class());
     let started = Instant::now();
     unsafe {
         let _ = EmptyClipboard();
@@ -183,4 +184,16 @@ pub(crate) fn empty_while_held(hold: Duration, text: &str) -> Option<Duration> {
     store(CF_UNICODETEXT.0 as u32, &units);
     let _ = unsafe { CloseClipboard() };
     Some(took)
+}
+
+fn owner_class() -> String {
+    use windows::Win32::System::DataExchange::GetClipboardOwner;
+    use windows::Win32::UI::WindowsAndMessaging::GetClassNameW;
+
+    let Ok(owner) = (unsafe { GetClipboardOwner() }) else {
+        return "none".into();
+    };
+    let mut name = [0u16; 64];
+    let length = unsafe { GetClassNameW(owner, &mut name) } as usize;
+    String::from_utf16_lossy(&name[..length])
 }

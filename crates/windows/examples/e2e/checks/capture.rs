@@ -4,10 +4,11 @@ use pith_core::{Setting, TrayCommand};
 use pith_windows::KeyAction;
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    BM_CLICK, FindWindowExW, FindWindowW, GetWindowDisplayAffinity, IsWindow, IsWindowVisible,
-    PostMessageW, SW_HIDE, SW_SHOW, SendMessageW, ShowWindow, WM_CLOSE,
+    BM_CLICK, EnumChildWindows, FindWindowExW, FindWindowW, GetWindowDisplayAffinity,
+    GetWindowTextW, IsWindow, IsWindowVisible, PostMessageW, SW_HIDE, SW_SHOW, SendMessageW,
+    ShowWindow, WM_CLOSE,
 };
-use windows::core::{PCWSTR, w};
+use windows::core::{BOOL, PCWSTR, w};
 
 use crate::common::{capture, overlay_visible, overlay_window, png, wide, window_rect};
 use crate::harness::fixtures::PROSE;
@@ -209,7 +210,30 @@ fn press(window: HWND, name: &str) -> bool {
         }
         std::thread::sleep(Duration::from_millis(50));
     }
+    println!(
+        "[INFO] controls of the Settings window: {:?}",
+        child_titles(window)
+    );
     false
+}
+
+fn child_titles(window: HWND) -> Vec<String> {
+    unsafe extern "system" fn collect(child: HWND, found: LPARAM) -> BOOL {
+        let titles = unsafe { &mut *(found.0 as *mut Vec<String>) };
+        let mut text = [0u16; 128];
+        let length = unsafe { GetWindowTextW(child, &mut text) } as usize;
+        titles.push(String::from_utf16_lossy(&text[..length]));
+        BOOL(1)
+    }
+    let mut titles: Vec<String> = Vec::new();
+    unsafe {
+        let _ = EnumChildWindows(
+            Some(window),
+            Some(collect),
+            LPARAM(&mut titles as *mut Vec<String> as isize),
+        );
+    }
+    titles
 }
 
 fn affinity_becomes(window: HWND, wanted: u32) -> u32 {
