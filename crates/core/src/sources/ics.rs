@@ -22,6 +22,7 @@ const DAY: i64 = 86_400;
 const WEEK: i64 = 7;
 const ZONE_REACH_DAYS: i64 = 3;
 const MAX_INTERVAL: i64 = 10_000;
+const MAX_SET_POS: i64 = 366;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Clock {
@@ -238,6 +239,7 @@ struct Rule {
     by_day: Vec<(Option<i64>, usize)>,
     by_month_day: Vec<i64>,
     by_month: Vec<i64>,
+    by_set_pos: Vec<i64>,
 }
 
 fn weekday_code(code: &str) -> Option<usize> {
@@ -272,7 +274,7 @@ fn integers(value: &str) -> Option<Vec<i64>> {
         .collect()
 }
 
-fn rule(text: &str) -> Option<Rule> {
+fn rule(text: &str, zone: bool) -> Option<Rule> {
     let mut rule = Rule {
         freq: Freq::Daily,
         interval: 1,
@@ -281,6 +283,7 @@ fn rule(text: &str) -> Option<Rule> {
         by_day: Vec::new(),
         by_month_day: Vec::new(),
         by_month: Vec::new(),
+        by_set_pos: Vec::new(),
     };
     let mut freq = None;
     for part in text.split(';') {
@@ -301,6 +304,8 @@ fn rule(text: &str) -> Option<Rule> {
             "BYDAY" => rule.by_day = by_day(value)?,
             "BYMONTHDAY" => rule.by_month_day = integers(value)?,
             "BYMONTH" => rule.by_month = integers(value)?,
+            "BYSETPOS" => rule.by_set_pos = integers(value)?,
+            "BYHOUR" | "BYMINUTE" | "BYSECOND" if zone => {}
             "WKST" => {}
             _ => return None,
         }
@@ -310,7 +315,30 @@ fn rule(text: &str) -> Option<Rule> {
     let plain_only = matches!(rule.freq, Freq::Daily | Freq::Weekly);
     let loose_year =
         rule.freq == Freq::Yearly && rule.by_month.is_empty() && !rule.by_day.is_empty();
-    (!(ordinals && plain_only) && !loose_year).then_some(rule)
+    let positions = rule
+        .by_set_pos
+        .iter()
+        .all(|at| (1..=MAX_SET_POS).contains(&at.abs()))
+        && matches!(rule.freq, Freq::Monthly | Freq::Yearly)
+        && !(rule.by_day.is_empty() && rule.by_month_day.is_empty() && rule.by_month.is_empty());
+    let set_ok = rule.by_set_pos.is_empty() || positions;
+    (!(ordinals && plain_only) && !loose_year && set_ok).then_some(rule)
+}
+
+fn picked(rule: &Rule, days: Vec<i64>) -> Vec<i64> {
+    if rule.by_set_pos.is_empty() {
+        return days;
+    }
+    let size = days.len() as i64;
+    let mut found: Vec<i64> = rule
+        .by_set_pos
+        .iter()
+        .filter_map(|at| usize::try_from(if *at > 0 { *at - 1 } else { size + *at }).ok())
+        .filter_map(|index| days.get(index).copied())
+        .collect();
+    found.sort_unstable();
+    found.dedup();
+    found
 }
 
 struct Work {
@@ -441,7 +469,10 @@ fn period(rule: &Rule, base: &Base, index: i64) -> (i64, Vec<i64>) {
             };
             (
                 days_from_civil(year, month, 1),
-                days.into_iter().filter(|day| *day >= base.day).collect(),
+                picked(rule, days)
+                    .into_iter()
+                    .filter(|day| *day >= base.day)
+                    .collect(),
             )
         }
         Freq::Yearly => {
@@ -455,9 +486,13 @@ fn period(rule: &Rule, base: &Base, index: i64) -> (i64, Vec<i64>) {
                 .into_iter()
                 .filter(|month| (1..=12).contains(month))
                 .flat_map(|month| month_days(rule, year, month, base.dom))
-                .filter(|day| *day >= base.day)
                 .collect();
             days.sort_unstable();
+            days.dedup();
+            let days = picked(rule, days)
+                .into_iter()
+                .filter(|day| *day >= base.day)
+                .collect();
             (days_from_civil(year, 1, 1), days)
         }
     }
@@ -655,7 +690,11 @@ impl Reader<'_> {
             _ => 0,
         };
         let (from, to) = self.window;
-        let rule = raw.rule.as_deref().and_then(rule);
+        let rule = match raw.rule.as_deref().map(|text| rule(text, false)) {
+            Some(Some(rule)) => Some(rule),
+            Some(None) => return Ok(()),
+            None => None,
+        };
         let starts = match &rule {
             Some(rule) => {
                 let bound = |local: i64| {
@@ -732,7 +771,7 @@ pub fn read_calendar(text: &str, now: i64, zone: Zone<'_>) -> Result<Vec<Entry>,
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let local = zone.to_local(now);
     let from = (local.div_euclid(DAY) - CALENDAR_BACK_DAYS) * DAY;
-    let to = local + CALENDAR_AHEAD_DAYS * DAY;
+    let to = (local.div_euclid(DAY) + CALENDAR_AHEAD_DAYS + 1) * DAY;
     let mut reader = Reader {
         zone,
         zones: Zones::read(text, to + ZONE_REACH_DAYS * DAY),

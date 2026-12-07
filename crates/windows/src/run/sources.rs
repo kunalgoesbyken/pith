@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use pith_core::{Link, Setting, SourceKind, SourceStore, Sources, age_text, log, parse_link};
 
+use super::slot::Slot;
 use super::{App, Inbound};
 use crate::settings::{SourceLine, SourcesView};
 use crate::sources::{self as fetch, Gateway, Live, Pull};
@@ -25,22 +26,35 @@ struct Flight {
     since: Instant,
 }
 
+struct Hung {
+    id: u64,
+    since: Instant,
+}
+
 struct Tag {
     text: String,
     day: i64,
 }
 
 pub struct Linked {
-    store: Option<SourceStore>,
+    store: Slot<SourceStore>,
     notes: HashMap<SourceKind, String>,
     busy: HashMap<SourceKind, Flight>,
-    hung: HashMap<SourceKind, u64>,
+    hung: HashMap<SourceKind, Hung>,
     started: u64,
     due: HashMap<SourceKind, Instant>,
     armed: Vec<SourceKind>,
     etag: Option<Tag>,
     gateway: Arc<dyn Gateway>,
     aged_at: Instant,
+}
+
+fn open_store(path: &Path) -> Result<SourceStore, String> {
+    SourceStore::open(
+        path.to_path_buf(),
+        Box::new(DpapiVault),
+        fetch::now().unsigned_abs(),
+    )
 }
 
 fn local_day(gateway: &dyn Gateway) -> i64 {
@@ -64,15 +78,11 @@ fn flag(config: &pith_core::Config, kind: SourceKind) -> bool {
 
 impl Linked {
     pub fn open(data_dir: Option<&Path>, gateway: Option<Arc<dyn Gateway>>) -> Self {
-        let store = data_dir.and_then(|dir| {
-            SourceStore::open(
-                dir.join(SOURCES_FILE),
-                Box::new(DpapiVault),
-                fetch::now().unsigned_abs(),
-            )
-            .inspect_err(|error| log(&format!("connected sources not loaded: {error}")))
-            .ok()
-        });
+        let store = Slot::open(
+            data_dir.map(|dir| dir.join(SOURCES_FILE)),
+            "connected sources",
+            open_store,
+        );
         Self {
             store,
             notes: HashMap::new(),
@@ -84,6 +94,14 @@ impl Linked {
             etag: None,
             gateway: gateway.unwrap_or_else(|| Arc::new(Live)),
             aged_at: Instant::now(),
+        }
+    }
+
+    fn forget_kind(&mut self, kind: SourceKind, link_too: bool) -> Result<(), String> {
+        match self.store.as_mut() {
+            Some(store) if link_too => store.forget(kind),
+            Some(store) => store.clear(kind),
+            None => self.store.erase(SourceStore::erase),
         }
     }
 
@@ -162,9 +180,7 @@ impl App {
                 if kind == SourceKind::Calendar {
                     self.linked.etag = None;
                 }
-                if let Some(store) = &mut self.linked.store
-                    && let Err(error) = store.clear(kind)
-                {
+                if let Err(error) = self.linked.forget_kind(kind, false) {
                     log(&format!("connected sources not saved: {error}"));
                 }
                 changed = true;
@@ -186,7 +202,7 @@ impl App {
             return;
         }
         self.linked.aged_at = Instant::now();
-        let Some(store) = &mut self.linked.store else {
+        let Some(store) = self.linked.store.as_mut() else {
             return;
         };
         match store.expire(self.linked.gateway.now().unsigned_abs()) {
@@ -209,6 +225,14 @@ impl App {
             if late {
                 self.read_timed_out(kind);
             }
+            let given_up = self
+                .linked
+                .hung
+                .get(&kind)
+                .is_some_and(|hung| hung.since + self.linked.gateway.hung_after() <= now);
+            if given_up {
+                self.stop_waiting(kind);
+            }
             let due = self.linked.due.get(&kind).is_some_and(|at| *at <= now);
             let usable = self.engine.config().uses_source(kind);
             let free =
@@ -221,19 +245,35 @@ impl App {
 
     fn read_timed_out(&mut self, kind: SourceKind) {
         if let Some(flight) = self.linked.busy.remove(&kind) {
-            self.linked.hung.insert(kind, flight.id);
+            self.linked.hung.insert(
+                kind,
+                Hung {
+                    id: flight.id,
+                    since: Instant::now(),
+                },
+            );
         }
         log(&format!("{} did not answer in time", kind.label()));
+        let minutes = self.linked.gateway.hung_after().as_secs().div_ceil(60);
         self.linked.notes.insert(
             kind,
             format!(
-                "{} did not answer. Pith will try again later.",
+                "{} did not answer. Pith reads it again when it answers, or in {minutes} minutes if it never does.",
                 kind.label()
             ),
         );
         self.linked.due.insert(kind, Instant::now() + RETRY_AFTER);
         self.presenter.set_sources(self.sources_view());
         self.presenter.refresh_settings(&self.prefs);
+    }
+
+    fn stop_waiting(&mut self, kind: SourceKind) {
+        self.linked.hung.remove(&kind);
+        log(&format!(
+            "{} never answered, so Pith stopped waiting and reads it again",
+            kind.label()
+        ));
+        self.linked.due.insert(kind, Instant::now());
     }
 
     fn start_read(&mut self, kind: SourceKind) {
@@ -283,7 +323,12 @@ impl App {
             .get(&kind)
             .is_none_or(|flight| flight.id != id)
         {
-            if self.linked.hung.get(&kind) == Some(&id) {
+            if self
+                .linked
+                .hung
+                .get(&kind)
+                .is_some_and(|hung| hung.id == id)
+            {
                 self.linked.hung.remove(&kind);
             }
             return;
@@ -298,7 +343,7 @@ impl App {
         let now = self.linked.gateway.now().unsigned_abs();
         let wait = match result {
             Ok(pulled) => {
-                if let Some(store) = &mut self.linked.store {
+                if let Some(store) = self.linked.store.as_mut() {
                     let entries = match pulled {
                         Some(pull) => {
                             if kind == SourceKind::Calendar {
@@ -343,22 +388,27 @@ impl App {
         }
         self.linked.notes.remove(&SourceKind::Calendar);
         self.linked.etag = None;
-        if let Some(store) = &mut self.linked.store {
-            let changed = store.calendar() != link.trim();
-            let saved = store.set_calendar(link);
-            let cleared = if changed {
-                store.clear(SourceKind::Calendar)
-            } else {
-                Ok(())
-            };
-            if changed {
-                self.linked.busy.remove(&SourceKind::Calendar);
-                self.linked.hung.remove(&SourceKind::Calendar);
-            }
-            if let Err(error) = saved.and(cleared) {
-                log(&format!("connected sources not saved: {error}"));
-                self.presenter.notify(NOT_SAVED);
-            }
+        let changed = self
+            .linked
+            .store
+            .as_ref()
+            .is_none_or(|store| store.calendar() != link.trim());
+        let saved = match self.linked.store.as_mut() {
+            Some(store) => store.set_calendar(link),
+            None => Err("the saved sources could not be opened".to_string()),
+        };
+        let cleared = if changed {
+            self.linked.forget_kind(SourceKind::Calendar, false)
+        } else {
+            Ok(())
+        };
+        if changed {
+            self.linked.busy.remove(&SourceKind::Calendar);
+            self.linked.hung.remove(&SourceKind::Calendar);
+        }
+        if let Err(error) = saved.and(cleared) {
+            log(&format!("connected sources not saved: {error}"));
+            self.presenter.notify(NOT_SAVED);
         }
         if self.linked.armed.contains(&SourceKind::Calendar) {
             self.linked.due.insert(SourceKind::Calendar, Instant::now());
@@ -366,11 +416,15 @@ impl App {
         self.sources_changed();
     }
 
+    pub(super) fn reopen_sources(&mut self) {
+        if self.linked.store.reopen(open_store) {
+            self.sources_changed();
+        }
+    }
+
     pub(super) fn forget_source(&mut self, kind: SourceKind) {
         self.change(Setting::Source(kind, false));
-        if let Some(store) = &mut self.linked.store
-            && let Err(error) = store.forget(kind)
-        {
+        if let Err(error) = self.linked.forget_kind(kind, true) {
             log(&format!("connected sources not erased: {error}"));
             self.presenter.notify(NOT_SAVED);
         }

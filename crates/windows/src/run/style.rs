@@ -4,22 +4,30 @@ use std::sync::Arc;
 use pith_core::{Event, Recipient, Sample, StyleMemory, StyleStore, log};
 
 use super::App;
+use super::slot::Slot;
 use crate::apps::APPS;
 use crate::settings::{PersonLine, StyleLine};
 use crate::system::vault::DpapiVault;
 
 const STYLE_FILE: &str = "style.bin";
 
-pub struct Style(Option<StyleStore>);
+pub struct Style(Slot<StyleStore>);
+
+fn open_store(path: &Path) -> Result<StyleStore, String> {
+    StyleStore::open(path.to_path_buf(), Box::new(DpapiVault), &APPS)
+}
 
 impl Style {
     pub fn open(data_dir: Option<&Path>) -> Self {
-        let store = data_dir.and_then(|dir| {
-            StyleStore::open(dir.join(STYLE_FILE), Box::new(DpapiVault), &APPS)
-                .inspect_err(|error| log(&format!("style not loaded, not learning: {error}")))
-                .ok()
-        });
-        Self(store)
+        Self(Slot::open(
+            data_dir.map(|dir| dir.join(STYLE_FILE)),
+            "style",
+            open_store,
+        ))
+    }
+
+    pub fn expire_copies(&self) {
+        self.0.expire_copies();
     }
 
     pub fn memory(&self) -> Arc<StyleMemory> {
@@ -55,7 +63,7 @@ impl Style {
     }
 
     fn edit<T: Default>(&mut self, change: impl FnOnce(&mut StyleStore) -> Result<T, String>) -> T {
-        let Some(store) = &mut self.0 else {
+        let Some(store) = self.0.as_mut() else {
             return T::default();
         };
         change(store).unwrap_or_else(|error| {
@@ -94,8 +102,16 @@ impl App {
     }
 
     pub(super) fn forget_all_style(&mut self) {
-        self.style.edit(StyleStore::erase);
+        if let Err(error) = self.style.0.erase(StyleStore::erase) {
+            log(&format!("style not erased: {error}"));
+        }
         self.style_changed();
+    }
+
+    pub(super) fn reopen_style(&mut self) {
+        if self.style.0.reopen(open_store) {
+            self.style_changed();
+        }
     }
 
     pub(super) fn style_changed(&mut self) {

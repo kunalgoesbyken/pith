@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::config::stored::FUTURE_SLACK;
+
 const MINUTE: u64 = 60;
 const HOUR: u64 = 60 * MINUTE;
 const DAY: u64 = 24 * HOUR;
@@ -32,7 +34,9 @@ pub struct Note {
 
 impl Item {
     pub(crate) fn fresh(&self, now: u64) -> bool {
-        self.at >= now.saturating_sub(super::RETENTION.as_secs())
+        let oldest = now.saturating_sub(super::RETENTION.as_secs());
+        let newest = now.saturating_add(FUTURE_SLACK.as_secs());
+        (oldest..=newest).contains(&self.at)
     }
 
     pub(crate) fn bytes(&self) -> usize {

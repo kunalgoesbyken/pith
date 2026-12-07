@@ -1,14 +1,15 @@
 use std::path::Path;
 
-use toml_edit::{DocumentMut, Item};
+use toml_edit::{Array, DocumentMut, Item, Value, value};
 
 use super::Config;
-use super::stored::{read, reserve_aside, write_atomically};
+use super::stored::{expire_copies, read, remove_if_present, reserve_aside, write_atomically};
 use crate::apps::AppCatalog;
 use crate::log::log;
 
 const PRIVACY_LISTS: [&str; 3] = ["blocked_apps", "memory_skip_apps", "memory_unused_apps"];
 const REASON_CHARS: usize = 140;
+const NOT_KEPT: &str = "an entry could not be kept, add it again in Settings";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ignored {
@@ -108,35 +109,30 @@ impl Config {
             Ok(document) => document,
             Err(error) => return Self::unreadable(error.message(), apps),
         };
-        let defaults = Self::with_apps(apps);
         let mut ignored = Vec::new();
-        let mut usable: Vec<(String, Item)> = Vec::new();
+        let mut kept: Vec<(String, Item)> = Vec::new();
         for (key, item) in document.iter() {
-            match Self::from_toml(&single(key, item), apps) {
-                Ok(config) if config == defaults => {}
-                Ok(_) => usable.push((key.to_string(), item.clone())),
+            match toml_edit::de::from_str::<Self>(&single(key, item)) {
+                Ok(_) => kept.push((key.to_string(), item.clone())),
                 Err(error) => ignored.push(Ignored {
                     key: key.to_string(),
-                    reason: last_line(&error),
+                    reason: last_line(&error.to_string()),
                 }),
             }
         }
-        let mut accepted: Vec<(String, Item)> = Vec::new();
-        if Self::from_toml(&joined(&usable), apps).is_ok() {
-            accepted = usable;
-        } else {
-            for entry in usable {
-                accepted.push(entry);
-                if let Err(error) = Self::from_toml(&joined(&accepted), apps) {
-                    let (key, _) = accepted.pop().unwrap_or_default();
+        let config = loop {
+            match Self::from_toml(&joined(&kept), apps) {
+                Ok(config) => break config,
+                Err(_) if kept.is_empty() => break Self::with_apps(apps),
+                Err(error) => {
+                    let (key, _) = kept.remove(Self::culprit(&kept, apps));
                     ignored.push(Ignored {
                         key,
                         reason: last_line(&error),
                     });
                 }
             }
-        }
-        let config = Self::from_toml(&joined(&accepted), apps).unwrap_or(defaults);
+        };
         let mut recovered = Recovered {
             config,
             ignored,
@@ -146,6 +142,27 @@ impl Config {
             recovered.config.enabled = false;
         }
         recovered
+    }
+
+    fn culprit(kept: &[(String, Item)], apps: &'static AppCatalog) -> usize {
+        let fixes = |skipped: &usize| {
+            let rest: Vec<(String, Item)> = kept
+                .iter()
+                .enumerate()
+                .filter(|(index, _)| index != skipped)
+                .map(|(_, entry)| entry.clone())
+                .collect();
+            Self::from_toml(&joined(&rest), apps).is_ok()
+        };
+        let wrong_alone = |index: &usize| {
+            let (key, item) = &kept[*index];
+            Self::from_toml(&single(key, item), apps).is_err()
+        };
+        (0..kept.len())
+            .rev()
+            .find(fixes)
+            .or_else(|| (0..kept.len()).rev().find(wrong_alone))
+            .unwrap_or(kept.len() - 1)
     }
 
     pub(crate) fn unreadable(reason: &str, apps: &'static AppCatalog) -> Recovered {
@@ -160,6 +177,7 @@ impl Config {
     }
 
     pub fn load_recovering(path: &Path, apps: &'static AppCatalog) -> Recovered {
+        expire_copies(path);
         match read(path) {
             Ok(Some(source)) => Self::recover(&source, apps),
             Ok(None) => {
@@ -175,6 +193,62 @@ impl Config {
         }
     }
 
+    fn keep_texts(document: &mut DocumentMut, key: &str, apps: &'static AppCatalog) -> bool {
+        let Some(item) = document.get(key) else {
+            return true;
+        };
+        let (kept, whole): (Array, bool) = match item.as_value() {
+            Some(Value::String(text)) => (Array::from_iter([text.value().as_str()]), true),
+            Some(Value::Array(list)) => {
+                let kept: Array = list.iter().filter_map(Value::as_str).collect();
+                let whole = kept.len() == list.len();
+                (kept, whole)
+            }
+            _ => (Array::new(), false),
+        };
+        let list = Item::Value(Value::Array(kept));
+        if Self::from_toml(&single(key, &list), apps).is_ok() {
+            document.insert(key, list);
+            whole
+        } else {
+            document.remove(key);
+            false
+        }
+    }
+
+    fn reset_text(
+        source: &str,
+        recovered: &Recovered,
+        apps: &'static AppCatalog,
+    ) -> (String, Vec<String>) {
+        let mut lost: Vec<String> = Vec::new();
+        let parsed = source.parse::<DocumentMut>();
+        let mut document = match (&recovered.unreadable, parsed) {
+            (None, Ok(document)) => document,
+            _ => {
+                lost.extend(
+                    PRIVACY_LISTS
+                        .iter()
+                        .filter(|key| source.contains(**key))
+                        .map(|key| (*key).to_string()),
+                );
+                Self::with_apps(apps).to_toml().parse().unwrap_or_default()
+            }
+        };
+        for ignored in &recovered.ignored {
+            let key = ignored.key.as_str();
+            if !PRIVACY_LISTS.contains(&key) {
+                document.remove(key);
+            } else if !Self::keep_texts(&mut document, key, apps) {
+                lost.push(key.to_string());
+            }
+        }
+        if !lost.is_empty() {
+            document.insert("enabled", value(false));
+        }
+        (document.to_string(), lost)
+    }
+
     pub fn repair(path: &Path, apps: &'static AppCatalog) -> Result<Recovered, String> {
         let Some(source) = read(path)? else {
             return Ok(Self::load_recovering(path, apps));
@@ -183,19 +257,25 @@ impl Config {
         if recovered.is_clean() {
             return Ok(recovered);
         }
+        let (text, lost) = Self::reset_text(&source, &recovered, apps);
         let backup = reserve_aside(path);
-        std::fs::copy(path, &backup).map_err(|error| error.to_string())?;
-        let text = match (&recovered.unreadable, source.parse::<DocumentMut>()) {
-            (None, Ok(mut document)) => {
-                for key in recovered.keys() {
-                    document.remove(key);
-                }
-                document.to_string()
+        let original = std::fs::read(path).map_err(|error| error.to_string())?;
+        std::fs::write(&backup, original).map_err(|error| error.to_string())?;
+        if let Err(error) = write_atomically(path, &text) {
+            if let Err(removed) = remove_if_present(&backup) {
+                log(&format!("config.toml copy not removed: {removed}"));
             }
-            _ => Self::with_apps(apps).to_toml(),
-        };
-        write_atomically(path, &text).map_err(|error| error.to_string())?;
+            return Err(error.to_string());
+        }
         log("config.toml repaired; the earlier file is kept next to it as a .bad copy");
-        Ok(Self::recover(&text, apps))
+        let mut repaired = Self::recover(&text, apps);
+        if !lost.is_empty() {
+            repaired.config.enabled = false;
+        }
+        repaired.ignored.extend(lost.into_iter().map(|key| Ignored {
+            key,
+            reason: NOT_KEPT.to_string(),
+        }));
+        Ok(repaired)
     }
 }

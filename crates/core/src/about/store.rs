@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::lines::Tidied;
 use super::profile::Profile;
-use crate::config::stored::{erase_owned, open_sealed, remove_asides, write_private};
+use crate::config::stored::{erase_owned, open_sealed, write_private};
 use crate::style::Vault;
 
 const VERSION: u32 = 1;
@@ -59,7 +59,6 @@ impl ProfileStore {
         let sealed = self.vault.seal(render(&profile)?.as_bytes())?;
         write_private(&self.path, &sealed).map_err(|error| error.to_string())?;
         self.profile = profile;
-        remove_asides(&self.path);
         Ok(())
     }
 

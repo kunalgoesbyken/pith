@@ -10,6 +10,7 @@ use pith_core::{
 use pith_infer::{EMBEDDER_FOLDER, StaticEmbedder, download_embedder};
 
 use super::fetch::Fetch;
+use super::slot::Slot;
 use super::{App, Inbound};
 use crate::settings::{MeaningView, MemoryLine, MemoryView};
 use crate::system::vault::DpapiVault;
@@ -30,12 +31,16 @@ pub enum Meaning {
 }
 
 pub struct Memories {
-    store: Option<MemoryStore>,
+    store: Slot<MemoryStore>,
     memory: Arc<Memory>,
     meaning: Option<Meaning>,
     fetch: Fetch,
     saved_at: Instant,
     viewed_at: Instant,
+}
+
+fn open_store(path: &Path) -> Result<MemoryStore, String> {
+    MemoryStore::open(path.to_path_buf(), Box::new(DpapiVault), now_secs())
 }
 
 fn now_secs() -> u64 {
@@ -46,11 +51,11 @@ fn now_secs() -> u64 {
 
 impl Memories {
     pub fn open(data_dir: Option<&Path>) -> Self {
-        let store = data_dir.and_then(|dir| {
-            MemoryStore::open(dir.join(MEMORY_FILE), Box::new(DpapiVault), now_secs())
-                .inspect_err(|error| log(&format!("memory not loaded: {error}")))
-                .ok()
-        });
+        let store = Slot::open(
+            data_dir.map(|dir| dir.join(MEMORY_FILE)),
+            "memory",
+            open_store,
+        );
         let memory = Memory::default().sync(
             &store
                 .as_ref()
@@ -221,7 +226,7 @@ impl App {
     }
 
     pub(super) fn forget_all_memory(&mut self) {
-        if let Some(Err(error)) = self.memories.store.as_mut().map(MemoryStore::erase) {
+        if let Err(error) = self.memories.store.erase(MemoryStore::erase) {
             log(&format!("memory not erased: {error}"));
             self.presenter.notify("Memory could not be fully erased.");
         }
@@ -234,6 +239,12 @@ impl App {
             self.presenter.notify(NOT_SAVED);
         }
         self.publish_memory();
+    }
+
+    pub(super) fn reopen_memory(&mut self) {
+        if self.memories.store.reopen(open_store) {
+            self.memory_changed();
+        }
     }
 
     pub(super) fn memory_changed(&mut self) {

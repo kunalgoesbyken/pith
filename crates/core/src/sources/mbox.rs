@@ -258,6 +258,29 @@ fn decoded_body(headers: &Headers, body: &str, charset: &str) -> String {
     text_of_bytes(&bytes, charset)
 }
 
+fn parts<'a>(body: &'a str, marker: &str) -> Vec<&'a str> {
+    let closing = format!("{marker}--");
+    let mut found = Vec::new();
+    let (mut open, mut offset) = (None, 0);
+    for line in body.split_inclusive('\n') {
+        let name = line.trim_end();
+        if name == marker || name == closing {
+            if let Some(start) = open.take() {
+                found.push(&body[start..offset]);
+            }
+            if name == closing {
+                return found;
+            }
+            open = Some(offset + line.len());
+        }
+        offset += line.len();
+    }
+    if let Some(start) = open {
+        found.push(&body[start..]);
+    }
+    found
+}
+
 fn text_of(headers: &Headers, body: &str, depth: usize) -> Option<(String, bool)> {
     let (mime, boundary, charset) = content_type(headers.get("content-type"));
     if mime.starts_with("multipart/") {
@@ -266,13 +289,7 @@ fn text_of(headers: &Headers, body: &str, depth: usize) -> Option<(String, bool)
         }
         let marker = format!("--{}", boundary?);
         let mut html = None;
-        for part in body.split(marker.as_str()).skip(1) {
-            if part.starts_with("--") {
-                break;
-            }
-            let Some((_, content)) = part.split_once('\n') else {
-                continue;
-            };
+        for content in parts(body, &marker) {
             let (head, inner) = split_head(content);
             match text_of(&Headers::parse(head), inner, depth + 1) {
                 Some((text, false)) if !text.trim().is_empty() => return Some((text, false)),

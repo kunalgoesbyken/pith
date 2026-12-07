@@ -4,6 +4,7 @@ use std::sync::Arc;
 use pith_core::{Event, Profile, ProfileStore, SignOff, Tidied, log};
 
 use super::App;
+use super::slot::Slot;
 use crate::settings::AboutView;
 use crate::system::vault::DpapiVault;
 
@@ -14,21 +15,29 @@ const NOT_SAVED: &str = "About you could not be saved.";
 const NOTICED: &str = "Pith noticed how you end your messages. Keep it in Settings, About you.";
 
 pub struct About {
-    store: Option<ProfileStore>,
+    store: Slot<ProfileStore>,
     noticed: Vec<String>,
+}
+
+fn open_store(path: &Path) -> Result<ProfileStore, String> {
+    ProfileStore::open(path.to_path_buf(), Box::new(DpapiVault))
 }
 
 impl About {
     pub fn open(data_dir: Option<&Path>) -> Self {
-        let store = data_dir.and_then(|dir| {
-            ProfileStore::open(dir.join(ABOUT_FILE), Box::new(DpapiVault))
-                .inspect_err(|error| log(&format!("about you not loaded: {error}")))
-                .ok()
-        });
+        let store = Slot::open(
+            data_dir.map(|dir| dir.join(ABOUT_FILE)),
+            "about you",
+            open_store,
+        );
         Self {
             store,
             noticed: Vec::new(),
         }
+    }
+
+    pub fn expire_copies(&self) {
+        self.store.expire_copies();
     }
 
     fn lines(&self) -> Vec<String> {
@@ -66,10 +75,7 @@ impl About {
 
     fn erase(&mut self) -> Result<(), &'static str> {
         self.noticed.clear();
-        let Some(store) = &mut self.store else {
-            return Ok(());
-        };
-        store.erase().map_err(|error| {
+        self.store.erase(ProfileStore::erase).map_err(|error| {
             log(&format!("about you not erased: {error}"));
             "About you could not be fully erased."
         })
@@ -116,6 +122,12 @@ impl App {
         if !self.about.noticed.contains(&line) {
             self.about.noticed.push(line);
             self.presenter.notify(NOTICED);
+            self.about_changed();
+        }
+    }
+
+    pub(super) fn reopen_about(&mut self) {
+        if self.about.store.reopen(open_store) {
             self.about_changed();
         }
     }

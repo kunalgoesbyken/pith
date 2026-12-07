@@ -54,6 +54,13 @@ impl Kind {
             Self::Outlook | Self::Thunderbird => MAIL_DAYS,
         }
     }
+
+    pub(crate) fn ahead_days(self) -> i64 {
+        match self {
+            Self::Calendar | Self::Outlook => CALENDAR_AHEAD_DAYS + 2,
+            Self::Thunderbird => 1,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,7 +78,9 @@ impl Entry {
 
     pub(crate) fn expired(&self, now: u64) -> bool {
         let keep = self.kind.keep_days().min(RETENTION_DAYS) * DAY;
+        let ahead = self.kind.ahead_days() * DAY;
         self.at < now.saturating_sub(keep.unsigned_abs())
+            || self.at > now.saturating_add(ahead.unsigned_abs())
     }
 }
 

@@ -76,9 +76,12 @@ impl Preferences {
             return Ok(());
         };
         let recovered = Config::repair(path, self.saved.apps)?;
+        self.file = FileState {
+            problem: recovered.notice(),
+            locked: recovered.locked(),
+            refused: None,
+        };
         self.saved = recovered.config;
-        self.file = FileState::default();
-        self.read_file();
         Ok(())
     }
 

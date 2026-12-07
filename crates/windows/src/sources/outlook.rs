@@ -119,7 +119,7 @@ fn each(
 fn appointments(session: &Obj, now: i64, zone: Zone<'_>) -> Result<Vec<SourceEntry>, String> {
     let local = zone.to_local(now);
     let from = (local.div_euclid(DAY) - pith_core::CALENDAR_BACK_DAYS) * DAY;
-    let to = local + pith_core::CALENDAR_AHEAD_DAYS * DAY;
+    let to = (local.div_euclid(DAY) + pith_core::CALENDAR_AHEAD_DAYS + 1) * DAY;
     let filter = format!(
         "[Start] < '{}' AND [End] > '{}'",
         outlook_restrict_text(to),
@@ -165,8 +165,13 @@ fn mail(
     (now, zone): (i64, Zone<'_>),
     sent: bool,
 ) -> Result<Vec<SourceEntry>, String> {
-    let since = zone.to_local(now) - pith_core::MAIL_DAYS * DAY;
-    let filter = format!("[{field}] >= '{}'", outlook_restrict_text(since));
+    let local = zone.to_local(now);
+    let (since, until) = (local - pith_core::MAIL_DAYS * DAY, local + DAY);
+    let filter = format!(
+        "[{field}] >= '{}' AND [{field}] <= '{}'",
+        outlook_restrict_text(since),
+        outlook_restrict_text(until)
+    );
     let items = items_in(
         session,
         folder,

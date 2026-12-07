@@ -31,7 +31,11 @@ impl Rules {
 
     pub(super) fn utc_of_wall(&self, wall: i64) -> i64 {
         let known = self.0.partition_point(|step| step.wall <= wall);
-        wall - self.offset_before(known)
+        let offset = match known.checked_sub(1).map(|last| &self.0[last]) {
+            Some(step) if wall < step.wall + (step.to - step.from) => step.from,
+            _ => self.offset_before(known),
+        };
+        wall - offset
     }
 }
 
@@ -148,7 +152,7 @@ impl Observance {
     fn onsets(&self, start: i64, from: i64, limit: i64, work: &mut Work) -> Option<Vec<i64>> {
         let mut onsets = match &self.rule {
             Some(text) => {
-                let rule = rule(text)?;
+                let rule = rule(text, true)?;
                 let until = rule.until.map(|stamp| match stamp.clock {
                     Clock::Utc => stamp.secs + from,
                     _ if stamp.all_day => stamp.secs + DAY - 1,

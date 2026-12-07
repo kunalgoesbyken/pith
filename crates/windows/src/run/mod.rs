@@ -11,6 +11,7 @@ mod keyboard;
 mod memory;
 mod preferences;
 mod presenter;
+mod slot;
 mod sources;
 mod stats;
 mod style;
@@ -21,7 +22,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use pith_core::{
     Config, Engine, Event, ModelPreset, Observer, Preferences, TrayCommand, UpdateWatch,
@@ -59,6 +60,7 @@ use presenter::Presenter;
 use sources::Linked;
 use style::Style;
 
+const STORES_EVERY: Duration = Duration::from_secs(10);
 const TIMER_POLL: usize = 1;
 const TIMER_DEBOUNCE: usize = 2;
 const TIMER_REARM: usize = 3;
@@ -135,6 +137,7 @@ struct App {
     reading: bool,
     updates: UpdateWatch,
     updater: Option<Arc<dyn Updater>>,
+    stores_tended: Instant,
 }
 
 impl App {
@@ -190,6 +193,7 @@ impl App {
             source: options.source,
             asking: None,
             reading: false,
+            stores_tended: Instant::now(),
         };
         app.keyboard.set_trigger(config.enabled);
         app.keyboard.set_toggle(true);
@@ -262,6 +266,7 @@ impl App {
         self.engine.forget_stale(Instant::now());
         self.save_memory(false);
         self.refresh_memory_ages();
+        self.tend_stores();
         self.poll_sources();
         self.scheduled_update_check();
         self.presenter.poll(&self.prefs);
@@ -269,6 +274,22 @@ impl App {
             self.reader.poke();
         }
         self.drain()
+    }
+
+    fn tend_stores(&mut self) {
+        if self.stores_tended.elapsed() < STORES_EVERY {
+            return;
+        }
+        self.stores_tended = Instant::now();
+        self.reopen_memory();
+        self.reopen_sources();
+        self.reopen_about();
+        self.reopen_style();
+        self.about.expire_copies();
+        self.style.expire_copies();
+        if let Some(path) = self.prefs.config_path() {
+            pith_core::expire_copies(path);
+        }
     }
 
     fn serve(&mut self) -> bool {

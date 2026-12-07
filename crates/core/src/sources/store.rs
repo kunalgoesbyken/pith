@@ -4,7 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{Entry, Kind, MAX_ENTRIES, RETENTION_DAYS};
 use crate::config::stored::{
-    ASIDE_KEPT, erase_owned, expire_asides, open_sealed, remove_asides, write_private,
+    ASIDE_KEPT, FUTURE_SLACK, erase_owned, expire_asides, open_sealed, remove_asides, remove_live,
+    write_private,
 };
 use crate::style::Vault;
 
@@ -150,9 +151,10 @@ impl SourceStore {
         if !self.dirty {
             return Ok(());
         }
-        if self.entries.is_empty() && self.calendar.is_empty() {
-            self.synced.clear();
-            return self.erase();
+        if self.entries.is_empty() && self.calendar.is_empty() && self.synced.is_empty() {
+            remove_live(&self.path)?;
+            self.dirty = false;
+            return Ok(());
         }
         let document = Document {
             version: VERSION,
@@ -170,16 +172,18 @@ impl SourceStore {
 
     fn trim(&mut self, now: u64) {
         let stale = now.saturating_sub(RETENTION_DAYS.unsigned_abs() * DAY);
+        let ahead = now.saturating_add(FUTURE_SLACK.as_secs());
+        let current = |at: u64| (stale..=ahead).contains(&at);
         let kinds: Vec<Kind> = self
             .synced
             .iter()
-            .filter(|known| known.at < stale)
+            .filter(|known| !current(known.at))
             .map(|known| known.kind)
             .collect();
         let before = (self.entries.len(), self.synced.len());
         self.entries
             .retain(|entry| !entry.expired(now) && !kinds.contains(&entry.kind));
-        self.synced.retain(|known| known.at >= stale);
+        self.synced.retain(|known| current(known.at));
         self.entries.truncate(MAX_ENTRIES * Kind::ALL.len());
         let mut bytes: usize = self.entries.iter().map(Entry::bytes).sum();
         while bytes > MAX_BYTES && !self.entries.is_empty() {

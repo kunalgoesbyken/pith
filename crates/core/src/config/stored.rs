@@ -73,9 +73,28 @@ pub fn patch(source: &str, before: &Config, after: &Config) -> Result<String, St
     Ok(document.to_string())
 }
 
+const UTF16_LITTLE_BOM: [u8; 2] = [0xff, 0xfe];
+const UTF16_BIG_BOM: [u8; 2] = [0xfe, 0xff];
+
+fn utf16_text(bytes: &[u8], unit: fn([u8; 2]) -> u16) -> String {
+    char::decode_utf16(bytes.chunks_exact(2).map(|pair| unit([pair[0], pair[1]])))
+        .map(|decoded| decoded.unwrap_or(char::REPLACEMENT_CHARACTER))
+        .collect()
+}
+
+fn decoded(bytes: &[u8]) -> String {
+    if let Some(rest) = bytes.strip_prefix(&UTF16_LITTLE_BOM) {
+        return utf16_text(rest, u16::from_le_bytes);
+    }
+    if let Some(rest) = bytes.strip_prefix(&UTF16_BIG_BOM) {
+        return utf16_text(rest, u16::from_be_bytes);
+    }
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
 pub fn read(path: &Path) -> Result<Option<String>, String> {
-    match std::fs::read_to_string(path) {
-        Ok(source) => Ok(Some(source)),
+    match std::fs::read(path) {
+        Ok(bytes) => Ok(Some(decoded(&bytes))),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.to_string()),
     }
@@ -90,6 +109,7 @@ fn beside(path: &Path, suffix: &str) -> PathBuf {
 const ASIDE: &str = ".bad";
 const STAGING: &str = ".tmp";
 pub(crate) const ASIDE_KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+pub(crate) const FUTURE_SLACK: Duration = Duration::from_secs(24 * 60 * 60);
 
 pub(crate) fn aside_path(path: &Path) -> PathBuf {
     beside(path, ASIDE)
@@ -166,9 +186,20 @@ pub(crate) fn reserve_aside(path: &Path) -> PathBuf {
     target
 }
 
+fn stamp_now(path: &Path) {
+    let stamped = std::fs::File::options()
+        .write(true)
+        .open(path)
+        .and_then(|file| file.set_modified(SystemTime::now()));
+    if let Err(error) = stamped {
+        log(&format!("copy not dated: {error}"));
+    }
+}
+
 pub(crate) fn set_aside(path: &Path) -> Result<PathBuf, String> {
     let target = reserve_aside(path);
     std::fs::rename(path, &target).map_err(|error| error.to_string())?;
+    stamp_now(&target);
     Ok(target)
 }
 
@@ -183,22 +214,32 @@ pub(crate) fn remove_asides(path: &Path) {
 pub(crate) fn expire_asides(path: &Path, kept: Duration) {
     let now = SystemTime::now();
     for aside in asides(path) {
-        let age = std::fs::metadata(&aside)
-            .and_then(|meta| meta.modified())
-            .ok()
-            .and_then(|modified| now.duration_since(modified).ok());
-        if age.is_some_and(|age| age > kept)
-            && let Err(error) = remove_if_present(&aside)
-        {
-            log(&format!("expired copy not removed: {error}"));
+        let Ok(modified) = std::fs::metadata(&aside).and_then(|meta| meta.modified()) else {
+            continue;
+        };
+        match now.duration_since(modified) {
+            Ok(age) if age > kept => {
+                if let Err(error) = remove_if_present(&aside) {
+                    log(&format!("expired copy not removed: {error}"));
+                }
+            }
+            Err(ahead) if ahead.duration() > FUTURE_SLACK => stamp_now(&aside),
+            _ => {}
         }
     }
 }
 
-pub(crate) fn erase_owned(path: &Path) -> Result<(), String> {
-    let mut result = Ok(());
-    let owned = [path.to_path_buf(), beside(path, STAGING)];
-    for file in owned.into_iter().chain(asides(path)) {
+pub fn expire_copies(path: &Path) {
+    expire_asides(path, ASIDE_KEPT);
+}
+
+pub(crate) fn remove_live(path: &Path) -> Result<(), String> {
+    remove_if_present(path).and(remove_if_present(&beside(path, STAGING)))
+}
+
+pub fn erase_owned(path: &Path) -> Result<(), String> {
+    let mut result = remove_live(path);
+    for file in asides(path) {
         result = result.and(remove_if_present(&file));
     }
     result
