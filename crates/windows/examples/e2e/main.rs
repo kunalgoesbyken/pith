@@ -98,6 +98,9 @@ fn selected_exactly(only: &str, name: &str) -> bool {
 }
 
 fn main() {
+    if harness::reader::serve_if_asked() {
+        return;
+    }
     let mut args = std::env::args().skip(1);
     let model = model_file(PathBuf::from(
         args.next().expect("model path or model folder"),

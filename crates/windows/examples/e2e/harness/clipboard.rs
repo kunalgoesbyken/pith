@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use windows::Win32::System::DataExchange::{
     CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
@@ -162,3 +162,25 @@ pub(crate) fn object_format_present() -> bool {
 }
 
 const GDI_OBJECT_FORMAT: u32 = 0x300;
+
+pub(crate) fn empty_while_held(hold: Duration, text: &str) -> Option<Duration> {
+    use windows::Win32::System::DataExchange::EmptyClipboard;
+
+    if !open_clipboard() {
+        return None;
+    }
+    std::thread::sleep(hold);
+    let started = Instant::now();
+    unsafe {
+        let _ = EmptyClipboard();
+    }
+    let took = started.elapsed();
+    let units: Vec<u8> = text
+        .encode_utf16()
+        .chain(Some(0))
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    store(CF_UNICODETEXT.0 as u32, &units);
+    let _ = unsafe { CloseClipboard() };
+    Some(took)
+}

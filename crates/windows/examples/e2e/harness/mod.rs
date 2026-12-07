@@ -5,6 +5,7 @@ pub(crate) mod fixtures;
 pub(crate) mod focus;
 pub(crate) mod insert;
 pub(crate) mod memory;
+pub(crate) mod reader;
 pub(crate) mod rig;
 pub(crate) mod screen;
 pub(crate) mod slow;

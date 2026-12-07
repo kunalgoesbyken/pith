@@ -10,9 +10,11 @@ use pith_core::{
 use pith_windows::{APPS, DpapiVault, Inbound, UiEvent};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, SendMessageW, WM_ENDSESSION, WM_QUERYENDSESSION,
+    FindWindowW, IDNO, PostMessageW, SendMessageW, WM_COMMAND, WM_ENDSESSION, WM_QUERYENDSESSION,
 };
-use windows::core::w;
+use windows::core::{PCWSTR, w};
+
+use crate::common::wide;
 
 use crate::checks::diagnostics::status_line;
 use crate::harness::fixtures::{PROSE, rig_config};
@@ -24,6 +26,11 @@ const TRIP_QUERY: &str = "Remind me that my flight to Lisbon departs on Monday a
 const SESSION_NOTE: &str =
     "The zebra crossing permits for the Madrid depot expire before the third of June.";
 const SESSION_WORDS: &str = "Madrid depot";
+const PROMPT_NOTE: &str =
+    "The ferry timetable for the Porto harbour changes before the fourth of July.";
+const PROMPT_WORDS: &str = "Porto harbour";
+const PROMPT_TITLE: &str = "Forget my style";
+const PROMPT_APPEARS: Duration = Duration::from_secs(5);
 
 fn now() -> u64 {
     SystemTime::now()
@@ -520,5 +527,48 @@ pub(crate) fn end_of_session(rig: &mut Rig) {
         stats.as_ref().is_ok_and(|shown| *shown >= 1),
         format!("{stats:?}"),
     );
+    rig.apply(Setting::LongMemory(true));
+    rig.inbox.post(Inbound::Seen(Glimpse {
+        app: "slack".into(),
+        title: "Team".into(),
+        text: PROMPT_NOTE.into(),
+        at: Instant::now(),
+        window: 0,
+    }));
+    rig.settle(Duration::from_millis(1500));
+    rig.check(
+        "control: the second memory sentence is not on disk yet",
+        !holds(PROMPT_WORDS),
+        String::new(),
+    );
+    rig.inbox.post(Inbound::Ui(UiEvent::ForgetStyle));
+    let title = wide(PROMPT_TITLE);
+    let started = Instant::now();
+    let prompt = loop {
+        match unsafe { FindWindowW(None, PCWSTR(title.as_ptr())) } {
+            Ok(dialog) => break Some(dialog),
+            Err(_) if started.elapsed() > PROMPT_APPEARS => break None,
+            Err(_) => std::thread::sleep(Duration::from_millis(50)),
+        }
+    };
+    rig.check(
+        "setup: a confirm box is open",
+        prompt.is_some(),
+        String::new(),
+    );
+    unsafe {
+        SendMessageW(control(), WM_ENDSESSION, Some(WPARAM(1)), Some(LPARAM(0)));
+    }
+    rig.check(
+        "WM_ENDSESSION flushes memory while a confirm box is open",
+        holds(PROMPT_WORDS),
+        String::new(),
+    );
+    if let Some(dialog) = prompt {
+        unsafe {
+            let _ = PostMessageW(Some(dialog), WM_COMMAND, WPARAM(IDNO.0 as usize), LPARAM(0));
+        }
+    }
+    rig.settle(Duration::from_millis(500));
     rig.apply(Setting::LongMemory(false));
 }

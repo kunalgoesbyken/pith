@@ -3,7 +3,7 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
-use pith_windows::{Trigger, paste, paste_reporting};
+use pith_windows::{Trigger, fail_next_offer, paste, paste_reporting};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_SHIFT, VK_SPACE};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -16,12 +16,13 @@ use pith_core::Action;
 
 use crate::harness::actions::{is_hide, is_request};
 use crate::harness::clipboard::{
-    clipboard_bytes, clipboard_text, object_format_present, set_clipboard_object,
+    clipboard_bytes, clipboard_text, empty_while_held, object_format_present, set_clipboard_object,
     set_clipboard_text, set_clipboard_with,
 };
 use crate::harness::edit::{get_text, set_text};
 use crate::harness::fixtures::PROSE;
 use crate::harness::focus::{chord, focus, hold, release};
+use crate::harness::reader::OtherReader;
 use crate::harness::rig::Rig;
 use crate::harness::window::{
     Field, SUGGEST_CHORDS, delay_paste, spawn_active_window, spawn_key_window,
@@ -29,6 +30,21 @@ use crate::harness::window::{
 
 const OLD: &str = "OLD-CLIPBOARD";
 const SETTLE: Duration = Duration::from_millis(2500);
+const SLOW_READ_MS: u64 = 1500;
+const OTHER_READS_AFTER_MS: u64 = 400;
+const EMPTY_AFTER: Duration = Duration::from_millis(450);
+const EMPTY_RETURNS_WITHIN: Duration = Duration::from_millis(150);
+
+fn wait_for_text(edit: isize, wanted: &str, limit: Duration) -> bool {
+    let started = std::time::Instant::now();
+    while started.elapsed() < limit {
+        if get_text(edit) == wanted {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    get_text(edit) == wanted
+}
 
 fn paste_windows() -> (Field, Field) {
     static WINDOWS: OnceLock<(Field, Field)> = OnceLock::new();
@@ -156,6 +172,90 @@ pub(crate) fn paste_clipboard_care(rig: &mut Rig) {
             "clipboard {:?}, text {:?}",
             clipboard_text(),
             get_text(one.edit)
+        ),
+    );
+
+    set_text(one.edit, "");
+    set_clipboard_with(OLD, "PithE2ECustom", b"custom bytes");
+    delay_paste(one, SLOW_READ_MS);
+    let other = OtherReader::spawn(OTHER_READS_AFTER_MS);
+    rig.check(
+        "paste setup: a second clipboard reader runs in another process",
+        other.is_some(),
+        String::new(),
+    );
+    paste("SLOW-AGAIN".into(), Trigger::Chord);
+    std::thread::sleep(Duration::from_secs(4));
+    rig.check(
+        "a clipboard reader other than the target does not start the restore early",
+        get_text(one.edit) == "SLOW-AGAIN" && clipboard_text().as_deref() == Some(OLD),
+        format!(
+            "text {:?}, clipboard {:?}",
+            get_text(one.edit),
+            clipboard_text()
+        ),
+    );
+    drop(other);
+
+    delay_paste(one, 0);
+    set_text(one.edit, "");
+    set_clipboard_text(OLD);
+    paste("ONE".into(), Trigger::Chord);
+    let first = wait_for_text(one.edit, "ONE", Duration::from_secs(3));
+    hold(VK_CONTROL);
+    paste("TWO".into(), Trigger::Chord);
+    std::thread::sleep(Duration::from_millis(300));
+    set_clipboard_text("COPIED-BETWEEN");
+    release(VK_CONTROL);
+    std::thread::sleep(SETTLE);
+    rig.check(
+        "a copy made while the second paste of a chain waits is not overwritten",
+        first
+            && clipboard_text().as_deref() == Some("COPIED-BETWEEN")
+            && get_text(one.edit) == "ONETWO",
+        format!(
+            "first {first}, clipboard {:?}, text {:?}",
+            clipboard_text(),
+            get_text(one.edit)
+        ),
+    );
+
+    set_text(one.edit, "");
+    set_clipboard_text(OLD);
+    delay_paste(one, SLOW_READ_MS);
+    paste("RACE".into(), Trigger::Chord);
+    let read = wait_for_text(one.edit, "RACE", Duration::from_secs(6));
+    let took = empty_while_held(EMPTY_AFTER, "THEIR-COPY");
+    std::thread::sleep(SETTLE);
+    delay_paste(one, 0);
+    rig.check(
+        "another program emptying the clipboard while Pith waits to open it is not held up",
+        read && took.is_some_and(|took| took < EMPTY_RETURNS_WITHIN),
+        format!("read {read}, took {took:?}"),
+    );
+    rig.check(
+        "the clipboard that program wrote is not replaced by the old one",
+        clipboard_text().as_deref() == Some("THEIR-COPY"),
+        format!("clipboard {:?}", clipboard_text()),
+    );
+
+    set_text(one.edit, "");
+    set_clipboard_with(OLD, "PithE2ECustom", b"custom bytes");
+    fail_next_offer();
+    let failed = paste_here("REFUSED");
+    let reported = failed.recv_timeout(Duration::from_secs(5)).is_ok();
+    std::thread::sleep(Duration::from_millis(800));
+    rig.check(
+        "a paste whose clipboard offer fails gives the old clipboard back",
+        reported
+            && get_text(one.edit).is_empty()
+            && clipboard_text().as_deref() == Some(OLD)
+            && clipboard_bytes("PithE2ECustom").as_deref() == Some(b"custom bytes".as_slice()),
+        format!(
+            "reported {reported}, text {:?}, clipboard {:?}, custom {:?}",
+            get_text(one.edit),
+            clipboard_text(),
+            clipboard_bytes("PithE2ECustom")
         ),
     );
 

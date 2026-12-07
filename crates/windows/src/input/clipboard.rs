@@ -1,5 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -45,6 +46,7 @@ const OPEN_TRIES: u32 = 100;
 const SAVE_BUDGET: usize = 64 << 20;
 const HANDLE_FORMATS: std::ops::RangeInclusive<u32> = 0x200..=0x3FF;
 const WAKE: u32 = WM_APP;
+static REFUSE_NEXT_OFFER: AtomicBool = AtomicBool::new(false);
 const OWNER_CLASS: PCWSTR = w!("PithPasteOwner");
 const PRIVACY_FORMATS: [&str; 3] = [
     "ExcludeClipboardContentFromMonitorProcessing",
@@ -258,6 +260,11 @@ fn unicode_bytes(text: &str) -> Vec<u8> {
         .collect()
 }
 
+#[doc(hidden)]
+pub fn fail_next_offer() {
+    REFUSE_NEXT_OFFER.store(true, Ordering::SeqCst);
+}
+
 pub fn copy(text: &str) -> bool {
     if !open(None) {
         return false;
@@ -288,8 +295,10 @@ fn offer(text: &str, unchanged_since: Option<u32>) -> bool {
         return false;
     }
     empty();
-    unsafe {
-        let _ = SetClipboardData(id(CF_UNICODETEXT), None);
+    if !REFUSE_NEXT_OFFER.swap(false, Ordering::SeqCst) {
+        unsafe {
+            let _ = SetClipboardData(id(CF_UNICODETEXT), None);
+        }
     }
     mark_private();
     let delayed = unsafe { IsClipboardFormatAvailable(id(CF_UNICODETEXT)) }.is_ok();

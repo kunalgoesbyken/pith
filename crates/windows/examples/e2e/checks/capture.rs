@@ -4,12 +4,12 @@ use pith_core::{Setting, TrayCommand};
 use pith_windows::KeyAction;
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetWindowDisplayAffinity, IsWindow, IsWindowVisible, PostMessageW, SW_HIDE,
-    SW_SHOW, ShowWindow, WM_CLOSE,
+    BM_CLICK, FindWindowExW, FindWindowW, GetWindowDisplayAffinity, IsWindow, IsWindowVisible,
+    PostMessageW, SW_HIDE, SW_SHOW, SendMessageW, ShowWindow, WM_CLOSE,
 };
-use windows::core::w;
+use windows::core::{PCWSTR, w};
 
-use crate::common::{capture, overlay_visible, overlay_window, png, window_rect};
+use crate::common::{capture, overlay_visible, overlay_window, png, wide, window_rect};
 use crate::harness::fixtures::PROSE;
 use crate::harness::rig::Rig;
 
@@ -17,6 +17,9 @@ const LEFT_SKIP_PX: usize = 10;
 const CHANNEL_DELTA: i32 = 24;
 const HIDDEN_BELOW: f64 = 0.015;
 const SHOWN_ABOVE: f64 = 0.03;
+const PRIVACY_PAGE: &str = "Privacy & data";
+const HIDE_SWITCH: &str = "Hide suggestions from screen sharing and screenshots";
+const SWITCH_TAKES_EFFECT: Duration = Duration::from_secs(3);
 const WDA_NONE: u32 = 0;
 const WDA_EXCLUDEFROMCAPTURE: u32 = 0x11;
 
@@ -192,6 +195,78 @@ fn settings_report(rig: &mut Rig, mode: &str, hidden: bool) {
     }
 }
 
+fn press(window: HWND, name: &str) -> bool {
+    let text = wide(name);
+    let started = std::time::Instant::now();
+    while started.elapsed() < SWITCH_TAKES_EFFECT {
+        if let Ok(control) =
+            unsafe { FindWindowExW(Some(window), None, None, PCWSTR(text.as_ptr())) }
+        {
+            unsafe {
+                SendMessageW(control, BM_CLICK, None, None);
+            }
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    false
+}
+
+fn affinity_becomes(window: HWND, wanted: u32) -> u32 {
+    let started = std::time::Instant::now();
+    let mut affinity = u32::MAX;
+    while started.elapsed() < SWITCH_TAKES_EFFECT {
+        affinity = u32::MAX;
+        unsafe {
+            let _ = GetWindowDisplayAffinity(window, &mut affinity);
+        }
+        if affinity == wanted {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    affinity
+}
+
+fn real_switch(rig: &mut Rig) {
+    rig.command(TrayCommand::Open);
+    let started = std::time::Instant::now();
+    let window = loop {
+        match settings_window().filter(|hwnd| unsafe { IsWindowVisible(*hwnd).as_bool() }) {
+            Some(hwnd) => break Some(hwnd),
+            None if started.elapsed() > Duration::from_secs(5) => break None,
+            None => std::thread::sleep(Duration::from_millis(100)),
+        }
+    };
+    let Some(window) = window else {
+        return rig.check(
+            "settings switch: the window opened",
+            false,
+            "no window".into(),
+        );
+    };
+    let opened = press(window, PRIVACY_PAGE);
+    rig.check(
+        "settings switch: the Privacy page opened",
+        opened,
+        String::new(),
+    );
+    let off = press(window, HIDE_SWITCH);
+    let affinity = affinity_becomes(window, WDA_NONE);
+    rig.check(
+        "turning the switch off inside Settings shows the window to screen capture at once",
+        off && affinity == WDA_NONE,
+        format!("pressed {off}, affinity {affinity:#x}"),
+    );
+    let on = press(window, HIDE_SWITCH);
+    let affinity = affinity_becomes(window, WDA_EXCLUDEFROMCAPTURE);
+    rig.check(
+        "turning the switch back on inside Settings hides the window from screen capture at once",
+        on && affinity == WDA_EXCLUDEFROMCAPTURE,
+        format!("pressed {on}, affinity {affinity:#x}"),
+    );
+}
+
 pub(crate) fn settings_capture_exclusion(rig: &mut Rig) {
     rig.apply(Setting::HideFromCapture(true));
     settings_report(rig, "default", true);
@@ -199,6 +274,7 @@ pub(crate) fn settings_capture_exclusion(rig: &mut Rig) {
     settings_report(rig, "key off", false);
     rig.apply(Setting::HideFromCapture(true));
     settings_report(rig, "key back on", true);
+    real_switch(rig);
     if let Some(hwnd) = settings_window() {
         unsafe {
             let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));

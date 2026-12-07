@@ -21,7 +21,7 @@ pub use control::reveal_running_instance;
 #[doc(hidden)]
 pub use field::faults::Faults;
 pub use field::reader::{Reader, SnapshotCallback, Source};
-pub use input::clipboard::{Trigger, paste, paste_reporting};
+pub use input::clipboard::{Trigger, fail_next_offer, paste, paste_reporting};
 pub use input::keys::KeyAction;
 pub use onboarding::{
     Controls, Event as OnboardingEvent, Onboarding, Outcome, Step as OnboardingStep,
