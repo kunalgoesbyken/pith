@@ -34,6 +34,7 @@ struct Script {
     outlook: Option<OutlookHandler>,
     outlook_calls: usize,
     deadline: Option<Duration>,
+    hung_after: Option<Duration>,
     shift: i64,
 }
 
@@ -43,6 +44,7 @@ static SCRIPT: Mutex<Script> = Mutex::new(Script {
     outlook: None,
     outlook_calls: 0,
     deadline: None,
+    hung_after: None,
     shift: 0,
 });
 
@@ -81,6 +83,10 @@ impl Gateway for Scripted {
 
     fn deadline(&self) -> Duration {
         script().deadline.unwrap_or_else(|| Live.deadline())
+    }
+
+    fn hung_after(&self) -> Duration {
+        script().hung_after.unwrap_or_else(|| Live.hung_after())
     }
 
     fn now(&self) -> i64 {
@@ -225,6 +231,10 @@ fn mailbox(root: &Path) {
     ));
     mbox.push_str(&format!(
         "\nFrom - Mon Dec 01 10:30:00 2026\nFrom: Marta Silva <marta@example.com>\nSubject: Berth allocation notice\nDate: {}\nContent-Type: multipart/alternative; boundary=\"alt\"\n\n--alt\nContent-Type: text/html; charset=utf-8\n\n<p>Your berth allocation for the spring season is confirmed, please collect the keys from the harbour office.</p>\n--alt--\n",
+        stamp(1)
+    ));
+    mbox.push_str(&format!(
+        "\nFrom - Mon Dec 01 13:00:00 2026\nFrom: Omar <omar@example.com>\nSubject: Berth import rerun\nDate: {}\nContent-Type: multipart/mixed; boundary=\"bound\"\n\n--bound\nContent-Type: multipart/alternative; boundary=\"bound2\"\n\n--bound2\nContent-Type: text/plain; charset=utf-8\n\nPlease rerun the harbour import with --boundary=3 and confirm the berth number.\n--bound2--\n--bound--\n",
         stamp(1)
     ));
     mbox.push_str(&format!(
@@ -622,8 +632,8 @@ fn thunderbird_rows(rig: &mut Rig, dir: &Path, store: &Path) {
         .map(|entry| (entry.title.clone(), entry.text.clone()))
         .unwrap_or_default();
     rig.check(
-        "Thunderbird: two mails are kept, the cut, deleted and old ones are not, and the subject is decoded",
-        read && mail.len() == 2 && first.0 == "Re: Harbour invoice 4471 overdue",
+        "Thunderbird: three mails are kept, the cut, deleted and old ones are not, and the subject is decoded",
+        read && mail.len() == 3 && first.0 == "Re: Harbour invoice 4471 overdue",
         format!("{} {first:?}", mail.len()),
     );
     let berth = mail
@@ -635,6 +645,16 @@ fn thunderbird_rows(rig: &mut Rig, dir: &Path, store: &Path) {
         "Thunderbird: an HTML part that comes right before the closing boundary is read",
         berth.contains("berth allocation for the spring season is confirmed"),
         berth.clone(),
+    );
+    let rerun = mail
+        .iter()
+        .find(|entry| entry.title == "Berth import rerun")
+        .map(|entry| entry.text.clone())
+        .unwrap_or_default();
+    rig.check(
+        "Thunderbird: a boundary that starts like another one (bound2 inside bound) and a flag like --boundary=3 inside the text do not cut the mail",
+        rerun.contains("Please rerun the harbour import with --boundary=3 and confirm the berth number"),
+        rerun.clone(),
     );
     rig.check(
         "Thunderbird: the body is decoded, quotes and signature are dropped, an inner From line is text",
@@ -797,6 +817,8 @@ fn zone_rows(rig: &mut Rig) {
             && find("Floating after the change").is_some_and(|entry| entry.at == at(16, 16)),
         format!("{series:?}"),
     );
+    gap_rows(rig);
+    repeat_rows(rig);
     let live = system_zone();
     let original = Command::new("tzutil")
         .arg("/g")
@@ -819,6 +841,124 @@ fn zone_rows(rig: &mut Rig) {
         "DST: the Windows zone gives -08:00 in winter and -07:00 in summer for Pacific time, and converts back",
         switched && restored && cold == -8 * 3600 && warm == -7 * 3600 && utc_back == summer,
         format!("{switched} {restored} {cold} {warm} {utc_back} {original}"),
+    );
+}
+
+fn gap_rows(rig: &mut Rig) {
+    let utc = |_: i64| 0;
+    let now = days_from_civil(2026, 3, 8) * DAY;
+    let mut ics = String::from("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n");
+    ics.push_str(&american_zone("America/New_York", ("-0500", "-0400")));
+    for (uid, local) in [
+        ("gap", "20260308T023000"),
+        ("edge", "20260308T020000"),
+        ("after", "20260308T030000"),
+        ("before", "20260308T013000"),
+    ] {
+        ics.push_str(&format!(
+            "BEGIN:VEVENT\r\nUID:{uid}@e2e\r\nDTSTART;TZID=America/New_York:{local}\r\nSUMMARY:NY {uid}\r\nEND:VEVENT\r\n"
+        ));
+    }
+    ics.push_str("END:VCALENDAR\r\n");
+    let entries = read_calendar(&ics, now, Zone::new(&utc)).unwrap_or_default();
+    let when = |title: &str| {
+        entries
+            .iter()
+            .find(|entry| entry.title == title)
+            .map(|entry| entry.at)
+    };
+    let at = |hour: i64, minute: i64| {
+        (days_from_civil(2026, 3, 8) * DAY + hour * 3600 + minute * 60) as u64
+    };
+    rig.check(
+        "DST: a local time inside the spring-forward gap uses the offset from before the gap (02:30 New York is 07:30Z)",
+        when("NY gap") == Some(at(7, 30)),
+        format!("{:?}", when("NY gap")),
+    );
+    rig.check(
+        "DST: the first local time of the gap and the first one after it both land on 07:00Z, the time before the gap on 06:30Z",
+        when("NY edge") == Some(at(7, 0))
+            && when("NY after") == Some(at(7, 0))
+            && when("NY before") == Some(at(6, 30)),
+        format!("{:?} {:?} {:?}", when("NY edge"), when("NY after"), when("NY before")),
+    );
+}
+
+fn repeat_rows(rig: &mut Rig) {
+    let utc = |_: i64| 0;
+    let now = days_from_civil(2027, 1, 20) * DAY;
+    let mut ics = String::from("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n");
+    ics.push_str(&zone_block(
+        "Test/Hours",
+        &[(
+            "STANDARD",
+            "19700101T000000",
+            "+0100",
+            "+0100",
+            "RRULE:FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=1;BYHOUR=0\r\n",
+        )],
+    ));
+    for (uid, start, rule) in [
+        (
+            "lastweekday",
+            "20261231T100000",
+            "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1",
+        ),
+        (
+            "secondtolast",
+            "20261230T100000",
+            "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-2",
+        ),
+        (
+            "firstmonday",
+            "20260105T100000",
+            "FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1",
+        ),
+        ("hourly", "20270125T100000", "FREQ=HOURLY;COUNT=5"),
+        ("byhour", "20270125T100000", "FREQ=DAILY;BYHOUR=9,17"),
+        (
+            "weekly",
+            "20270125T100000",
+            "FREQ=WEEKLY;BYDAY=MO;BYSETPOS=1",
+        ),
+        ("ordinal", "20270125T100000", "FREQ=WEEKLY;BYDAY=2MO"),
+        ("plain", "20270125T100000", "FREQ=WEEKLY;BYDAY=TU"),
+    ] {
+        ics.push_str(&format!(
+            "BEGIN:VEVENT\r\nUID:{uid}@e2e\r\nDTSTART:{start}\r\nRRULE:{rule}\r\nSUMMARY:Rule {uid}\r\nEND:VEVENT\r\n"
+        ));
+    }
+    ics.push_str("BEGIN:VEVENT\r\nUID:zoned@e2e\r\nDTSTART;TZID=Test/Hours:20270122T090000\r\nSUMMARY:Rule zoned\r\nEND:VEVENT\r\n");
+    ics.push_str("END:VCALENDAR\r\n");
+    let entries = read_calendar(&ics, now, Zone::new(&utc)).unwrap_or_default();
+    let last = shown(&entries, "Rule lastweekday");
+    rig.check(
+        "RRULE: the last weekday of the month (BYDAY=MO..FR, BYSETPOS=-1) is the Friday 29 Jan, not the Sunday 31st and not the first date",
+        last == ["Fri 29 Jan at 10:00"],
+        format!("{last:?}"),
+    );
+    let second = shown(&entries, "Rule secondtolast");
+    rig.check(
+        "RRULE: BYSETPOS=-2 is the weekday before the last one, and BYSETPOS=1 with BYDAY=MO is the first Monday, not every Monday",
+        second == ["Thu 28 Jan at 10:00"] && shown(&entries, "Rule firstmonday") == ["Mon 1 Feb at 10:00"],
+        format!("{second:?} {:?}", shown(&entries, "Rule firstmonday")),
+    );
+    rig.check(
+        "RRULE: a rule Pith cannot repeat correctly (hourly, BYHOUR, BYSETPOS in a weekly rule, a numbered weekday in a weekly rule) is skipped, not shown once",
+        ["hourly", "byhour", "weekly", "ordinal"]
+            .iter()
+            .all(|uid| shown(&entries, &format!("Rule {uid}")).is_empty()),
+        format!("{:?}", entries.iter().map(|entry| entry.title.clone()).collect::<Vec<_>>()),
+    );
+    rig.check(
+        "RRULE: a plain weekly rule still repeats, and a time zone whose rule carries BYHOUR is still used",
+        shown(&entries, "Rule plain") == ["Tue 26 Jan at 10:00", "Tue 2 Feb at 10:00"]
+            && shown(&entries, "Rule zoned") == ["Fri 22 Jan at 08:00"],
+        format!(
+            "{:?} {:?}",
+            shown(&entries, "Rule plain"),
+            shown(&entries, "Rule zoned")
+        ),
     );
 }
 
@@ -1037,6 +1177,71 @@ fn hung_outlook_rows(rig: &mut Rig, store: &Path) {
     rig.apply(Setting::Source(SourceKind::Outlook, false));
 }
 
+fn hung_for_good_rows(rig: &mut Rig, store: &Path) {
+    let gate = Gate::new();
+    let hold = gate.clone();
+    let reads = Arc::new(AtomicUsize::new(0));
+    {
+        let mut script = script();
+        script.outlook_calls = 0;
+        script.deadline = Some(Duration::from_secs(2));
+        script.hung_after = Some(Duration::from_secs(5));
+        script.outlook = Some(Arc::new(move || {
+            if reads.fetch_add(1, Ordering::SeqCst) == 0 {
+                hold.wait();
+                return Ok(Vec::new());
+            }
+            Ok(vec![outlook_entry(
+                "Meeting after a stuck read",
+                "read again once Pith stopped waiting",
+            )])
+        }));
+    }
+    rig.apply(Setting::Source(SourceKind::Outlook, true));
+    let recovered = wait_until(Duration::from_secs(40), || {
+        titles(store, SourceKind::Outlook)
+            .iter()
+            .any(|title| title == "Meeting after a stuck read")
+    });
+    let calls = script().outlook_calls;
+    rig.check(
+        "Outlook hung for good: after a long wait Pith stops waiting for the stuck read and reads again",
+        recovered && calls == 2,
+        format!("{recovered} {calls}"),
+    );
+    gate.release();
+    std::thread::sleep(Duration::from_secs(1));
+    let after = titles(store, SourceKind::Outlook);
+    rig.check(
+        "Outlook hung for good: the answer that finally comes from the abandoned read changes nothing",
+        after == ["Meeting after a stuck read"],
+        format!("{after:?}"),
+    );
+    {
+        let mut script = script();
+        script.outlook = None;
+        script.deadline = None;
+        script.hung_after = None;
+    }
+    rig.apply(Setting::Source(SourceKind::Outlook, false));
+}
+
+fn empty_read_rows(rig: &mut Rig, store: &Path) {
+    std::thread::sleep(Duration::from_millis(800));
+    script().outlook = Some(Arc::new(|| Ok(Vec::new())));
+    rig.apply(Setting::Source(SourceKind::Outlook, true));
+    let read = wait_until(Duration::from_secs(30), || {
+        store_at(store).is_some_and(|saved| saved.synced(SourceKind::Outlook).is_some())
+    });
+    rig.check(
+        "a read that finds nothing is still remembered as read, so the list does not say it is waiting for the first read",
+        read,
+        format!("{}", store.exists()),
+    );
+    script().outlook = None;
+    rig.apply(Setting::Source(SourceKind::Outlook, false));
+}
+
 fn forget_rows(rig: &mut Rig, store: &Path) {
     rig.apply(Setting::Source(SourceKind::Thunderbird, false));
     let cleared = wait_until(Duration::from_secs(10), || {
@@ -1087,5 +1292,7 @@ pub(crate) fn connected_sources(rig: &mut Rig) {
     feed_rows(rig, &store);
     link_change_rows(rig, &store);
     hung_outlook_rows(rig, &store);
+    hung_for_good_rows(rig, &store);
     forget_rows(rig, &store);
+    empty_read_rows(rig, &store);
 }

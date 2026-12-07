@@ -52,6 +52,7 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms
           "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
       - name: Run the scenarios against Pith's own test windows
+        if: github.event_name != 'workflow_dispatch' || inputs.only != 'heldfiles'
         shell: pwsh
         env:
           PITH_E2E_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || 'capture,expand,replyrecall,onboarding,cfgrecover,cfgnotice,storeage,storeerase,storeaside,endsession,hidesettings' }}
@@ -61,6 +62,19 @@ jobs:
           "## E2E ($env:PITH_E2E_ONLY)" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           Select-String -Path "$env:OUT\e2e.log" -Pattern '^\[(PASS|FAIL|INFO|EXPAND)\]|^RESULT' | ForEach-Object { $_.Line } | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          if ($code -ne 0) { exit $code }
+      - name: Run the scenario with store files that cannot be opened
+        if: github.event_name != 'workflow_dispatch' || inputs.only == '' || contains(inputs.only, 'heldfiles')
+        shell: pwsh
+        env:
+          PITH_E2E_ONLY: heldfiles
+        run: |
+          .\target\release\examples\e2e.exe "$env:RUNNER_TEMP\pith-model" $env:OUT | Tee-Object -FilePath "$env:OUT\held.log"
+          $code = $LASTEXITCODE
+          "## E2E (heldfiles)" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          Select-String -Path "$env:OUT\held.log" -Pattern '^\[(PASS|FAIL|INFO)\]|^RESULT' | ForEach-Object { $_.Line } | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           if ($code -ne 0) { exit $code }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

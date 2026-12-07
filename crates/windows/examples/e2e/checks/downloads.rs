@@ -283,7 +283,7 @@ pub(crate) fn unloadable_model_falls_back(rig: &mut Rig) {
     );
 }
 
-fn answer_dialog(title: PCWSTR, button: i32) -> bool {
+pub(crate) fn answer_dialog(title: PCWSTR, button: i32) -> bool {
     let Ok(dialog) = (unsafe { FindWindowW(DIALOG_CLASS, title) }) else {
         return false;
     };

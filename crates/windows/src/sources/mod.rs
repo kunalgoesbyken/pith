@@ -14,6 +14,7 @@ pub use dispatch::com_selftest;
 pub use outlook::outlook_restrict_text;
 
 const READ_DEADLINE: Duration = Duration::from_secs(90);
+const HUNG_FOR: Duration = Duration::from_secs(10 * 60);
 
 pub struct Pull {
     pub entries: Vec<SourceEntry>,
@@ -25,6 +26,10 @@ pub trait Gateway: Send + Sync {
     fn outlook(&self, now: i64, zone: Zone<'_>) -> Result<Vec<SourceEntry>, String>;
     fn deadline(&self) -> Duration {
         READ_DEADLINE
+    }
+
+    fn hung_after(&self) -> Duration {
+        HUNG_FOR
     }
 
     fn now(&self) -> i64 {

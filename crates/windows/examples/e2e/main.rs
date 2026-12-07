@@ -48,7 +48,8 @@ use crate::checks::privacy::password_field;
 use crate::checks::replyrecall::{REPLY_MESSAGE, reply_uses_recall};
 use crate::checks::sources::{Scripted, connected_sources};
 use crate::checks::storage::{
-    config_recovery, end_of_session, erase_everything, memory_age, set_aside_rules, settings_notice,
+    config_recovery, end_of_session, erase_everything, files_that_cannot_open, hold_stores,
+    memory_age, set_aside_rules, settings_notice,
 };
 use crate::checks::style::{learning_respects_privacy, sign_off_respects_privacy, style_learning};
 use crate::checks::suggestion::{
@@ -124,6 +125,12 @@ fn main() {
     } else {
         0
     };
+    let holding_stores = only
+        .as_deref()
+        .is_some_and(|o| selected_exactly(o, "heldfiles"));
+    if holding_stores {
+        hold_stores(&data_dir);
+    }
     print_memory("idle, model not loaded");
     let a = spawn_test_window("Pith e2e target", 60, 60, ES_MULTILINE | ES_AUTOVSCROLL);
     let b = spawn_test_window("Pith e2e second", 60, 290, ES_MULTILINE | ES_AUTOVSCROLL);
@@ -337,6 +344,11 @@ fn main() {
             println!("--- anchor");
             rig.resume_target();
             overlay_anchors_without_a_usable_caret(&mut rig);
+        }
+        if holding_stores {
+            println!("--- heldfiles");
+            rig.resume_target();
+            files_that_cannot_open(&mut rig);
         }
         let downloads: [(&str, Scenario); 5] = [
             ("voicetoggle", rapid_voice_toggle),
