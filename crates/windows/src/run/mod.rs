@@ -14,7 +14,9 @@ mod sources;
 mod stats;
 mod style;
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use std::time::Instant;
@@ -281,37 +283,12 @@ impl App {
         self.tray_commands()
     }
 
-    fn pump(&mut self) {
-        let mut message = MSG::default();
-        while unsafe { GetMessageW(&mut message, None, 0, 0) }.as_bool() {
-            if !self.presenter.handles_dialog(&message) && !self.ask_handles(&message) {
-                unsafe {
-                    let _ = TranslateMessage(&message);
-                    DispatchMessageW(&message);
-                }
-            }
-            if self.serve() {
-                break;
-            }
-        }
-    }
-
     fn release_downloads(&mut self) {
         self.dictation.release();
         self.memories.release();
         let deadline = Instant::now() + RELEASE_WAIT;
         self.dictation.finish_by(deadline);
         self.memories.finish_by(deadline);
-    }
-
-    fn next_message(&mut self, message: &mut MSG) -> bool {
-        let target: *mut Self = self;
-        let _armed = arm_session_end(target.cast(), Self::end_session_at);
-        unsafe { GetMessageW(message, None, 0, 0) }.as_bool()
-    }
-
-    unsafe fn end_session_at(target: *mut ()) {
-        unsafe { (*target.cast::<Self>()).end_session() };
     }
 
     fn end_session(&mut self) {
@@ -351,6 +328,25 @@ impl App {
         match self.erasing {
             Some(dir) => erase(&dir, &keep, self.worker),
             None => drop(self.worker),
+        }
+    }
+}
+
+fn pump(app: &RefCell<App>) {
+    let mut message = MSG::default();
+    while unsafe { GetMessageW(&mut message, None, 0, 0) }.as_bool() {
+        let handled = {
+            let app = app.borrow();
+            app.presenter.handles_dialog(&message) || app.ask_handles(&message)
+        };
+        if !handled {
+            unsafe {
+                let _ = TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+        if app.borrow_mut().serve() {
+            break;
         }
     }
 }
@@ -403,8 +399,18 @@ pub fn run(
     if open_home {
         app.command(TrayCommand::Open);
     }
-    app.pump();
-    app.shutdown();
+    let app = Rc::new(RefCell::new(app));
+    let weak = Rc::downgrade(&app);
+    let armed = arm_session_end(move || {
+        weak.upgrade()
+            .and_then(|app| app.try_borrow_mut().ok().map(|mut app| app.end_session()))
+            .is_some()
+    });
+    pump(&app);
+    drop(armed);
+    if let Ok(app) = Rc::try_unwrap(app) {
+        app.into_inner().shutdown();
+    }
     release_resources();
     Ok(())
 }

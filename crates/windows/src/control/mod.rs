@@ -1,7 +1,8 @@
 pub(crate) mod messages;
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -73,7 +74,7 @@ impl Waker {
     }
 }
 
-pub type SessionEnd = unsafe fn(*mut ());
+type SessionEnd = Rc<dyn Fn() -> bool>;
 
 pub enum Signal {
     Wake,
@@ -88,26 +89,26 @@ pub enum Signal {
 
 thread_local! {
     static SIGNALS: RefCell<VecDeque<Signal>> = const { RefCell::new(VecDeque::new()) };
-    static ENDING: Cell<Option<(*mut (), SessionEnd)>> = const { Cell::new(None) };
+    static ENDING: RefCell<Option<SessionEnd>> = const { RefCell::new(None) };
 }
 
 pub struct SessionGuard;
 
 impl Drop for SessionGuard {
     fn drop(&mut self) {
-        ENDING.with(|hook| hook.set(None));
+        ENDING.with(|hook| hook.replace(None));
     }
 }
 
-pub fn arm_session_end(target: *mut (), handler: SessionEnd) -> SessionGuard {
-    ENDING.with(|hook| hook.set(Some((target, handler))));
+pub fn arm_session_end(handler: impl Fn() -> bool + 'static) -> SessionGuard {
+    ENDING.with(|hook| hook.replace(Some(Rc::new(handler))));
     SessionGuard
 }
 
 fn end_session() {
-    match ENDING.with(|hook| hook.replace(None)) {
-        Some((target, handler)) => unsafe { handler(target) },
-        None => SIGNALS.with(|queue| queue.borrow_mut().push_back(Signal::SessionEnd)),
+    let handler = ENDING.with(|hook| hook.borrow().clone());
+    if !handler.is_some_and(|handler| handler()) {
+        SIGNALS.with(|queue| queue.borrow_mut().push_back(Signal::SessionEnd));
     }
 }
 
