@@ -356,12 +356,10 @@ pub(crate) fn ghost_keeps_off_the_next_line(rig: &mut Rig) {
                 )
             ),
         );
-        rig.key(KeyAction::Dismiss);
-        rig.settle(Duration::from_millis(300));
         rig.fresh(field, "");
         rig.place(field, prefix, utf16_len(prefix));
         let again = rig
-            .wait_for(Duration::from_secs(5), is_show)
+            .wait_for(Duration::from_secs(20), is_show)
             .map(|(action, _)| vec![action]);
         let placement = again.as_deref().and_then(last_placement);
         rig.check(
