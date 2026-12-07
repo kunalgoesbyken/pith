@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use pith_core::{Chord, Config, ModelPreset, Observer, TrayCommand};
 use pith_infer::{Backend, Worker, resolve_backend};
-use pith_windows::{AudioInput, Inbound, Inbox, InsertMode, Options, Reader, Source, Start, run};
+use pith_windows::{
+    AudioInput, Gateway, Inbound, Inbox, InsertMode, Options, Reader, Source, Start, run,
+};
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
@@ -29,7 +31,7 @@ use crate::checks::overlay::{
 use crate::checks::pause::{auto_pause_on_ignore, pause_and_resume, toggle_hotkey};
 use crate::checks::privacy::password_field;
 use crate::checks::replyrecall::{REPLY_MESSAGE, reply_uses_recall};
-use crate::checks::sources::connected_sources;
+use crate::checks::sources::{Scripted, connected_sources};
 use crate::checks::style::style_learning;
 use crate::checks::suggestion::{
     basic_suggestions, caret_moves, escape_then_flicker, multi_line, selection_while_visible,
@@ -292,6 +294,7 @@ fn main() {
         recommended: ModelPreset::Standard,
         updater: None,
         audio: AudioInput::Microphone,
+        sources: Some(Arc::new(Scripted) as Arc<dyn Gateway>),
     };
     run(config, worker, inbox, receiver, options).expect("run");
     let failed = driver.join().unwrap_or(1);

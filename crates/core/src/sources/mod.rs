@@ -12,7 +12,7 @@ use crate::Config;
 use crate::recent::Window;
 
 pub use calendar::{Appointment, appointment_entry};
-pub use clock::{Offset, local_offset};
+pub use clock::Zone;
 pub use ics::{MAX_ICS_BYTES, read_calendar};
 pub use link::{Link, parse_link};
 pub use mail::{Letter, letter_entry};
@@ -130,12 +130,27 @@ pub(crate) fn tidy(text: &str, limit: usize) -> String {
     out.chars().take(limit).collect()
 }
 
+fn opens_tag(next: Option<char>) -> bool {
+    next.is_some_and(|c| c.is_ascii_alphabetic() || c == '/' || c == '!')
+}
+
+fn has_tags(text: &str) -> bool {
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '<' && opens_tag(chars.peek().copied()) {
+            return true;
+        }
+    }
+    false
+}
+
 pub(crate) fn strip_tags(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut inside = false;
-    for c in text.chars() {
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
         match c {
-            '<' => inside = true,
+            '<' if !inside && opens_tag(chars.peek().copied()) => inside = true,
             '>' if inside => {
                 inside = false;
                 out.push(' ');
@@ -145,11 +160,19 @@ pub(crate) fn strip_tags(text: &str) -> String {
         }
     }
     out.replace("&nbsp;", " ")
-        .replace("&amp;", "&")
         .replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&quot;", "\"")
         .replace("&#39;", "'")
+        .replace("&amp;", "&")
+}
+
+pub(crate) fn plain_text(text: &str) -> String {
+    if has_tags(text) {
+        strip_tags(text)
+    } else {
+        text.to_string()
+    }
 }
 
 pub(crate) const WEEKDAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

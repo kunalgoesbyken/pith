@@ -74,6 +74,7 @@ fn start() -> Result<(), String> {
         recommended,
         updater: installed.map(|installed| Arc::new(installed) as Arc<dyn Updater>),
         audio: AudioInput::Microphone,
+        sources: None,
     };
     log("pith starting");
     run(config, worker, inbox, receiver, options).map_err(|error| error.to_string())

@@ -1,6 +1,6 @@
-use super::clock::Offset;
+use super::clock::Zone;
 use super::{
-    Entry, Kind, MAX_TEXT_CHARS, MAX_TITLE_CHARS, clock_label, day_label, strip_tags, tidy,
+    Entry, Kind, MAX_TEXT_CHARS, MAX_TITLE_CHARS, clock_label, day_label, plain_text, tidy,
 };
 
 const MAX_PEOPLE: usize = 5;
@@ -39,7 +39,7 @@ fn people_line(people: &[String]) -> Option<String> {
 }
 
 fn note_lines(notes: &str) -> Vec<String> {
-    strip_tags(notes)
+    plain_text(notes)
         .lines()
         .map(|line| tidy(line, NOTE_LINE_CHARS))
         .filter(|line| !line.is_empty())
@@ -47,7 +47,7 @@ fn note_lines(notes: &str) -> Vec<String> {
         .collect()
 }
 
-pub fn appointment_entry(kind: Kind, appointment: &Appointment, offset: Offset) -> Entry {
+pub fn appointment_entry(kind: Kind, appointment: &Appointment, zone: Zone<'_>) -> Entry {
     let title = tidy(&appointment.title, MAX_TITLE_CHARS);
     let title = if title.is_empty() {
         "Event".to_string()
@@ -71,6 +71,6 @@ pub fn appointment_entry(kind: Kind, appointment: &Appointment, offset: Offset) 
         kind,
         title,
         text,
-        at: u64::try_from(appointment.start - offset.0).unwrap_or_default(),
+        at: u64::try_from(zone.to_utc(appointment.start)).unwrap_or_default(),
     }
 }

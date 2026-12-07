@@ -1,4 +1,4 @@
-use super::clock::Offset;
+use super::clock::Zone;
 use super::{Entry, Kind, MAX_TEXT_CHARS, MAX_TITLE_CHARS, day_label, strip_tags, tidy};
 
 const NAME_CHARS: usize = 40;
@@ -45,14 +45,14 @@ fn preview(body: &str, html: bool) -> String {
     tidy(&kept.join(" "), PREVIEW_CHARS)
 }
 
-pub fn letter_entry(kind: Kind, letter: &Letter, offset: Offset) -> Entry {
+pub fn letter_entry(kind: Kind, letter: &Letter, zone: Zone<'_>) -> Entry {
     let subject = tidy(&letter.subject, MAX_TITLE_CHARS);
     let subject = if subject.is_empty() {
         "No subject".to_string()
     } else {
         subject
     };
-    let local = letter.at + offset.0;
+    let local = zone.to_local(letter.at);
     let sender = tidy(&letter.sender, NAME_CHARS);
     let head = if sender.is_empty() {
         format!("Mail on {}", day_label(local))

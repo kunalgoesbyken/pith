@@ -25,7 +25,7 @@ pub enum Inbound {
     Selected(u64, SelectOutcome),
     Seen(Glimpse),
     Meaning(u64, MeaningEvent),
-    Synced(SourceKind, Box<Result<Option<Pull>, String>>),
+    Synced(SourceKind, u64, Box<Result<Option<Pull>, String>>),
     Voice(u64, VoiceEvent),
     Dictated(u64, Result<Spoken, String>),
     Ready(Result<String, String>),
@@ -81,7 +81,7 @@ impl App {
                 }
                 Inbound::Seen(glimpse) => self.dispatch(Event::Seen(glimpse)),
                 Inbound::Meaning(epoch, event) => self.meaning_event(epoch, event),
-                Inbound::Synced(kind, result) => self.sources_read(kind, *result),
+                Inbound::Synced(kind, id, result) => self.sources_read(kind, id, *result),
                 Inbound::Voice(epoch, event) => self.voice_event(epoch, event),
                 Inbound::Dictated(job, result) => self.dictation_done(job, result),
                 Inbound::Ready(status) => self.model_ready(status),

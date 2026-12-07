@@ -474,6 +474,7 @@ fn main() {
         recommended: ModelPreset::Granite4,
         updater: None,
         audio: AudioInput::File(wav),
+        sources: None,
     };
     run(config, worker, inbox, receiver, options).expect("run");
     let failed = driver.join().unwrap_or(1);

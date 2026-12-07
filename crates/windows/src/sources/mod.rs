@@ -3,18 +3,45 @@ mod dispatch;
 mod outlook;
 mod thunderbird;
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use pith_core::{Offset, SourceEntry, SourceKind, local_offset};
+use pith_core::{MAX_ICS_BYTES, SourceEntry, SourceKind, Zone};
+use pith_infer::{Feed, fetch_feed};
 
-use crate::system::clock::local_time;
+use crate::system::clock::utc_offset_at;
 
 pub use dispatch::com_selftest;
 pub use outlook::outlook_restrict_text;
 
+const READ_DEADLINE: Duration = Duration::from_secs(90);
+
 pub struct Pull {
     pub entries: Vec<SourceEntry>,
     pub etag: Option<String>,
+}
+
+pub trait Gateway: Send + Sync {
+    fn feed(&self, url: &str, etag: Option<&str>) -> Result<Feed, String>;
+    fn outlook(&self, now: i64, zone: Zone<'_>) -> Result<Vec<SourceEntry>, String>;
+    fn deadline(&self) -> Duration {
+        READ_DEADLINE
+    }
+
+    fn now(&self) -> i64 {
+        now()
+    }
+}
+
+pub struct Live;
+
+impl Gateway for Live {
+    fn feed(&self, url: &str, etag: Option<&str>) -> Result<Feed, String> {
+        fetch_feed(url, MAX_ICS_BYTES, etag)
+    }
+
+    fn outlook(&self, now: i64, zone: Zone<'_>) -> Result<Vec<SourceEntry>, String> {
+        outlook::read(now, zone)
+    }
 }
 
 pub fn now() -> i64 {
@@ -23,32 +50,26 @@ pub fn now() -> i64 {
         .map_or(0, |elapsed| elapsed.as_secs() as i64)
 }
 
-pub fn offset() -> Offset {
-    let local = local_time();
-    local_offset(
-        now(),
-        [
-            i64::from(local.wYear),
-            i64::from(local.wMonth),
-            i64::from(local.wDay),
-            i64::from(local.wHour),
-            i64::from(local.wMinute),
-            i64::from(local.wSecond),
-        ],
-    )
+pub fn zone() -> Zone<'static> {
+    Zone::new(&utc_offset_at)
 }
 
-pub fn pull(kind: SourceKind, link: &str, etag: Option<&str>) -> Result<Option<Pull>, String> {
-    let (now, offset) = (now(), offset());
+pub fn pull(
+    gateway: &dyn Gateway,
+    kind: SourceKind,
+    link: &str,
+    etag: Option<&str>,
+) -> Result<Option<Pull>, String> {
+    let (now, zone) = (gateway.now(), zone());
     match kind {
-        SourceKind::Calendar => calendar::read(link, etag, now, offset),
-        SourceKind::Outlook => outlook::read(now, offset).map(|entries| {
+        SourceKind::Calendar => calendar::read(gateway, link, etag, (now, zone)),
+        SourceKind::Outlook => gateway.outlook(now, zone).map(|entries| {
             Some(Pull {
                 entries,
                 etag: None,
             })
         }),
-        SourceKind::Thunderbird => thunderbird::read(now, offset).map(|entries| {
+        SourceKind::Thunderbird => thunderbird::read(now, zone).map(|entries| {
             Some(Pull {
                 entries,
                 etag: None,

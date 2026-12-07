@@ -1,8 +1,6 @@
 use pith_core::{
-    Appointment, Letter, Offset, SourceEntry, SourceKind, appointment_entry, civil_from_days,
-    letter_entry,
+    Appointment, Letter, SourceEntry, SourceKind, Zone, appointment_entry, letter_entry,
 };
-use windows::Win32::Foundation::SYSTEMTIME;
 use windows::Win32::Globalization::{
     DATE_SHORTDATE, GetDateFormatEx, GetTimeFormatEx, TIME_NOSECONDS,
 };
@@ -11,6 +9,7 @@ use windows::Win32::System::Ole::GetActiveObject;
 use windows::core::{IUnknown, Interface, PCWSTR, w};
 
 use super::dispatch::{Apartment, Obj, Val};
+use crate::system::clock::systemtime_of;
 
 const CALENDAR_FOLDER: i32 = 9;
 const INBOX_FOLDER: i32 = 6;
@@ -24,22 +23,6 @@ const DAY: i64 = 86_400;
 const NOT_RUNNING: &str = "Outlook is not running. Pith never starts it.";
 const NOT_CLASSIC: &str = "Pith can only read classic Outlook.";
 
-fn systemtime(local_secs: i64) -> SYSTEMTIME {
-    let days = local_secs.div_euclid(DAY);
-    let secs = local_secs.rem_euclid(DAY);
-    let (year, month, day) = civil_from_days(days);
-    SYSTEMTIME {
-        wYear: year as u16,
-        wMonth: month as u16,
-        wDay: day as u16,
-        wDayOfWeek: 0,
-        wHour: (secs / 3600) as u16,
-        wMinute: (secs % 3600 / 60) as u16,
-        wSecond: (secs % 60) as u16,
-        wMilliseconds: 0,
-    }
-}
-
 fn text_of(buffer: &[u16], length: i32) -> String {
     let used = usize::try_from(length)
         .unwrap_or_default()
@@ -49,7 +32,7 @@ fn text_of(buffer: &[u16], length: i32) -> String {
 
 #[doc(hidden)]
 pub fn outlook_restrict_text(local_secs: i64) -> String {
-    let time = systemtime(local_secs);
+    let time = systemtime_of(local_secs);
     let mut date = [0u16; 80];
     let mut clock = [0u16; 80];
     let date_length = unsafe {
@@ -133,8 +116,8 @@ fn each(
     Ok(())
 }
 
-fn appointments(session: &Obj, now: i64, offset: Offset) -> Result<Vec<SourceEntry>, String> {
-    let local = now + offset.0;
+fn appointments(session: &Obj, now: i64, zone: Zone<'_>) -> Result<Vec<SourceEntry>, String> {
+    let local = zone.to_local(now);
     let from = (local.div_euclid(DAY) - pith_core::CALENDAR_BACK_DAYS) * DAY;
     let to = local + pith_core::CALENDAR_AHEAD_DAYS * DAY;
     let filter = format!(
@@ -169,7 +152,7 @@ fn appointments(session: &Obj, now: i64, offset: Offset) -> Result<Vec<SourceEnt
                 people: Vec::new(),
                 notes: String::new(),
             },
-            offset,
+            zone,
         ));
         Ok(())
     })?;
@@ -179,10 +162,10 @@ fn appointments(session: &Obj, now: i64, offset: Offset) -> Result<Vec<SourceEnt
 fn mail(
     session: &Obj,
     (folder, field): (i32, &str),
-    (now, offset): (i64, Offset),
+    (now, zone): (i64, Zone<'_>),
     sent: bool,
 ) -> Result<Vec<SourceEntry>, String> {
-    let since = now + offset.0 - pith_core::MAIL_DAYS * DAY;
+    let since = zone.to_local(now) - pith_core::MAIL_DAYS * DAY;
     let filter = format!("[{field}] >= '{}'", outlook_restrict_text(since));
     let items = items_in(
         session,
@@ -210,32 +193,27 @@ fn mail(
             &Letter {
                 subject: item.get("Subject")?.text(),
                 sender,
-                at: local_of(date) - offset.0,
+                at: zone.to_utc(local_of(date)),
                 body: String::new(),
                 html: false,
             },
-            offset,
+            zone,
         ));
         Ok(())
     })?;
     Ok(found)
 }
 
-pub fn read(now: i64, offset: Offset) -> Result<Vec<SourceEntry>, String> {
+pub fn read(now: i64, zone: Zone<'_>) -> Result<Vec<SourceEntry>, String> {
     let _apartment = Apartment::enter()?;
     let session = running()?.get("Session")?.obj()?;
-    let mut found = appointments(&session, now, offset)?;
+    let mut found = appointments(&session, now, zone)?;
     found.extend(mail(
         &session,
         (INBOX_FOLDER, "ReceivedTime"),
-        (now, offset),
+        (now, zone),
         false,
     )?);
-    found.extend(mail(
-        &session,
-        (SENT_FOLDER, "SentOn"),
-        (now, offset),
-        true,
-    )?);
+    found.extend(mail(&session, (SENT_FOLDER, "SentOn"), (now, zone), true)?);
     Ok(found)
 }

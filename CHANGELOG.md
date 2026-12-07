@@ -15,6 +15,13 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- Connected sources (Windows): a calendar event with a time zone, such as a daily 09:00 Los Angeles meeting, now shows at the right time on your PC, and keeps that Los Angeles time when either country changes its clocks. Before, the zone was ignored and the time was read as your own. The zone rules come from the calendar file itself. An event whose zone the file does not describe is skipped, not guessed.
+- Connected sources (Windows): events in the next two weeks that fall after a clock change (summer time) are no longer an hour off. Times written in UTC and times from Outlook now use the clock offset of the event's own day, not today's.
+- Calendar link (Windows): changing or clearing the link now removes the old link's events at once, and a read of the old link that finishes late is thrown away. Before, the old events stayed in use until the new link was read, or for ever after you cleared the link.
+- Calendar link (Windows): when the calendar has not changed since the last read, Pith still moves the two-week window forward each new day, so new events show up. Before, it kept the first day's events until the calendar itself changed.
+- Outlook (Windows): if Outlook is frozen or waiting behind a dialog, Pith now gives up after 90 seconds, says so, and tries again later. Before, one stuck read stopped Outlook from being read again until Pith restarted.
+- Thunderbird (Windows): an HTML mail whose HTML part comes right before the closing marker is now read. Before, its text came out empty.
+- Calendar notes: a plain-text description such as `Budget <5k per team` keeps all of its text, and `&amp;lt;` now reads as `&lt;`. Before, text after a `<` was cut, and `&amp;lt;` was decoded twice.
 - Settings (Windows): the mouse wheel now scrolls the page when the pointer is over a text box (the Search box on Memory, Your facts and Pasted memories on About). The box used to take the wheel and do nothing with it.
 - Teams (Windows): new Teams (`ms-teams`) and classic Teams (`teams`) are now one app. Before, the Apps and Memory pages could show Teams twice, and a switch you turned off for one did nothing for the other. A settings file that lists both keeps working: the page shows one row, and turning it back on clears both names. The auto-pause counter is shared too.
 - Memory (Windows): sentences typed in Teams are now saved. Teams types a space as a no-break space until the next letter, so Pith lost track of what you were writing and never saw a finished sentence. Pith now reads a no-break space as a normal space. A box that shows a hint such as "Type a message" no longer costs you the first sentence either: that sentence is saved too.

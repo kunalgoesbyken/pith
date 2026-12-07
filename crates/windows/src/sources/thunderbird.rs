@@ -2,7 +2,7 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-use pith_core::{MAX_MBOX_BYTES, Offset, SourceEntry, SourceKind, read_mbox};
+use pith_core::{MAX_MBOX_BYTES, SourceEntry, SourceKind, Zone, read_mbox};
 
 const MAX_FILES: usize = 12;
 const PER_FILE: usize = 40;
@@ -117,7 +117,7 @@ fn tail(path: &Path) -> Option<(Vec<u8>, bool)> {
     Some((bytes, partial))
 }
 
-pub fn read(now: i64, offset: Offset) -> Result<Vec<SourceEntry>, String> {
+pub fn read(now: i64, zone: Zone<'_>) -> Result<Vec<SourceEntry>, String> {
     let appdata = std::env::var_os("APPDATA").ok_or_else(|| NOT_FOUND.to_string())?;
     let root = Path::new(&appdata).join("Thunderbird");
     let profile = profile_dir(&root).ok_or_else(|| NOT_FOUND.to_string())?;
@@ -130,7 +130,7 @@ pub fn read(now: i64, offset: Offset) -> Result<Vec<SourceEntry>, String> {
                 &bytes,
                 partial,
                 now,
-                (offset, PER_FILE),
+                (zone, PER_FILE),
             )
         })
         .collect();

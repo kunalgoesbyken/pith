@@ -2,10 +2,10 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
-use pith_core::{Link, MAX_ICS_BYTES, Offset, parse_link, read_calendar};
-use pith_infer::{Feed, fetch_feed};
+use pith_core::{Link, MAX_ICS_BYTES, Zone, parse_link, read_calendar};
+use pith_infer::Feed;
 
-use super::Pull;
+use super::{Gateway, Pull};
 
 const MAX_FILES: usize = 200;
 const NO_LINK: &str = "Choose a calendar file or paste a private calendar link.";
@@ -55,23 +55,23 @@ fn read_path(path: &Path) -> Result<String, String> {
 }
 
 pub fn read(
+    gateway: &dyn Gateway,
     link: &str,
     etag: Option<&str>,
-    now: i64,
-    offset: Offset,
+    (now, zone): (i64, Zone<'_>),
 ) -> Result<Option<Pull>, String> {
     match parse_link(link)?.ok_or_else(|| NO_LINK.to_string())? {
-        Link::Web(url) => match fetch_feed(&url, MAX_ICS_BYTES, etag)? {
+        Link::Web(url) => match gateway.feed(&url, etag)? {
             Feed::Unchanged => Ok(None),
             Feed::Fresh { text, etag } => Ok(Some(Pull {
-                entries: read_calendar(&text, now, offset)?,
+                entries: read_calendar(&text, now, zone)?,
                 etag,
             })),
         },
         Link::Path(path) => {
             let text = read_path(Path::new(&path))?;
             Ok(Some(Pull {
-                entries: read_calendar(&text, now, offset)?,
+                entries: read_calendar(&text, now, zone)?,
                 etag: None,
             }))
         }

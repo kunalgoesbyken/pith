@@ -33,6 +33,7 @@ use crate::field::glance::Glance;
 use crate::field::reader::{Reader, Source};
 use crate::field::spell::Speller;
 use crate::overlay::Overlay;
+use crate::sources::Gateway;
 use crate::system::appearance::Appearance;
 use crate::system::erase::erase;
 use crate::system::power;
@@ -82,6 +83,7 @@ pub struct Options {
     pub recommended: ModelPreset,
     pub updater: Option<Arc<dyn Updater>>,
     pub audio: AudioInput,
+    pub sources: Option<Arc<dyn Gateway>>,
 }
 
 impl Options {
@@ -162,7 +164,7 @@ impl App {
             style: Style::open(options.data_dir.as_deref()),
             about: About::open(options.data_dir.as_deref()),
             memories: Memories::open(options.data_dir.as_deref()),
-            linked: Linked::open(options.data_dir.as_deref()),
+            linked: Linked::open(options.data_dir.as_deref(), options.sources),
             dictation: Dictation::new(options.audio),
             updates: UpdateWatch::open(options.data_dir.as_deref()),
             updater: options.updater,

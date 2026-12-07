@@ -34,7 +34,7 @@ pub use settings::{
     PersonLine, SettingsWindow, SourceLine, SourcesView, StatsView, StyleLine, UiEvent,
 };
 #[doc(hidden)]
-pub use sources::{com_selftest, outlook_restrict_text};
+pub use sources::{Gateway, Live, com_selftest, outlook_restrict_text, zone as system_zone};
 pub use system::hardware::hardware;
 pub use system::instance::single_instance;
 pub use system::registry::{

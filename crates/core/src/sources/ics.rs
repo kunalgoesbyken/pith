@@ -1,7 +1,11 @@
+mod zones;
+
 use std::collections::HashMap;
 
+use zones::Zones;
+
 use super::calendar::{Appointment, appointment_entry};
-use super::clock::Offset;
+use super::clock::Zone;
 use super::{
     CALENDAR_AHEAD_DAYS, CALENDAR_BACK_DAYS, Entry, Kind, MAX_ENTRIES, civil_from_days,
     days_from_civil, weekday,
@@ -16,12 +20,21 @@ const MAX_PEOPLE: usize = 20;
 const MAX_EXDATES: usize = 500;
 const DAY: i64 = 86_400;
 const WEEK: i64 = 7;
+const ZONE_REACH_DAYS: i64 = 3;
 const MAX_INTERVAL: i64 = 10_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Clock {
+    Floating,
+    Utc,
+    Zoned(usize),
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Stamp {
     secs: i64,
     all_day: bool,
+    clock: Clock,
 }
 
 impl Stamp {
@@ -50,7 +63,7 @@ fn number(text: &str) -> Option<i64> {
     text.parse().ok()
 }
 
-fn stamp(value: &str, offset: Offset) -> Option<Stamp> {
+fn instant(value: &str) -> Option<Stamp> {
     let value = value.trim();
     let (date, time) = match value.split_once(['T', 't']) {
         Some((date, time)) => (date, Some(time)),
@@ -72,6 +85,7 @@ fn stamp(value: &str, offset: Offset) -> Option<Stamp> {
         return Some(Stamp {
             secs: midnight,
             all_day: true,
+            clock: Clock::Floating,
         });
     };
     let utc = time.ends_with(['Z', 'z']);
@@ -87,11 +101,25 @@ fn stamp(value: &str, offset: Offset) -> Option<Stamp> {
     if hour > 23 || minute > 59 || second > 60 {
         return None;
     }
-    let local = midnight + hour * 3600 + minute * 60 + second.min(59);
     Some(Stamp {
-        secs: if utc { local + offset.0 } else { local },
+        secs: midnight + hour * 3600 + minute * 60 + second.min(59),
         all_day: false,
+        clock: if utc { Clock::Utc } else { Clock::Floating },
     })
+}
+
+fn stamp(value: &str, params: &str, zones: &Zones) -> Option<Stamp> {
+    let at = instant(value)?;
+    if at.all_day || at.clock == Clock::Utc {
+        return Some(at);
+    }
+    match param(params, "TZID") {
+        Some(name) => Some(Stamp {
+            clock: Clock::Zoned(zones.find(&name)?),
+            ..at
+        }),
+        None => Some(at),
+    }
 }
 
 fn duration(value: &str) -> Option<i64> {
@@ -206,7 +234,7 @@ struct Rule {
     freq: Freq,
     interval: i64,
     count: Option<i64>,
-    until: Option<i64>,
+    until: Option<Stamp>,
     by_day: Vec<(Option<i64>, usize)>,
     by_month_day: Vec<i64>,
     by_month: Vec<i64>,
@@ -244,7 +272,7 @@ fn integers(value: &str) -> Option<Vec<i64>> {
         .collect()
 }
 
-fn rule(text: &str, offset: Offset) -> Option<Rule> {
+fn rule(text: &str) -> Option<Rule> {
     let mut rule = Rule {
         freq: Freq::Daily,
         interval: 1,
@@ -269,14 +297,7 @@ fn rule(text: &str, offset: Offset) -> Option<Rule> {
             }
             "INTERVAL" => rule.interval = number(value.trim())?.clamp(1, MAX_INTERVAL),
             "COUNT" => rule.count = Some(number(value.trim())?),
-            "UNTIL" => {
-                let until = stamp(value, offset)?;
-                rule.until = Some(if until.all_day {
-                    until.secs + DAY - 1
-                } else {
-                    until.secs
-                });
-            }
+            "UNTIL" => rule.until = Some(instant(value)?),
             "BYDAY" => rule.by_day = by_day(value)?,
             "BYMONTHDAY" => rule.by_month_day = integers(value)?,
             "BYMONTH" => rule.by_month = integers(value)?,
@@ -461,6 +482,7 @@ fn expand(
     rule: &Rule,
     start: Stamp,
     (low, high): (i64, i64),
+    until: Option<i64>,
     work: &mut Work,
 ) -> Result<Vec<i64>, Over> {
     work.own = 0;
@@ -484,7 +506,7 @@ fn expand(
         }
         for day in days {
             let at = day * DAY + tod;
-            if rule.until.is_some_and(|until| at > until) {
+            if until.is_some_and(|until| at > until) {
                 return Ok(found);
             }
             emitted += 1;
@@ -517,25 +539,27 @@ struct Raw {
 }
 
 impl Raw {
-    fn take(&mut self, line: &Line<'_>, offset: Offset) {
+    fn take(&mut self, line: &Line<'_>, zones: &Zones) {
         let value = line.value;
         match line.name.as_str() {
             "UID" if self.uid.is_empty() => self.uid = value.trim().to_string(),
             "SUMMARY" if self.title.is_empty() => self.title = unescape(value),
             "LOCATION" if self.place.is_empty() => self.place = unescape(value),
             "DESCRIPTION" if self.notes.is_empty() => self.notes = unescape(value),
-            "DTSTART" if self.start.is_none() => self.start = stamp(value, offset),
-            "DTEND" if self.end.is_none() => self.end = stamp(value, offset),
+            "DTSTART" if self.start.is_none() => self.start = stamp(value, line.params, zones),
+            "DTEND" if self.end.is_none() => self.end = stamp(value, line.params, zones),
             "DURATION" if self.length.is_none() => self.length = duration(value),
             "RRULE" if self.rule.is_none() => self.rule = Some(value.to_string()),
-            "RECURRENCE-ID" if self.replaces.is_none() => self.replaces = stamp(value, offset),
+            "RECURRENCE-ID" if self.replaces.is_none() => {
+                self.replaces = stamp(value, line.params, zones);
+            }
             "EXDATE" => {
                 let room = MAX_EXDATES.saturating_sub(self.skipped.len());
                 self.skipped.extend(
                     value
                         .split(',')
                         .take(room)
-                        .filter_map(|item| stamp(item, offset)),
+                        .filter_map(|item| stamp(item, line.params, zones)),
                 );
             }
             "STATUS" => self.cancelled |= value.trim().eq_ignore_ascii_case("CANCELLED"),
@@ -557,20 +581,65 @@ struct Series {
     repeats: bool,
 }
 
-struct Reader {
-    offset: Offset,
+struct Reader<'a> {
+    zone: Zone<'a>,
+    zones: Zones,
     window: (i64, i64),
     work: Work,
     series: Vec<Series>,
     replaced: HashMap<String, Vec<Stamp>>,
 }
 
-impl Reader {
+impl Reader<'_> {
+    fn utc(&self, at: Stamp) -> i64 {
+        match at.clock {
+            Clock::Floating => self.zone.to_utc(at.secs),
+            Clock::Utc => at.secs,
+            Clock::Zoned(index) => self.zones.rules(index).utc_of_wall(at.secs),
+        }
+    }
+
+    fn wall(&self, utc: i64, clock: Clock) -> i64 {
+        match clock {
+            Clock::Floating => self.zone.to_local(utc),
+            Clock::Utc => utc,
+            Clock::Zoned(index) => self.zones.rules(index).wall_of_utc(utc),
+        }
+    }
+
+    fn local(&self, at: Stamp) -> Stamp {
+        if at.all_day {
+            return at;
+        }
+        Stamp {
+            secs: self.wall(self.utc(at), Clock::Floating),
+            all_day: false,
+            clock: Clock::Floating,
+        }
+    }
+
+    fn in_clock(&self, at: Stamp, clock: Clock) -> i64 {
+        if at.all_day {
+            at.secs
+        } else {
+            self.wall(self.utc(at), clock)
+        }
+    }
+
+    fn between(&self, start: Stamp, end: Stamp) -> i64 {
+        if start.all_day || end.all_day {
+            end.secs - start.secs
+        } else {
+            self.utc(end) - self.utc(start)
+        }
+    }
+
     fn finish(&mut self, raw: Raw) -> Result<(), String> {
         let Some(start) = raw.start else {
             return Ok(());
         };
         if let Some(replaces) = raw.replaces {
+            let replaces = self.local(replaces);
             self.replaced
                 .entry(raw.uid.clone())
                 .or_default()
@@ -579,27 +648,43 @@ impl Reader {
         if raw.cancelled || raw.private {
             return Ok(());
         }
-        let length = match (raw.end, raw.length) {
-            (Some(end), _) if end.secs > start.secs => end.secs - start.secs,
+        let length = match (raw.end.map(|end| self.between(start, end)), raw.length) {
+            (Some(length), _) if length > 0 => length,
             (_, Some(length)) if length > 0 => length,
             _ if start.all_day => DAY,
             _ => 0,
         };
         let (from, to) = self.window;
-        let rule = raw.rule.as_deref().and_then(|text| rule(text, self.offset));
+        let rule = raw.rule.as_deref().and_then(rule);
         let starts = match &rule {
-            Some(rule) => match expand(rule, start, (from - length, to), &mut self.work) {
-                Ok(found) => found,
-                Err(Over::Event) => vec![start.secs],
-                Err(Over::Budget) => {
-                    return Err("The calendar has too many repeating events to read.".into());
+            Some(rule) => {
+                let bound = |local: i64| {
+                    let at = Stamp {
+                        secs: local,
+                        all_day: start.all_day,
+                        clock: Clock::Floating,
+                    };
+                    self.in_clock(at, start.clock)
+                };
+                let until = rule.until.map(|until| {
+                    self.in_clock(until, start.clock) + if until.all_day { DAY - 1 } else { 0 }
+                });
+                let window = (bound(from - length) - DAY, bound(to) + DAY);
+                match expand(rule, start, window, until, &mut self.work) {
+                    Ok(found) => found,
+                    Err(Over::Event) => vec![start.secs],
+                    Err(Over::Budget) => {
+                        return Err("The calendar has too many repeating events to read.".into());
+                    }
                 }
-            },
+            }
             None => vec![start.secs],
         };
+        let skipped: Vec<Stamp> = raw.skipped.iter().map(|gone| self.local(*gone)).collect();
         let spans: Vec<(i64, i64)> = starts
             .into_iter()
-            .filter(|at| !raw.skipped.iter().any(|gone| gone.matches(*at)))
+            .map(|at| self.local(Stamp { secs: at, ..start }).secs)
+            .filter(|at| !skipped.iter().any(|gone| gone.matches(*at)))
             .map(|at| (at, at + length))
             .filter(|(at, end)| *at < to && (*end).max(*at + 1) > from)
             .collect();
@@ -640,16 +725,17 @@ fn unfolded(text: &str, mut each: impl FnMut(&str) -> Result<(), String>) -> Res
     each(&line)
 }
 
-pub fn read_calendar(text: &str, now: i64, offset: Offset) -> Result<Vec<Entry>, String> {
+pub fn read_calendar(text: &str, now: i64, zone: Zone<'_>) -> Result<Vec<Entry>, String> {
     if text.len() > MAX_ICS_BYTES {
         return Err("The calendar file is larger than 16 MB, so Pith did not read it.".into());
     }
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let local = now + offset.0;
+    let local = zone.to_local(now);
     let from = (local.div_euclid(DAY) - CALENDAR_BACK_DAYS) * DAY;
     let to = local + CALENDAR_AHEAD_DAYS * DAY;
     let mut reader = Reader {
-        offset,
+        zone,
+        zones: Zones::read(text, to + ZONE_REACH_DAYS * DAY),
         window: (from, to),
         work: Work { steps: 0, own: 0 },
         series: Vec::new(),
@@ -677,7 +763,7 @@ pub fn read_calendar(text: &str, now: i64, offset: Offset) -> Result<Vec<Entry>,
             ("END", _) if current.is_some() => nested = nested.saturating_sub(1),
             _ if nested == 0 => {
                 if let Some(raw) = current.as_mut() {
-                    raw.take(&line, offset);
+                    raw.take(&line, &reader.zones);
                 }
             }
             _ => {}
@@ -716,7 +802,7 @@ pub fn read_calendar(text: &str, now: i64, offset: Offset) -> Result<Vec<Entry>,
                     people: raw.people.clone(),
                     notes: raw.notes.clone(),
                 },
-                offset,
+                zone,
             )
         })
         .collect())

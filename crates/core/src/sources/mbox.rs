@@ -1,4 +1,4 @@
-use super::clock::Offset;
+use super::clock::Zone;
 use super::mail::{Letter, letter_entry};
 use super::{Entry, Kind, MAIL_DAYS, MONTHS, days_from_civil};
 
@@ -267,12 +267,15 @@ fn text_of(headers: &Headers, body: &str, depth: usize) -> Option<(String, bool)
         let marker = format!("--{}", boundary?);
         let mut html = None;
         for part in body.split(marker.as_str()).skip(1) {
+            if part.starts_with("--") {
+                break;
+            }
             let Some((_, content)) = part.split_once('\n') else {
                 continue;
             };
             let (head, inner) = split_head(content);
             match text_of(&Headers::parse(head), inner, depth + 1) {
-                Some((text, false)) => return Some((text, false)),
+                Some((text, false)) if !text.trim().is_empty() => return Some((text, false)),
                 Some((text, true)) if html.is_none() => html = Some((text, true)),
                 _ => {}
             }
@@ -347,7 +350,7 @@ pub fn read_mbox(
     bytes: &[u8],
     partial: bool,
     now: i64,
-    (offset, limit): (Offset, usize),
+    (zone, limit): (Zone<'_>, usize),
 ) -> Vec<Entry> {
     let text = String::from_utf8_lossy(bytes);
     let starts = boundaries(&text, partial);
@@ -363,6 +366,6 @@ pub fn read_mbox(
     letters.truncate(limit);
     letters
         .iter()
-        .map(|found| letter_entry(kind, found, offset))
+        .map(|found| letter_entry(kind, found, zone))
         .collect()
 }

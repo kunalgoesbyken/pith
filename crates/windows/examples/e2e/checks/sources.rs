@@ -1,12 +1,17 @@
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::process::Command;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use pith_core::{
-    Config, Memory, Offset, PauseSpan, Profile, Recall, Recent, Setting, SourceKind, SourceStore,
-    Sources, TrayCommand, civil_from_days, parse_link, read_calendar,
+    Config, Memory, PauseSpan, Profile, Recall, Recent, Setting, SourceEntry, SourceKind,
+    SourceStore, Sources, TrayCommand, Zone, civil_from_days, days_from_civil, parse_link,
+    read_calendar,
 };
-use pith_windows::{DpapiVault, Inbound, UiEvent, com_selftest, outlook_restrict_text};
+use pith_infer::Feed;
+use pith_windows::{
+    DpapiVault, Gateway, Inbound, Live, UiEvent, com_selftest, outlook_restrict_text, system_zone,
+};
 use windows::Win32::System::SystemInformation::GetLocalTime;
 
 use crate::harness::actions::requests;
@@ -18,6 +23,95 @@ const OFFSITE_TEXT: &str =
     "I will bring the vendor shortlist and the travel budget to the offsite planning meeting, and ";
 const INVOICE_TEXT: &str =
     "Could you confirm the transfer date for invoice 4471 on the harbour crane rental, because ";
+
+type FeedHandler = Arc<dyn Fn(&str, Option<&str>) -> Result<Feed, String> + Send + Sync>;
+type OutlookHandler = Arc<dyn Fn() -> Result<Vec<SourceEntry>, String> + Send + Sync>;
+
+struct Script {
+    feed: Option<FeedHandler>,
+    requests: Vec<(String, Option<String>)>,
+    outlook: Option<OutlookHandler>,
+    outlook_calls: usize,
+    deadline: Option<Duration>,
+    shift: i64,
+}
+
+static SCRIPT: Mutex<Script> = Mutex::new(Script {
+    feed: None,
+    requests: Vec::new(),
+    outlook: None,
+    outlook_calls: 0,
+    deadline: None,
+    shift: 0,
+});
+
+fn script() -> MutexGuard<'static, Script> {
+    SCRIPT.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub(crate) struct Scripted;
+
+impl Gateway for Scripted {
+    fn feed(&self, url: &str, etag: Option<&str>) -> Result<Feed, String> {
+        let handler = {
+            let mut script = script();
+            script
+                .requests
+                .push((url.to_string(), etag.map(str::to_string)));
+            script.feed.clone()
+        };
+        match handler {
+            Some(handler) => handler(url, etag),
+            None => Live.feed(url, etag),
+        }
+    }
+
+    fn outlook(&self, now: i64, zone: Zone<'_>) -> Result<Vec<SourceEntry>, String> {
+        let handler = {
+            let mut script = script();
+            script.outlook_calls += 1;
+            script.outlook.clone()
+        };
+        match handler {
+            Some(handler) => handler(),
+            None => Live.outlook(now, zone),
+        }
+    }
+
+    fn deadline(&self) -> Duration {
+        script().deadline.unwrap_or_else(|| Live.deadline())
+    }
+
+    fn now(&self) -> i64 {
+        Live.now() + script().shift
+    }
+}
+
+struct Gate {
+    open: Mutex<bool>,
+    wake: Condvar,
+}
+
+impl Gate {
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            open: Mutex::new(false),
+            wake: Condvar::new(),
+        })
+    }
+
+    fn wait(&self) {
+        let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+        while !*open {
+            open = self.wake.wait(open).unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    fn release(&self) {
+        *self.open.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        self.wake.notify_all();
+    }
+}
 
 fn today() -> i64 {
     let now = unsafe { GetLocalTime() };
@@ -39,6 +133,10 @@ fn events() -> String {
     let (skipped, moved_from, moved_to) = (day_text(6), day_text(13), day_text(12));
     let mut ics =
         String::from("\u{feff}BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Pith e2e//EN\r\n");
+    ics.push_str(&zone_block(
+        "Asia/Kolkata",
+        &[("STANDARD", "19450101T000000", "+0530", "+0530", "")],
+    ));
     ics.push_str(&format!(
         "BEGIN:VEVENT\r\nUID:offsite@e2e\r\nDTSTART:{tomorrow}T150000\r\nDTEND:{tomorrow}T170000\r\nSUMMARY:Quarterly offsite planning\r\nLOCATION:Harbour Room 4\r\nATTENDEE;CN=\"Priya Shah: Ops\":mailto:priya@example.com\r\nDESCRIPTION:Bring the vendor shortlist and the travel budget and the catering quotes\\nJoin https://meet.e\r\n xample.com/abc123def\\nDial-in code 123456789012345678\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Wake the dragon\r\nEND:VALARM\r\nEND:VEVENT\r\n"
     ));
@@ -51,6 +149,9 @@ fn events() -> String {
     ics.push_str(&format!(
         "BEGIN:VEVENT\r\nUID:far@e2e\r\nDTSTART:{}T090000\r\nSUMMARY:Distant gala evening planning\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:utc@e2e\r\nDTSTART:{tomorrow}T083000Z\r\nSUMMARY:UTC budget checkpoint\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:kolkata@e2e\r\nDTSTART;TZID=Asia/Kolkata:{tomorrow}T110000\r\nSUMMARY:Kolkata design critique\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:clean@e2e\r\nDTSTART;VALUE=DATE:{plus2}\r\nSUMMARY:Harbour cleanup day\r\nEND:VEVENT\r\n",
         day_text(40)
+    ));
+    ics.push_str(&format!(
+        "BEGIN:VEVENT\r\nUID:plainbudget@e2e\r\nDTSTART:{tomorrow}T130000\r\nSUMMARY:Plain budget talk\r\nDESCRIPTION:Budget <5k per team, keep every receipt for the audit\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:htmlnotes@e2e\r\nDTSTART:{tomorrow}T140000\r\nSUMMARY:Html notes talk\r\nDESCRIPTION:<p>Bring the Q&amp;A sheet</p><br>Show &amp;lt;tag&amp;gt; as typed\r\nEND:VEVENT\r\n"
     ));
     ics.push_str("BEGIN:VEVENT\r\nSUMMARY\r\nSUMMARY:Broken unfinished event\r\nDTSTART:");
     ics.push_str(&tomorrow);
@@ -119,6 +220,10 @@ fn mailbox(root: &Path) {
     ));
     mbox.push_str(&format!(
         "\nFrom - Mon Dec 01 11:00:00 2026\nX-Mozilla-Status: 0009\nFrom: Eve <eve@example.com>\nSubject: Deleted lunch plan\nDate: {}\n\nlunch plan that was deleted\n",
+        stamp(1)
+    ));
+    mbox.push_str(&format!(
+        "\nFrom - Mon Dec 01 10:30:00 2026\nFrom: Marta Silva <marta@example.com>\nSubject: Berth allocation notice\nDate: {}\nContent-Type: multipart/alternative; boundary=\"alt\"\n\n--alt\nContent-Type: text/html; charset=utf-8\n\n<p>Your berth allocation for the spring season is confirmed, please collect the keys from the harbour office.</p>\n--alt--\n",
         stamp(1)
     ));
     mbox.push_str(&format!(
@@ -232,6 +337,8 @@ fn calendar_rows(rig: &mut Rig, dir: &Path, store: &Path) {
         "Kolkata design critique",
         "Harbour cleanup day",
         "Survivor event after broken one",
+        "Plain budget talk",
+        "Html notes talk",
     ];
     let unwanted = [
         "Salary review",
@@ -289,6 +396,22 @@ fn calendar_rows(rig: &mut Rig, dir: &Path, store: &Path) {
             && offsite.contains("vendor shortlist")
             && !text.contains("Wake the dragon"),
         offsite.clone(),
+    );
+    let note = |title: &str| {
+        entries
+            .iter()
+            .find(|entry| entry.title == title)
+            .map(|entry| entry.text.clone())
+            .unwrap_or_default()
+    };
+    let (plain, html) = (note("Plain budget talk"), note("Html notes talk"));
+    rig.check(
+        "a plain description keeps its '<' text, an HTML one is stripped and decoded once",
+        plain.contains("Budget <5k per team, keep every receipt for the audit")
+            && html.contains("Bring the Q&A sheet")
+            && html.contains("Show &lt;tag&gt; as typed")
+            && !html.contains("<p>"),
+        format!("{plain:?} {html:?}"),
     );
 }
 
@@ -348,7 +471,7 @@ fn matching_rows(rig: &mut Rig, store: &Path) {
 }
 
 fn hostile_rows(rig: &mut Rig, dir: &Path, store: &Path) {
-    let offset = Offset(0);
+    let offset = Zone::UTC;
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs() as i64);
@@ -493,13 +616,24 @@ fn thunderbird_rows(rig: &mut Rig, dir: &Path, store: &Path) {
         .filter(|entry| entry.kind == SourceKind::Thunderbird)
         .collect();
     let first = mail
-        .first()
+        .iter()
+        .find(|entry| entry.title == "Re: Harbour invoice 4471 overdue")
         .map(|entry| (entry.title.clone(), entry.text.clone()))
         .unwrap_or_default();
     rig.check(
-        "Thunderbird: one mail is kept, the cut, deleted and old ones are not, and the subject is decoded",
-        read && mail.len() == 1 && first.0 == "Re: Harbour invoice 4471 overdue",
+        "Thunderbird: two mails are kept, the cut, deleted and old ones are not, and the subject is decoded",
+        read && mail.len() == 2 && first.0 == "Re: Harbour invoice 4471 overdue",
         format!("{} {first:?}", mail.len()),
+    );
+    let berth = mail
+        .iter()
+        .find(|entry| entry.title == "Berth allocation notice")
+        .map(|entry| entry.text.clone())
+        .unwrap_or_default();
+    rig.check(
+        "Thunderbird: an HTML part that comes right before the closing boundary is read",
+        berth.contains("berth allocation for the spring season is confirmed"),
+        berth.clone(),
     );
     rig.check(
         "Thunderbird: the body is decoded, quotes and signature are dropped, an inner From line is text",
@@ -555,6 +689,346 @@ fn outlook_rows(rig: &mut Rig, store: &Path) {
     rig.apply(Setting::Source(SourceKind::Outlook, false));
 }
 
+fn zone_block(name: &str, observances: &[(&str, &str, &str, &str, &str)]) -> String {
+    let mut block = format!("BEGIN:VTIMEZONE\r\nTZID:{name}\r\n");
+    for (kind, start, from, to, rule) in observances {
+        block.push_str(&format!(
+            "BEGIN:{kind}\r\nDTSTART:{start}\r\nTZOFFSETFROM:{from}\r\nTZOFFSETTO:{to}\r\n{rule}END:{kind}\r\n"
+        ));
+    }
+    block.push_str("END:VTIMEZONE\r\n");
+    block
+}
+
+fn american_zone(name: &str, (standard, daylight): (&str, &str)) -> String {
+    zone_block(
+        name,
+        &[
+            (
+                "STANDARD",
+                "19701101T020000",
+                daylight,
+                standard,
+                "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU\r\n",
+            ),
+            (
+                "DAYLIGHT",
+                "19700308T020000",
+                standard,
+                daylight,
+                "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU\r\n",
+            ),
+        ],
+    )
+}
+
+fn shown(entries: &[SourceEntry], title: &str) -> Vec<String> {
+    entries
+        .iter()
+        .filter(|entry| entry.title == title)
+        .map(|entry| entry.text.lines().nth(1).unwrap_or_default().to_string())
+        .collect()
+}
+
+fn zone_rows(rig: &mut Rig) {
+    let now = days_from_civil(2027, 3, 8) * DAY;
+    let kolkata = |_: i64| 19_800;
+    let from_kolkata = Zone::new(&kolkata);
+    let mut ics = String::from("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n");
+    ics.push_str(&american_zone("America/New_York", ("-0500", "-0400")));
+    ics.push_str("BEGIN:VEVENT\r\nUID:la@e2e\r\nDTSTART;TZID=America/Los_Angeles:20270309T090000\r\nRRULE:FREQ=DAILY;COUNT=10\r\nEXDATE;TZID=America/Los_Angeles:20270311T090000\r\nSUMMARY:LA daily nine\r\nEND:VEVENT\r\n");
+    ics.push_str("BEGIN:VEVENT\r\nUID:ny@e2e\r\nDTSTART;TZID=America/New_York:20270310T100000\r\nSUMMARY:NY single ten\r\nEND:VEVENT\r\n");
+    ics.push_str("BEGIN:VEVENT\r\nUID:until@e2e\r\nDTSTART;TZID=America/Los_Angeles:20270309T210000\r\nRRULE:FREQ=DAILY;UNTIL=20270311T050000Z\r\nSUMMARY:LA until evening\r\nEND:VEVENT\r\n");
+    ics.push_str("BEGIN:VEVENT\r\nUID:ist@e2e\r\nDTSTART;TZID=Asia/Kolkata:20270311T110000\r\nSUMMARY:Kolkata eleven\r\nEND:VEVENT\r\n");
+    ics.push_str("BEGIN:VEVENT\r\nUID:lost@e2e\r\nDTSTART;TZID=Nowhere/Land:20270311T120000\r\nSUMMARY:Nowhere noon\r\nEND:VEVENT\r\n");
+    ics.push_str("BEGIN:VEVENT\r\nUID:float@e2e\r\nDTSTART:20270311T130000\r\nSUMMARY:Floating one\r\nEND:VEVENT\r\n");
+    ics.push_str(&american_zone("America/Los_Angeles", ("-0800", "-0700")));
+    ics.push_str(&zone_block(
+        "Asia/Kolkata",
+        &[("STANDARD", "19450101T000000", "+0530", "+0530", "")],
+    ));
+    ics.push_str("END:VCALENDAR\r\n");
+    let entries = read_calendar(&ics, now, from_kolkata).unwrap_or_default();
+    let daily = shown(&entries, "LA daily nine");
+    rig.check(
+        "TZID: a daily 09:00 Los Angeles event read on a Kolkata clock keeps 09:00 Los Angeles time across the US change",
+        daily.len() == 9
+            && daily.contains(&"Sat 13 Mar at 22:30".to_string())
+            && daily.contains(&"Mon 15 Mar at 21:30".to_string())
+            && !daily.iter().any(|line| line.starts_with("Thu 11 Mar")),
+        format!("{daily:?}"),
+    );
+    let evening = shown(&entries, "LA until evening");
+    rig.check(
+        "TZID: a UTC UNTIL ends a Los Angeles series on the right evening",
+        evening == ["Wed 10 Mar at 10:30", "Thu 11 Mar at 10:30"],
+        format!("{evening:?}"),
+    );
+    rig.check(
+        "TZID: zones from the feed's VTIMEZONE are used wherever they sit; unknown zones are skipped, not guessed; floating times stay as written",
+        shown(&entries, "NY single ten") == ["Wed 10 Mar at 20:30"]
+            && shown(&entries, "Kolkata eleven") == ["Thu 11 Mar at 11:00"]
+            && shown(&entries, "Nowhere noon").is_empty()
+            && shown(&entries, "Floating one") == ["Thu 11 Mar at 13:00"],
+        format!(
+            "{:?} {:?} {:?} {:?}",
+            shown(&entries, "NY single ten"),
+            shown(&entries, "Kolkata eleven"),
+            shown(&entries, "Nowhere noon"),
+            shown(&entries, "Floating one")
+        ),
+    );
+    let change = days_from_civil(2027, 3, 14) * DAY + 10 * 3600;
+    let pacific = move |utc: i64| if utc < change { -8 * 3600 } else { -7 * 3600 };
+    let ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:before@e2e\r\nDTSTART:20270312T170000Z\r\nSUMMARY:UTC before the change\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:after@e2e\r\nDTSTART:20270316T170000Z\r\nSUMMARY:UTC after the change\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:series@e2e\r\nDTSTART:20270311T170000Z\r\nRRULE:FREQ=DAILY;COUNT=10\r\nSUMMARY:UTC series\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:wall@e2e\r\nDTSTART:20270316T090000\r\nSUMMARY:Floating after the change\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    let entries = read_calendar(ics, now, Zone::new(&pacific)).unwrap_or_default();
+    let at = |day: i64, hour: i64| (days_from_civil(2027, 3, day) * DAY + hour * 3600) as u64;
+    let find = |title: &str| entries.iter().find(|entry| entry.title == title);
+    let series = shown(&entries, "UTC series");
+    rig.check(
+        "DST: UTC times use the offset of their own day, before and after a change inside the window",
+        shown(&entries, "UTC before the change") == ["Fri 12 Mar at 09:00"]
+            && shown(&entries, "UTC after the change") == ["Tue 16 Mar at 10:00"]
+            && series.contains(&"Sat 13 Mar at 09:00".to_string())
+            && series.contains(&"Mon 15 Mar at 10:00".to_string())
+            && find("UTC before the change").is_some_and(|entry| entry.at == at(12, 17))
+            && find("UTC after the change").is_some_and(|entry| entry.at == at(16, 17))
+            && find("Floating after the change").is_some_and(|entry| entry.at == at(16, 16)),
+        format!("{series:?}"),
+    );
+    let live = system_zone();
+    let original = Command::new("tzutil")
+        .arg("/g")
+        .output()
+        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+        .unwrap_or_default();
+    let switched = Command::new("tzutil")
+        .args(["/s", "Pacific Standard Time"])
+        .status()
+        .is_ok_and(|status| status.success());
+    let (winter, summer) = (at(1, 12) as i64 - 10 * DAY, at(1, 12) as i64 + 120 * DAY);
+    let (cold, warm) = (live.offset_at(winter), live.offset_at(summer));
+    let utc_back = live.to_utc(live.to_local(summer));
+    let restored = original.is_empty()
+        || Command::new("tzutil")
+            .args(["/s", &original])
+            .status()
+            .is_ok_and(|status| status.success());
+    rig.check(
+        "DST: the Windows zone gives -08:00 in winter and -07:00 in summer for Pacific time, and converts back",
+        switched && restored && cold == -8 * 3600 && warm == -7 * 3600 && utc_back == summer,
+        format!("{switched} {restored} {cold} {warm} {utc_back} {original}"),
+    );
+}
+
+fn feed_ics(events: &[(&str, i64)]) -> String {
+    let mut ics = String::from("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n");
+    for (index, (title, day)) in events.iter().enumerate() {
+        ics.push_str(&format!(
+            "BEGIN:VEVENT\r\nUID:feed{index}@e2e\r\nDTSTART:{}T100000\r\nSUMMARY:{title}\r\nEND:VEVENT\r\n",
+            day_text(*day)
+        ));
+    }
+    ics.push_str("END:VCALENDAR\r\n");
+    ics
+}
+
+fn fresh(text: &str) -> Result<Feed, String> {
+    Ok(Feed::Fresh {
+        text: text.to_string(),
+        etag: None,
+    })
+}
+
+fn set_link(rig: &Rig, link: &str) {
+    rig.inbox
+        .post(Inbound::Ui(UiEvent::SetCalendar(link.to_string())));
+}
+
+fn has(store: &Path, title: &str) -> bool {
+    titles(store, SourceKind::Calendar)
+        .iter()
+        .any(|found| found == title)
+}
+
+fn requested() -> Vec<(String, Option<String>)> {
+    script().requests.clone()
+}
+
+fn feed_rows(rig: &mut Rig, store: &Path) {
+    let link = "https://calendar.example.test/private.ics";
+    let text = feed_ics(&[("Feed near event", 1), ("Feed later event", 15)]);
+    script().requests.clear();
+    script().feed = Some(Arc::new(move |_, etag| {
+        if etag == Some("v1") {
+            Ok(Feed::Unchanged)
+        } else {
+            Ok(Feed::Fresh {
+                text: text.clone(),
+                etag: Some("v1".to_string()),
+            })
+        }
+    }));
+    set_link(rig, link);
+    let first = wait_until(Duration::from_secs(15), || has(store, "Feed near event"));
+    rig.check(
+        "a web calendar is read through the feed, and only events inside the 14-day window are kept",
+        first && !has(store, "Feed later event"),
+        format!("{:?}", titles(store, SourceKind::Calendar)),
+    );
+    rig.inbox.post(Inbound::Ui(UiEvent::RefreshSources));
+    let second = wait_until(Duration::from_secs(15), || requested().len() >= 2);
+    std::thread::sleep(Duration::from_millis(500));
+    rig.check(
+        "304 on the same day: the saved events stay and the ETag is sent back",
+        second && requested()[1].1.as_deref() == Some("v1") && has(store, "Feed near event"),
+        format!("{:?}", requested()),
+    );
+    script().shift = 2 * DAY;
+    rig.inbox.post(Inbound::Ui(UiEvent::RefreshSources));
+    let later = wait_until(Duration::from_secs(15), || has(store, "Feed later event"));
+    rig.check(
+        "304 then a new day: the ETag is dropped, the feed is read again and the window moves forward to find new events",
+        later && requested().len() >= 3 && requested()[2].1.is_none(),
+        format!("{:?}", requested()),
+    );
+    script().shift = 0;
+}
+
+fn link_change_rows(rig: &mut Rig, store: &Path) {
+    let slow = Gate::new();
+    let slower = Gate::new();
+    let (first, second) = (
+        feed_ics(&[("Slow link event", 1)]),
+        feed_ics(&[("Second link event", 1)]),
+    );
+    let (late, other) = (
+        feed_ics(&[("Late cleared event", 1)]),
+        feed_ics(&[("Other link event", 1)]),
+    );
+    let (hold, hold_more) = (slow.clone(), slower.clone());
+    script().requests.clear();
+    script().feed = Some(Arc::new(move |url, _| match url {
+        "https://calendar.example.test/slow.ics" => {
+            hold.wait();
+            fresh(&first)
+        }
+        "https://calendar.example.test/second.ics" => fresh(&second),
+        "https://calendar.example.test/slower.ics" => {
+            hold_more.wait();
+            fresh(&late)
+        }
+        _ => fresh(&other),
+    }));
+    set_link(rig, "https://calendar.example.test/slow.ics");
+    let cleared = wait_until(Duration::from_secs(10), || {
+        count(store, SourceKind::Calendar) == 0
+    });
+    let started = wait_until(Duration::from_secs(10), || {
+        requested()
+            .iter()
+            .any(|(url, _)| url.ends_with("/slow.ics"))
+    });
+    rig.check(
+        "changing the calendar link drops the old link's events at once",
+        cleared && started,
+        format!("{:?}", titles(store, SourceKind::Calendar)),
+    );
+    set_link(rig, "https://calendar.example.test/second.ics");
+    let read = wait_until(Duration::from_secs(15), || has(store, "Second link event"));
+    slow.release();
+    std::thread::sleep(Duration::from_millis(1500));
+    let found = titles(store, SourceKind::Calendar);
+    rig.check(
+        "a read that started under the old link is dropped when it finishes late",
+        read && found == ["Second link event"],
+        format!("{found:?}"),
+    );
+    set_link(rig, "https://calendar.example.test/slower.ics");
+    let waiting = wait_until(Duration::from_secs(10), || {
+        requested()
+            .iter()
+            .any(|(url, _)| url.ends_with("/slower.ics"))
+    });
+    let before = requested().len();
+    set_link(rig, "");
+    let emptied = wait_until(Duration::from_secs(10), || {
+        count(store, SourceKind::Calendar) == 0
+    });
+    slower.release();
+    std::thread::sleep(Duration::from_millis(1500));
+    rig.check(
+        "clearing the calendar link clears its events, drops a read in flight and reads nothing new",
+        waiting && emptied && count(store, SourceKind::Calendar) == 0 && requested().len() == before,
+        format!("{:?}", titles(store, SourceKind::Calendar)),
+    );
+    script().feed = None;
+}
+
+fn hung_outlook_rows(rig: &mut Rig, store: &Path) {
+    let gate = Gate::new();
+    let hold = gate.clone();
+    {
+        let mut script = script();
+        script.outlook_calls = 0;
+        script.deadline = Some(Duration::from_secs(3));
+        script.outlook = Some(Arc::new(move || {
+            hold.wait();
+            Ok(vec![SourceEntry {
+                kind: SourceKind::Outlook,
+                title: "Late Outlook meeting".to_string(),
+                text: "Late Outlook meeting\nbooked after the read gave up".to_string(),
+                at: Live.now().unsigned_abs(),
+            }])
+        }));
+    }
+    rig.apply(Setting::Source(SourceKind::Outlook, true));
+    std::thread::sleep(Duration::from_secs(6));
+    rig.apply(Setting::Source(SourceKind::Outlook, false));
+    rig.apply(Setting::Source(SourceKind::Outlook, true));
+    std::thread::sleep(Duration::from_secs(1));
+    let calls = script().outlook_calls;
+    let alive = rig.read(rig.a).is_some();
+    rig.check(
+        "Outlook hung: after the deadline Pith keeps working and does not stack a second read on the stuck one",
+        calls == 1 && alive && count(store, SourceKind::Outlook) == 0,
+        format!("{calls} {alive}"),
+    );
+    gate.release();
+    std::thread::sleep(Duration::from_secs(2));
+    rig.check(
+        "Outlook hung: a late answer from the abandoned read is ignored",
+        count(store, SourceKind::Outlook) == 0,
+        format!("{:?}", titles(store, SourceKind::Outlook)),
+    );
+    script().outlook = Some(Arc::new(|| {
+        Ok(vec![SourceEntry {
+            kind: SourceKind::Outlook,
+            title: "Recovered Outlook meeting".to_string(),
+            text: "Recovered Outlook meeting\nread after Outlook answered again".to_string(),
+            at: Live.now().unsigned_abs(),
+        }])
+    }));
+    rig.apply(Setting::Source(SourceKind::Outlook, false));
+    rig.apply(Setting::Source(SourceKind::Outlook, true));
+    let recovered = wait_until(Duration::from_secs(15), || {
+        titles(store, SourceKind::Outlook)
+            .iter()
+            .any(|title| title == "Recovered Outlook meeting")
+    });
+    rig.check(
+        "Outlook hung: once Outlook answers again, turning the source off and on reads it again",
+        recovered && script().outlook_calls == 2,
+        format!("{:?}", titles(store, SourceKind::Outlook)),
+    );
+    {
+        let mut script = script();
+        script.outlook = None;
+        script.deadline = None;
+    }
+    rig.apply(Setting::Source(SourceKind::Outlook, false));
+}
+
 fn forget_rows(rig: &mut Rig, store: &Path) {
     rig.apply(Setting::Source(SourceKind::Thunderbird, false));
     let cleared = wait_until(Duration::from_secs(10), || {
@@ -601,5 +1075,9 @@ pub(crate) fn connected_sources(rig: &mut Rig) {
     hostile_rows(rig, &dir, &store);
     thunderbird_rows(rig, &dir, &store);
     outlook_rows(rig, &store);
+    zone_rows(rig);
+    feed_rows(rig, &store);
+    link_change_rows(rig, &store);
+    hung_outlook_rows(rig, &store);
     forget_rows(rig, &store);
 }
