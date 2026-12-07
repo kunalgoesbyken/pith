@@ -45,7 +45,12 @@ impl Harness {
         let blocked = self.selecting.is_some() && !replace_ended && answered.is_none();
         let was_aborted = self.selecting_aborted;
         match &event {
-            Event::Field(field) => self.sent = field.clone(),
+            Event::Field(field) => {
+                if let Some(field) = field {
+                    self.declined.retain(|(app, _)| *app == field.app);
+                }
+                self.sent = field.clone();
+            }
             Event::SetConfig(config) => self.config = config.clone(),
             _ => {}
         }
@@ -139,7 +144,7 @@ impl Harness {
                     );
                     self.expect(word.chars().count() >= 3, "spell check for a short word");
                     self.expect(
-                        !self.declined.contains(word),
+                        !self.declined.iter().any(|(_, declined)| declined == word),
                         "spell check for a declined word",
                     );
                     self.stats.checks += 1;
@@ -172,7 +177,10 @@ impl Harness {
                     );
                     self.expect(self.shown.is_none(), "offer over a suggestion");
                     self.expect(
-                        !self.declined.contains(&correction.word),
+                        !self
+                            .declined
+                            .iter()
+                            .any(|(_, declined)| *declined == correction.word),
                         "offer for a declined word",
                     );
                     self.expect(
@@ -368,7 +376,12 @@ impl Harness {
             if let (SelectOutcome::Unsupported, Some(correction), false) =
                 (outcome, &answered, was_aborted)
             {
-                self.declined.push(correction.word.clone());
+                let app = self
+                    .sent
+                    .as_ref()
+                    .map(|f| f.app.clone())
+                    .unwrap_or_default();
+                self.declined.push((app, correction.word.clone()));
             }
         }
         self.expect(
@@ -473,14 +486,17 @@ impl Harness {
     fn check_dismissal(&mut self, event: &Event, scheduled: bool) {
         if matches!(event, Event::Dismiss) {
             self.stats.dismissals += 1;
-            self.dismissed = self.sent.as_ref().map(|f| (f.field_id, f.before.clone()));
+            self.dismissed = self
+                .sent
+                .as_ref()
+                .map(|f| (f.field_id, f.app.clone(), f.before.clone()));
             return;
         }
-        let Some((id, before)) = self.dismissed.clone() else {
+        let Some((id, app, before)) = self.dismissed.clone() else {
             return;
         };
         let Some(sent) = &self.sent else { return };
-        if sent.field_id != id {
+        if sent.field_id != id || sent.app != app {
             return;
         }
         if sent.before != before && matches!(event, Event::Field(Some(_))) {

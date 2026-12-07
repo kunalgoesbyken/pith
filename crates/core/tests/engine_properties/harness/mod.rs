@@ -24,10 +24,10 @@ pub(crate) struct Harness {
     selecting: Option<(u64, Correction)>,
     selecting_key: Option<(u64, String, String)>,
     selecting_aborted: bool,
-    declined: Vec<String>,
+    declined: Vec<(String, String)>,
     checking: Option<(u64, String)>,
     armed: bool,
-    dismissed: Option<(u64, String)>,
+    dismissed: Option<(u64, String, String)>,
     trace: Vec<String>,
     pub(crate) stats: Stats,
 }
