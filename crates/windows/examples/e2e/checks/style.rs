@@ -84,6 +84,7 @@ pub(crate) fn learning_respects_privacy(rig: &mut Rig) {
 
 const PRIVATE_TITLE: &str = "Pith e2e target - Incognito";
 const MESSAGE_BODY: &str = "the contract looks fine to me";
+const SIGN_OFF_GAP_MS: u64 = 80;
 const SIGN_OFFS: [(&str, &str); 2] = [("Best", "Kunal"), ("Cheers", "Maria")];
 
 fn is_noticed(action: &Action) -> bool {
@@ -91,18 +92,15 @@ fn is_noticed(action: &Action) -> bool {
 }
 
 fn type_message(rig: &mut Rig, field: Field, closing: &str, name: &str) -> bool {
-    rig.place(field, "", 0);
-    rig.drain();
-    rig.type_slowly(field.edit, MESSAGE_BODY, 15);
-    for line in [closing, name] {
-        send_text(field.edit, "\r\n");
-        rig.type_slowly(field.edit, line, 15);
-        if line == closing {
-            rig.type_slowly(field.edit, ",", 15);
-        }
+    rig.place(field, MESSAGE_BODY, MESSAGE_BODY.encode_utf16().count());
+    rig.settle(Duration::from_millis(400));
+    for line in [format!("{closing},"), name.to_string()] {
+        send_text(field.edit, "\r");
+        rig.type_slowly(field.edit, &line, SIGN_OFF_GAP_MS);
     }
+    rig.settle(Duration::from_millis(400));
     rig.place(field, "", 0);
-    rig.settle(Duration::from_millis(900))
+    rig.settle(Duration::from_millis(1500))
         .iter()
         .any(is_noticed)
 }
