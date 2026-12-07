@@ -237,7 +237,7 @@ fn main() {
             latencies: Vec::new(),
             attempts,
         };
-        let scenarios: [(&str, Scenario); 50] = [
+        let scenarios: [(&str, Scenario); 57] = [
             ("basic", basic_suggestions),
             ("accept", accept_word_then_rest),
             ("undo", accept_is_one_undo_step),
