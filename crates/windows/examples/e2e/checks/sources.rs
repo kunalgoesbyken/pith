@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -965,21 +966,38 @@ fn link_change_rows(rig: &mut Rig, store: &Path) {
     script().feed = None;
 }
 
+fn outlook_entry(title: &str, text: &str) -> SourceEntry {
+    SourceEntry {
+        kind: SourceKind::Outlook,
+        title: title.to_string(),
+        text: format!(
+            "{title}
+{text}"
+        ),
+        at: Live.now().unsigned_abs(),
+    }
+}
+
 fn hung_outlook_rows(rig: &mut Rig, store: &Path) {
     let gate = Gate::new();
     let hold = gate.clone();
+    let reads = Arc::new(AtomicUsize::new(0));
     {
         let mut script = script();
         script.outlook_calls = 0;
         script.deadline = Some(Duration::from_secs(3));
         script.outlook = Some(Arc::new(move || {
-            hold.wait();
-            Ok(vec![SourceEntry {
-                kind: SourceKind::Outlook,
-                title: "Late Outlook meeting".to_string(),
-                text: "Late Outlook meeting\nbooked after the read gave up".to_string(),
-                at: Live.now().unsigned_abs(),
-            }])
+            if reads.fetch_add(1, Ordering::SeqCst) == 0 {
+                hold.wait();
+                return Ok(vec![outlook_entry(
+                    "Late Outlook meeting",
+                    "booked after the read gave up",
+                )]);
+            }
+            Ok(vec![outlook_entry(
+                "Recovered Outlook meeting",
+                "read after Outlook answered again",
+            )])
         }));
     }
     rig.apply(Setting::Source(SourceKind::Outlook, true));
@@ -995,31 +1013,21 @@ fn hung_outlook_rows(rig: &mut Rig, store: &Path) {
         format!("{calls} {alive}"),
     );
     gate.release();
-    std::thread::sleep(Duration::from_secs(2));
-    rig.check(
-        "Outlook hung: a late answer from the abandoned read is ignored",
-        count(store, SourceKind::Outlook) == 0,
-        format!("{:?}", titles(store, SourceKind::Outlook)),
-    );
-    script().outlook = Some(Arc::new(|| {
-        Ok(vec![SourceEntry {
-            kind: SourceKind::Outlook,
-            title: "Recovered Outlook meeting".to_string(),
-            text: "Recovered Outlook meeting\nread after Outlook answered again".to_string(),
-            at: Live.now().unsigned_abs(),
-        }])
-    }));
-    rig.apply(Setting::Source(SourceKind::Outlook, false));
-    rig.apply(Setting::Source(SourceKind::Outlook, true));
     let recovered = wait_until(Duration::from_secs(15), || {
         titles(store, SourceKind::Outlook)
             .iter()
             .any(|title| title == "Recovered Outlook meeting")
     });
+    let found = titles(store, SourceKind::Outlook);
     rig.check(
-        "Outlook hung: once Outlook answers again, turning the source off and on reads it again",
+        "Outlook hung: a late answer from the abandoned read is ignored",
+        recovered && !found.iter().any(|title| title == "Late Outlook meeting"),
+        format!("{found:?}"),
+    );
+    rig.check(
+        "Outlook hung: once the stuck read ends, Outlook is read again",
         recovered && script().outlook_calls == 2,
-        format!("{:?}", titles(store, SourceKind::Outlook)),
+        format!("{}", script().outlook_calls),
     );
     {
         let mut script = script();
