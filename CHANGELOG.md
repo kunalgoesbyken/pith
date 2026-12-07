@@ -4,6 +4,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-07
+
 ### Added
 
 - Connected sources (Windows). Settings, Memory, Connected sources lets suggestions and replies use your calendar and mail, with the data going straight from the source to this PC. Calendar reads a .ics file or folder, or the secret iCal address of Google Calendar or Outlook on the web (yesterday to two weeks ahead, every 30 minutes). Outlook reads classic Outlook while it is already open (events, and the subject and sender of recent mail, never mail bodies, so no security prompt). Thunderbird reads the end of the Inbox and Sent files in your profile, read-only. Everything is off until you turn it on, goes through the same matching as Recent work, shows a label like `from Calendar: Team sync`, is kept encrypted with your Windows account in `sources.bin` for at most 30 days, is never logged or sent, and is not used while paused or with `remote_url` set. Each source has a switch, a last read time and Forget. The only network use is the one iCal address you paste. Settings: `source_calendar`, `source_outlook`, `source_thunderbird`. See [using-pith.md](docs/using-pith.md).
@@ -328,7 +330,8 @@ First release. Windows first, with an experimental Linux build.
 - Every release has `pith.exe`, a portable zip, the Linux tarball and a `SHA256SUMS` file, each with a GitHub build attestation. See [docs/verify.md](docs/verify.md).
 - `pith.exe` is not code-signed yet.
 
-[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/kunalgoesbyken/pith/compare/v0.3.5...v0.4.0
 [0.3.5]: https://github.com/kunalgoesbyken/pith/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/kunalgoesbyken/pith/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/kunalgoesbyken/pith/compare/v0.3.2...v0.3.3
