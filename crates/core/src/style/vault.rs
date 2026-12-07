@@ -91,9 +91,9 @@ impl StyleStore {
 
     pub fn erase(&mut self) -> Result<(), String> {
         let kept = remove_if_present(&aside_path(&self.path));
-        remove_if_present(&self.path).and(kept)?;
+        let erased = remove_if_present(&self.path).and(kept);
         self.memory.clear();
-        Ok(())
+        erased
     }
 
     fn update(&mut self, change: impl FnOnce(&mut StyleMemory) -> bool) -> Result<bool, String> {

@@ -1,5 +1,3 @@
-use std::collections::HashSet;
-
 use super::LINE_BREAKS;
 use crate::context::policy::is_prose;
 
@@ -10,144 +8,75 @@ const MIN_MARKS: usize = 2;
 const MARKS_PER_WORD: usize = 3;
 const MIN_MARK_LETTERS: usize = 2;
 const MAX_MARK_LETTERS: usize = 5;
+const MIN_CONTENT_LETTERS: usize = 2;
+const MIN_SPELLED_LETTERS: usize = 3;
+const MIN_STEM_LETTERS: usize = 3;
+const MAX_STEM_CUT: usize = 3;
 const MAX_STRETCH: usize = 3;
 const VOWELS: &str = "aeiouy";
 const CLOCK_UNITS: [&str; 6] = ["am", "pm", "hr", "hrs", "min", "mins"];
 
-const ABBREVIATIONS: &[&str] = &[
-    "abt", "appt", "asap", "b4", "bc", "bday", "btw", "cuz", "def", "eod", "eow", "eta", "fri",
-    "fyi", "idk", "imo", "lmk", "mon", "msg", "mtg", "np", "nvm", "ok", "ooo", "pls", "plz", "ppl",
-    "prob", "pto", "resched", "rn", "tbd", "tbh", "tho", "thru", "thu", "thur", "thurs", "thx",
-    "tmr", "tmrw", "tmw", "tue", "tues", "ty", "u", "ur", "w/", "wfh", "wk", "wknd", "yrs",
+const ABBREVIATIONS: &[(&str, &str)] = &[
+    ("abt", "about"),
+    ("appt", "appointment"),
+    ("asap", "as soon as possible"),
+    ("b4", "before"),
+    ("bc", "because"),
+    ("bday", "birthday"),
+    ("btw", "by the way"),
+    ("cuz", "because"),
+    ("def", "definitely"),
+    ("eod", "end of day"),
+    ("eow", "end of week"),
+    ("eta", "estimated time of arrival"),
+    ("fri", "friday"),
+    ("fyi", "for your information"),
+    ("idk", "i dont know"),
+    ("imo", "in my opinion"),
+    ("lmk", "let me know"),
+    ("mon", "monday"),
+    ("msg", "message"),
+    ("mtg", "meeting"),
+    ("np", "no problem"),
+    ("nvm", "never mind"),
+    ("ok", "okay"),
+    ("ooo", "out of office"),
+    ("pls", "please"),
+    ("plz", "please"),
+    ("ppl", "people"),
+    ("prob", "probably"),
+    ("pto", "paid time off"),
+    ("resched", "reschedule"),
+    ("rn", "right now"),
+    ("tbd", "to be determined"),
+    ("tbh", "to be honest"),
+    ("tho", "though"),
+    ("thru", "through"),
+    ("thu", "thursday"),
+    ("thur", "thursday"),
+    ("thurs", "thursday"),
+    ("thx", "thank you"),
+    ("tmr", "tomorrow"),
+    ("tmrw", "tomorrow"),
+    ("tmw", "tomorrow"),
+    ("tue", "tuesday"),
+    ("tues", "tuesday"),
+    ("ty", "thank you"),
+    ("u", "you"),
+    ("ur", "your"),
+    ("w/", "with"),
+    ("wfh", "work from home"),
+    ("wk", "week"),
+    ("wknd", "weekend"),
+    ("yrs", "years"),
 ];
 
-const OPENERS: &[&str] = &[
-    "a",
-    "all",
-    "also",
-    "am",
-    "and",
-    "any",
-    "are",
-    "as",
-    "at",
-    "be",
-    "but",
-    "can",
-    "could",
-    "dear",
-    "did",
-    "do",
-    "does",
-    "for",
-    "good",
-    "got",
-    "great",
-    "have",
-    "hello",
-    "hey",
-    "hi",
-    "how",
-    "i",
-    "if",
-    "is",
-    "it",
-    "just",
-    "let",
-    "looks",
-    "noted",
-    "no",
-    "not",
-    "ok",
-    "okay",
-    "perfect",
-    "please",
-    "sorry",
-    "sounds",
-    "sure",
-    "thank",
-    "thanks",
-    "that",
-    "the",
-    "there",
-    "this",
-    "to",
-    "understood",
-    "was",
-    "we",
-    "were",
-    "what",
-    "when",
-    "where",
-    "which",
-    "who",
-    "why",
-    "will",
-    "would",
-    "yes",
-    "yep",
-    "you",
-    "your",
-    "about",
-    "after",
-    "before",
-    "by",
-    "call",
-    "from",
-    "glad",
-    "happy",
-    "here",
-    "in",
-    "kindly",
-    "may",
-    "meet",
-    "might",
-    "need",
-    "now",
-    "on",
-    "once",
-    "see",
-    "send",
-    "shall",
-    "should",
-    "so",
-    "still",
-    "then",
-    "unfortunately",
-    "want",
-    "with",
-];
-
-const FACT_WORDS: &[&str] = &[
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-    "saturday",
-    "sunday",
-    "january",
-    "february",
-    "april",
-    "june",
-    "july",
-    "august",
-    "september",
-    "october",
-    "november",
-    "december",
-    "today",
-    "tomorrow",
-    "yesterday",
-    "tonight",
-    "noon",
-    "midnight",
-    "morning",
-    "afternoon",
-    "evening",
-    "weekend",
-    "week",
-    "month",
+const FUNCTION_WORDS: &[&str] = &[
+    "a", "am", "an", "and", "any", "are", "as", "at", "be", "been", "but", "by", "can", "could",
+    "did", "do", "does", "for", "from", "had", "has", "have", "he", "i", "if", "in", "into", "is",
+    "it", "its", "may", "me", "might", "my", "of", "ok", "okay", "on", "or", "our", "she", "shall",
+    "should", "so", "that", "the", "their", "them", "there", "these", "they", "this", "those",
+    "to", "us", "was", "we", "were", "will", "with", "would", "you", "your",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -163,22 +92,39 @@ fn words(line: &str) -> Vec<&str> {
         .collect()
 }
 
+fn abbreviation(word: &str) -> Option<&'static str> {
+    let lowered = word.to_lowercase();
+    ABBREVIATIONS
+        .iter()
+        .find(|(short, _)| *short == lowered)
+        .map(|(_, long)| *long)
+}
+
 fn is_clock(word: &str) -> bool {
     let digits = word.chars().take_while(char::is_ascii_digit).count();
     digits > 0 && CLOCK_UNITS.contains(&word[digits..].to_lowercase().as_str())
+}
+
+fn is_acronym(word: &str) -> bool {
+    word.chars().all(|c| c.is_ascii_uppercase())
 }
 
 fn is_vowelless(word: &str) -> bool {
     let letters = word.chars().count();
     (MIN_MARK_LETTERS..=MAX_MARK_LETTERS).contains(&letters)
         && word.chars().all(|c| c.is_ascii_alphabetic())
+        && !is_acronym(word)
         && !word
             .chars()
             .any(|c| VOWELS.contains(c.to_ascii_lowercase()))
 }
 
+fn is_real_mark(word: &str) -> bool {
+    abbreviation(word).is_some() || is_clock(word)
+}
+
 fn is_mark(word: &str) -> bool {
-    ABBREVIATIONS.contains(&word.to_lowercase().as_str()) || is_clock(word) || is_vowelless(word)
+    is_real_mark(word) || is_vowelless(word)
 }
 
 fn is_link(word: &str) -> bool {
@@ -195,35 +141,44 @@ pub(crate) fn rough_note(before: &str) -> Option<RoughNote> {
         && body.chars().count() <= MAX_CHARS
         && !tokens.iter().any(|word| is_link(word))
         && is_prose(body);
-    (fits && marks >= MIN_MARKS && marks * MARKS_PER_WORD >= tokens.len()).then(|| RoughNote {
+    let note = fits
+        && tokens.iter().any(|word| is_real_mark(word))
+        && marks >= MIN_MARKS
+        && marks * MARKS_PER_WORD >= tokens.len();
+    note.then(|| RoughNote {
         body: body.to_string(),
         boundary: boundary.to_string(),
     })
 }
 
-struct Runs {
-    letters: Vec<String>,
-    numbers: Vec<String>,
+fn numbers(text: &str) -> Vec<&str> {
+    text.split(|c: char| !c.is_ascii_digit())
+        .filter(|run| !run.is_empty())
+        .collect()
 }
 
-fn runs(text: &str) -> Runs {
-    let mut letters = Vec::new();
-    let mut numbers = Vec::new();
-    let mut letter = String::new();
-    let mut number = String::new();
+fn letters(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut word = String::new();
     for c in text.chars().chain(std::iter::once(' ')) {
+        let inside = matches!(c, '\'' | '\u{2019}') && !word.is_empty();
         if c.is_alphabetic() {
-            letter.extend(c.to_lowercase());
-        } else if !letter.is_empty() {
-            letters.push(std::mem::take(&mut letter));
-        }
-        if c.is_ascii_digit() {
-            number.push(c);
-        } else if !number.is_empty() {
-            numbers.push(std::mem::take(&mut number));
+            word.extend(c.to_lowercase());
+        } else if !inside && !word.is_empty() {
+            found.push(std::mem::take(&mut word));
         }
     }
-    Runs { letters, numbers }
+    found
+}
+
+fn is_function(word: &str) -> bool {
+    word.chars().count() < MIN_CONTENT_LETTERS || FUNCTION_WORDS.contains(&word)
+}
+
+fn content(text: &str) -> Vec<String> {
+    let mut found = letters(text);
+    found.retain(|word| !is_function(word));
+    found
 }
 
 fn is_subsequence(short: &str, long: &str) -> bool {
@@ -233,60 +188,65 @@ fn is_subsequence(short: &str, long: &str) -> bool {
 
 fn spells_out(note: &str, word: &str) -> bool {
     note.chars().next() == word.chars().next()
-        && note.chars().count() >= MIN_MARK_LETTERS
+        && note.chars().count() >= MIN_SPELLED_LETTERS
         && word.chars().count() <= note.chars().count() * MAX_STRETCH
         && is_subsequence(note, word)
 }
 
-fn comes_from(known: &HashSet<&str>, word: &str) -> bool {
-    known.contains(word) || known.iter().any(|note| spells_out(note, word))
+fn is_stem(short: &str, long: &str) -> bool {
+    short.chars().count() >= MIN_STEM_LETTERS
+        && long.starts_with(short)
+        && long.chars().count() - short.chars().count() <= MAX_STEM_CUT
 }
 
-struct Word {
-    lowered: String,
-    capital: bool,
-    opens_sentence: bool,
+fn counterpart(note: &str, written: &str) -> bool {
+    note == written || spells_out(note, written) || is_stem(written, note)
 }
 
-fn written_words(text: &str) -> Vec<Word> {
-    let mut found = Vec::new();
-    let mut opens_sentence = true;
-    let mut word = String::new();
-    let mut capital = false;
-    for c in text.chars().chain(std::iter::once(' ')) {
-        if c.is_alphabetic() {
-            if word.is_empty() {
-                capital = c.is_uppercase();
-            }
-            word.push(c);
-            continue;
-        }
-        if !word.is_empty() {
-            found.push(Word {
-                lowered: word.to_lowercase(),
-                capital,
-                opens_sentence,
-            });
-            word.clear();
-            opens_sentence = false;
-        }
-        if matches!(c, '.' | '!' | '?' | '\u{2026}') {
-            opens_sentence = true;
-        }
+struct Term {
+    word: String,
+    spelled: Option<Vec<String>>,
+}
+
+impl Term {
+    fn is_kept(&self, written: &[String]) -> bool {
+        let found = |word: &String| written.iter().any(|w| counterpart(word, w));
+        found(&self.word)
+            || self
+                .spelled
+                .as_ref()
+                .is_some_and(|spelled| spelled.iter().all(found))
     }
-    found
+
+    fn allows(&self, written: &str) -> bool {
+        counterpart(&self.word, written)
+            || self
+                .spelled
+                .iter()
+                .flatten()
+                .any(|spelled| counterpart(spelled, written))
+    }
+}
+
+fn terms(note: &str) -> Vec<Term> {
+    letters(note)
+        .into_iter()
+        .filter(|word| !is_function(word))
+        .map(|word| Term {
+            spelled: abbreviation(&word).map(content),
+            word,
+        })
+        .collect()
 }
 
 pub(crate) fn adds_nothing(note: &str, expansion: &str) -> bool {
-    let (original, written) = (runs(note), runs(expansion));
-    let known: HashSet<&str> = original.letters.iter().map(String::as_str).collect();
-    let keeps_numbers = original.numbers.iter().all(|n| written.numbers.contains(n))
-        && written.numbers.iter().all(|n| original.numbers.contains(n));
-    keeps_numbers
-        && written_words(expansion).iter().all(|word| {
-            let opener = word.opens_sentence && OPENERS.contains(&word.lowered.as_str());
-            let guarded = (word.capital && word.lowered != "i" && !opener)
-                || FACT_WORDS.contains(&word.lowered.as_str());
-            !guarded || comes_from(&known, &word.lowered)
-        })
+    let (kept, written) = (numbers(note), numbers(expansion));
+    let terms = terms(note);
+    let words = content(expansion);
+    kept.iter().all(|n| written.contains(n))
+        && written.iter().all(|n| kept.contains(n))
+        && terms.iter().all(|term| term.is_kept(&words))
+        && words
+            .iter()
+            .all(|word| terms.iter().any(|term| term.allows(word)))
 }

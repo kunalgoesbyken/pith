@@ -1,7 +1,7 @@
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::suffix::{TERMINAL, is_closer};
-use super::{SPACED_SENTENCE_ENDS, ends_with_initialism, is_word_like};
+use super::{SPACED_SENTENCE_ENDS, ends_with_initialism, is_title, is_word_like};
 use crate::style::spaces_words;
 
 fn clause_mark(segment: &str) -> Option<char> {
@@ -17,6 +17,18 @@ fn is_number(word: &str) -> bool {
 
 fn continues_after_period(before_mark: &str, last_word: &str) -> bool {
     ends_with_initialism(before_mark) || is_number(last_word)
+}
+
+fn is_initial(word: &str) -> bool {
+    word.chars().count() == 1 && word.chars().all(char::is_uppercase)
+}
+
+fn period_continues(rest: &str, last_word: &str) -> bool {
+    match rest.trim_start().chars().next() {
+        None => false,
+        Some(next) if next.is_lowercase() => true,
+        Some(next) => next.is_uppercase() && (is_title(last_word) || is_initial(last_word)),
+    }
 }
 
 fn closers_end(text: &str, from: usize) -> usize {
@@ -54,7 +66,12 @@ pub fn next_phrase(suggestion: &str) -> &str {
             continue;
         }
         let end = closers_end(suggestion, mark_end);
-        if closes_clause(&suggestion[end..], last_word, mark) {
+        let rest = &suggestion[end..];
+        let lone_period = segment == "." && !suggestion[mark_end..end].contains('.');
+        if lone_period && period_continues(rest, last_word) {
+            continue;
+        }
+        if closes_clause(rest, last_word, mark) {
             return &suggestion[..end];
         }
     }
@@ -74,7 +91,7 @@ mod tests {
             (" note: the plan", " note:"),
             (" is it ready? yes", " is it ready?"),
             (" great! thanks", " great!"),
-            (" done. next", " done."),
+            (" done. next", " done. next"),
             (" costs 3.5 dollars, ok", " costs 3.5 dollars,"),
             (" 1,250 units, ok", " 1,250 units,"),
             (
@@ -106,7 +123,7 @@ mod tests {
             (" well\u{2026} I think so", " well\u{2026}"),
             (" am 3. Mai, ok", " am 3. Mai,"),
             (" 1. buy milk, 2. eggs", " 1. buy milk,"),
-            (" and then 3.5. ok", " and then 3.5."),
+            (" and then 3.5. ok", " and then 3.5. ok"),
             (
                 " \u{7F16}\u{8F91}.gitignore \u{6587}\u{4EF6}\u{FF0C}\u{7136}\u{540E}",
                 " \u{7F16}\u{8F91}.gitignore \u{6587}\u{4EF6}\u{FF0C}",

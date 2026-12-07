@@ -2,7 +2,7 @@ use std::time::Instant;
 
 use super::{Action, Engine, Phase};
 use crate::text::suffix::candidates;
-use crate::{Attribution, Drawn, Placement, Suffix};
+use crate::{Attribution, Drawn, Placement};
 
 pub(super) struct Shown {
     pub(super) text: String,
@@ -104,9 +104,7 @@ impl Engine {
             return self.give_up(out);
         }
         let placement = match placement {
-            Placement::Inline(caret)
-                if !matches!(field.after.suffix(), Suffix::Blank) || !self.unlanded.is_empty() =>
-            {
+            Placement::Inline(caret) if !field.after.ends_text() || !self.unlanded.is_empty() => {
                 Placement::BelowCaret(caret)
             }
             placement => placement,

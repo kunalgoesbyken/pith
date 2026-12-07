@@ -5,7 +5,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use super::RAW_CHARS;
 use crate::context::nearby::plain;
-use crate::{Config, LINE_BREAKS};
+use crate::{Config, FieldSnapshot, LINE_BREAKS};
 
 pub(super) const MAX_WINDOW_CHARS: usize = 3000;
 pub(super) const MAX_SNIPPETS: usize = 40;
@@ -53,6 +53,10 @@ pub struct Glimpse {
 pub fn is_private_title(title: &str) -> bool {
     let lowered = title.to_lowercase();
     GUARDED_TITLES.iter().any(|marker| lowered.contains(marker))
+}
+
+pub(crate) fn may_keep(field: &FieldSnapshot, text: &str) -> bool {
+    !field.private_window && !looks_secret(text)
 }
 
 pub(crate) fn is_guarded(config: &Config, app: &str, title: &str) -> bool {

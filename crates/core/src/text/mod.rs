@@ -21,6 +21,7 @@ pub(crate) fn is_inline_space(c: char) -> bool {
 
 const CLOSED_SENTENCE_ENDS: [char; 3] = ['。', '！', '？'];
 const SPACED_SENTENCE_ENDS: [char; 7] = ['.', '!', '?', '।', '॥', '؟', '…'];
+const TITLES: [&str; 8] = ["dr", "mr", "mrs", "ms", "prof", "st", "mt", "vs"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SentenceEnd {
@@ -41,9 +42,22 @@ fn ends_with_initialism(text: &str) -> bool {
     last.ends_with('.') && is_initialism(last.trim_start_matches(|c: char| !c.is_alphanumeric()))
 }
 
+pub(crate) fn is_title(word: &str) -> bool {
+    TITLES.contains(&word.to_lowercase().as_str())
+}
+
+fn ends_with_title(text: &str) -> bool {
+    let last = text.rsplit(char::is_whitespace).next().unwrap_or_default();
+    last.strip_suffix('.')
+        .is_some_and(|word| is_title(word.trim_start_matches(|c: char| !c.is_alphanumeric())))
+}
+
 pub fn sentence_end(text: &str) -> Option<SentenceEnd> {
     let trimmed = text.trim_end();
-    if !trimmed.chars().any(char::is_alphanumeric) || ends_with_initialism(trimmed) {
+    if !trimmed.chars().any(char::is_alphanumeric)
+        || ends_with_initialism(trimmed)
+        || ends_with_title(trimmed)
+    {
         return None;
     }
     if trimmed.ends_with(CLOSED_SENTENCE_ENDS) {

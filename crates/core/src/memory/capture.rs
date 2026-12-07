@@ -3,7 +3,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::{Kind, NOTES_PER_LOOK, Note};
 use crate::context::title;
 use crate::context::typed::TypedRun;
-use crate::recent::{Glimpse, MAX_TITLE_CHARS, is_guarded, looks_secret, snippets};
+use crate::recent::{Glimpse, MAX_TITLE_CHARS, is_guarded, looks_secret, may_keep, snippets};
 use crate::style::{Sentence, is_personal};
 use crate::text::{is_finished, open_sentence};
 use crate::{Config, FieldSnapshot, app_name};
@@ -31,7 +31,7 @@ fn keepable(text: &str) -> bool {
 
 fn note(text: &str, field: &FieldSnapshot) -> Option<Note> {
     let sentence =
-        Sentence::learnable(text.trim()).filter(|sentence| keepable(sentence.as_str()))?;
+        Sentence::learnable(text.trim()).filter(|sentence| may_keep(field, sentence.as_str()))?;
     Some(Note {
         kind: Kind::Wrote,
         text: sentence.as_str().to_string(),

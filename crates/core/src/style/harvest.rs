@@ -5,6 +5,7 @@ use super::recipient::Recipient;
 use super::sentence::Sentence;
 use crate::context::field::FieldKey;
 use crate::context::policy::check_forced;
+use crate::recent::may_keep;
 use crate::text::{is_finished, open_sentence};
 use crate::{Config, FieldSnapshot};
 
@@ -16,8 +17,8 @@ struct Pending {
 #[derive(Default)]
 pub(crate) struct Harvest(Option<Pending>);
 
-fn may_learn(field: &FieldSnapshot, config: &Config) -> bool {
-    config.uses_style() && check_forced(field, config).is_ok()
+fn may_learn(field: &FieldSnapshot, config: &Config, text: &str) -> bool {
+    config.uses_style() && check_forced(field, config).is_ok() && may_keep(field, text)
 }
 
 impl Harvest {
@@ -26,7 +27,7 @@ impl Harvest {
     }
 
     pub(crate) fn accepted(&mut self, field: &FieldSnapshot, config: &Config, text: &str) {
-        self.0 = (!text.trim().is_empty() && may_learn(field, config)).then(|| Pending {
+        self.0 = (!text.trim().is_empty() && may_learn(field, config, text)).then(|| Pending {
             key: FieldKey::of(field),
             anchor: format!("{}{}", open_sentence(&field.before), text.trim_end()),
         });
@@ -42,11 +43,8 @@ impl Harvest {
             return None;
         }
         let pending = self.0.take()?;
-        if !may_learn(field, config) {
-            return None;
-        }
         let last = field.before.trim_end().unicode_sentences().last()?;
-        if !last.starts_with(&pending.anchor) {
+        if !may_learn(field, config, last) || !last.starts_with(&pending.anchor) {
             return None;
         }
         let sample = Sample::new(Sentence::learnable(last)?, &field.app);

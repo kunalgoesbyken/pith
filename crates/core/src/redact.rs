@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-const HIDDEN: &str = "(hidden)";
+pub(crate) const HIDDEN: &str = "(hidden)";
 const BACKSLASH: char = '\\';
 const DOUBLED: &str = "\\\\";
 const VERBATIM: &str = "\\\\?\\";

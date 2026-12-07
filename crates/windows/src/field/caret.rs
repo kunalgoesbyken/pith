@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::ffi::c_void;
 
-use pith_core::{Rect, Rgb, SelectOutcome, TextStyle};
+use pith_core::{Rect, Rgb, SelectOutcome, TextStyle, normalize};
 use unicode_segmentation::UnicodeSegmentation;
 use windows::Win32::Foundation::{E_FAIL, HWND, POINT};
 use windows::Win32::Graphics::Gdi::MapWindowPoints;
@@ -71,19 +71,23 @@ fn selected_text(element: &IUIAutomationElement) -> Result<String> {
     unsafe {
         let pattern: IUIAutomationTextPattern = element.GetCurrentPatternAs(UIA_TextPatternId)?;
         let range = pattern.GetSelection()?.GetElement(0)?;
-        Ok(range.GetText(-1)?.to_string())
+        Ok(normalize(range.GetText(-1)?.to_string()))
     }
 }
 
 fn unit_counts(text: &str) -> BTreeSet<i32> {
-    [
-        text.graphemes(true).count(),
-        text.chars().count(),
-        text.encode_utf16().count(),
-    ]
-    .into_iter()
-    .filter_map(|count| i32::try_from(count).ok())
-    .collect()
+    let crlf = text.replace('\n', "\r\n");
+    [text, crlf.as_str()]
+        .into_iter()
+        .flat_map(|form| {
+            [
+                form.graphemes(true).count(),
+                form.chars().count(),
+                form.encode_utf16().count(),
+            ]
+        })
+        .filter_map(|count| i32::try_from(count).ok())
+        .collect()
 }
 
 fn range_covering(
@@ -96,7 +100,7 @@ fn range_covering(
         let moved = range
             .MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -units)
             .ok()?;
-        (moved == -units && range.GetText(-1).ok()? == text).then_some(range)
+        (moved == -units && normalize(range.GetText(-1).ok()?.to_string()) == text).then_some(range)
     }
 }
 
@@ -108,10 +112,12 @@ pub fn select_before_caret(element: &IUIAutomationElement, text: &str) -> Select
         if has_selection(element) {
             return SelectOutcome::Lost;
         }
+        let mut matched = false;
         for units in unit_counts(text) {
             let Some(range) = range_covering(&caret, text, units) else {
                 continue;
             };
+            matched = true;
             if range.Select().is_ok() && selected_text(element).is_ok_and(|now| now == text) {
                 return SelectOutcome::Selected {
                     field_id: runtime_id(element),
@@ -120,7 +126,11 @@ pub fn select_before_caret(element: &IUIAutomationElement, text: &str) -> Select
             }
             let _ = caret.Select();
         }
-        SelectOutcome::Unsupported
+        if matched {
+            SelectOutcome::Unsupported
+        } else {
+            SelectOutcome::Lost
+        }
     }
 }
 

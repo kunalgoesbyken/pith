@@ -61,6 +61,19 @@ impl Engine {
             || (!self.is_forced(field) && self.ignores.is_paused(&field.app))
     }
 
+    pub(super) fn complete_plainly(&mut self, out: &mut Vec<Action>) {
+        if let Some(asked) = &mut self.forced {
+            asked.note = None;
+        }
+        let Some(field) = &self.field else { return };
+        self.generation += 1;
+        self.phase = Phase::Requested;
+        out.push(Action::StartCompletion {
+            generation: self.generation,
+            request: self.asked_request(field),
+        });
+    }
+
     pub(super) fn on_trigger(&mut self, out: &mut Vec<Action>) {
         let Some(field) = &self.field else { return };
         let note = self.rough_note_of(field);

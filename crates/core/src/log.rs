@@ -5,6 +5,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::Completion;
+use crate::redact::HIDDEN;
 
 static SINK: OnceLock<Mutex<File>> = OnceLock::new();
 static PATH: OnceLock<PathBuf> = OnceLock::new();
@@ -32,8 +33,18 @@ pub fn log_panics() {
     std::panic::set_hook(Box::new(|info| {
         let thread = std::thread::current();
         let name = thread.name().unwrap_or("unnamed");
-        let what = info.to_string().replace('\n', " ");
-        log(&format!("panic on {name}: {what}"));
+        let place = info.location().map_or_else(
+            || "an unknown place".to_string(),
+            |at| format!("{}:{}", at.file(), at.line()),
+        );
+        let message = info
+            .payload()
+            .downcast_ref::<&str>()
+            .map_or(HIDDEN, |text| *text);
+        log(&format!(
+            "panic on {name} at {place}: {}",
+            message.replace('\n', " ")
+        ));
     }));
 }
 

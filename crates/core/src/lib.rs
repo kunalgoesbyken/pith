@@ -29,7 +29,7 @@ pub use config::setting::{
 };
 pub use config::{Config, Keymap, MAX_GHOST_OPACITY, MIN_GHOST_OPACITY, TabAccepts, TriggerMode};
 pub use context::budget::estimate_tokens;
-pub use context::field::{AFTER_CHARS, FieldParts, Surrounding, is_redacted};
+pub use context::field::{AFTER_CHARS, FieldParts, Surrounding, is_redacted, normalize};
 pub use context::nearby::{CueKind, Nearby, NearbyCache, RawCue, WALK};
 pub use context::other::only_closers_after;
 pub use context::policy::{SkipReason, check};
