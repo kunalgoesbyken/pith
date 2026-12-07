@@ -1025,7 +1025,7 @@ fn feed_rows(rig: &mut Rig, store: &Path) {
         second && requested()[1].1.as_deref() == Some("v1") && has(store, "Feed near event"),
         format!("{:?}", requested()),
     );
-    script().shift = 2 * DAY;
+    script().shift = DAY;
     rig.inbox.post(Inbound::Ui(UiEvent::RefreshSources));
     let later = wait_until(Duration::from_secs(15), || has(store, "Feed later event"));
     rig.check(
