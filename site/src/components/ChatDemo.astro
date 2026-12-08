@@ -1,0 +1,144 @@
+---
+const lines = [
+  { typed: 'Let me know if you have any', ghost: ' questions' },
+  { typed: 'Happy to help, just let me', ghost: ' know' },
+  { typed: 'Please review the PR when you get a', ghost: ' chance' },
+];
+
+const incoming = { who: 'Maya', text: 'The onboarding copy is in the doc. Anything I missed?' };
+const first = lines[0];
+const description = `An animated reply box. After a short pause, Pith shows the rest of each sentence in grey and Tab keeps it. The replies are: ${lines.map((line) => `“${line.typed}${line.ghost}”`).join(', ')}.`;
+---
+
+<div class="chat" data-chat-demo data-lines={JSON.stringify(lines)}>
+  <p class="visually-hidden">{description}</p>
+  <div class="chat__ui" aria-hidden="true">
+    <p class="chat__in"><b>{incoming.who}</b>{incoming.text}</p>
+    <div class="chat__box">
+      <p class="chat__field" data-field><span data-typed>{first.typed}</span><span class="caret chat__caret" data-caret></span><span class="chat__ghost is-on" data-ghost>{first.ghost}</span></p>
+      <p class="chat__tab is-lit" data-tab><kbd class="key">Tab</kbd>keeps it</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  type Line = { typed: string; ghost: string };
+
+  const root = document.querySelector<HTMLElement>('[data-chat-demo]');
+  const field = root?.querySelector<HTMLElement>('[data-field]');
+  const typedEl = root?.querySelector<HTMLElement>('[data-typed]');
+  const caret = root?.querySelector<HTMLElement>('[data-caret]');
+  const ghostEl = root?.querySelector<HTMLElement>('[data-ghost]');
+  const tab = root?.querySelector<HTMLElement>('[data-tab]');
+  const key = tab?.querySelector<HTMLElement>('.key');
+  const toggle = document.querySelector<HTMLButtonElement>('[data-demo-toggle]');
+
+  if (root && field && typedEl && caret && ghostEl && tab && key) {
+    const lines: Line[] = JSON.parse(root.dataset.lines ?? '[]');
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let visible = false;
+    let wanted = !calm.matches;
+    let running = false;
+    let release: (() => void) | null = null;
+
+    const active = () => wanted && visible && !document.hidden;
+    const gate = () => (active() ? null : new Promise<void>((resolve) => (release = resolve)));
+    const wait = async (ms: number) => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      await gate();
+    };
+    const between = (low: number, high: number) => low + Math.random() * (high - low);
+
+    const setLine = (typed: string, ghost: string, lit: boolean) => {
+      typedEl.textContent = typed;
+      ghostEl.textContent = ghost;
+      ghostEl.classList.toggle('is-on', ghost.length > 0);
+      tab.classList.toggle('is-lit', lit);
+    };
+
+    const play = async () => {
+      if (running) return;
+      running = true;
+      let index = 0;
+      while (true) {
+        await gate();
+        const { typed, ghost } = lines[index % lines.length];
+        index += 1;
+        setLine('', '', false);
+        caret.classList.add('caret--blink');
+        await wait(700);
+        caret.classList.remove('caret--blink');
+        for (let i = 1; i <= typed.length; i += 1) {
+          typedEl.textContent = typed.slice(0, i);
+          await wait(typed[i - 1] === ' ' ? between(70, 130) : between(45, 105));
+        }
+        await wait(between(300, 450));
+        ghostEl.textContent = ghost;
+        ghostEl.classList.add('is-on');
+        caret.classList.add('caret--blink');
+        await wait(520);
+        tab.classList.add('is-lit');
+        await wait(560);
+        key.classList.add('is-pressed');
+        await wait(150);
+        setLine(typed + ghost, '', true);
+        caret.classList.remove('caret--blink');
+        await wait(140);
+        key.classList.remove('is-pressed');
+        caret.classList.add('caret--blink');
+        await wait(1700);
+        tab.classList.remove('is-lit');
+        field.classList.add('is-fading');
+        await wait(260);
+        field.classList.remove('is-fading');
+      }
+    };
+
+    const sync = () => {
+      if (toggle) toggle.textContent = wanted ? 'Pause animation' : 'Play animation';
+      if (active()) {
+        release?.();
+        release = null;
+        void play();
+      }
+    };
+
+    new IntersectionObserver((entries) => {
+      visible = entries.some((entry) => entry.isIntersecting);
+      sync();
+    }).observe(root);
+    document.addEventListener('visibilitychange', sync);
+    calm.addEventListener('change', () => {
+      wanted = !calm.matches;
+      if (toggle) toggle.hidden = calm.matches;
+      if (calm.matches) setLine(lines[0].typed, lines[0].ghost, true);
+      sync();
+    });
+    if (toggle) {
+      toggle.hidden = calm.matches;
+      toggle.addEventListener('click', () => {
+        wanted = !wanted;
+        sync();
+      });
+    }
+  }
+</script>
+
+<style>
+  .chat { display: grid; align-content: end; height: 100%; padding: var(--space-xl); font-size: var(--text-lg); line-height: 1.5; }
+  .chat__ui { display: grid; gap: var(--space-lg); }
+  .chat__in { justify-self: start; max-width: 32ch; padding: var(--space-sm) var(--space-md); border-radius: var(--radius-inset) var(--radius-inset) var(--radius-inset) var(--space-2xs); background: var(--color-paper); color: var(--color-ink-2); font-size: var(--text-md); }
+  .chat__in b { display: block; color: var(--color-ink); font-size: var(--text-sm); }
+  .chat__box { display: grid; gap: var(--space-sm); padding: var(--space-md) var(--space-lg); border: 1px solid var(--color-rule-2); border-radius: var(--radius-inset); background: var(--color-paper); box-shadow: var(--shadow-card); }
+  .chat__field { min-height: 1.5em; white-space: pre-wrap; overflow-wrap: anywhere; transition: opacity var(--dur-short) var(--ease-out); }
+  .chat__field.is-fading { opacity: 0; }
+  .chat__caret { margin-inline: 0; }
+  .chat__ghost { color: var(--color-ghost); opacity: 0; transition: opacity var(--dur-micro) var(--ease-out); }
+  .chat__ghost.is-on { opacity: 1; }
+  .chat__tab { display: flex; align-items: center; gap: var(--space-xs); justify-self: end; color: var(--color-muted); font-size: var(--text-sm); opacity: 0.45; transition: opacity var(--dur-short) var(--ease-out); }
+  .chat__tab.is-lit { opacity: 1; }
+  @media (max-width: 40rem) {
+    .chat { padding: var(--space-md); font-size: var(--text-md); }
+    .chat__field { min-height: 3em; }
+  }
+</style>

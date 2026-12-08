@@ -9,7 +9,7 @@
   --dur-micro: 140ms; --dur-short: 260ms; --dur-base: 480ms; --dur-long: 720ms;
   --move-s: 6px; --move-m: 14px; --move-text: 0.35em; --blur-in: 6px; --scale-in: 0.985; --scale-press: 0.98;
   --stagger: 60ms; --stagger-steps: 5; --loop-blink: 1.06s; --loop-marquee: 48s;
-  --container: 1240px; --gutter: 48px; --gap-columns: 24px; --section-gap-s: 96px; --section-gap: 136px; --section-gap-l: 168px;
+  --container: 1240px; --gutter: 48px; --gap-columns: var(--space-2xl); --section-gap-s: 96px; --section-gap: 136px; --section-gap-l: 168px;
   --z-base: 1; --z-raised: 10; --z-sticky: 200; --z-sticky-nav: 300;
   --color-paper: oklch(97.3% 0.016 85); --color-paper-2: oklch(94.4% 0.022 80); --color-paper-3: oklch(90.5% 0.028 78);
   --color-ink: oklch(18% 0.012 60); --color-ink-2: oklch(30% 0.014 60); --color-muted: oklch(47% 0.016 65);
@@ -22,7 +22,7 @@
   --color-shadow: oklch(30% 0.03 60 / 0.14);
   --font-display: "Newsreader Variable", ui-serif, Georgia, serif; --font-body: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
-  --radius-key: 10px; --radius-card: 28px; --radius-band: 56px; --radius-pill: 999px; --rule-hair: 1px;
+  --radius-key: 10px; --radius-inset: 16px; --radius-card: 28px; --radius-band: 56px; --radius-pill: 999px; --rule-hair: 1px;
   --shadow-card: 0 1px 0 var(--color-rule), 0 18px 40px -24px var(--color-shadow);
   --tracking-display: -0.025em; --display-weight: 400;
 }

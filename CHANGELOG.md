@@ -4,6 +4,10 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- The welcome window now lists where to turn off other Tab suggestions (Word and Outlook, Gmail, Windows) one per line instead of in one long paragraph.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added

@@ -1,10 +1,11 @@
 ---
+import SectionHead from '../components/SectionHead.astro';
 import { links } from '../content/links';
 
 const specs = [
-  { title: '8 GB of RAM, no GPU', body: 'Any CPU with AVX2, most PCs since 2015.' },
-  { figure: '14 MB', body: 'One exe. No webview, and the installer is optional.' },
-  { figure: 'About 60 MB', body: 'When idle. The model unloads after 5 minutes.' },
+  { title: '8 GB of RAM, no GPU', body: 'Any CPU with AVX2.' },
+  { figure: '14 MB', body: 'One exe, no webview.' },
+  { figure: 'About 60 MB', body: 'When idle.' },
   { title: 'No keyboard hook', body: 'On Windows, Pith never sees your keystrokes.' },
 ];
 
@@ -12,8 +13,8 @@ const settingsShot = { src: '/img/settings-general.webp', width: 960, height: 76
 
 const privacy = [
   { term: 'What you type', detail: 'Kept in memory, never sent.' },
-  { term: 'Your style', detail: 'Off until you turn it on. Then kept on this PC, encrypted on Windows.' },
-  { term: 'Network', detail: 'One model download, and an update check at start and once a day. Switch it off in Settings.' },
+  { term: 'Your style', detail: 'Off by default. Stays on this PC, encrypted on Windows.' },
+  { term: 'Network', detail: 'One model download and an update check you can switch off.' },
   { term: 'Passwords', detail: 'Password fields and managers are never read.' },
   { term: 'Telemetry', detail: 'None.' },
 ];
@@ -21,12 +22,10 @@ const privacy = [
 
 <section class="band">
   <div class="container">
-    <div class="head" data-reveal>
-      <h2>Made for an ordinary laptop.</h2>
-    </div>
+    <SectionHead title="Made for an ordinary laptop." />
     <div class="laptop">
       <figure class="shot" data-reveal="wipe">
-        <figcaption><h3>Settings. Choose when it suggests and how often.</h3></figcaption>
+        <figcaption><h3>Choose when it suggests.</h3></figcaption>
         <img src={settingsShot.src} width={settingsShot.width} height={settingsShot.height} alt="Pith's General settings page in dark mode. Under Suggestions: Suggest as I type is on, When to suggest is set to As I type, How often to Normal, Suggestion length to Normal and Tab keeps to A phrase. Under Writing, Fix typos is on." loading="lazy" />
       </figure>
       <dl class="specs">
@@ -56,7 +55,7 @@ const privacy = [
 <style>
   .band { --color-focus: var(--color-focus-dark); --ghost: var(--color-on-dark-ghost); --rule-color: var(--color-dark-rule); position: relative; z-index: var(--z-raised); padding-block: var(--section-gap) calc(var(--section-gap) + var(--radius-band)); border-radius: var(--radius-band) var(--radius-band) 0 0; background: var(--color-cocoa); color: var(--color-on-dark); }
   .band a { color: var(--color-on-dark); text-decoration-color: var(--color-on-dark-ghost); }
-  .laptop { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-2xl); align-items: start; }
+  .laptop { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap-columns); align-items: start; }
   .shot { display: grid; gap: var(--space-lg); margin: 0; }
   .shot h3 { font-size: var(--text-xl); }
   .shot img { width: 100%; border-radius: var(--radius-key); box-shadow: 0 0 0 1px color-mix(in oklch, var(--color-on-dark) 10%, transparent), 0 30px 60px -30px color-mix(in oklch, var(--color-ink) 60%, transparent); }
@@ -66,7 +65,7 @@ const privacy = [
   .spec dt { font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1.15; letter-spacing: -0.02em; }
   .spec .spec__figure { font-size: var(--text-display-s); line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
   .spec dd { max-width: 40ch; margin: 0; color: var(--color-on-dark-muted); text-wrap: pretty; }
-  .privacy { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-2xl); margin-top: var(--section-gap); }
+  .privacy { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap-columns); margin-top: var(--section-gap); }
   .privacy__head { display: grid; align-content: start; gap: var(--space-lg); }
   .rows { margin: 0; }
   .rows div { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: var(--space-lg); padding-block: var(--space-lg); }

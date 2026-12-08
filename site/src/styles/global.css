@@ -6,9 +6,10 @@
 /* Hallmark · waive 26b · no control on the page can be disabled and there is no form · every control here is a link, a tab or a disclosure that is always available */
 /* Hallmark · waive 44c · head, sentence and both actions end at 540px; only the practice field crosses the fold · the field is the signature and belongs to the first screen */
 /* Hallmark · dismissed F8 · the user asked for Wispr-style scroll motion: the hero eases back, the how-it-works stage sticks */
+/* Hallmark · waive 77 · the ticker is a full-bleed marquee strip, not a text column · its mass is the moving line of suggestions in English, German and Spanish */
+/* Hallmark · dismissed 54 · Proof's aria-labelledby points at the h2 that SectionHead renders */
 /* Hallmark · dismissed 28a · the LCP is the hero head, set in text; both images sit far below the fold */
 /* Hallmark · dismissed 58 · the h1 is seven words; the linter counted the Astro expression */
-/* Hallmark · dismissed 58 · the hero subline is two short sentences, free and open source plus runs on the CPU with no account · the user asked for both facts in the hero */
 /* Hallmark · dismissed 46a · every percentage and size is the README and docs/benchmarks.md, measured by typing_bench in this repo */
 @import url("./tokens.css");
 @import url("./base.css");
@@ -24,13 +25,12 @@ a:hover { text-decoration-color: currentColor; }
 .head--centre { justify-items: center; text-align: center; }
 .head .lead { color: var(--color-muted); }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 52px; padding: 0 var(--space-lg); border: 1.5px solid var(--color-ink); border-radius: var(--radius-pill); background: var(--color-ink); color: var(--color-paper); font-weight: 600; text-decoration: none; transition: transform var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 52px; padding: 0 var(--space-lg); white-space: nowrap; border: 1.5px solid var(--color-ink); border-radius: var(--radius-pill); background: var(--color-ink); color: var(--color-paper); font-weight: 600; text-decoration: none; transition: transform var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
 .btn:hover { background: var(--color-ink-2); }
 .btn:active { transform: scale(var(--scale-press)); }
-.btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.btn:focus-visible { outline-offset: 3px; }
 .btn--quiet { background: transparent; color: var(--color-ink); }
 .btn--quiet:hover { background: var(--color-paper-2); }
-.btn svg { width: 18px; height: 18px; flex: none; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
 
 .sheet { position: relative; z-index: var(--z-raised); margin-top: calc(var(--radius-band) * -1); border-radius: var(--radius-band) var(--radius-band) 0 0; }

@@ -1,0 +1,15 @@
+---
+interface Props {
+  title: string;
+  lead?: string;
+  id?: string;
+  centre?: boolean;
+}
+
+const { title, lead, id, centre = false } = Astro.props;
+---
+
+<div class:list={['head', { 'head--centre': centre }]} data-reveal>
+  <h2 id={id}>{title}</h2>
+  {lead && <p class="lead">{lead}</p>}
+</div>

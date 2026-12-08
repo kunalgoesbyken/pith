@@ -1,4 +1,6 @@
 ---
+import SectionHead from '../components/SectionHead.astro';
+
 const models = [
   { name: 'Granite 4.0 350M', note: 'Fastest, smallest', download: '237 MB', memory: '430 MB', keystroke: '32 ms', saved: '42%', pick: 'Low-end PCs' },
   { name: 'Qwen3 0.6B', note: 'Many languages', download: '397 MB', memory: '590 MB', keystroke: '53 ms', saved: '42%', pick: 'Most PCs' },
@@ -9,10 +11,7 @@ const models = [
 
 <section class="models sheet" id="models">
   <div class="container">
-    <div class="head head--centre" data-reveal>
-      <h2>Pith picks the model for you.</h2>
-      <p class="lead">From your memory and cores. Switch any time in Settings.</p>
-    </div>
+    <SectionHead title="Pith picks the model for you." lead="From your memory and cores. Switch any time in Settings." centre />
     <table class="models__table">
       <thead>
         <tr>
@@ -39,7 +38,7 @@ const models = [
         ))}
       </tbody>
     </table>
-    <p class="caption models__caption">Median per keystroke from the same typing test for every model, on one test PC with 4 threads.</p>
+    <p class="caption models__caption">Medians from one typing test on one PC, 4 threads.</p>
   </div>
 </section>
 

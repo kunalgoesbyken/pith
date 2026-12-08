@@ -12,7 +12,7 @@ pub const TRY_LABEL: &str = "Try it";
 pub const TRAY_NOTE: &str = "Pith lives in the tray. Windows may hide it under the arrow.";
 pub const HINT: &str = "Click at the end of the sentence and pause for a second. The rest appears in grey. Then press the keys above.";
 pub const KEYS_NOTE: &str = "With no suggestion showing, Tab is a normal Tab.";
-pub const CLASH_NOTE: &str = "Tab can clash with Word and Outlook text predictions, Gmail Smart Compose and Windows text suggestions. Turn theirs off: Word and Outlook under File > Options, Gmail under Settings > Smart Compose, Windows under Settings > Time & language > Typing.";
+pub const CLASH_NOTE: &str = "If another tool also suggests on Tab, turn it off:\nWord and Outlook: File > Options\nGmail: Settings > Smart Compose\nWindows: Settings > Time & language > Typing";
 
 pub fn uses_tab(keymap: &Keymap) -> bool {
     keymap

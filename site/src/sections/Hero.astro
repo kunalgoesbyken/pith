@@ -1,5 +1,7 @@
 ---
 import TryField from '../components/TryField.astro';
+import Mark from '../components/Mark.astro';
+import windows from '../assets/apps/windows.svg?raw';
 import linux from '../assets/apps/linux.svg?raw';
 import { links } from '../content/links';
 
@@ -10,13 +12,12 @@ const ghost = 'in grey.'.split(' ');
 <section class="hero" id="top">
   <div class="hero__inner container">
     <h1 class="hero__head">{typed.map((word, i) => <span class="hero__word" style={`--i:${i}`}>{word}{i < typed.length - 1 ? ' ' : ''}</span>)}<span class="hero__caret" style={`--i:${typed.length}`} aria-hidden="true"><span class="caret caret--display caret--blink"></span></span>{ghost.map((word, i) => <span class="hero__word hero__word--ghost" style={`--i:${typed.length + i + 2}`}>{i === 0 ? ' ' : ''}{word}{i < ghost.length - 1 ? ' ' : ''}</span>)}</h1>
-    <p class="lead hero__lead">Free and open source autocomplete for every text box. Runs on your CPU, no account.</p>
+    <p class="lead hero__lead">Free, open source autocomplete for any app. On your CPU, no account.</p>
     <div class="actions hero__actions">
       <a class="btn" href={links.download} data-os="windows">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1 2.3 6.6 1.5v5.4H1zm6.4-.9L15 .3v6.6H7.4zM1 7.7h5.6v5.4L1 12.3zm6.4 0H15v6.6l-7.6-1.1z" /></svg>
-        Download for Windows
+        <Mark svg={windows} />Download for Windows
       </a>
-      <a class="btn btn--quiet" href={links.get} data-os="linux"><span class="btn__mark" set:html={linux} />Download for Linux</a>
+      <a class="btn btn--quiet" href={links.get} data-os="linux"><Mark svg={linux} />Download for Linux</a>
     </div>
     <p class="hero__source"><a href={links.repo}>See the code on GitHub</a></p>
     <TryField />
@@ -38,8 +39,6 @@ const ghost = 'in grey.'.split(' ');
 </script>
 
 <style>
-  .btn__mark { display: inline-flex; }
-  .btn__mark :global(svg) { fill: currentColor; }
   .hero { --beat: 120ms; padding: calc(var(--space-4xl) + var(--space-md)) 0 calc(var(--space-3xl) + var(--radius-band)); }
   .hero__inner { display: grid; justify-items: center; text-align: center; }
   .hero__head { max-width: 14ch; font-size: var(--text-display); }
@@ -48,9 +47,8 @@ const ghost = 'in grey.'.split(' ');
   .hero__lead { margin-top: var(--space-lg); max-width: 34em; color: var(--color-ink-2); text-wrap: balance; }
   .hero__actions { justify-content: center; margin-block: var(--space-xl) var(--space-md); }
   .hero__source { margin-bottom: var(--space-xl); font-size: var(--text-sm); }
-  .hero__source a { display: inline-block; padding-block: var(--space-xs); color: var(--color-ink-2); }
+  .hero__source a { display: inline-block; padding-block: var(--space-xs); border-radius: var(--radius-key); color: var(--color-ink-2); }
   .hero__source a:hover { color: var(--color-ink); }
-  .hero__source a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-key); }
   .hero__inner > :global(.try) { justify-self: center; }
 
   @media (prefers-reduced-motion: no-preference) {

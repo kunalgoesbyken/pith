@@ -5,7 +5,9 @@ import notepad from '../assets/apps/notepad.svg?raw';
 import discord from '../assets/apps/discord.svg?raw';
 import teams from '../assets/apps/microsoftteams.svg?raw';
 import slack from '../assets/apps/slack.svg?raw';
-import SlackDemo from '../components/SlackDemo.astro';
+import ChatDemo from '../components/ChatDemo.astro';
+import Mark from '../components/Mark.astro';
+import SectionHead from '../components/SectionHead.astro';
 
 const apps = [
   { name: 'Gmail', mark: gmail },
@@ -19,31 +21,24 @@ const apps = [
 
 <section class="proof" id="proof" aria-labelledby="proof-head">
   <div class="container">
-    <div class="head head--centre" data-reveal>
-      <h2 id="proof-head">Watch it work.</h2>
-      <p class="lead">A Slack-style message box, replaying real suggestions from Pith. The grey words are Pith’s. Tab keeps them.</p>
-    </div>
+    <SectionHead id="proof-head" title="Watch it work." lead="Real suggestions from Pith, replayed. Tab keeps the grey." centre />
     <div class="proof__grid">
       <figure class="proof__clip" data-reveal="wipe">
         <div class="proof__stage">
           <div class="proof__frame">
-            <SlackDemo />
+            <ChatDemo />
           </div>
         </div>
-        <figcaption>
-          <p class="proof__app">A chat box</p>
-          <p class="proof__note">Replying to a message, typed at a normal pace. The grey words are Pith’s, and Tab keeps them.</p>
-        </figcaption>
       </figure>
       <div class="proof__foot" data-reveal data-rule>
         <div class="proof__works">
           <p class="proof__label" id="use-it-in">Use it in</p>
           <ul class="apps" aria-labelledby="use-it-in">
             {apps.map((app, i) => (
-              <li class="app" data-reveal style={`--i:${i}`} title={app.name}><span class="app__mark" set:html={app.mark} /><span class="visually-hidden">{app.name}</span></li>
+              <li class="app" data-reveal style={`--i:${i}`} title={app.name}><Mark svg={app.mark} /><span class="visually-hidden">{app.name}</span></li>
             ))}
           </ul>
-          <p class="proof__fine">It also works in text boxes, search boxes and rich text boxes in Chrome and Edge on Windows. The message box is drawn to look like Slack, and its names and messages are made up. The three grey suggestions are real, from Pith 0.3.5 with the default model, Qwen3 0.6B.</p>
+          <p class="proof__fine">The names are made up. The grey words are real, from Pith 0.3.5 and Qwen3 0.6B.</p>
         </div>
         <button class="proof__toggle" type="button" data-demo-toggle hidden>Pause animation</button>
       </div>
@@ -55,30 +50,25 @@ const apps = [
   .proof { padding-block: 0 calc(var(--space-xl) + var(--radius-band)); }
   .proof__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-md); align-items: center; }
   .proof__clip { margin: 0; }
-  .proof__stage { padding: clamp(12px, 3vw, 32px); border-radius: var(--radius-card); background: linear-gradient(160deg, var(--color-sky) 0%, var(--color-paper-2) 55%, var(--color-butter) 100%); }
-  .proof__frame { aspect-ratio: 16 / 10; overflow: hidden; border-radius: var(--radius-key); background: var(--color-paper); box-shadow: 0 0 0 1px var(--color-shadow), 0 24px 48px -28px var(--color-shadow); }
-  .proof__clip figcaption { margin-top: var(--space-md); text-align: center; }
-  .proof__app { font-weight: 600; }
-  .proof__note { margin-top: var(--space-2xs); color: var(--color-muted); font-size: var(--text-sm); }
+  .proof__stage { padding: clamp(var(--space-sm), 3vw, var(--space-xl)); border-radius: var(--radius-card); background: linear-gradient(160deg, var(--color-sky) 0%, var(--color-paper-2) 55%, var(--color-butter) 100%); }
+  .proof__frame { aspect-ratio: 16 / 10; }
   .proof__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md) var(--space-lg); padding-top: var(--space-md); --rule-color: var(--color-rule); }
   .proof__works { display: grid; gap: var(--space-xs) var(--space-lg); max-width: 62ch; color: var(--color-ink-2); }
   .proof__label { margin-top: var(--space-sm); font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
   .proof__label:first-child { margin-top: 0; }
   .apps { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-lg); margin: 0; padding: 0; list-style: none; }
-  .app { display: inline-flex; align-items: center; }
-  .app__mark { display: block; width: 1.75rem; height: 1.75rem; }
-  .app__mark :global(svg) { width: 100%; height: 100%; fill: currentColor; }
+  .app { --mark-size: 1.75rem; display: inline-flex; align-items: center; }
   .proof__fine { margin-top: var(--space-sm); color: var(--color-muted); font-size: var(--text-sm); }
   .proof__toggle { min-height: 44px; padding: 0 var(--space-md); border: 1px solid var(--color-rule-2); border-radius: var(--radius-pill); background: transparent; color: var(--color-ink); font-size: var(--text-sm); font-weight: 500; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out); }
   .proof__toggle:hover { background: var(--color-paper-2); border-color: var(--color-ink-2); }
-  .proof__toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+  .proof__toggle:focus-visible { outline-offset: 3px; }
   .proof__toggle:active { background: var(--color-paper-3); }
   @media (min-width: 60rem) {
-    .proof__grid { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: var(--space-xl) var(--space-2xl); }
+    .proof__grid { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: var(--space-xl) var(--gap-columns); }
     .proof__foot { align-items: flex-start; flex-direction: column; }
   }
   @media (max-width: 40rem) {
-    .proof__stage { border-radius: 18px; }
+    .proof__stage { border-radius: var(--radius-inset); }
     .proof__frame { aspect-ratio: auto; }
   }
 </style>
