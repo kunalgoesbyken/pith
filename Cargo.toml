@@ -56,6 +56,11 @@ objc2-core-foundation = "0.3"
 objc2-core-graphics = "0.3"
 objc2-application-services = "0.3"
 dispatch2 = "0.3"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
+rustix = { version = "1", default-features = false, features = ["event", "fs"] }
 
 [workspace.lints.clippy]
 dbg_macro = "deny"

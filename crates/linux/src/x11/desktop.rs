@@ -1,7 +1,7 @@
 use std::sync::{Arc, PoisonError, RwLock};
 
 use pith_core::{BASE_DPI, Rect, Scale};
-use pith_shell::{Monitor, Monitors};
+use pith_shell::{Monitor, Monitors, nearest};
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
 use x11rb::protocol::randr::{ConnectionExt as _, NotifyMask};
@@ -39,12 +39,6 @@ fn clamp_dpi(dpi: f64) -> u32 {
     } else {
         BASE_DPI
     }
-}
-
-fn distance_to(area: Rect, x: i32, y: i32) -> i64 {
-    let dx = i64::from((area.x - x).max(0).max(x - (area.x + area.width)));
-    let dy = i64::from((area.y - y).max(0).max(y - (area.y + area.height)));
-    dx * dx + dy * dy
 }
 
 fn read_areas(display: &Display) -> Vec<Rect> {
@@ -175,15 +169,14 @@ impl Monitors for Desktop {
     }
 
     fn nearest(&self, target: Rect) -> Option<Monitor> {
-        let (x, y) = (target.x + target.width / 2, target.y + target.height / 2);
         self.read(|view| {
-            view.areas
-                .iter()
-                .min_by_key(|area| distance_to(**area, x, y))
-                .map(|work| Monitor {
+            nearest(
+                view.areas.iter().map(|work| Monitor {
                     work: *work,
                     scale: view.scale,
-                })
+                }),
+                target,
+            )
         })
     }
 }
