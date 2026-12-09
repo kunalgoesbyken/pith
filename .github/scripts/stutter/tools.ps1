@@ -50,59 +50,6 @@ public static class Win {
     AttachThreadInput(mine, theirs, false);
   }
 }
-
-public static class Limited {
-  [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
-  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
-  [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
-  [DllImport("advapi32.dll", SetLastError = true)] static extern bool CreateRestrictedToken(IntPtr existing, uint flags, uint disableCount, IntPtr disable, uint deleteCount, IntPtr del, uint restrictCount, IntPtr restrict, out IntPtr created);
-  [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ConvertStringSidToSidW(string sid, out IntPtr psid);
-  [StructLayout(LayoutKind.Sequential)] struct SID_AND_ATTRIBUTES { public IntPtr Sid; public uint Attributes; }
-  [StructLayout(LayoutKind.Sequential)] struct TOKEN_MANDATORY_LABEL { public SID_AND_ATTRIBUTES Label; }
-  [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetTokenInformation(IntPtr token, int infoClass, ref TOKEN_MANDATORY_LABEL info, int length);
-  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-  struct STARTUPINFO {
-    public int cb; public string lpReserved; public string lpDesktop; public string lpTitle;
-    public int dwX; public int dwY; public int dwXSize; public int dwYSize; public int dwXCountChars; public int dwYCountChars; public int dwFillAttribute; public int dwFlags;
-    public short wShowWindow; public short cbReserved2; public IntPtr lpReserved2; public IntPtr hStdInput; public IntPtr hStdOutput; public IntPtr hStdError;
-  }
-  [StructLayout(LayoutKind.Sequential)] struct PROCESS_INFORMATION { public IntPtr hProcess; public IntPtr hThread; public int dwProcessId; public int dwThreadId; }
-  [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-  static extern bool CreateProcessWithTokenW(IntPtr token, uint logon, string app, StringBuilder cmd, uint flags, IntPtr env, string cwd, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
-
-  static Exception Fail(string what) { return new Exception(what + ": win32 error " + Marshal.GetLastWin32Error()); }
-
-  public static int Start(string cmd, string[] env) {
-    IntPtr current;
-    if (!OpenProcessToken(GetCurrentProcess(), 0x18B, out current)) throw Fail("open token");
-    IntPtr limited;
-    if (!CreateRestrictedToken(current, 5, 0, IntPtr.Zero, 0, IntPtr.Zero, 0, IntPtr.Zero, out limited)) throw Fail("restrict token");
-    IntPtr sid;
-    if (!ConvertStringSidToSidW("S-1-16-8192", out sid)) throw Fail("integrity sid");
-    TOKEN_MANDATORY_LABEL label = new TOKEN_MANDATORY_LABEL();
-    label.Label.Sid = sid;
-    label.Label.Attributes = 0x20;
-    if (!SetTokenInformation(limited, 25, ref label, Marshal.SizeOf(typeof(TOKEN_MANDATORY_LABEL)))) throw Fail("integrity label");
-    IntPtr block = IntPtr.Zero;
-    uint flags = 0;
-    if (env != null && env.Length > 0) {
-      block = Marshal.StringToHGlobalUni(string.Join("\0", env) + "\0\0");
-      flags = 0x400;
-    }
-    STARTUPINFO si = new STARTUPINFO();
-    si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
-    PROCESS_INFORMATION pi;
-    bool ok = CreateProcessWithTokenW(limited, 0, null, new StringBuilder(cmd), flags, block, null, ref si, out pi);
-    int error = Marshal.GetLastWin32Error();
-    if (block != IntPtr.Zero) Marshal.FreeHGlobal(block);
-    CloseHandle(current);
-    CloseHandle(limited);
-    if (!ok) throw new Exception("create process: win32 error " + error);
-    CloseHandle(pi.hProcess);
-    CloseHandle(pi.hThread);
-    return pi.dwProcessId;
-  }
-}
 "@
 
 function Describe-Foreground {
@@ -114,21 +61,6 @@ function Describe-Foreground {
 }
 
 switch ($Action) {
-    "launch" {
-        $spec = Get-Content -Raw $Spec | ConvertFrom-Json
-        $pairs = New-Object System.Collections.Generic.List[string]
-        $merged = @{}
-        foreach ($entry in [Environment]::GetEnvironmentVariables().GetEnumerator()) { $merged[[string]$entry.Key] = [string]$entry.Value }
-        if ($spec.env) { foreach ($property in $spec.env.PSObject.Properties) { $merged[$property.Name] = [string]$property.Value } }
-        foreach ($key in $merged.Keys) { $pairs.Add("$key=$($merged[$key])") }
-        $pairs.Sort([StringComparer]::OrdinalIgnoreCase)
-        $parts = @($spec.exe) + @($spec.args)
-        $command = ($parts | ForEach-Object { '"' + $_ + '"' }) -join " "
-        $useEnv = $null
-        if ($spec.withEnv) { $useEnv = $pairs.ToArray() }
-        $id = [Limited]::Start($command, $useEnv)
-        @{ pid = $id } | ConvertTo-Json -Compress
-    }
     "foreground" {
         $before = Describe-Foreground
         $windows = [Win]::Find("Chrome_WidgetWin_1", "stutter")

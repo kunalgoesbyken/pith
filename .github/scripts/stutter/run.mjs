@@ -20,6 +20,7 @@ const cfg = {
   pithLimited: (env.STUTTER_PITH_LIMITED || String(plan.pithLimited)) === 'true',
   out: env.STUTTER_OUT || 'stutter-results',
   pith: env.PITH_EXE,
+  launcher: env.LAUNCH_EXE,
   chrome: env.CHROME_EXE || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   ffmpeg: env.FFMPEG || '',
   port: 9222,
@@ -60,17 +61,17 @@ function powershell(args) {
 }
 
 function tool(action, ...extra) {
-  return powershell(['-Action', action, ...extra]);
+  try {
+    return powershell(['-Action', action, ...extra]);
+  } catch (error) {
+    return { error: String(error.message).slice(0, 400), name: 'error', t: Date.now() };
+  }
 }
 
-function launchLimited(exe, args, vars, withEnv) {
-  const spec = path.join(os.tmpdir(), `stutter-spec-${Date.now()}-${Math.floor(Math.random() * 1e6)}.json`);
-  fs.writeFileSync(spec, JSON.stringify({ exe, args, env: vars, withEnv }));
-  try {
-    return tool('launch', '-Spec', spec).pid;
-  } finally {
-    fs.rmSync(spec, { force: true });
-  }
+function launchLimited(exe, args, vars) {
+  const done = spawnSync(cfg.launcher, [exe, ...args], { encoding: 'utf8', env: { ...process.env, ...vars }, timeout: 60_000 });
+  if (done.status !== 0) throw new Error(`launcher failed (${done.status}): ${done.stderr || done.stdout}`);
+  return Number(done.stdout.trim());
 }
 
 function alive(pid) {
@@ -212,7 +213,7 @@ async function startPith(def, limited) {
   const vars = { PITH_X_TRACE: '1', ...def.pith };
   let pid;
   if (limited) {
-    pid = launchLimited(cfg.pith, ['--background'], vars, true);
+    pid = launchLimited(cfg.pith, ['--background'], vars);
   } else {
     const child = spawn(cfg.pith, ['--background'], { env: { ...process.env, ...vars }, detached: true, stdio: 'ignore' });
     child.unref();
@@ -276,7 +277,7 @@ async function runOne(condName, round, index, server) {
       ...(def.flags || []),
       `http://127.0.0.1:${server.port}/`,
     ];
-    chromePid = launchLimited(cfg.chrome, args, {}, false);
+    chromePid = launchLimited(cfg.chrome, args, {});
     const version = await waitFor(async () => {
       try {
         const reply = await fetch(`http://127.0.0.1:${cfg.port}/json/version`);
@@ -303,7 +304,7 @@ async function runOne(condName, round, index, server) {
     result.a11yPre = await readA11y(cdp, pane);
     await cdp.send('Target.activateTarget', { targetId: target.targetId });
     if (def.uia) {
-      result.uiaOneShot = powershell(['-Action', 'uia']);
+      result.uiaOneShot = tool('uia');
       say(`${id}: one-shot UIA focus query ${JSON.stringify(result.uiaOneShot)}`);
     }
     await sleep(cfg.warmup * 1000);
@@ -441,6 +442,7 @@ function summarize(results, meta) {
 async function main() {
   const unknown = cfg.conds.filter((c) => !CONDS[c]);
   if (unknown.length) throw new Error(`unknown conditions ${unknown.join(', ')}`);
+  if (!fs.existsSync(cfg.launcher || '')) throw new Error(`LAUNCH_EXE missing: ${cfg.launcher}`);
   if (cfg.conds.some((c) => CONDS[c].pith) && !fs.existsSync(cfg.pith || '')) throw new Error(`PITH_EXE missing: ${cfg.pith}`);
   const video = makeVideo();
   say(`plan ${JSON.stringify({ ...cfg, video })}`);
@@ -450,7 +452,14 @@ async function main() {
   for (let round = 1; round <= cfg.rounds; round++) {
     const order = shuffled(cfg.conds, random);
     say(`round ${round}: ${order.join(' ')}`);
-    for (let i = 0; i < order.length; i++) results.push(await runOne(order[i], round, i, { port }));
+    for (let i = 0; i < order.length; i++) {
+      results.push(await runOne(order[i], round, i, { port }));
+      if (results.length >= 4 && results.every((r) => r.error)) {
+        say('the first four runs all failed, stopping');
+        round = cfg.rounds + 1;
+        break;
+      }
+    }
     fs.writeFileSync(path.join(root, 'results.json'), JSON.stringify(results.map(({ id, cond, round: r, order: o, error, frames, longtasks, rtt, cpu, pithStats: ps, a11yPre, a11yPost, fgStart, fgEnd, pith, chrome, uiaOneShot, video: v }) => ({ id, cond, round: r, order: o, error, frames, longtasks, rtt, cpu, pithStats: ps, a11yPre, a11yPost, fgStart, fgEnd, pith, chrome, uiaOneShot, video: v })), null, 1));
   }
   server.close();

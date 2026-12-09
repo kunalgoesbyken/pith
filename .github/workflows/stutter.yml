@@ -44,12 +44,16 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ steps.image.outputs.version }}
-      - name: Build pith.exe
-        run: cargo build --locked --release -p pith
+      - name: Build pith.exe and the launcher
+        run: |
+          cargo build --locked --release -p pith
+          cargo build --locked --release -p pith-windows --example stutter_launch
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pith-exe
-          path: target/release/pith.exe
+          path: |
+            target/release/pith.exe
+            target/release/examples/stutter_launch.exe
           if-no-files-found: error
 
   measure:
@@ -95,6 +99,7 @@ jobs:
         shell: pwsh
         env:
           PITH_EXE: ${{ runner.temp }}\pith\pith.exe
+          LAUNCH_EXE: ${{ runner.temp }}\pith\examples\stutter_launch.exe
           STUTTER_CONDS: ${{ inputs.conds }}
           STUTTER_ROUNDS: ${{ inputs.rounds }}
           STUTTER_DURATION: ${{ inputs.duration }}
