@@ -38,7 +38,7 @@ fn snapshot() -> FieldSnapshot {
     FieldSnapshot {
         field_id: 1,
         app: "editor".into(),
-        before: "hello ".into(),
+        before: "The quick brown fox jumps over the lazy dog and ".into(),
         placement: Some(Placement::Inline(Rect {
             x: 10,
             y: 10,
@@ -116,7 +116,7 @@ impl KeyCapture for Keys {
         false
     }
 
-    fn release(&self, verdict: Verdict, _: u32) {
+    fn release(&self, verdict: Verdict, _: Stroke) {
         record(&self.0, Seen::Released(verdict));
     }
 
@@ -133,10 +133,10 @@ impl Inference for Model {
             generation,
             Ok(Completion {
                 text: COMPLETION.into(),
-                mean_logprob: Some(-0.1),
+                mean_logprob: Some(-0.5),
                 first_word_logprob: None,
-                tokens: 1,
-                prompt_tokens_evaluated: 1,
+                tokens: 4,
+                prompt_tokens_evaluated: 3,
                 stop: StopReason::Sentence,
             }),
         ));

@@ -46,9 +46,9 @@ impl Keyboard {
         self.queue.serves(served)
     }
 
-    fn release(&self, verdict: Verdict, time: u32) {
+    fn release(&self, verdict: Verdict, stroke: Stroke) {
         self.held.end();
-        self.grabs.release(verdict, time);
+        self.grabs.release(verdict, stroke);
     }
 
     fn hold(&mut self, stroke: Stroke) {
@@ -58,7 +58,7 @@ impl Keyboard {
 
     pub(super) fn let_go(&mut self) {
         if let Some(stroke) = self.holding.take() {
-            self.release(Verdict::Consume, stroke.time);
+            self.release(Verdict::Consume, stroke);
         }
     }
 
@@ -93,7 +93,7 @@ impl App {
             .resolve(stroke)
             .and_then(|id| self.keyboard.keys.binding(id));
         let Some(Binding { action, chord }) = binding else {
-            self.keyboard.release(Verdict::Replay, stroke.time);
+            self.keyboard.release(Verdict::Replay, stroke);
             return;
         };
         match action {
@@ -116,7 +116,7 @@ impl App {
             origin: stroke,
         };
         if self.keyboard.queue.passes_through(&press, &self.engine) {
-            self.keyboard.release(Verdict::Replay, stroke.time);
+            self.keyboard.release(Verdict::Replay, stroke);
             return;
         }
         let read = self.keyboard.queue.push(press);
@@ -147,7 +147,7 @@ impl App {
                     self.keyboard.let_go();
                 }
             } else {
-                self.keyboard.release(Verdict::Replay, press.origin.time);
+                self.keyboard.release(Verdict::Replay, press.origin);
             }
         }
     }
@@ -171,7 +171,7 @@ impl App {
     pub(super) fn fail_open(&mut self) {
         self.keyboard.let_go();
         for press in self.keyboard.queue.take() {
-            self.keyboard.release(Verdict::Replay, press.origin.time);
+            self.keyboard.release(Verdict::Replay, press.origin);
         }
     }
 }

@@ -21,7 +21,7 @@ pub struct Stroke {
 pub trait KeyCapture: Registrar {
     fn resolve(&self, stroke: Stroke) -> Option<i32>;
     fn is_down(&self, keycode: u32) -> bool;
-    fn release(&self, verdict: Verdict, time: u32);
+    fn release(&self, verdict: Verdict, stroke: Stroke);
     fn send_tab_instead(&self, chord: &Chord) -> Result<(), Fault>;
 }
 

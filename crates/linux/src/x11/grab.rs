@@ -203,8 +203,8 @@ impl KeyCapture for Grabs {
         u8::try_from(keycode).is_ok_and(|keycode| self.down(keycode))
     }
 
-    fn release(&self, verdict: Verdict, time: u32) {
-        self.finish(verdict, time);
+    fn release(&self, verdict: Verdict, stroke: Stroke) {
+        self.finish(verdict, stroke.time);
     }
 
     fn send_tab_instead(&self, chord: &Chord) -> Result<(), Fault> {
