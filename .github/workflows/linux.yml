@@ -26,8 +26,8 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo build --locked -p pith-linux --all-targets --features e2e
-      - run: cargo clippy --locked -p pith -p pith-linux --all-targets -- -D warnings
-      - run: cargo clippy --locked -p pith -p pith-linux --all-targets --features e2e -- -D warnings
+      - run: cargo clippy --locked -p pith -p pith-linux -p pith-shell --all-targets -- -D warnings
+      - run: cargo clippy --locked -p pith -p pith-linux -p pith-shell --all-targets --features e2e -- -D warnings
       - run: cargo fmt --all --check
 
   engine:
@@ -40,8 +40,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: sudo apt-get install -y --no-install-recommends libclang-18-dev
-      - run: cargo build --locked -p pith-core -p pith-infer
-      - run: cargo test --locked -p pith-core -p pith-infer
+      - run: cargo build --locked -p pith-core -p pith-infer -p pith-shell
+      - run: cargo test --locked -p pith-core -p pith-infer -p pith-shell
 
   e2e:
     runs-on: ubuntu-24.04

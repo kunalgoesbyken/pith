@@ -6,4 +6,4 @@ mod reader;
 mod settle;
 
 pub use consent::Consent;
-pub use reader::{Reader, Report};
+pub use reader::Reader;
