@@ -56,14 +56,14 @@ def screenshot_interface():
             "--session",
             "--print-reply",
             "--dest=org.kde.KWin",
-            "/org/kde/KWin/ScreenShot2",
+            "/Compositor",
             "org.freedesktop.DBus.Properties.GetAll",
-            "string:org.kde.KWin.ScreenShot2",
+            "string:org.kde.kwin.Compositing",
         ],
         capture_output=True,
         text=True,
     )
-    return f"ScreenShot2: {asked.stdout} {asked.stderr}"
+    return f"Compositing: {asked.stdout} {asked.stderr}"
 
 
 def screenshot(path):
@@ -209,23 +209,26 @@ def ghost_rows(ghost_binary, frame_binary):
         rows = []
         with launched(ghost_binary, caret) as (_, mapped):
             rows.append(("Overlay", "kwin maps the layer surface", mapped, f"mapped={mapped}"))
-        with tempfile.TemporaryDirectory() as scratch:
-            root = pathlib.Path(scratch)
-            screenshot(root / "bare-full.png")
-            region(root / "bare-full.png", target, root / "bare.png")
-            with launched(ghost_binary, caret) as (_, mapped):
-                time.sleep(SETTLE_SECONDS)
-                screenshot(root / "shown-full.png")
-                region(root / "shown-full.png", target, root / "shown.png")
-                save_shot("kde-ghost", root / "shown-full.png")
-                rows.append(
-                    (
-                        "Overlay",
-                        "ghost draws over a window",
-                        mapped and differs(root / "bare.png", root / "shown.png"),
-                        f"mapped={mapped} region={target}",
+        try:
+            with tempfile.TemporaryDirectory() as scratch:
+                root = pathlib.Path(scratch)
+                screenshot(root / "bare-full.png")
+                region(root / "bare-full.png", target, root / "bare.png")
+                with launched(ghost_binary, caret) as (_, mapped):
+                    time.sleep(SETTLE_SECONDS)
+                    screenshot(root / "shown-full.png")
+                    region(root / "shown-full.png", target, root / "shown.png")
+                    save_shot("kde-ghost", root / "shown-full.png")
+                    rows.append(
+                        (
+                            "Overlay",
+                            "ghost draws over a window",
+                            mapped and differs(root / "bare.png", root / "shown.png"),
+                            f"mapped={mapped} region={target}",
+                        )
                     )
-                )
+        except Exception as error:
+            rows.append(("Overlay", "ghost draws over a window", False, repr(error)))
         return rows
 
 
