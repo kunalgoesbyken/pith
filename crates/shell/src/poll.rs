@@ -1,0 +1,161 @@
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use pith_core::{Config, Rect};
+
+use crate::fault::Fault;
+use crate::field::{Fields, InsertError, Inserted, Reading, Report, Target};
+use crate::focus::{Focused, read_focused};
+
+const ACTIVE_POLL: Duration = Duration::from_millis(40);
+const IDLE_POLL: Duration = Duration::from_millis(200);
+const ACTIVE_FOR: Duration = Duration::from_millis(1500);
+const NO_PRESS: u64 = 0;
+
+enum Command {
+    Read(u64),
+    Insert(String, Target),
+    Config(Box<Config>),
+}
+
+pub trait Accessibility {
+    type Focus: Focused;
+
+    fn focused(&mut self) -> Option<Self::Focus>;
+    fn works(&mut self) -> Vec<Rect>;
+    fn insert(&mut self, text: &str, target: &Target) -> Result<Inserted, InsertError>;
+}
+
+pub struct PollingFields {
+    commands: Sender<Command>,
+    thread: Option<JoinHandle<()>>,
+}
+
+#[derive(Default)]
+struct Pending {
+    config: Option<Config>,
+    forced: bool,
+    served: Option<u64>,
+    inserts: Vec<(String, Target)>,
+}
+
+impl Pending {
+    fn command(&mut self, command: Command) {
+        match command {
+            Command::Read(id) => {
+                self.forced = true;
+                self.served = Some(self.served.map_or(id, |served| served.max(id)));
+            }
+            Command::Insert(text, target) => self.inserts.push((text, target)),
+            Command::Config(config) => self.config = Some(*config),
+        }
+    }
+}
+
+fn serve<A: Accessibility>(
+    mut accessibility: A,
+    mut config: Config,
+    own_pid: u32,
+    commands: Receiver<Command>,
+    on_report: impl Fn(Result<Report, Fault>),
+) {
+    let mut last: Option<Reading> = None;
+    let mut active_until = Instant::now();
+    let mut disconnected = false;
+    while !disconnected {
+        let interval = if Instant::now() < active_until {
+            ACTIVE_POLL
+        } else {
+            IDLE_POLL
+        };
+        let mut pending = Pending::default();
+        match commands.recv_timeout(interval) {
+            Ok(command) => pending.command(command),
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+        loop {
+            match commands.try_recv() {
+                Ok(command) => pending.command(command),
+                Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    disconnected = true;
+                    break;
+                }
+            }
+        }
+        if let Some(updated) = pending.config.take() {
+            config = updated;
+        }
+        for (text, target) in pending.inserts.drain(..) {
+            on_report(Ok(Report::Inserted(accessibility.insert(&text, &target))));
+            pending.forced = true;
+            active_until = Instant::now() + ACTIVE_FOR;
+        }
+        let reading = match accessibility.focused() {
+            Some(field) => {
+                let works = accessibility.works();
+                read_focused(&field, &config, &works, own_pid)
+            }
+            None => Reading::Nothing,
+        };
+        let changed = last.as_ref() != Some(&reading);
+        if changed || pending.forced || pending.served.is_some() {
+            if changed {
+                active_until = Instant::now() + ACTIVE_FOR;
+            }
+            on_report(Ok(Report::Reading(reading.clone(), pending.served)));
+            last = Some(reading);
+        }
+    }
+}
+
+impl PollingFields {
+    pub fn spawn<A: Accessibility>(
+        make: impl FnOnce() -> A + Send + 'static,
+        config: Config,
+        own_pid: u32,
+        on_report: impl Fn(Result<Report, Fault>) + Send + 'static,
+    ) -> Result<Self, Fault> {
+        let (commands, received) = channel();
+        let thread = std::thread::Builder::new()
+            .name("pith-reader".into())
+            .spawn(move || serve(make(), config, own_pid, received, on_report))
+            .map_err(|error| Fault::new(format!("reader thread: {error}")))?;
+        Ok(Self {
+            commands,
+            thread: Some(thread),
+        })
+    }
+}
+
+impl Fields for PollingFields {
+    fn request(&self, id: u64) {
+        let _ = self.commands.send(Command::Read(id));
+    }
+
+    fn refresh(&self) {
+        let _ = self.commands.send(Command::Read(NO_PRESS));
+    }
+
+    fn insert(&self, text: String, target: Target) {
+        let _ = self.commands.send(Command::Insert(text, target));
+    }
+
+    fn set_config(&self, config: &Config) {
+        let _ = self
+            .commands
+            .send(Command::Config(Box::new(config.clone())));
+    }
+}
+
+impl Drop for PollingFields {
+    fn drop(&mut self) {
+        let (closed, _) = channel();
+        self.commands = closed;
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}

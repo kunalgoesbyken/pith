@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/infer", "crates/windows", "crates/linux", "crates/shell", "crates/app"]
+members = ["crates/core", "crates/infer", "crates/windows", "crates/linux", "crates/shell", "crates/macos", "crates/app"]
 
 [workspace.package]
 version = "0.4.2"
@@ -14,6 +14,7 @@ pith-core = { path = "crates/core" }
 pith-infer = { path = "crates/infer" }
 pith-windows = { path = "crates/windows" }
 pith-linux = { path = "crates/linux" }
+pith-macos = { path = "crates/macos" }
 pith-shell = { path = "crates/shell" }
 icu_properties = "~2.4"
 serde = { version = "1", features = ["derive"] }
@@ -48,6 +49,13 @@ cosmic-text = "0.19"
 signal-hook = "0.3"
 libc = "0.2"
 ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-application-services = "0.3"
+dispatch2 = "0.3"
 
 [workspace.lints.clippy]
 dbg_macro = "deny"

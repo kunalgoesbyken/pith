@@ -10,7 +10,6 @@ use crate::inbox::Inbound;
 
 const PAUSE_CHECK: Duration = Duration::from_secs(5);
 const UPDATE_POLL: Duration = Duration::from_secs(60 * 60);
-const WELCOME: &str = "Pith is running. Its icon is in the system tray.";
 const WELCOME_WITHOUT_TRAY: &str = "Pith is running without a tray icon because this desktop shows none. Run pith --settings to open its settings file.";
 
 impl App {
@@ -61,11 +60,11 @@ impl App {
     pub(super) fn tray_settled(&mut self, present: bool) {
         if std::mem::take(&mut self.shell.welcome_due) {
             let text = if present {
-                WELCOME
+                format!("Pith is running. Its icon is in the {}.", self.tray_place)
             } else {
-                WELCOME_WITHOUT_TRAY
+                WELCOME_WITHOUT_TRAY.to_string()
             };
-            self.host.notify(text.to_string());
+            self.host.notify(text);
         }
     }
 
