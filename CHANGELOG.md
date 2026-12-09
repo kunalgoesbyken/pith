@@ -4,6 +4,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-09
+
 ### Added
 
 - Older Windows PCs with AVX but not AVX2, FMA or F16C (most PCs from before about 2013, such as a Core i7-2600K) can now run the built-in model. Pith installed with `pith-setup.exe` notices such a CPU, fetches a build made for it and restarts by itself, then keeps updating that build. It is slower than the normal build. `pith.exe` and the portable zip still need AVX2 and say to use `pith-setup.exe` on such a CPU.
@@ -338,7 +340,8 @@ First release. Windows first, with an experimental Linux build.
 - Every release has `pith.exe`, a portable zip, the Linux tarball and a `SHA256SUMS` file, each with a GitHub build attestation. See [docs/verify.md](docs/verify.md).
 - `pith.exe` is not code-signed yet.
 
-[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/kunalgoesbyken/pith/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kunalgoesbyken/pith/compare/v0.3.5...v0.4.0
 [0.3.5]: https://github.com/kunalgoesbyken/pith/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/kunalgoesbyken/pith/compare/v0.3.3...v0.3.4
