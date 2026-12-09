@@ -1,0 +1,698 @@
+{
+  "model": "Qwen3-0.6B-Base.Q4_K_M.gguf",
+  "replays": [
+    {
+      "app": "Gmail",
+      "icon": "gmail",
+      "lang": "en",
+      "title": "Re: Q3 vendor contract - Gmail",
+      "text": "Hi Sarah, thanks for sending the revised contract. I reviewed the payment terms and they look good to me.",
+      "keys": 76,
+      "kept": 13,
+      "events": [
+        {
+          "type": "Hi Sarah, th"
+        },
+        {
+          "ghost": "anks"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " for"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " the"
+        },
+        {
+          "type": " se"
+        },
+        {
+          "ghost": "nding"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " t"
+        },
+        {
+          "ghost": "his"
+        },
+        {
+          "type": "he "
+        },
+        {
+          "ghost": "email."
+        },
+        {
+          "type": "r"
+        },
+        {
+          "type": "ev"
+        },
+        {
+          "ghost": "iew"
+        },
+        {
+          "type": "ise"
+        },
+        {
+          "ghost": "d"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " c"
+        },
+        {
+          "ghost": "ontract"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": ". I"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " r"
+        },
+        {
+          "type": "evi"
+        },
+        {
+          "ghost": "sted"
+        },
+        {
+          "type": "e"
+        },
+        {
+          "type": "we"
+        },
+        {
+          "ghost": "d"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " it"
+        },
+        {
+          "type": " "
+        },
+        {
+          "ghost": "it"
+        },
+        {
+          "type": "th"
+        },
+        {
+          "ghost": "e"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " "
+        },
+        {
+          "type": "pa"
+        },
+        {
+          "type": "yme"
+        },
+        {
+          "ghost": "nts"
+        },
+        {
+          "type": "n"
+        },
+        {
+          "ghost": "ts"
+        },
+        {
+          "type": "t "
+        },
+        {
+          "type": "ter"
+        },
+        {
+          "ghost": "ms"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " and"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " th"
+        },
+        {
+          "ghost": "e"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": "y "
+        },
+        {
+          "type": "loo"
+        },
+        {
+          "type": "k"
+        },
+        {
+          "ghost": " good"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": ". I"
+        },
+        {
+          "type": " to"
+        },
+        {
+          "ghost": " me."
+        },
+        {
+          "tab": true
+        }
+      ]
+    },
+    {
+      "app": "Slack",
+      "icon": "slack",
+      "lang": "en",
+      "title": "#design-team | Acme - Slack",
+      "text": "Hey team, quick update on the landing page. The new hero section is live on staging and I would love your feedback",
+      "keys": 82,
+      "kept": 15,
+      "events": [
+        {
+          "type": "Hey team, qu"
+        },
+        {
+          "ghost": "ick"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " question"
+        },
+        {
+          "type": " u"
+        },
+        {
+          "ghost": "pdate"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " "
+        },
+        {
+          "ghost": "on"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " th"
+        },
+        {
+          "ghost": "e"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " l"
+        },
+        {
+          "ghost": "atest"
+        },
+        {
+          "type": "and"
+        },
+        {
+          "ghost": "ing"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " page"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": ". T"
+        },
+        {
+          "ghost": "he"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " n"
+        },
+        {
+          "ghost": "ew"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " "
+        },
+        {
+          "type": "he"
+        },
+        {
+          "ghost": "ader"
+        },
+        {
+          "type": "ro "
+        },
+        {
+          "type": "s"
+        },
+        {
+          "ghost": "ection"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " is"
+        },
+        {
+          "type": " "
+        },
+        {
+          "type": "li"
+        },
+        {
+          "ghost": "ve"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " "
+        },
+        {
+          "ghost": "and"
+        },
+        {
+          "type": "on"
+        },
+        {
+          "type": " st"
+        },
+        {
+          "type": "a"
+        },
+        {
+          "type": "gi"
+        },
+        {
+          "ghost": "ng"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " "
+        },
+        {
+          "type": "an"
+        },
+        {
+          "ghost": "d"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " "
+        },
+        {
+          "type": "I "
+        },
+        {
+          "type": "wou"
+        },
+        {
+          "ghost": "d"
+        },
+        {
+          "type": "l"
+        },
+        {
+          "type": "d "
+        },
+        {
+          "ghost": "like"
+        },
+        {
+          "type": "lov"
+        },
+        {
+          "ghost": "e"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " to"
+        },
+        {
+          "type": " y"
+        },
+        {
+          "ghost": "our"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " feedback"
+        },
+        {
+          "tab": true
+        }
+      ]
+    },
+    {
+      "app": "Notepad",
+      "icon": "notepad",
+      "lang": "en",
+      "title": "Untitled - Notepad",
+      "text": "I am writing to let you know that I will be out of the office next week.",
+      "keys": 45,
+      "kept": 8,
+      "events": [
+        {
+          "type": "I am writing"
+        },
+        {
+          "ghost": " this"
+        },
+        {
+          "type": " "
+        },
+        {
+          "ghost": "this"
+        },
+        {
+          "type": "to"
+        },
+        {
+          "ghost": " you"
+        },
+        {
+          "type": " le"
+        },
+        {
+          "ghost": "t you know that"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " I"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " wi"
+        },
+        {
+          "ghost": "ll"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " be"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " ou"
+        },
+        {
+          "ghost": "t of town"
+        },
+        {
+          "type": "t of th"
+        },
+        {
+          "ghost": "e"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " of"
+        },
+        {
+          "ghost": "fice"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " n"
+        },
+        {
+          "ghost": "ext"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " week"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": ". I"
+        },
+        {
+          "type": "."
+        }
+      ]
+    },
+    {
+      "app": "Gmail",
+      "note": "Spanish",
+      "icon": "gmail",
+      "lang": "es",
+      "title": "Respuesta - Gmail",
+      "text": "Hola Marta, muchas gracias por tu mensaje. Te confirmo que la reunión será el jueves a las diez de la mañana",
+      "keys": 66,
+      "kept": 13,
+      "events": [
+        {
+          "type": "Hola Marta, "
+        },
+        {
+          "type": "m"
+        },
+        {
+          "ghost": "e"
+        },
+        {
+          "type": "uc"
+        },
+        {
+          "ghost": "has gracias"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " por"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " tu"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " me"
+        },
+        {
+          "ghost": "nsaje."
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " T"
+        },
+        {
+          "ghost": "e"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " agradecería"
+        },
+        {
+          "type": " "
+        },
+        {
+          "ghost": "agradecería"
+        },
+        {
+          "type": "co"
+        },
+        {
+          "type": "nfi"
+        },
+        {
+          "ghost": "rma"
+        },
+        {
+          "type": "r"
+        },
+        {
+          "ghost": "ma"
+        },
+        {
+          "type": "mo"
+        },
+        {
+          "ghost": " que"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " "
+        },
+        {
+          "type": "la"
+        },
+        {
+          "type": " re"
+        },
+        {
+          "ghost": "spuesta"
+        },
+        {
+          "type": "u"
+        },
+        {
+          "ghost": "nió"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": "n s"
+        },
+        {
+          "ghost": "e"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": "rá"
+        },
+        {
+          "type": " el"
+        },
+        {
+          "ghost": " 1"
+        },
+        {
+          "type": " "
+        },
+        {
+          "ghost": "1"
+        },
+        {
+          "type": "ju"
+        },
+        {
+          "ghost": "eves"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " a las"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " 1"
+        },
+        {
+          "type": " d"
+        },
+        {
+          "ghost": "iez"
+        },
+        {
+          "tab": true
+        },
+        {
+          "type": " "
+        },
+        {
+          "ghost": "de la"
+        },
+        {
+          "tab": true
+        },
+        {
+          "ghost": " noche"
+        },
+        {
+          "type": " ma"
+        },
+        {
+          "ghost": "ñana"
+        },
+        {
+          "tab": true
+        }
+      ]
+    }
+  ]
+}

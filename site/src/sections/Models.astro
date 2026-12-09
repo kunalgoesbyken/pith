@@ -1,12 +1,8 @@
 ---
 import SectionHead from '../components/SectionHead.astro';
+import { mb, models } from '../content/models';
 
-const models = [
-  { name: 'Granite 4.0 350M', note: 'Fastest, smallest', download: '237 MB', memory: '430 MB', keystroke: '32 ms', saved: '42%', pick: 'Low-end PCs' },
-  { name: 'Qwen3 0.6B', note: 'Many languages', download: '397 MB', memory: '590 MB', keystroke: '53 ms', saved: '42%', pick: 'Most PCs' },
-  { name: 'Qwen3 1.7B', note: 'Still fast, saves more', download: '1,107 MB', memory: '1,270 MB', keystroke: '131 ms', saved: '48%', pick: '16 GB, 12 cores' },
-  { name: 'Qwen3.5 2B', note: 'Fewest mistakes, slow', download: '1,274 MB', memory: '1,910 MB', keystroke: '837 ms', saved: '50%' },
-];
+const slowest = Math.max(...models.map((model) => model.keystrokeMs));
 ---
 
 <section class="models sheet" id="models">
@@ -19,7 +15,7 @@ const models = [
           <th scope="col">Fewer keystrokes</th>
           <th scope="col">Download</th>
           <th scope="col">Memory, about</th>
-          <th scope="col">Per keystroke</th>
+          <th scope="col" class="model__speed-col">Per keystroke</th>
         </tr>
       </thead>
       <tbody>
@@ -30,15 +26,15 @@ const models = [
               <span class="model__note">{model.note}</span>
               {model.pick && <span class="model__pick">{model.pick}</span>}
             </th>
-            <td class="model__saved" data-label="Fewer keystrokes">{model.saved}</td>
-            <td data-label="Download">{model.download}</td>
-            <td data-label="Memory, about">{model.memory}</td>
-            <td data-label="Per keystroke">{model.keystroke}</td>
+            <td class="model__saved" data-label="Fewer keystrokes">{model.saved}%</td>
+            <td data-label="Download">{mb(model.downloadMb)}</td>
+            <td data-label="Memory, about">{mb(model.memoryMb)}</td>
+            <td class="model__speed" data-label="Per keystroke" style={`--share:${model.keystrokeMs / slowest}`}><span class="model__speed-in"><span>{model.keystrokeMs} ms</span><span class="model__bar" aria-hidden="true"></span></span></td>
           </tr>
         ))}
       </tbody>
     </table>
-    <p class="caption models__caption">Medians from one typing test on one PC, 4 threads.</p>
+    <p class="caption models__caption"><span class="models__fig">fig. 2</span>Medians from one typing test on one PC, 4 threads. Bars share one scale.</p>
   </div>
 </section>
 
@@ -56,6 +52,14 @@ const models = [
   .model__saved { font-family: var(--font-display); font-size: var(--text-display-s); font-weight: 400; line-height: 1; letter-spacing: -0.03em; }
   .models__table td.model__saved { font-size: var(--text-display-s); font-weight: 400; }
   .models__caption { text-align: center; }
+  .models__fig { margin-right: var(--space-sm); font: 500 var(--text-xs) / 1 var(--font-mono); }
+  .model__speed-col { width: 24%; }
+  .model__speed-in { display: grid; gap: var(--space-xs); }
+  .model__bar { display: block; width: max(4px, calc(var(--share) * 100%)); height: 8px; border-radius: var(--radius-pill); background: var(--color-ink); transform-origin: left center; }
+  @media (prefers-reduced-motion: no-preference) {
+    .js tr:not(.is-in) .model__bar { transform: scaleX(0); }
+    .model__bar { transition: transform 800ms var(--ease-out) calc(200ms + var(--i, 0) * 120ms); }
+  }
   @media (hover: hover) {
     .models__table tbody tr { transition: background-color var(--dur-micro) var(--ease-out); }
     .models__table tbody tr:hover { background: var(--color-paper-2); }
@@ -68,5 +72,7 @@ const models = [
     .models__table td { display: flex; justify-content: space-between; gap: var(--space-md); padding-block: var(--space-xs); font-size: var(--text-sm); }
     .models__table td::before { content: attr(data-label); align-self: center; color: var(--color-muted); font: 400 var(--text-sm) / 1.4 var(--font-body); letter-spacing: 0; }
     .models__table td.model__saved { font-size: var(--text-display-s); margin-block: var(--space-xs); }
+    .model__speed-in { flex: 0 1 60%; justify-items: end; }
+    .model__bar { justify-self: stretch; }
   }
 </style>
