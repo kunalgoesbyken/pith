@@ -379,10 +379,10 @@ pub fn cpu_supported() -> Result<(), String> {
 #[cfg(target_arch = "x86_64")]
 pub fn avx_build_would_run() -> bool {
     let features = compiled_for();
-    let needs_more = features
+    let lacks_extras = features
         .iter()
-        .any(|(name, needed, _)| *name != "AVX" && *needed);
-    needs_more && features[0].2
+        .any(|(name, needed, present)| *name != "AVX" && *needed && !*present);
+    lacks_extras && features[0].2
 }
 
 #[cfg(not(target_arch = "x86_64"))]
