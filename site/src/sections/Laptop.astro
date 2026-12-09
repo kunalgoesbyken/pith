@@ -1,28 +1,51 @@
 ---
 import SectionHead from '../components/SectionHead.astro';
 import { links } from '../content/links';
+import { release } from '../content/release';
+import { idleMb, mb, models, ramMb } from '../content/models';
+
+const standard = models.find((model) => model.standard)!;
+const largest = models.reduce((big, model) => (model.memoryMb > big.memoryMb ? model : big));
+const bars = [
+  { label: 'Pith, idle', detail: 'The model unloads after 5 minutes.', value: idleMb },
+  { label: `Pith with ${standard.name}`, detail: 'The model most PCs get.', value: standard.memoryMb },
+  { label: `Pith with ${largest.name}`, detail: 'The largest model.', value: largest.memoryMb },
+];
 
 const specs = [
-  { title: '8 GB of RAM, no GPU', body: 'Any CPU with AVX2.' },
-  { figure: '14 MB', body: 'One exe, no webview.' },
-  { figure: 'About 60 MB', body: 'When idle.' },
-  { title: 'No keyboard hook', body: 'On Windows, Pith never sees your keystrokes.' },
+  { figure: `${release?.exeMb ?? 14} MB`, body: 'One exe. No webview, no runtime to install.' },
+  { figure: 'No GPU', body: 'Any CPU with AVX2, most PCs since 2015.' },
 ];
 
 const settingsShot = { src: '/img/settings-general.webp', width: 960, height: 760 };
 
-const privacy = [
-  { term: 'What you type', detail: 'Kept in memory, never sent.' },
-  { term: 'Your style', detail: 'Off by default. Stays on this PC, encrypted on Windows.' },
-  { term: 'Network', detail: 'One model download and an update check you can switch off.' },
-  { term: 'Passwords', detail: 'Password fields and managers are never read.' },
-  { term: 'Telemetry', detail: 'None.' },
+const switches = [
+  { term: 'Send what you type', detail: 'Kept in memory, never sent.', on: false, locked: true },
+  { term: 'Telemetry', detail: 'None.', on: false, locked: true },
+  { term: 'Keyboard hook', detail: 'On Windows, Pith never sees your keystrokes.', on: false, locked: true },
+  { term: 'Read password fields', detail: 'Password fields, password managers and sign-in screens are skipped.', on: false, locked: true },
+  { term: 'Learn my style', detail: 'Off until you turn it on. Kept on this PC, encrypted on Windows.', on: false, locked: false },
+  { term: 'Check for updates', detail: 'At start and once a day. Switch it off in Settings.', on: true, locked: false },
 ];
 ---
 
 <section class="band">
   <div class="container">
     <SectionHead title="Made for an ordinary laptop." />
+
+    <figure class="fig" data-reveal>
+      <figcaption class="fig__head"><span class="fig__no">fig. 1</span>Pith inside 8 GB of RAM</figcaption>
+      <dl class="ram">
+        {bars.map((bar, i) => (
+          <div class="ram__row" style={`--share:${bar.value / ramMb}; --i:${i}`}>
+            <dt><b>{bar.label}</b><span>{bar.detail}</span></dt>
+            <dd><span class="ram__track"><span class="ram__fill"></span></span><span class="ram__value">{mb(bar.value)}</span></dd>
+          </div>
+        ))}
+      </dl>
+      <p class="fig__note">Each track is 8 GB. Peak private memory while the model answers, measured by the e2e test.</p>
+    </figure>
+
     <div class="laptop">
       <figure class="shot" data-reveal="wipe">
         <figcaption><h3>Choose when it suggests.</h3></figcaption>
@@ -31,7 +54,7 @@ const privacy = [
       <dl class="specs">
         {specs.map((spec, i) => (
           <div class="spec" data-reveal data-rule style={`--i:${i + 1}`}>
-            <dt class:list={{ spec__figure: spec.figure }}>{spec.figure ?? spec.title}</dt>
+            <dt class="spec__figure">{spec.figure}</dt>
             <dd>{spec.body}</dd>
           </div>
         ))}
@@ -41,11 +64,21 @@ const privacy = [
     <div class="privacy" id="privacy">
       <div class="privacy__head" data-reveal>
         <h2>Your words stay on this PC.</h2>
+        <p>Some switches are off for good. The rest are yours.</p>
         <p><a href={links.privacy}>Read the full privacy table</a></p>
       </div>
-      <dl class="rows">
-        {privacy.map((row, i) => (
-          <div data-reveal data-rule style={`--i:${i}`}><dt>{row.term}</dt><dd>{row.detail}</dd></div>
+      <dl class="switches">
+        {switches.map((row, i) => (
+          <div class="switch" data-reveal data-rule style={`--i:${i}`}>
+            <dt>
+              <span class:list={['switch__toggle', { 'is-on': row.on }]} aria-hidden="true"><span></span></span>
+              {row.term}
+            </dt>
+            <dd>
+              <span class:list={['switch__state', { 'is-locked': row.locked }]}>{row.on ? 'On' : 'Off'}{row.locked ? ', always' : ', your choice'}</span>
+              {row.detail}
+            </dd>
+          </div>
         ))}
       </dl>
     </div>
@@ -55,6 +88,20 @@ const privacy = [
 <style>
   .band { --color-focus: var(--color-focus-dark); --ghost: var(--color-on-dark-ghost); --rule-color: var(--color-dark-rule); position: relative; z-index: var(--z-raised); padding-block: var(--section-gap) calc(var(--section-gap) + var(--radius-band)); border-radius: var(--radius-band) var(--radius-band) 0 0; background: var(--color-cocoa); color: var(--color-on-dark); }
   .band a { color: var(--color-on-dark); text-decoration-color: var(--color-on-dark-ghost); }
+
+  .fig { margin: 0 0 var(--section-gap-s); padding: var(--space-xl); border: 1px solid var(--color-dark-rule); border-radius: var(--radius-card); background: var(--color-cocoa-2); }
+  .fig__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-md); margin-bottom: var(--space-xl); font-family: var(--font-display); font-size: var(--text-xl); }
+  .fig__no { color: var(--color-on-dark-ghost); font: 500 var(--text-xs) / 1 var(--font-mono); }
+  .ram { display: grid; gap: var(--space-lg); margin: 0; }
+  .ram__row { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--space-xs) var(--space-xl); align-items: center; }
+  .ram__row dt { display: grid; }
+  .ram__row dt span { color: var(--color-on-dark-muted); font-size: var(--text-sm); }
+  .ram__row dd { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem; gap: var(--space-md); align-items: center; margin: 0; }
+  .ram__track { position: relative; display: block; height: 28px; overflow: hidden; border-radius: var(--radius-key); background: repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-on-dark) 7%, transparent) 0 1px, transparent 1px calc(100% / 8)), color-mix(in oklab, var(--color-on-dark) 6%, transparent); }
+  .ram__fill { position: absolute; inset: 0 auto 0 0; width: max(4px, calc(var(--share) * 100%)); border-radius: inherit; background: var(--color-butter); }
+  .ram__value { white-space: nowrap; font-family: var(--font-display); font-size: var(--text-xl); font-variant-numeric: tabular-nums; text-align: right; }
+  .fig__note { margin-top: var(--space-lg); color: var(--color-on-dark-ghost); font-size: var(--text-xs); }
+
   .laptop { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap-columns); align-items: start; }
   .shot { display: grid; gap: var(--space-lg); margin: 0; }
   .shot h3 { font-size: var(--text-xl); }
@@ -62,20 +109,42 @@ const privacy = [
   .specs { margin: 0; }
   .spec { display: grid; gap: var(--space-xs); padding-block: var(--space-lg); }
   .spec:last-child { border-bottom: 1px solid var(--color-dark-rule); }
-  .spec dt { font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1.15; letter-spacing: -0.02em; }
-  .spec .spec__figure { font-size: var(--text-display-s); line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .spec .spec__figure { font-family: var(--font-display); font-size: var(--text-display-s); line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
   .spec dd { max-width: 40ch; margin: 0; color: var(--color-on-dark-muted); text-wrap: pretty; }
+
   .privacy { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap-columns); margin-top: var(--section-gap); }
   .privacy__head { display: grid; align-content: start; gap: var(--space-lg); }
-  .rows { margin: 0; }
-  .rows div { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: var(--space-lg); padding-block: var(--space-lg); }
-  .rows div:last-child { border-bottom: 1px solid var(--color-dark-rule); }
-  .rows dt { font-weight: 600; }
-  .rows dd { margin: 0; color: var(--color-on-dark-muted); }
+  .privacy__head p:not(:last-child) { color: var(--color-on-dark-muted); }
+  .switches { margin: 0; }
+  .switch { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: var(--space-lg); padding-block: var(--space-lg); }
+  .switch:last-child { border-bottom: 1px solid var(--color-dark-rule); }
+  .switch dt { display: flex; align-items: center; gap: var(--space-sm); font-weight: 600; }
+  .switch dd { display: grid; gap: var(--space-2xs); margin: 0; color: var(--color-on-dark-muted); }
+  .switch__toggle { position: relative; flex: none; width: 40px; height: 22px; border: 1px solid var(--color-dark-rule); border-radius: var(--radius-pill); background: color-mix(in oklab, var(--color-on-dark) 6%, transparent); }
+  .switch__toggle span { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--color-on-dark-ghost); transition: translate var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+  .switch__toggle.is-on { border-color: var(--color-butter); background: var(--color-butter); }
+  .switch__toggle.is-on span { translate: 18px 0; background: var(--color-cocoa); }
+  .switch__state { color: var(--color-on-dark); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.02em; }
+  .switch__state.is-locked { color: var(--color-on-dark-ghost); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .js .fig:not(.is-in) .ram__fill { transform: scaleX(0); }
+    .fig .ram__fill { transform-origin: left center; transition: transform 900ms var(--ease-out) calc(300ms + var(--i) * 160ms); }
+    .js .switch:not(.is-in) .switch__toggle.is-on span { translate: 0 0; }
+    .switch .switch__toggle span { transition-delay: calc(var(--i) * 60ms + 400ms); }
+  }
+
   @media (max-width: 60rem) {
+    .fig { padding: var(--space-lg); }
+    .ram__row { grid-template-columns: minmax(0, 1fr); }
     .laptop { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
     .shot h3 { font-size: var(--text-lg); }
-    .privacy, .rows div { grid-template-columns: minmax(0, 1fr); gap: var(--space-xs); }
+    .privacy, .switch { grid-template-columns: minmax(0, 1fr); gap: var(--space-xs); }
     .privacy { gap: var(--space-xl); }
+  }
+  @media (max-width: 40rem) {
+    .ram__row dd { grid-template-columns: minmax(0, 1fr) 6rem; }
+    .fig__head { flex-direction: column; gap: var(--space-xs); }
+    .ram__value { font-size: var(--text-lg); }
   }
 </style>

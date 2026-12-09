@@ -1,76 +1,152 @@
 ---
-import Suggestion from '../components/Suggestion.astro';
 import SectionHead from '../components/SectionHead.astro';
-
-const cards = [
-  {
-    name: 'Sounds like you',
-    tint: 'butter',
-    pairs: [
-      { label: 'Before', typed: 'hey sam, can you send', ghost: ' me the final figures at your earliest convenience?' },
-      { label: 'After', typed: 'hey sam, can you send', ghost: ' me the numbers by thursday?' },
-    ],
-    setting: 'Off until you turn it on.',
-  },
-  {
-    name: 'Follows your keyboard',
-    tint: 'sage',
-    pairs: [
-      { label: 'German', typed: 'Ich melde mich', ghost: ' morgen bei Ihnen.', lang: 'de' },
-    ],
-    setting: 'Weakest in Hindi, Japanese and Chinese.',
-  },
-  {
-    name: 'Remembers 30 days',
-    tint: 'sky',
-    pairs: [
-      { label: 'Suggestion', typed: 'See you at the offsite on', ghost: ' Thursday at 3 pm.', source: 'from Outlook: Re: Q3 offsite' },
-    ],
-    setting: 'Off until you turn it on.',
-  },
-];
 ---
 
 <section class="knows" id="knows">
   <div class="container">
-    <SectionHead title="It learns how you write." centre />
-    <ol class="knows__grid">
-      {cards.map((card, i) => (
-        <li class={`knows__card knows__card--${card.tint}`} data-reveal style={`--i:${i}`}>
-          <h3 class="knows__name">{card.name}</h3>
-          <div class="knows__pairs">
-            {card.pairs.map((pair) => (
-              <div class="knows__pair">
-                <p class="knows__label">{pair.label}</p>
-                <p class="knows__text"><Suggestion typed={pair.typed} ghost={pair.ghost} lang={pair.lang} /></p>
-                {pair.source && <p class="knows__source">{pair.source}</p>}
-              </div>
-            ))}
-          </div>
-          <p class="knows__setting">{card.setting}</p>
-        </li>
-      ))}
-    </ol>
-    <p class="caption knows__caption">Example sentences. Your tone and work never leave your PC.</p>
+    <SectionHead title="It learns how you write." lead="Each of these runs on your PC. The sentences are examples." centre />
+    <ul class="bento">
+      <li class="tile tile--wide tile--butter" data-reveal>
+        <div class="tile__stage style" aria-hidden="true">
+          <p class="style__row style__row--before"><span class="style__label">Week one</span>hey sam, can you send<span class="caret"></span><span class="style__ghost"> me the final figures at your earliest convenience?</span></p>
+          <p class="style__row style__row--after"><span class="style__label">After a week of Tab</span>hey sam, can you send<span class="caret"></span><span class="style__ghost"> me the numbers by thursday?</span></p>
+        </div>
+        <h3>Sounds like you</h3>
+        <p>The suggestions you keep with Tab teach it your tone. Off until you turn it on.</p>
+      </li>
+
+      <li class="tile" data-reveal style="--i:1">
+        <div class="tile__stage secret" aria-hidden="true">
+          <p class="secret__label">Password</p>
+          <p class="secret__field"><span class="secret__dots">{Array.from({ length: 9 }, (_, i) => <span style={`--d:${i}`}>•</span>)}</span><span class="caret"></span></p>
+          <p class="secret__note">No suggestion here</p>
+        </div>
+        <h3>Never in password fields</h3>
+        <p>Password fields, password managers and sign-in screens are never read.</p>
+      </li>
+
+      <li class="tile" data-reveal style="--i:2">
+        <div class="tile__stage typo" aria-hidden="true">
+          <p class="typo__text">Thanks for <span class="typo__word"><span class="typo__wrong">teh</span><span class="typo__right">the</span></span> update<span class="caret"></span></p>
+          <p class="typo__pill"><s>teh</s> → <b>the</b><kbd class="key typo__key">Tab</kbd></p>
+        </div>
+        <h3>Fixes typos</h3>
+        <p>After a space, a misspelled word gets its fix in a small pill. Tab swaps it.</p>
+      </li>
+
+      <li class="tile" data-reveal style="--i:3">
+        <div class="tile__stage layout" aria-hidden="true">
+          <p class="layout__chip"><span class="layout__from">English</span><span class="layout__to">Deutsch</span></p>
+          <p class="layout__text" lang="de">Ich melde mich<span class="caret"></span><span class="layout__ghost"> morgen bei Ihnen.</span></p>
+        </div>
+        <h3>Follows your keyboard</h3>
+        <p>A German layout gets German. Hindi, Japanese and Chinese are its weakest.</p>
+      </li>
+
+      <li class="tile tile--wide tile--sage" data-reveal style="--i:4">
+        <div class="tile__stage notes" aria-hidden="true">
+          <p class="notes__line"><span class="notes__rough">mtg tmrw ok?</span><span class="caret"></span><span class="notes__keys"><kbd class="key">Ctrl</kbd><kbd class="key">Shift</kbd><kbd class="key">Space</kbd></span></p>
+          <p class="notes__pill">→ Can we meet tomorrow?</p>
+        </div>
+        <h3>Writes out rough notes</h3>
+        <p>Press Ctrl+Shift+Space after a line of shorthand. It never adds a fact you did not type. Windows only.</p>
+      </li>
+
+      <li class="tile tile--sky" data-reveal style="--i:5">
+        <div class="tile__stage recall" aria-hidden="true">
+          <p class="recall__text">See you at the offsite on<span class="caret"></span><span class="recall__ghost"> Thursday at 3 pm.</span></p>
+          <p class="recall__source">from Outlook: Re: Q3 offsite</p>
+        </div>
+        <h3>Remembers 30 days</h3>
+        <p>It can recall what you wrote and says where it came from. Off until you turn it on.</p>
+      </li>
+    </ul>
   </div>
 </section>
 
 <style>
-  .knows { padding-block: var(--section-gap-s); }
-  .knows__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg) var(--gap-columns); margin: 0 auto; padding: 0; max-width: 1100px; list-style: none; }
-  .knows__card { --ghost: var(--color-muted); display: grid; align-content: start; gap: var(--space-md); min-width: 0; padding: var(--space-lg); border: 1px solid color-mix(in oklab, var(--color-ink) 10%, transparent); border-radius: var(--radius-card); }
-  .knows__card--butter { background: var(--color-butter); }
-  .knows__card--sage { background: var(--color-sage); }
-  .knows__card--sky { background: var(--color-sky); }
-  .knows__name { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 500; letter-spacing: -0.02em; }
-  .knows__pairs { display: grid; gap: var(--space-sm); }
-  .knows__pair { padding-top: var(--space-sm); border-top: 1px solid color-mix(in oklab, var(--color-ink) 18%, transparent); }
-  .knows__label { color: var(--color-muted); font-size: var(--text-sm); font-weight: 600; }
-  .knows__text { margin-top: var(--space-2xs); overflow-wrap: break-word; }
-  .knows__source { display: inline-block; margin-top: var(--space-xs); padding: var(--space-3xs) var(--space-xs); border: 1px solid color-mix(in oklab, var(--color-ink) 18%, transparent); border-radius: var(--radius-pill); color: var(--color-ink-2); font-size: var(--text-sm); }
-  .knows__setting { color: var(--color-muted); font-size: var(--text-sm); }
-  .knows__caption { text-align: center; }
+  .knows { padding-block: var(--section-gap-s) var(--section-gap); }
+  .bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-md); margin: 0; padding: 0; list-style: none; }
+  .tile { --stage: color-mix(in oklab, var(--color-paper) 55%, white); display: grid; grid-template-rows: auto auto 1fr; align-content: start; gap: var(--space-xs); min-width: 0; padding: var(--space-sm) var(--space-sm) var(--space-lg); border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); }
+  .tile--wide { grid-column: span 2; }
+  .tile--butter { background: var(--color-butter); }
+  .tile--sage { background: var(--color-sage); }
+  .tile--sky { background: var(--color-sky); }
+  .tile h3 { margin-top: var(--space-sm); padding-inline: var(--space-sm); font-size: var(--text-xl); font-weight: 500; letter-spacing: -0.02em; }
+  .tile > p { padding-inline: var(--space-sm); color: var(--color-ink-2); font-size: var(--text-sm); }
+  .tile__stage { position: relative; display: grid; align-content: center; gap: var(--space-sm); min-height: 168px; padding: var(--space-lg); overflow: hidden; border: 1px solid color-mix(in oklab, var(--color-ink) 8%, transparent); border-radius: var(--radius-inset); background: var(--stage); font-size: var(--text-md); line-height: 1.5; }
+  .tile__stage p { max-width: none; }
+  .tile .caret { margin-inline: 1px; }
+
+  .style__row { display: block; }
+  .style__label { display: block; color: var(--color-muted); font-size: var(--text-xs); font-weight: 600; }
+  .style__ghost { color: var(--color-ghost); }
+  .style__row--before .caret { display: none; }
+
+  .secret__label { color: var(--color-muted); font-size: var(--text-xs); font-weight: 600; }
+  .secret__field { display: flex; align-items: center; height: 44px; padding-inline: var(--space-sm); border: 1px solid var(--color-rule-2); border-radius: var(--radius-key); background: var(--color-paper); letter-spacing: 0.12em; }
+  .secret__note { justify-self: start; padding: var(--space-3xs) var(--space-xs); border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink-2); font-size: var(--text-xs); font-weight: 600; }
+
+  .typo__word { position: relative; display: inline-grid; }
+  .typo__wrong, .typo__right { grid-area: 1 / 1; }
+  .typo__wrong { text-decoration: underline wavy var(--color-misspelt); text-underline-offset: 3px; }
+  .typo__wrong { opacity: 0; }
+  .typo__pill { display: inline-flex; justify-self: start; align-items: center; gap: var(--space-xs); padding: var(--space-2xs) var(--space-2xs) var(--space-2xs) var(--space-sm); border: 1px solid var(--color-rule-2); border-radius: var(--radius-key); background: var(--color-paper); box-shadow: var(--shadow-card); font-size: var(--text-sm); }
+  .typo__pill s { color: var(--color-muted); }
+  .typo__key { min-width: 2.5rem; height: 1.75rem; font-size: var(--text-xs); }
+
+  .layout__chip { position: relative; display: inline-grid; justify-self: end; padding: var(--space-3xs) var(--space-xs); border: 1px solid var(--color-rule-2); border-radius: var(--radius-key); background: var(--color-paper); font: 600 var(--text-xs) / 1.4 var(--font-body); }
+  .layout__from, .layout__to { grid-area: 1 / 1; }
+  .layout__from { opacity: 0; }
+  .style__row--before { opacity: 0.45; }
+  .layout__ghost { color: var(--color-ghost); }
+
+  .notes__line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-md); font-family: var(--font-mono); font-size: var(--text-md); }
+  .notes__keys { display: inline-flex; gap: var(--space-2xs); }
+  .notes__keys .key { height: 1.75rem; min-width: 1.75rem; font: 600 var(--text-xs) / 1 var(--font-body); }
+  .notes__pill { justify-self: start; padding: var(--space-xs) var(--space-md); border: 1px solid var(--color-rule-2); border-radius: var(--radius-key); background: var(--color-paper); box-shadow: var(--shadow-card); font-weight: 500; }
+
+  .recall__ghost { color: var(--color-ghost); }
+  .recall__source { justify-self: start; padding: var(--space-3xs) var(--space-xs); border: 1px solid color-mix(in oklab, var(--color-ink) 18%, transparent); border-radius: var(--radius-pill); color: var(--color-ink-2); font-size: var(--text-xs); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .js .tile:not(.is-in) .tile__stage > * { opacity: 0; }
+    .tile.is-in .style__row--before { animation: style-fade 600ms var(--ease-out) 1600ms backwards; }
+    .tile.is-in .style__row--after { animation: rise-in 500ms var(--ease-out) 1900ms both; }
+    .tile.is-in .style__row--before .style__ghost { animation: ghost-in 400ms var(--ease-out) 500ms both; }
+    .tile.is-in .style__row--after .style__ghost { animation: ghost-in 400ms var(--ease-out) 2500ms both; }
+
+    .tile.is-in .secret__dots span { animation: dot-in 1ms linear calc(400ms + var(--d) * 110ms) both; }
+    .tile.is-in .secret__note { animation: rise-in 500ms var(--ease-out) 1600ms both; }
+
+    .tile.is-in .typo__pill { animation: rise-in 400ms var(--ease-out) 900ms both; }
+    .tile.is-in .typo__key { animation: key-press 220ms var(--ease-out) 1900ms both; }
+    .tile.is-in .typo__wrong { animation: hold-out 2050ms linear both; }
+    .tile.is-in .typo__right { animation: swap-in 400ms var(--ease-out) 2050ms both; }
+
+    .tile.is-in .layout__from { animation: hold-out 1100ms linear both; }
+    .tile.is-in .layout__to { animation: swap-in 300ms var(--ease-out) 1100ms both; }
+    .tile.is-in .layout__ghost { animation: ghost-in 400ms var(--ease-out) 1700ms both; }
+
+    .tile.is-in .notes__keys .key { animation: key-press 220ms var(--ease-out) 1100ms both; }
+    .tile.is-in .notes__pill { animation: rise-in 500ms var(--ease-out) 1500ms both; }
+
+    .tile.is-in .recall__ghost { animation: ghost-in 400ms var(--ease-out) 800ms both; }
+    .tile.is-in .recall__source { animation: rise-in 400ms var(--ease-out) 1400ms both; }
+  }
+  @keyframes style-fade { from { opacity: 1; } }
+  @keyframes rise-in { from { opacity: 0; translate: 0 var(--move-s); } }
+  @keyframes dot-in { from { opacity: 0; } }
+  @keyframes key-press { 40% { transform: translateY(2px); border-bottom-width: 1px; background: var(--color-paper-3); } }
+  @keyframes hold-out { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes swap-in { from { opacity: 0; } }
+
   @media (max-width: 64rem) {
-    .knows__grid { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
+    .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 40rem) {
+    .bento { grid-template-columns: minmax(0, 1fr); }
+    .tile--wide { grid-column: auto; }
+    .tile__stage { min-height: 140px; padding: var(--space-md); }
   }
 </style>

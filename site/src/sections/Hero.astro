@@ -1,9 +1,12 @@
 ---
-import TryField from '../components/TryField.astro';
+import Replay from '../components/Replay.astro';
 import Mark from '../components/Mark.astro';
 import windows from '../assets/apps/windows.svg?raw';
 import linux from '../assets/apps/linux.svg?raw';
 import { links } from '../content/links';
+import { release } from '../content/release';
+
+const released = release && new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(release.date);
 
 const typed = 'The rest of your sentence,'.split(' ');
 const ghost = 'in grey.'.split(' ');
@@ -19,8 +22,13 @@ const ghost = 'in grey.'.split(' ');
       </a>
       <a class="btn btn--quiet" href={links.get} data-os="linux"><Mark svg={linux} />Download for Linux</a>
     </div>
-    <p class="hero__source"><a href={links.repo}>See the code on GitHub</a></p>
-    <TryField />
+    <ul class="hero__facts" aria-label="About this release">
+      {release && <li><a href={links.latest}>{release.version}</a>, {released}</li>}
+      {release && <li>{release.exeMb} MB exe</li>}
+      <li>Works offline</li>
+      <li><a href={links.repo}>Open source{release?.licence ? `, ${release.licence}` : ''}</a></li>
+    </ul>
+    <Replay />
   </div>
 </section>
 
@@ -39,26 +47,31 @@ const ghost = 'in grey.'.split(' ');
 </script>
 
 <style>
-  .hero { --beat: 120ms; padding: calc(var(--space-4xl) + var(--space-md)) 0 calc(var(--space-3xl) + var(--radius-band)); }
-  .hero__inner { display: grid; justify-items: center; text-align: center; }
+  .hero { --beat: 120ms; padding: calc(var(--space-3xl) + var(--space-xl)) 0 var(--section-gap-s); }
+  .hero__inner { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
   .hero__head { max-width: 14ch; font-size: var(--text-display); }
   .hero__word { display: inline-block; white-space: pre; }
   .hero__word--ghost { color: var(--color-ghost); }
   .hero__lead { margin-top: var(--space-lg); max-width: 34em; color: var(--color-ink-2); text-wrap: balance; }
   .hero__actions { justify-content: center; margin-block: var(--space-xl) var(--space-md); }
-  .hero__source { margin-bottom: var(--space-xl); font-size: var(--text-sm); }
-  .hero__source a { display: inline-block; padding-block: var(--space-xs); border-radius: var(--radius-key); color: var(--color-ink-2); }
-  .hero__source a:hover { color: var(--color-ink); }
-  .hero__inner > :global(.try) { justify-self: center; }
+  .hero__facts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2xs) 0; margin: 0; padding: 0; list-style: none; color: var(--color-muted); font-size: var(--text-sm); }
+  .hero__facts li + li::before { content: "·"; padding-inline: var(--space-sm); color: var(--color-rule-2); }
+  .hero__facts a { color: var(--color-ink-2); }
+  .hero__facts a:hover { color: var(--color-ink); }
+  @media (max-width: 40rem) {
+    .hero__facts { gap: var(--space-2xs) var(--space-md); }
+    .hero__facts li + li::before { display: none; }
+  }
 
   @media (prefers-reduced-motion: no-preference) {
     .hero__word { animation: rise var(--dur-long) var(--ease-out) both; animation-delay: calc(var(--beat) + var(--i) * var(--stagger)); }
     .hero__caret { display: inline-block; animation: rise var(--dur-long) var(--ease-out) both; animation-delay: calc(var(--beat) + var(--i) * var(--stagger)); }
     .hero__word--ghost { animation-name: complete; animation-delay: calc(var(--beat) + var(--i) * var(--stagger) + var(--dur-base)); }
-    .hero__lead, .hero__actions, .hero__source { animation: settle var(--dur-long) var(--ease-out) both; }
+    .hero__lead, .hero__actions, .hero__facts, .hero :global(.replay) { animation: settle var(--dur-long) var(--ease-out) both; }
     .hero__lead { animation-delay: calc(var(--beat) + 6 * var(--stagger)); }
     .hero__actions { animation-delay: calc(var(--beat) + 8 * var(--stagger)); }
-    .hero__source { animation-delay: calc(var(--beat) + 9 * var(--stagger)); }
+    .hero__facts { animation-delay: calc(var(--beat) + 9 * var(--stagger)); }
+    .hero :global(.replay) { animation-delay: calc(var(--beat) + 10 * var(--stagger)); }
     @supports (animation-timeline: view()) {
       .hero__inner { animation: ease-back linear both; animation-timeline: view(); animation-range: exit 0% exit 80%; }
     }
