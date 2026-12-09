@@ -146,13 +146,14 @@ def probe_rows(binary):
         probe = harness.Probe(binary, "--allow-accessibility")
         try:
             table = harness.Table("GTK 3 on sway", probe)
+            probe.wait(lambda snapshot: snapshot["app"] == harness.HOSTED_APP)
             table.step(
                 "field is read",
                 lambda: type_text(TYPED),
                 lambda snapshot: snapshot["before"].endswith(TYPED),
             )
             table.step(
-                "caret is on screen inside the window",
+                f"caret is inside the window at {app.window['x']},{app.window['y']}",
                 lambda: None,
                 lambda snapshot: caret_inside(snapshot, app.window),
             )
