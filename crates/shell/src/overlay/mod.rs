@@ -1,17 +1,43 @@
 mod render;
 mod typeset;
 
-use std::sync::Arc;
-
 use pith_core::{
-    Drawn, Emphasis, Form, Label, PILL_FONT_PX, PillStyle, Placed, Placement, Rgb, Scheme, Shading,
-    Surface, TextStyle, fit_cuts, inline_font_px, is_rtl, log,
+    Drawn, Emphasis, Form, Label, PILL_FONT_PX, PillStyle, Placed, Placement, Point, Rect, Rgb,
+    Scale, Scheme, Shading, Size, Surface, TextStyle, fit_cuts, inline_font_px, is_rtl, log,
 };
 
-use crate::x11::{Canvas, Desktop, Display, DisplayError, Monitor};
+use crate::fault::Fault;
 
 use render::{Subject, render};
 use typeset::{Font, Typesetter};
+
+#[derive(Clone, Copy, Debug)]
+pub struct Monitor {
+    pub work: Rect,
+    pub scale: Scale,
+}
+
+pub trait Monitors {
+    fn compositing(&self) -> bool;
+    fn work_areas(&self) -> Vec<Rect>;
+    fn nearest(&self, target: Rect) -> Option<Monitor>;
+}
+
+pub trait Canvas {
+    fn has_alpha(&self) -> bool;
+    fn visible(&self) -> bool;
+    fn present(&mut self, at: Point, size: Size, pixels: &[u32]) -> Result<(), Fault>;
+    fn hide(&mut self) -> Result<(), Fault>;
+}
+
+pub trait Backdrop {
+    fn sample(&self, caret: Rect, anchor: i32, rtl: bool) -> Option<Rgb>;
+}
+
+pub trait Presenter {
+    fn show(&mut self, cuts: &[String], placement: Placement, style: &TextStyle) -> Drawn;
+    fn hide(&mut self);
+}
 
 struct Shot<'a> {
     label: &'a Label,
@@ -24,40 +50,43 @@ struct Shot<'a> {
 }
 
 pub struct Overlay {
-    display: Arc<Display>,
-    canvas: Canvas,
-    desktop: Desktop,
+    canvas: Box<dyn Canvas>,
+    monitors: Box<dyn Monitors>,
+    backdrop: Box<dyn Backdrop>,
     typesetter: Typesetter,
     background: Rgb,
     opacity: u8,
 }
 
 impl Overlay {
-    pub fn create(
-        display: Arc<Display>,
-        desktop: Desktop,
+    pub fn new(
+        canvas: Box<dyn Canvas>,
+        monitors: Box<dyn Monitors>,
+        backdrop: Box<dyn Backdrop>,
         opacity: u8,
-    ) -> Result<Self, DisplayError> {
-        Ok(Self {
-            canvas: Canvas::create(display.clone())?,
-            display,
-            desktop,
+    ) -> Self {
+        Self {
+            canvas,
+            monitors,
+            backdrop,
             typesetter: Typesetter::new(),
             background: Rgb::WHITE,
             opacity,
-        })
+        }
     }
+}
 
-    pub fn hide(&mut self) {
+impl Presenter for Overlay {
+    fn hide(&mut self) {
         if let Err(error) = self.canvas.hide() {
             log(&format!("overlay hide failed: {error}"));
         }
     }
 
-    pub fn show(&mut self, cuts: &[String], placement: Placement, style: &TextStyle) -> Drawn {
-        let translucent = self.canvas.has_alpha() && self.desktop.compositing();
+    fn show(&mut self, cuts: &[String], placement: Placement, style: &TextStyle) -> Drawn {
+        let translucent = self.canvas.has_alpha() && self.monitors.compositing();
         let form = Form::of(placement, translucent);
-        let Some(monitor) = self.desktop.nearest(form.target()) else {
+        let Some(monitor) = self.monitors.nearest(form.target()) else {
             self.hide();
             return Drawn::Nothing;
         };
@@ -98,7 +127,9 @@ impl Overlay {
             }
         }
     }
+}
 
+impl Overlay {
     fn font<'a>(form: Form, style: &'a TextStyle, monitor: Monitor) -> Font<'a> {
         match form {
             Form::Ghost(caret) => Font {
@@ -115,12 +146,12 @@ impl Overlay {
     fn sample(&mut self, form: Form, text: &str) {
         let rtl = is_rtl(text);
         self.background = self
-            .display
-            .sample_background(form.target(), form.anchor(rtl), rtl)
+            .backdrop
+            .sample(form.target(), form.anchor(rtl), rtl)
             .unwrap_or(Rgb::WHITE);
     }
 
-    fn present(&mut self, shot: &Shot) -> Result<(), DisplayError> {
+    fn present(&mut self, shot: &Shot) -> Result<(), Fault> {
         let Shot {
             label,
             form,

@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 use pith_core::{Binding, Chord, KeyAction, Keymap, Keys, PressQueue, log};
 
 use super::App;
-use crate::shared::Held;
-use crate::x11::{Grabs, Stroke, Verdict};
+use crate::held::Held;
+use crate::input::{Capture, Stroke, Verdict};
 
 const KEY_DEADLINE: Duration = Duration::from_millis(150);
 pub(super) const HOLD_LIMIT: Duration = Duration::from_millis(600);
@@ -14,8 +14,8 @@ const KEY_POLL_CAP: Duration = Duration::from_millis(1500);
 type Press = pith_core::Press<Stroke>;
 
 pub(super) struct Keyboard {
-    pub(super) keys: Keys<Grabs>,
-    grabs: Grabs,
+    pub(super) keys: Keys<Capture>,
+    grabs: Capture,
     held: Held,
     queue: PressQueue<Stroke>,
     pressed: Option<(Stroke, Instant)>,
@@ -23,7 +23,7 @@ pub(super) struct Keyboard {
 }
 
 impl Keyboard {
-    pub(super) fn new(keymap: &Keymap, grabs: Grabs, held: Held) -> Self {
+    pub(super) fn new(keymap: &Keymap, grabs: Capture, held: Held) -> Self {
         let mut keys = Keys::new(keymap, grabs.clone());
         keys.set_toggle(true);
         Self {
@@ -121,7 +121,7 @@ impl App {
         }
         let read = self.keyboard.queue.push(press);
         self.timers.start_key_deadline(KEY_DEADLINE);
-        self.reader.request(read);
+        self.fields.request(read);
     }
 
     fn consume_once(&mut self, stroke: Stroke) {

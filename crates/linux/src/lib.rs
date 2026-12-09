@@ -5,22 +5,18 @@ mod apps;
 mod bounded;
 mod error;
 mod host;
-mod overlay;
 mod run;
-mod shared;
 mod x11;
 
 pub use accessibility::Consent;
 pub use apps::APPS;
 pub use host::{Autostart, hardware, on_wayland, os_name, single_instance};
-pub use run::{InsertPolicy, Options, RunError, Start, run};
-pub use shared::{Inbound, Inbox};
+pub use pith_shell::{Inbound, Inbox, InsertPolicy, Start};
+pub use run::{Options, RunError, run};
 
 #[cfg(feature = "e2e")]
-pub use accessibility::{Reader, Reading, Report};
+pub use accessibility::Reader;
 #[cfg(feature = "e2e")]
-pub use overlay::Overlay;
+pub use pith_shell::{Held, Presenter, Quit, Reading, Report};
 #[cfg(feature = "e2e")]
-pub use shared::{Held, Quit};
-#[cfg(feature = "e2e")]
-pub use x11::{Desktop, Display};
+pub use x11::{Desktop, Display, overlay};

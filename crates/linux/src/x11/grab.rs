@@ -1,6 +1,7 @@
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use pith_core::{Chord, Key, Registrar, log};
+use pith_shell::{Fault, KeyCapture, Stroke, Verdict};
 use x11rb::connection::{Connection, RequestConnection};
 use x11rb::protocol::xkb::{BoolCtrl, ConnectionExt as _, ID, PerClientFlag};
 use x11rb::protocol::xproto::{
@@ -14,19 +15,6 @@ use super::keymap::Keyboard;
 const XKB_MAJOR: u16 = 1;
 const XKB_MINOR: u16 = 0;
 const NO_TIME: u32 = 0;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Verdict {
-    Consume,
-    Replay,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Stroke {
-    pub keycode: u8,
-    pub state: u16,
-    pub time: u32,
-}
 
 struct Grabbed {
     id: i32,
@@ -68,8 +56,9 @@ impl Grabs {
         })
     }
 
-    pub fn resolve(&self, stroke: Stroke) -> Option<i32> {
-        let held = stroke.state
+    fn lookup(&self, stroke: Stroke) -> Option<i32> {
+        let keycode = u8::try_from(stroke.keycode).ok()?;
+        let held = u16::try_from(stroke.state).ok()?
             & self
                 .keyboard
                 .read()
@@ -79,11 +68,11 @@ impl Grabs {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .iter()
-            .find(|grabbed| grabbed.keycode == stroke.keycode && grabbed.modifiers == held)
+            .find(|grabbed| grabbed.keycode == keycode && grabbed.modifiers == held)
             .map(|grabbed| grabbed.id)
     }
 
-    pub fn is_down(&self, keycode: u8) -> bool {
+    fn down(&self, keycode: u8) -> bool {
         self.display
             .connection
             .query_keymap()
@@ -92,7 +81,7 @@ impl Grabs {
             .is_some_and(|reply| (reply.keys[usize::from(keycode / 8)] >> (keycode % 8)) & 1 == 1)
     }
 
-    pub fn release(&self, verdict: Verdict, time: u32) {
+    fn finish(&self, verdict: Verdict, time: u32) {
         let connection = &self.display.connection;
         let _ = match verdict {
             Verdict::Consume => connection.ungrab_keyboard(time),
@@ -101,7 +90,7 @@ impl Grabs {
         let _ = connection.flush();
     }
 
-    pub fn send_tab_instead(&self, chord: &Chord) -> Result<(), DisplayError> {
+    fn tab_instead(&self, chord: &Chord) -> Result<(), DisplayError> {
         let connection = &self.display.connection;
         connection
             .extension_information(XTEST)?
@@ -116,7 +105,7 @@ impl Grabs {
         };
         let releases = lifted
             .into_iter()
-            .filter(|keycode| self.is_down(*keycode))
+            .filter(|keycode| self.down(*keycode))
             .map(|keycode| (KEY_RELEASE_EVENT, keycode));
         for (event, keycode) in releases.chain([(KEY_PRESS_EVENT, tab), (KEY_RELEASE_EVENT, tab)]) {
             connection.xtest_fake_input(event, keycode, NO_TIME, self.display.root, 0, 0, 0)?;
@@ -202,6 +191,24 @@ impl Grabs {
             .display
             .connection
             .ungrab_key(keycode, self.display.root, ModMask::from(mask));
+    }
+}
+
+impl KeyCapture for Grabs {
+    fn resolve(&self, stroke: Stroke) -> Option<i32> {
+        self.lookup(stroke)
+    }
+
+    fn is_down(&self, keycode: u32) -> bool {
+        u8::try_from(keycode).is_ok_and(|keycode| self.down(keycode))
+    }
+
+    fn release(&self, verdict: Verdict, time: u32) {
+        self.finish(verdict, time);
+    }
+
+    fn send_tab_instead(&self, chord: &Chord) -> Result<(), Fault> {
+        self.tab_instead(chord).map_err(Fault::of)
     }
 }
 

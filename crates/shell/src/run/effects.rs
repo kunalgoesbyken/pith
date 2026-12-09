@@ -4,9 +4,7 @@ use std::time::{Duration, Instant};
 use pith_core::{Action, Completion, Event, Observer, log, log_completion};
 
 use super::{App, InsertPolicy};
-use crate::apps::inserts_by_paste;
-use crate::error::{InsertError, Inserted, Target};
-use crate::x11::{Clipboard, PasteTarget};
+use crate::field::{InsertError, Inserted, PasteTarget, Paster, Target};
 
 struct Inserting {
     text: String,
@@ -18,7 +16,7 @@ struct Inserting {
 pub(super) struct Effects {
     policy: InsertPolicy,
     observer: Observer,
-    clipboard: Option<Clipboard>,
+    paster: Option<Box<dyn Paster>>,
     inserting: VecDeque<Inserting>,
     started: Option<Instant>,
 }
@@ -27,12 +25,12 @@ impl Effects {
     pub(super) fn new(
         policy: InsertPolicy,
         observer: Observer,
-        clipboard: Option<Clipboard>,
+        paster: Option<Box<dyn Paster>>,
     ) -> Self {
         Self {
             policy,
             observer,
-            clipboard,
+            paster,
             inserting: VecDeque::new(),
             started: None,
         }
@@ -68,15 +66,15 @@ impl Effects {
     }
 
     fn paste(&self, text: String, focus: Option<PasteTarget>, target: Target) {
-        match (&self.clipboard, focus) {
-            (Some(clipboard), Some(focus)) => clipboard.paste(text, focus, target),
+        match (&self.paster, focus) {
+            (Some(paster), Some(focus)) => paster.paste(text, focus, target),
             _ => log("no clipboard or no focused window to paste into"),
         }
     }
 
     pub(super) fn finish(&mut self) {
-        if let Some(clipboard) = self.clipboard.take() {
-            clipboard.finish();
+        if let Some(paster) = self.paster.take() {
+            paster.finish();
         }
     }
 
@@ -110,17 +108,17 @@ impl App {
                     request,
                 } => {
                     self.effects.started = Some(Instant::now());
-                    self.worker.submit(generation, request);
+                    self.inference.submit(generation, request);
                 }
-                Action::CancelCompletion => self.worker.cancel(),
-                Action::Warm(request) => self.worker.warm(request),
+                Action::CancelCompletion => self.inference.cancel(),
+                Action::Warm(request) => self.inference.warm(request),
                 Action::Show {
                     cuts,
                     placement,
                     style,
                     source,
                 } => {
-                    let outcome = self.overlay.show(&cuts, placement, &style);
+                    let outcome = self.presenter.show(&cuts, placement, &style);
                     self.effects
                         .observer
                         .observe_shown(outcome, cuts, placement, style, source);
@@ -134,7 +132,7 @@ impl App {
                 | Action::Collapse { .. } => {}
                 Action::Learn(sample) => self.learn(sample),
                 Action::Noticed(_) | Action::Remember(_) | Action::Asked(_) => {}
-                Action::Hide => self.overlay.hide(),
+                Action::Hide => self.presenter.hide(),
                 Action::Insert(text) => self.insert(text),
                 Action::AutoPaused(apps) => {
                     log(&format!("auto-paused in {}", apps.join(", ")));
@@ -155,15 +153,19 @@ impl App {
             log("no field is known, nothing was inserted");
             return;
         };
-        let focus = self.effects.clipboard.as_ref().and_then(Clipboard::focus);
-        if self.effects.policy.via_accessibility() && !inserts_by_paste(&target.app) {
+        let focus = self
+            .effects
+            .paster
+            .as_ref()
+            .and_then(|paster| paster.focus());
+        if self.effects.policy.via_accessibility() && !self.host.inserts_by_paste(&target.app) {
             self.effects.inserting.push_back(Inserting {
                 text: text.clone(),
                 target: target.clone(),
                 focus,
                 since: Instant::now(),
             });
-            self.reader.insert(text, target);
+            self.fields.insert(text, target);
         } else {
             self.effects.paste(text, focus, target);
         }

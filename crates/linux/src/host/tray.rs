@@ -4,13 +4,13 @@ use ksni::blocking::{Handle, TrayMethods};
 use ksni::menu::{CheckmarkItem, StandardItem};
 use ksni::{Icon, MenuItem, ToolTip};
 use pith_core::{
-    Look, PAUSED_GREY, PauseSpan, QUIT_LABEL, RESUME_LABEL, RETRY_LABEL, TrayCommand, TrayView,
+    Look, PAUSED_GREY, PauseSpan, QUIT_LABEL, RESUME_LABEL, RETRY_LABEL, TrayCommand,
     auto_paused_label, log, menu_line, render_mark,
 };
 
 use super::autostart::Autostart;
 use crate::apps::APPS;
-use crate::shared::{Inbound, Inbox};
+use pith_shell::{Inbound, Inbox, Shown, TrayPanel};
 
 const NAME: &str = "Pith";
 const ICON_SIZES: [u32; 4] = [16, 24, 32, 48];
@@ -20,12 +20,6 @@ const RETRY_DELAYS: [Duration; 4] = [
     Duration::from_secs(8),
     Duration::from_secs(16),
 ];
-
-#[derive(Clone, Default, PartialEq, Eq)]
-pub struct Shown {
-    pub view: TrayView,
-    pub auto_paused: Vec<String>,
-}
 
 struct Menu {
     shown: Shown,
@@ -207,7 +201,7 @@ fn retry(inbox: Inbox, autostart: Option<Autostart>) {
         for delay in RETRY_DELAYS {
             std::thread::sleep(delay);
             if let Some(tray) = start(&inbox, autostart.as_ref()) {
-                inbox.post(Inbound::Tray(tray));
+                inbox.post(Inbound::Tray(Box::new(tray)));
                 return;
             }
         }
@@ -223,8 +217,10 @@ impl Tray {
         }
         tray
     }
+}
 
-    pub fn show(&self, shown: Shown) {
+impl TrayPanel for Tray {
+    fn show(&self, shown: Shown) {
         self.0.update(|menu| menu.shown = shown);
     }
 }

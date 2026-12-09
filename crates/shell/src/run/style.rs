@@ -1,15 +1,18 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use pith_core::{Config, Event, PlainVault, Sample, StyleStore, log};
+use pith_core::{AppCatalog, Config, Event, PlainVault, Sample, StyleStore, log};
 
 use super::App;
-use crate::apps::APPS;
 
 const STYLE_FILE: &str = "style.toml";
 
-pub(super) fn open(data_dir: Option<&Path>, config: &Config) -> Option<StyleStore> {
-    let mut store = StyleStore::open(data_dir?.join(STYLE_FILE), Box::new(PlainVault), &APPS)
+pub(super) fn open(
+    data_dir: Option<&Path>,
+    config: &Config,
+    apps: &'static AppCatalog,
+) -> Option<StyleStore> {
+    let mut store = StyleStore::open(data_dir?.join(STYLE_FILE), Box::new(PlainVault), apps)
         .inspect_err(|error| log(&format!("style not loaded, not learning: {error}")))
         .ok()?;
     if let Err(error) = store.forget_blocked(config) {

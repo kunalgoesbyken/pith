@@ -1,6 +1,7 @@
 use std::sync::{Arc, PoisonError, RwLock};
 
 use pith_core::{BASE_DPI, Rect, Scale};
+use pith_shell::{Monitor, Monitors};
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
 use x11rb::protocol::randr::{ConnectionExt as _, NotifyMask};
@@ -18,12 +19,6 @@ const MIN_DPI: f64 = 48.0;
 const MAX_DPI: f64 = 480.0;
 const RANDR_VERSION: (u32, u32) = (1, 5);
 const XFIXES_VERSION: (u32, u32) = (5, 0);
-
-#[derive(Clone, Copy, Debug)]
-pub struct Monitor {
-    pub work: Rect,
-    pub scale: Scale,
-}
 
 struct View {
     areas: Vec<Rect>,
@@ -168,16 +163,18 @@ impl Desktop {
     fn read<T>(&self, pick: impl FnOnce(&View) -> T) -> T {
         pick(&self.view.read().unwrap_or_else(PoisonError::into_inner))
     }
+}
 
-    pub fn compositing(&self) -> bool {
+impl Monitors for Desktop {
+    fn compositing(&self) -> bool {
         self.read(|view| view.compositing)
     }
 
-    pub fn work_areas(&self) -> Vec<Rect> {
+    fn work_areas(&self) -> Vec<Rect> {
         self.read(|view| view.areas.clone())
     }
 
-    pub fn nearest(&self, target: Rect) -> Option<Monitor> {
+    fn nearest(&self, target: Rect) -> Option<Monitor> {
         let (x, y) = (target.x + target.width / 2, target.y + target.height / 2);
         self.read(|view| {
             view.areas

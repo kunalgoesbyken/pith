@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/infer", "crates/windows", "crates/linux", "crates/app"]
+members = ["crates/core", "crates/infer", "crates/windows", "crates/linux", "crates/shell", "crates/app"]
 
 [workspace.package]
 version = "0.4.2"
@@ -14,6 +14,7 @@ pith-core = { path = "crates/core" }
 pith-infer = { path = "crates/infer" }
 pith-windows = { path = "crates/windows" }
 pith-linux = { path = "crates/linux" }
+pith-shell = { path = "crates/shell" }
 icu_properties = "~2.4"
 serde = { version = "1", features = ["derive"] }
 toml_edit = { version = "0.25", features = ["serde"] }

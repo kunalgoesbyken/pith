@@ -1,12 +1,12 @@
 use pith_core::{Model, Preferences, Standing, Transfer};
 
 use super::App;
-use crate::host::{Shown, Tray};
+use crate::host::{Shown, TrayPanel};
 
 const PERCENT_PER_LOG_STEP: u64 = 10;
 
 pub(super) struct Shell {
-    tray: Option<Tray>,
+    tray: Option<Box<dyn TrayPanel + Send>>,
     shown: Option<Shown>,
     pub(super) standing: Standing,
     logged_tenth: Option<u64>,
@@ -15,7 +15,7 @@ pub(super) struct Shell {
 }
 
 impl Shell {
-    pub(super) fn new(tray: Option<Tray>) -> Self {
+    pub(super) fn new(tray: Option<Box<dyn TrayPanel + Send>>) -> Self {
         Self {
             tray,
             shown: None,
@@ -30,7 +30,7 @@ impl Shell {
         self.tray.is_some()
     }
 
-    pub(super) fn set_tray(&mut self, tray: Tray) {
+    pub(super) fn set_tray(&mut self, tray: Box<dyn TrayPanel + Send>) {
         self.tray = Some(tray);
     }
 

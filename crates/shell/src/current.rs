@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
-use crate::error::Target;
+use crate::field::Target;
 
 #[derive(Clone, Default)]
 pub struct Current(Arc<Mutex<Option<Target>>>);

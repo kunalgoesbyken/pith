@@ -6,8 +6,7 @@ use pith_infer::{UpdateCheck, check_for_update};
 
 use super::handle::Flow;
 use super::{App, Start};
-use crate::host::{local_clock, notify, open_config};
-use crate::shared::Inbound;
+use crate::inbox::Inbound;
 
 const PAUSE_CHECK: Duration = Duration::from_secs(5);
 const UPDATE_POLL: Duration = Duration::from_secs(60 * 60);
@@ -66,17 +65,18 @@ impl App {
             } else {
                 WELCOME_WITHOUT_TRAY
             };
-            notify(text.to_string());
+            self.host.notify(text.to_string());
         }
     }
 
     fn open_settings(&self) {
         log("settings requested");
         if let Some(path) = self.prefs.config_path() {
-            open_config(path, self.prefs.saved());
+            self.host.open_config(path, self.prefs.saved());
         }
         if !self.shell.has_tray() {
-            notify(self.shell.standing.status_line(&self.prefs));
+            self.host
+                .notify(self.shell.standing.status_line(&self.prefs));
         }
     }
 
@@ -85,12 +85,12 @@ impl App {
             return;
         }
         self.shell.retrying();
-        self.worker.reload(self.prefs.saved().clone());
+        self.inference.reload(self.prefs.saved().clone());
         self.refresh();
     }
 
     fn pause(&mut self, span: PauseSpan) {
-        let Some(clock) = local_clock() else {
+        let Some(clock) = self.host.local_clock() else {
             log("pause not started: the local time is unavailable");
             return;
         };
@@ -124,7 +124,7 @@ impl App {
             && announce
             && self.prefs.saved().check_updates
         {
-            notify(format!(
+            self.host.notify(format!(
                 "Pith {} is available: {}",
                 release.version, release.url
             ));
@@ -134,13 +134,14 @@ impl App {
     pub(super) fn toggle(&mut self) {
         let notice = self.prefs.toggle();
         self.sync();
-        notify(notice.to_string());
+        self.host.notify(notice.to_string());
     }
 
     fn toggle_app_pause(&mut self) {
-        let (Some(app), Some(clock)) =
-            (self.shell.standing.app().map(str::to_string), local_clock())
-        else {
+        let (Some(app), Some(clock)) = (
+            self.shell.standing.app().map(str::to_string),
+            self.host.local_clock(),
+        ) else {
             return;
         };
         if self.prefs.toggle_app_pause(&app, clock, SystemTime::now()) {
@@ -170,7 +171,7 @@ impl App {
 
     fn sync(&mut self) {
         let config = self.prefs.effective();
-        self.reader.set_config(&config);
+        self.fields.set_config(&config);
         let enabled = config.enabled;
         self.dispatch(Event::SetConfig(config));
         if !enabled {

@@ -4,17 +4,16 @@ use pith_core::{
 use pith_infer::Stage;
 
 use super::App;
-use super::RunError;
 use super::keyboard::HOLD_LIMIT;
-use crate::accessibility::{Reading, Report};
-use crate::error::{InsertError, Inserted, Target};
-use crate::host::{Tray, notify};
-use crate::shared::Inbound;
+use crate::fault::Fault;
+use crate::field::{InsertError, Inserted, Reading, Report, Target};
+use crate::host::TrayPanel;
+use crate::inbox::Inbound;
 
 pub(super) enum Flow {
     Continue,
     Stop,
-    Fail(RunError),
+    Fail(Fault),
 }
 
 impl App {
@@ -22,10 +21,10 @@ impl App {
         match message {
             Inbound::Report(Ok(Report::Reading(reading, served))) => self.reading(reading, served),
             Inbound::Report(Ok(Report::Inserted(outcome))) => self.inserted(outcome),
-            Inbound::Report(Err(error)) => return Flow::Fail(error.into()),
-            Inbound::Failed(error) => return Flow::Fail(error.into()),
+            Inbound::Report(Err(error)) => return Flow::Fail(error),
+            Inbound::Failed(error) => return Flow::Fail(error),
             Inbound::Unpasted => {
-                self.reader.refresh();
+                self.fields.refresh();
                 self.dispatch(Event::InsertFailed);
             }
             Inbound::Quit => return Flow::Stop,
@@ -77,7 +76,7 @@ impl App {
         }
     }
 
-    fn tray_ready(&mut self, tray: Tray) {
+    fn tray_ready(&mut self, tray: Box<dyn TrayPanel + Send>) {
         log("tray icon ready");
         self.shell.set_tray(tray);
         self.refresh();
@@ -89,13 +88,13 @@ impl App {
             Ok(name) => {
                 log(&format!("ready ({name})"));
                 if self.shell.set_model(Model::Ready) {
-                    notify(MODEL_READY_NOTICE.to_string());
+                    self.host.notify(MODEL_READY_NOTICE.to_string());
                 }
             }
             Err(error) => {
                 log(&format!("error: {error}"));
                 if self.shell.standing.is_new_failure(&error) {
-                    notify(model_failed_notice(&error));
+                    self.host.notify(model_failed_notice(&error));
                 }
                 self.shell.set_model(Model::Failed(error));
             }

@@ -14,10 +14,10 @@ use pith_core::{
     AFTER_CHARS, Config, FieldParts, FieldSnapshot, LINE_BREAKS, Rect, Surrounding, is_redacted,
     place,
 };
+use pith_shell::Reading;
 use zbus::Connection;
 
 use super::focus::Focus;
-use super::reading::Reading;
 
 use text::without_astral_fillers;
 

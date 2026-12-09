@@ -8,7 +8,7 @@ use zbus::Connection;
 
 use super::field::field_id;
 use super::focus::Focus;
-use crate::error::{InsertError, Inserted, Target};
+use pith_shell::{InsertError, Inserted, Target};
 
 const LANDING_WAIT: Duration = Duration::from_millis(200);
 const LANDING_POLL: Duration = Duration::from_millis(20);
@@ -66,7 +66,7 @@ pub(crate) async fn insert(
     match editable.insert_text(caret, text, length).await {
         Ok(true) => {}
         Ok(false) => return Err(InsertError::Rejected),
-        Err(error) => return Err(InsertError::Bus(error.into())),
+        Err(error) => return Err(InsertError::Bus(error.to_string())),
     }
     if landed(&reading, count.saturating_add(characters)).await != Some(true) {
         return Ok(Inserted::Unconfirmed);

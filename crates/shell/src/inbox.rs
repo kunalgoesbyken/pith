@@ -3,21 +3,21 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use pith_core::{CheckOrigin, Completion, TrayCommand};
 use pith_infer::{Stage, UpdateCheck};
 
-use crate::accessibility::Report;
-use crate::error::ReaderError;
-use crate::host::Tray;
-use crate::x11::{DisplayError, Stroke};
+use crate::fault::Fault;
+use crate::field::Report;
+use crate::host::TrayPanel;
+use crate::input::Stroke;
 
 pub enum Inbound {
-    Report(Result<Report, ReaderError>),
+    Report(Result<Report, Fault>),
     Done(u64, Result<Completion, String>),
     Ready(Result<String, String>),
     Preparing(Stage),
     Command(TrayCommand),
-    Tray(Tray),
+    Tray(Box<dyn TrayPanel + Send>),
     NoTray,
     Key(Stroke),
-    Failed(DisplayError),
+    Failed(Fault),
     Unpasted,
     Update(UpdateCheck, CheckOrigin),
     Quit,

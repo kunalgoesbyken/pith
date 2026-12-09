@@ -17,23 +17,18 @@ use super::consent::{Consent, Lease};
 use super::field::read;
 use super::focus::{Effect, Focus, Tracker};
 use super::insert::insert;
-use super::reading::Reading;
 use super::settle::Settling;
 use crate::bounded::{Bounded, STARTUP_DEADLINE, bounded, stop_requested, within};
-use crate::error::{InsertError, Inserted, ReaderError, Target};
-use crate::shared::{Held, Quit};
-use crate::x11::Desktop;
+use crate::error::ReaderError;
+use pith_shell::{
+    Fault, Fields, Held, InsertError, Inserted, Monitors, Quit, Reading, Report, Target,
+};
 
 const READ_ATTEMPTS: usize = 3;
 const SPAWN_TIMEOUT: Duration = Duration::from_secs(15);
 const SPAWN_POLL: Duration = Duration::from_millis(100);
 
-pub enum Report {
-    Reading(Reading, Option<u64>),
-    Inserted(Result<Inserted, InsertError>),
-}
-
-pub type ReportCallback = Box<dyn Fn(Result<Report, ReaderError>) + Send>;
+pub type ReportCallback = Box<dyn Fn(Result<Report, Fault>) + Send>;
 
 enum Command {
     Read(u64),
@@ -55,7 +50,7 @@ struct Control {
 struct Setup {
     config: Config,
     consent: Option<Consent>,
-    desktop: Desktop,
+    desktop: Box<dyn Monitors + Send>,
     held: Held,
 }
 
@@ -63,7 +58,7 @@ struct Session {
     connection: AccessibilityConnection,
     lease: Lease,
     config: Config,
-    desktop: Desktop,
+    desktop: Box<dyn Monitors + Send>,
     held: Held,
 }
 
@@ -108,7 +103,7 @@ impl Reader {
     pub fn spawn(
         config: Config,
         consent: Option<Consent>,
-        desktop: Desktop,
+        desktop: impl Monitors + Send + 'static,
         held: Held,
         quit: &Quit,
         on_report: ReportCallback,
@@ -128,7 +123,7 @@ impl Reader {
                     Setup {
                         config,
                         consent,
-                        desktop,
+                        desktop: Box::new(desktop),
                         held,
                     },
                     ready,
@@ -163,20 +158,22 @@ impl Reader {
             }
         }
     }
+}
 
-    pub fn request(&self, id: u64) {
+impl Fields for Reader {
+    fn request(&self, id: u64) {
         let _ = self.commands.try_send(Command::Read(id));
     }
 
-    pub fn refresh(&self) {
+    fn refresh(&self) {
         let _ = self.commands.try_send(Command::Read(NO_PRESS));
     }
 
-    pub fn insert(&self, text: String, target: Target) {
+    fn insert(&self, text: String, target: Target) {
         let _ = self.commands.try_send(Command::Insert(text, target));
     }
 
-    pub fn set_config(&self, config: &Config) {
+    fn set_config(&self, config: &Config) {
         let _ = self
             .commands
             .try_send(Command::Config(Box::new(config.clone())));
@@ -389,7 +386,7 @@ fn serve(
     let _ = ready.send(Ok(()));
     if let Exit::BusClosed = block_on(session.run(&control, &on_report)) {
         on_report(Ok(Report::Reading(Reading::Nothing, None)));
-        on_report(Err(ReaderError::BusClosed));
+        on_report(Err(ReaderError::BusClosed.into()));
     }
     block_on(session.lease.release());
 }

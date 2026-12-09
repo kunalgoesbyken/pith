@@ -5,11 +5,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub struct Quit(Arc<AtomicBool>);
 
 impl Quit {
-    pub(crate) fn request(&self) {
+    pub fn request(&self) {
         self.0.store(true, Ordering::SeqCst);
     }
 
-    pub(crate) fn is_requested(&self) -> bool {
+    pub fn is_requested(&self) -> bool {
         self.0.load(Ordering::SeqCst)
     }
 }

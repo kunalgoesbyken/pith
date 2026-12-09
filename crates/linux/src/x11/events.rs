@@ -7,8 +7,8 @@ use x11rb::protocol::xproto::Mapping;
 
 use super::desktop::Desktop;
 use super::display::{Display, DisplayError};
-use super::grab::{Grabs, Stroke};
-use crate::shared::Held;
+use super::grab::Grabs;
+use pith_shell::{Held, Stroke};
 
 pub fn listen(
     display: Arc<Display>,
@@ -24,8 +24,8 @@ pub fn listen(
                 Ok(Event::KeyPress(press)) => {
                     held.begin();
                     on_key(Stroke {
-                        keycode: press.detail,
-                        state: u16::from(press.state),
+                        keycode: u32::from(press.detail),
+                        state: u32::from(u16::from(press.state)),
                         time: press.time,
                     });
                 }

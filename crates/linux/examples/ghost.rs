@@ -3,7 +3,7 @@ mod ghost {
     use std::process::ExitCode;
 
     use pith_core::{Drawn, Placement, Rect, TextStyle};
-    use pith_linux::{Desktop, Display, Overlay};
+    use pith_linux::{Desktop, Display, Presenter, overlay};
 
     const READY_LINE: &str = "shown";
     const OPACITY_PERCENT: u8 = 60;
@@ -66,7 +66,7 @@ mod ghost {
                 return ExitCode::FAILURE;
             }
         };
-        let mut overlay = match Overlay::create(display, desktop, OPACITY_PERCENT) {
+        let mut overlay = match overlay(display, desktop, OPACITY_PERCENT) {
             Ok(overlay) => overlay,
             Err(error) => {
                 eprintln!("{error}");

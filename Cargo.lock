@@ -2510,17 +2510,26 @@ dependencies = [
  "async-channel",
  "async-io",
  "atspi",
- "cosmic-text",
  "directories",
  "futures-lite",
  "ksni",
  "libc",
  "pith-core",
  "pith-infer",
+ "pith-shell",
  "serde_json",
  "signal-hook",
  "x11rb",
  "zbus",
+]
+
+[[package]]
+name = "pith-shell"
+version = "0.4.2"
+dependencies = [
+ "cosmic-text",
+ "pith-core",
+ "pith-infer",
 ]
 
 [[package]]

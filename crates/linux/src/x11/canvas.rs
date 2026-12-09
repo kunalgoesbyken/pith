@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use pith_core::{Point, Size};
+use pith_shell::{Canvas, Fault, Overlay};
 use x11rb::connection::{Connection, RequestConnection};
 use x11rb::protocol::shape::{ConnectionExt as _, SK, SO};
 use x11rb::protocol::xproto::{
@@ -10,7 +11,9 @@ use x11rb::protocol::xproto::{
 };
 use x11rb::wrapper::ConnectionExt as _;
 
+use super::desktop::Desktop;
 use super::display::{Display, DisplayError};
+use super::sample::Sampler;
 
 pub const OVERLAY_NAME: &str = "PithGhostText";
 const ALPHA_DEPTH: u8 = 32;
@@ -18,7 +21,7 @@ const ALPHA_RED_MASK: u32 = 0x00FF_0000;
 const REQUEST_HEADER_BYTES: usize = 32;
 const BYTES_PER_PIXEL: usize = 4;
 
-pub struct Canvas {
+pub struct Pane {
     display: Arc<Display>,
     window: Window,
     gc: Gcontext,
@@ -37,7 +40,7 @@ fn alpha_visual(screen: &Screen) -> Option<Visualid> {
         .map(|visual| visual.visual_id)
 }
 
-impl Canvas {
+impl Pane {
     pub fn create(display: Arc<Display>) -> Result<Self, DisplayError> {
         let connection = &display.connection;
         let screen = &connection.setup().roots[display.screen];
@@ -102,15 +105,7 @@ impl Canvas {
         })
     }
 
-    pub fn has_alpha(&self) -> bool {
-        self.has_alpha
-    }
-
-    pub fn visible(&self) -> bool {
-        self.visible
-    }
-
-    pub fn present(&mut self, at: Point, size: Size, pixels: &[u32]) -> Result<(), DisplayError> {
+    fn draw(&mut self, at: Point, size: Size, pixels: &[u32]) -> Result<(), DisplayError> {
         let connection = &self.display.connection;
         let width = size.width as usize;
         connection.configure_window(
@@ -149,7 +144,7 @@ impl Canvas {
         Ok(())
     }
 
-    pub fn hide(&mut self) -> Result<(), DisplayError> {
+    fn unmap(&mut self) -> Result<(), DisplayError> {
         if !self.visible {
             return Ok(());
         }
@@ -158,4 +153,35 @@ impl Canvas {
         self.display.connection.flush()?;
         Ok(())
     }
+}
+
+impl Canvas for Pane {
+    fn has_alpha(&self) -> bool {
+        self.has_alpha
+    }
+
+    fn visible(&self) -> bool {
+        self.visible
+    }
+
+    fn present(&mut self, at: Point, size: Size, pixels: &[u32]) -> Result<(), Fault> {
+        self.draw(at, size, pixels).map_err(Fault::of)
+    }
+
+    fn hide(&mut self) -> Result<(), Fault> {
+        self.unmap().map_err(Fault::of)
+    }
+}
+
+pub fn overlay(
+    display: Arc<Display>,
+    desktop: Desktop,
+    opacity: u8,
+) -> Result<Overlay, DisplayError> {
+    Ok(Overlay::new(
+        Box::new(Pane::create(display.clone())?),
+        Box::new(desktop),
+        Box::new(Sampler::new(display)),
+        opacity,
+    ))
 }

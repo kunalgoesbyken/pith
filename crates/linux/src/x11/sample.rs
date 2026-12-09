@@ -1,4 +1,7 @@
+use std::sync::Arc;
+
 use pith_core::{Rect, Rgb, median_by_luminance};
+use pith_shell::Backdrop;
 use x11rb::protocol::xproto::{ConnectionExt, ImageFormat};
 
 use super::display::Display;
@@ -7,8 +10,22 @@ const SAMPLE_REACH: i32 = 32;
 const BYTES_PER_PIXEL: usize = 4;
 const PLANES: u32 = u32::MAX;
 
+pub struct Sampler(Arc<Display>);
+
+impl Sampler {
+    pub fn new(display: Arc<Display>) -> Self {
+        Self(display)
+    }
+}
+
+impl Backdrop for Sampler {
+    fn sample(&self, caret: Rect, anchor: i32, rtl: bool) -> Option<Rgb> {
+        self.0.sample_background(caret, anchor, rtl)
+    }
+}
+
 impl Display {
-    pub(crate) fn sample_background(&self, caret: Rect, anchor: i32, rtl: bool) -> Option<Rgb> {
+    fn sample_background(&self, caret: Rect, anchor: i32, rtl: bool) -> Option<Rgb> {
         let connection = &self.connection;
         let focus = self.input_focus()?;
         let area = connection.get_geometry(focus).ok()?.reply().ok()?;

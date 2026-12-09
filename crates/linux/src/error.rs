@@ -1,6 +1,7 @@
 use std::fmt;
 
 use atspi::AtspiError;
+use pith_shell::Fault;
 
 #[derive(Debug)]
 pub enum ReaderError {
@@ -33,37 +34,8 @@ impl From<AtspiError> for ReaderError {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Target {
-    pub field_id: u64,
-    pub app: String,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Inserted {
-    Confirmed,
-    Unconfirmed,
-}
-
-#[derive(Debug)]
-pub enum InsertError {
-    NoField,
-    Unsupported,
-    Rejected,
-    TimedOut,
-    Bus(AtspiError),
-}
-
-impl fmt::Display for InsertError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoField => f.write_str("no field has the focus"),
-            Self::Unsupported => f.write_str("the field does not accept inserted text"),
-            Self::Rejected => f.write_str("the field refused the inserted text"),
-            Self::TimedOut => f.write_str("the field did not answer in time"),
-            Self::Bus(error) => write!(f, "accessibility bus: {error}"),
-        }
+impl From<ReaderError> for Fault {
+    fn from(error: ReaderError) -> Self {
+        Self::of(error)
     }
 }
-
-impl std::error::Error for InsertError {}

@@ -16,8 +16,7 @@ use x11rb::wrapper::ConnectionExt as _;
 
 use super::display::{Display, DisplayError};
 use super::keymap::Keyboard;
-use crate::error::Target;
-use crate::shared::Current;
+use pith_shell::{Current, PasteTarget, Paster, Target};
 
 const FETCH_WAIT: Duration = Duration::from_millis(300);
 const SAVE_WAIT: Duration = Duration::from_millis(2000);
@@ -66,9 +65,6 @@ struct Replies {
     answers: Receiver<SelectionNotifyEvent>,
     served: Receiver<()>,
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PasteTarget(Window);
 
 struct Request {
     text: String,
@@ -348,7 +344,7 @@ fn press_paste(shared: &Shared) -> Result<(), DisplayError> {
 
 fn deliver(shared: &Shared, replies: &Replies, request: &Request) -> Result<bool, DisplayError> {
     std::thread::sleep(FOCUS_SETTLE);
-    if shared.display.input_focus() != Some(request.window.0)
+    if shared.display.input_focus() != Window::try_from(request.window.0).ok()
         || shared.current.get().as_ref() != Some(&request.field)
     {
         log("the focus moved before the paste, nothing was pasted");
@@ -480,12 +476,17 @@ impl Clipboard {
             worker,
         })
     }
+}
 
-    pub fn focus(&self) -> Option<PasteTarget> {
-        self.shared.display.input_focus().map(PasteTarget)
+impl Paster for Clipboard {
+    fn focus(&self) -> Option<PasteTarget> {
+        self.shared
+            .display
+            .input_focus()
+            .map(|window| PasteTarget(u64::from(window)))
     }
 
-    pub fn paste(&self, text: String, window: PasteTarget, field: Target) {
+    fn paste(&self, text: String, window: PasteTarget, field: Target) {
         let _ = self.jobs.send(Job::Paste(Request {
             text,
             window,
@@ -493,8 +494,8 @@ impl Clipboard {
         }));
     }
 
-    pub fn finish(self) {
-        let Self { jobs, worker, .. } = self;
+    fn finish(self: Box<Self>) {
+        let Self { jobs, worker, .. } = *self;
         let _ = jobs.send(Job::Save);
         drop(jobs);
         let _ = worker.join();

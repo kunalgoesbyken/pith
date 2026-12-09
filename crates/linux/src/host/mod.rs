@@ -6,6 +6,7 @@ mod open;
 mod os;
 mod session;
 mod single;
+mod system;
 mod tray;
 
 pub use autostart::Autostart;
@@ -16,4 +17,5 @@ pub use open::open_config;
 pub use os::os_name;
 pub use session::on_wayland;
 pub use single::single_instance;
-pub use tray::{Shown, Tray};
+pub use system::System;
+pub use tray::Tray;
