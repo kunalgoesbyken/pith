@@ -1,0 +1,55 @@
+use objc2_core_graphics::{
+    CGEvent, CGEventField, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation,
+};
+
+pub(crate) const MARK: i64 = 0x5049_5448;
+const CHUNK_UNITS: usize = 16;
+const NO_KEY: u16 = 0;
+
+pub(crate) fn is_marked(event: &CGEvent) -> bool {
+    CGEvent::integer_value_field(Some(event), CGEventField::EventSourceUserData) == MARK
+}
+
+pub(crate) fn is_down(keycode: u32) -> bool {
+    CGEventSource::key_state(CGEventSourceStateID::CombinedSessionState, keycode as u16)
+}
+
+fn source() -> Option<objc2_core_foundation::CFRetained<CGEventSource>> {
+    CGEventSource::new(CGEventSourceStateID::HIDSystemState)
+}
+
+fn post(event: &CGEvent, flags: u64) {
+    CGEvent::set_flags(Some(event), CGEventFlags(flags));
+    CGEvent::set_integer_value_field(Some(event), CGEventField::EventSourceUserData, MARK);
+    CGEvent::post(CGEventTapLocation::HIDEventTap, Some(event));
+}
+
+pub(crate) fn press(keycode: u32, flags: u64) -> Result<(), String> {
+    let source = source();
+    for down in [true, false] {
+        let event = CGEvent::new_keyboard_event(source.as_deref(), keycode as u16, down)
+            .ok_or("a key event could not be created")?;
+        post(&event, flags);
+    }
+    Ok(())
+}
+
+pub(crate) fn type_text(text: &str) -> Result<(), String> {
+    let source = source();
+    let units: Vec<u16> = text.encode_utf16().collect();
+    for chunk in units.chunks(CHUNK_UNITS) {
+        for down in [true, false] {
+            let event = CGEvent::new_keyboard_event(source.as_deref(), NO_KEY, down)
+                .ok_or("a key event could not be created")?;
+            unsafe {
+                CGEvent::keyboard_set_unicode_string(
+                    Some(&event),
+                    chunk.len() as u64,
+                    chunk.as_ptr(),
+                )
+            };
+            post(&event, 0);
+        }
+    }
+    Ok(())
+}

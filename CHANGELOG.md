@@ -4,6 +4,10 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- An experimental macOS build. It reads the text box through the Accessibility API, shows the suggestion in a small overlay window, takes Tab through an event tap and lives in the menu bar. Settings are in `config.toml` only. It has not been tried on a real Mac yet.
+
 ## [0.4.2] - 2026-12-09
 
 ### Fixed

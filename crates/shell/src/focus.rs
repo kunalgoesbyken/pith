@@ -1,0 +1,178 @@
+use pith_core::{
+    AFTER_CHARS, Config, FieldParts, FieldSnapshot, LINE_BREAKS, Rect, Surrounding, TextStyle,
+    is_redacted, place,
+};
+
+use crate::field::Reading;
+
+const CARET_WIDTH: i32 = 1;
+const TEAR_RETRIES: usize = 2;
+const ASTRAL_FILLER: char = '\u{feff}';
+const FIRST_ASTRAL: char = '\u{10000}';
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    Text,
+    Password,
+    Terminal,
+    Other,
+}
+
+pub trait Focused {
+    fn id(&self) -> u64;
+    fn app(&self) -> Option<String>;
+    fn pid(&self) -> u32;
+    fn role(&self) -> Role;
+    fn position(&self) -> Option<(i32, i32)>;
+    fn text(&self, start: i32, end: i32) -> Option<String>;
+    fn glyph(&self, offset: i32) -> Option<Rect>;
+    fn element(&self) -> Option<Rect>;
+    fn has_selection(&self) -> bool;
+    fn style(&self, caret: i32) -> TextStyle;
+    fn window_title(&self) -> String;
+}
+
+struct View {
+    caret: i32,
+    count: i32,
+    surrounding: Option<Surrounding>,
+}
+
+fn without_astral_fillers(text: &str) -> String {
+    let mut previous = None;
+    text.chars()
+        .filter(|&c| {
+            let filler = c == ASTRAL_FILLER && previous.is_some_and(|p| p >= FIRST_ASTRAL);
+            previous = Some(c);
+            !filler
+        })
+        .collect()
+}
+
+fn around_caret(
+    field: &impl Focused,
+    caret: i32,
+    count: i32,
+    lookback: usize,
+) -> Option<(Surrounding, Option<(i32, i32)>)> {
+    let start = caret
+        .saturating_sub(i32::try_from(lookback).unwrap_or(i32::MAX))
+        .max(0);
+    let end = caret
+        .saturating_add(i32::try_from(AFTER_CHARS).unwrap_or(i32::MAX))
+        .min(count);
+    let surrounding = Surrounding {
+        before: without_astral_fillers(&field.text(start, caret)?),
+        after: without_astral_fillers(&field.text(caret, end)?),
+    };
+    Some((surrounding, field.position()))
+}
+
+fn view(field: &impl Focused, redacted: bool, lookback: usize) -> Option<View> {
+    let (mut caret, mut count) = field
+        .position()
+        .filter(|(caret, count)| *caret >= 0 && *count >= 0)?;
+    caret = caret.min(count);
+    if redacted {
+        return Some(View {
+            caret,
+            count,
+            surrounding: None,
+        });
+    }
+    let mut retries = 0;
+    loop {
+        let (surrounding, settled) = around_caret(field, caret, count, lookback)?;
+        if settled.is_some_and(|(settled, _)| settled.min(count) == caret) {
+            return Some(View {
+                caret,
+                count,
+                surrounding: Some(surrounding),
+            });
+        }
+        if retries == TEAR_RETRIES {
+            return None;
+        }
+        retries += 1;
+        (caret, count) = field.position()?;
+        caret = caret.min(count);
+    }
+}
+
+pub fn caret_rect(
+    field: &impl Focused,
+    caret: i32,
+    count: i32,
+    previous_breaks_line: bool,
+) -> Option<Rect> {
+    if caret > 0
+        && !previous_breaks_line
+        && let Some(last) = field.glyph(caret - 1)
+    {
+        return Some(Rect {
+            x: last.x.saturating_add(last.width),
+            width: CARET_WIDTH,
+            ..last
+        });
+    }
+    if caret < count {
+        let next = field.glyph(caret)?;
+        return Some(Rect {
+            width: CARET_WIDTH,
+            ..next
+        });
+    }
+    None
+}
+
+pub fn read_focused(
+    field: &impl Focused,
+    config: &Config,
+    works: &[Rect],
+    own_pid: u32,
+) -> Reading {
+    let role = field.role();
+    if !matches!(role, Role::Text | Role::Password) || field.pid() == own_pid {
+        return Reading::Nothing;
+    }
+    let Some(app) = field.app() else {
+        return Reading::Nothing;
+    };
+    let is_password = role == Role::Password;
+    let redacted = is_redacted(config, Some(&app), is_password);
+    let Some(view) = view(field, redacted, config.lookback_chars()) else {
+        return Reading::Nothing;
+    };
+    let previous_breaks_line = view
+        .surrounding
+        .as_ref()
+        .is_some_and(|text| text.before.ends_with(LINE_BREAKS));
+    let rect = caret_rect(field, view.caret, view.count, previous_breaks_line);
+    let element = match rect {
+        Some(_) => None,
+        None => field.element(),
+    };
+    let window_title = if redacted {
+        String::new()
+    } else {
+        field.window_title()
+    };
+    Reading::Field(Box::new(FieldSnapshot::from_parts(
+        config,
+        FieldParts {
+            field_id: field.id(),
+            app: Some(app),
+            window_title,
+            surrounding: view.surrounding,
+            has_selection: field.has_selection(),
+            is_password,
+            composing: false,
+            private_window: false,
+            language: None,
+            placement: place(rect, element, works),
+            style: field.style(view.caret),
+            after_color: None,
+            nearby: Vec::new(),
+        },
+    )))
+}

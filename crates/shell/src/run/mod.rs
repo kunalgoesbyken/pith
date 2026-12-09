@@ -59,6 +59,7 @@ pub struct Options {
     pub start: Start,
     pub insert: InsertPolicy,
     pub observer: Observer,
+    pub tray_place: &'static str,
 }
 
 impl Options {
@@ -70,6 +71,7 @@ impl Options {
             start: Start::Tray,
             insert: InsertPolicy::Auto,
             observer: Observer::default(),
+            tray_place: "system tray",
         }
     }
 }
@@ -102,6 +104,7 @@ struct App {
     style: Option<StyleStore>,
     updates: UpdateWatch,
     inbox: Inbox,
+    tray_place: &'static str,
 }
 
 impl App {
@@ -187,6 +190,7 @@ pub fn run(
         style,
         updates: UpdateWatch::open(options.data_dir.as_deref()),
         inbox,
+        tray_place: options.tray_place,
     };
     app.share_style();
     app.timers.start_update_check(Duration::ZERO);

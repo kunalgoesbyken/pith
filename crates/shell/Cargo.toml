@@ -10,5 +10,5 @@ workspace = true
 
 [dependencies]
 pith-core.workspace = true
-pith-infer.workspace = true
+pith-infer = { path = "../infer", default-features = false }
 cosmic-text.workspace = true
