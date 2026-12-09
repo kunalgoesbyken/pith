@@ -7,10 +7,11 @@ use zbus::Connection;
 use zbus::connection::Builder;
 
 use crate::bounded::{DEADLINE, within};
-use pith_shell::{Inbound, Inbox};
+use pith_shell::{Inbound, Inbox, Stroke};
 
-const NAME: &str = "org.pith.Pith";
-const PATH: &str = "/org/pith/Pith";
+pub(crate) const NAME: &str = "org.pith.Pith";
+pub(crate) const PATH: &str = "/org/pith/Pith";
+pub(crate) const PRESS: &str = "Press";
 const OPEN: &str = "Open";
 const ATTEMPTS: usize = 3;
 const RETRY_DELAY: Duration = Duration::from_millis(200);
@@ -23,6 +24,17 @@ struct Remote {
 impl Remote {
     fn open(&self) {
         self.inbox.post(Inbound::Command(TrayCommand::Open));
+    }
+
+    fn press(&self, id: i32) {
+        if !super::session::wayland_socket() {
+            return;
+        }
+        self.inbox.post(Inbound::Key(Stroke {
+            keycode: u32::try_from(id).unwrap_or_default(),
+            state: 0,
+            time: 0,
+        }));
     }
 }
 

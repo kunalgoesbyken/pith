@@ -1,3 +1,4 @@
+mod backend;
 mod canvas;
 mod clipboard;
 mod desktop;
@@ -7,6 +8,7 @@ mod grab;
 mod keymap;
 mod sample;
 
+pub use backend::backend;
 pub use canvas::overlay;
 pub use clipboard::Clipboard;
 pub use desktop::Desktop;

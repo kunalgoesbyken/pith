@@ -16,6 +16,8 @@ pub use notice::notify;
 pub use open::open_config;
 pub use os::os_name;
 pub use session::on_wayland;
+pub(crate) use session::wayland_socket;
 pub use single::single_instance;
+pub(crate) use single::{NAME, PATH, PRESS};
 pub use system::System;
 pub use tray::Tray;

@@ -1,6 +1,7 @@
 mod current;
 mod fault;
 mod field;
+mod frame;
 mod held;
 mod host;
 mod inbox;
@@ -8,14 +9,17 @@ mod input;
 mod overlay;
 mod quit;
 mod run;
+mod support;
 
 pub use current::Current;
 pub use fault::Fault;
 pub use field::{Fields, InsertError, Inserted, PasteTarget, Paster, Reading, Report, Target};
+pub use frame::{Frames, on_screen};
 pub use held::Held;
 pub use host::{Host, Inference, Shown, TrayPanel};
 pub use inbox::{Inbound, Inbox};
 pub use input::{Capture, KeyCapture, Stroke, Verdict};
-pub use overlay::{Backdrop, Canvas, Monitor, Monitors, Overlay, Presenter};
+pub use overlay::{Backdrop, Canvas, Monitor, Monitors, Overlay, Presenter, nearest};
 pub use quit::Quit;
 pub use run::{InsertPolicy, Options, Ports, Start, run};
+pub use support::{Global, Requirement, refusal, unmet};

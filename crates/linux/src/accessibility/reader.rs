@@ -14,14 +14,14 @@ use pith_core::{Config, log};
 use zbus::Connection;
 
 use super::consent::{Consent, Lease};
-use super::field::read;
+use super::field::{Space, read};
 use super::focus::{Effect, Focus, Tracker};
 use super::insert::insert;
 use super::settle::Settling;
 use crate::bounded::{Bounded, STARTUP_DEADLINE, bounded, stop_requested, within};
 use crate::error::ReaderError;
 use pith_shell::{
-    Fault, Fields, Held, InsertError, Inserted, Monitors, Quit, Reading, Report, Target,
+    Fault, Fields, Frames, Held, InsertError, Inserted, Monitors, Quit, Reading, Report, Target,
 };
 
 const READ_ATTEMPTS: usize = 3;
@@ -51,6 +51,7 @@ struct Setup {
     config: Config,
     consent: Option<Consent>,
     desktop: Box<dyn Monitors + Send>,
+    frames: Option<Box<dyn Frames + Send>>,
     held: Held,
 }
 
@@ -59,6 +60,7 @@ struct Session {
     lease: Lease,
     config: Config,
     desktop: Box<dyn Monitors + Send>,
+    frames: Option<Box<dyn Frames + Send>>,
     held: Held,
 }
 
@@ -103,7 +105,8 @@ impl Reader {
     pub fn spawn(
         config: Config,
         consent: Option<Consent>,
-        desktop: impl Monitors + Send + 'static,
+        desktop: Box<dyn Monitors + Send>,
+        frames: Option<Box<dyn Frames + Send>>,
         held: Held,
         quit: &Quit,
         on_report: ReportCallback,
@@ -123,7 +126,8 @@ impl Reader {
                     Setup {
                         config,
                         consent,
-                        desktop: Box::new(desktop),
+                        desktop,
+                        frames,
                         held,
                     },
                     ready,
@@ -205,6 +209,7 @@ impl Session {
             config,
             consent,
             desktop,
+            frames,
             held,
         } = setup;
         let lease = Lease::acquire(consent).await?;
@@ -214,6 +219,7 @@ impl Session {
                 lease,
                 config,
                 desktop,
+                frames,
                 held,
             }),
             Some(Err(error)) => {
@@ -294,9 +300,13 @@ impl Session {
             }
             tracker.settle_loss(bus, self.held.is_held()).await;
             let works = self.desktop.work_areas();
+            let space = match &self.frames {
+                Some(frames) => Space::Window(frames.focused()),
+                None => Space::Screen,
+            };
             let reading = match tracker.focus_mut() {
                 Some(focus) if config.enabled => {
-                    match snapshot(bus, &control.stopped, focus, &config, &works).await {
+                    match snapshot(bus, &control.stopped, focus, &config, &works, space).await {
                         Some(reading) => reading,
                         None => return Exit::Stopped,
                     }
@@ -319,9 +329,10 @@ async fn snapshot(
     focus: &mut Focus,
     config: &Config,
     works: &[pith_core::Rect],
+    space: Space,
 ) -> Option<Reading> {
     for _ in 0..READ_ATTEMPTS {
-        match bounded(stopped, read(bus, focus, config, works)).await {
+        match bounded(stopped, read(bus, focus, config, works, space)).await {
             Bounded::Done(Ok(reading)) => return Some(reading),
             Bounded::Done(Err(error)) => log(&format!("atspi read failed: {error}")),
             Bounded::TimedOut => log("atspi read timed out"),

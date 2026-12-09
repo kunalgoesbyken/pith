@@ -4,7 +4,7 @@ mod probe {
     use std::sync::mpsc::channel;
 
     use pith_core::{Config, FieldSnapshot};
-    use pith_linux::{APPS, Consent, Desktop, Display, Held, Quit, Reader, Reading, Report};
+    use pith_linux::{APPS, Consent, Held, Quit, Reader, Reading, Report, sources};
 
     const ALLOW_ACCESSIBILITY: &str = "--allow-accessibility";
     const BLOCK_APP: &str = "--block";
@@ -48,8 +48,8 @@ mod probe {
             }
         };
         let (readings, received) = channel();
-        let desktop = match Display::connect().and_then(Desktop::new) {
-            Ok(desktop) => desktop,
+        let (desktop, frames) = match sources() {
+            Ok(sources) => sources,
             Err(error) => {
                 eprintln!("{error}");
                 return ExitCode::FAILURE;
@@ -59,6 +59,7 @@ mod probe {
             options.config,
             options.consent,
             desktop,
+            frames,
             Held::default(),
             &Quit::default(),
             Box::new(move |report| {

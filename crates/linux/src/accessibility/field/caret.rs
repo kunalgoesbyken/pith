@@ -4,14 +4,19 @@ use atspi::proxy::proxy_ext::ProxyExt;
 use atspi::proxy::text::TextProxy;
 use pith_core::Rect;
 
+use super::Space;
+
 const CARET_WIDTH: i32 = 1;
 
-async fn glyph(text: &TextProxy<'_>, offset: i32) -> Option<Rect> {
+async fn glyph(text: &TextProxy<'_>, offset: i32, space: Space) -> Option<Rect> {
     let (x, y, width, height) = text
-        .get_character_extents(offset, CoordType::Screen)
+        .get_character_extents(offset, space.coords())
         .await
         .ok()?;
-    (height > 0).then_some(Rect {
+    if height <= 0 {
+        return None;
+    }
+    space.locate(Rect {
         x,
         y,
         width,
@@ -24,10 +29,11 @@ pub(crate) async fn rect(
     caret: i32,
     count: i32,
     previous_breaks_line: bool,
+    space: Space,
 ) -> Option<Rect> {
     if caret > 0
         && !previous_breaks_line
-        && let Some(last) = glyph(text, caret - 1).await
+        && let Some(last) = glyph(text, caret - 1, space).await
     {
         return Some(Rect {
             x: last.x.saturating_add(last.width),
@@ -36,7 +42,7 @@ pub(crate) async fn rect(
         });
     }
     if caret < count {
-        let next = glyph(text, caret).await?;
+        let next = glyph(text, caret, space).await?;
         return Some(Rect {
             width: CARET_WIDTH,
             ..next
@@ -54,15 +60,22 @@ pub(crate) async fn has_selection(text: &TextProxy<'_>) -> bool {
         .is_ok_and(|(start, end)| start != end)
 }
 
-pub(crate) async fn element(node: &AccessibleProxy<'_>) -> Option<Rect> {
+pub(crate) async fn element(node: &AccessibleProxy<'_>, space: Space) -> Option<Rect> {
     let component = node.proxies().await.ok()?.component().await.ok()?;
-    let screen = component.get_extents(CoordType::Screen).await.ok()?;
-    let window = component.get_extents(CoordType::Window).await.ok()?;
-    let (x, y, width, height) = screen;
-    (screen != window && width > 0 && height > 0).then_some(Rect {
+    let extents = component.get_extents(space.coords()).await.ok()?;
+    let (x, y, width, height) = extents;
+    let local = Rect {
         x,
         y,
         width,
         height,
-    })
+    };
+    let placed = match space {
+        Space::Screen => {
+            let window = component.get_extents(CoordType::Window).await.ok()?;
+            (extents != window).then_some(local)
+        }
+        Space::Window(_) => space.locate(local),
+    };
+    placed.filter(|rect| rect.width > 0 && rect.height > 0)
 }

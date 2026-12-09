@@ -17,6 +17,19 @@ pub struct Monitor {
     pub scale: Scale,
 }
 
+fn distance_to(area: Rect, x: i32, y: i32) -> i64 {
+    let dx = i64::from((area.x - x).max(0).max(x - (area.x + area.width)));
+    let dy = i64::from((area.y - y).max(0).max(y - (area.y + area.height)));
+    dx * dx + dy * dy
+}
+
+pub fn nearest(monitors: impl IntoIterator<Item = Monitor>, target: Rect) -> Option<Monitor> {
+    let (x, y) = (target.x + target.width / 2, target.y + target.height / 2);
+    monitors
+        .into_iter()
+        .min_by_key(|monitor| distance_to(monitor.work, x, y))
+}
+
 pub trait Monitors {
     fn compositing(&self) -> bool;
     fn work_areas(&self) -> Vec<Rect>;

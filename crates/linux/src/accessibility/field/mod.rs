@@ -1,5 +1,6 @@
 mod caret;
 mod nearby;
+mod space;
 mod style;
 mod text;
 mod window;
@@ -19,6 +20,7 @@ use zbus::Connection;
 
 use super::focus::Focus;
 
+pub(crate) use space::Space;
 use text::without_astral_fillers;
 
 const TEAR_RETRIES: usize = 2;
@@ -112,6 +114,7 @@ pub(crate) async fn read(
     focus: &mut Focus,
     config: &Config,
     works: &[Rect],
+    space: Space,
 ) -> Result<Reading, AtspiError> {
     let target = focus.target.clone();
     let node = target.as_accessible_proxy(connection).await?;
@@ -138,10 +141,10 @@ pub(crate) async fn read(
         .surrounding
         .as_ref()
         .is_some_and(|text| text.before.ends_with(LINE_BREAKS));
-    let rect = caret::rect(&text, view.caret, view.count, previous_breaks_line).await;
+    let rect = caret::rect(&text, view.caret, view.count, previous_breaks_line, space).await;
     let element = match rect {
         Some(_) => None,
-        None => caret::element(&node).await,
+        None => caret::element(&node, space).await,
     };
     let window_title = title_unless_redacted(connection, &target, redacted).await;
     let field = field_id(&target);

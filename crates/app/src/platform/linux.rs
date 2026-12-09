@@ -3,8 +3,8 @@ use std::process::ExitCode;
 
 use pith_core::{Config, Diagnostics, init_log, log, log_panics};
 use pith_linux::{
-    APPS, Autostart, Consent, Inbound, Inbox, Options, Start, hardware, on_wayland, os_name, run,
-    single_instance,
+    APPS, Autostart, Consent, Inbound, Inbox, Options, Start, hardware, os_name, run,
+    single_instance, unsupported_session,
 };
 
 use crate::hooks;
@@ -29,8 +29,6 @@ const FLAGS: &[Extra] = &[
         takes_value: false,
     },
 ];
-const WAYLAND_MESSAGE: &str =
-    "Pith needs an X11 session and this is a Wayland session. See the Linux section of the README.";
 
 fn autostart(cli: &Cli) -> Option<Autostart> {
     let autostart = Autostart::new(
@@ -78,8 +76,8 @@ fn start() -> Result<(), String> {
     if cli.has(DIAGNOSTICS) {
         return diagnostics();
     }
-    if on_wayland() {
-        return Err(WAYLAND_MESSAGE.to_string());
+    if let Some(reason) = unsupported_session() {
+        return Err(reason);
     }
     let roots = Roots::resolve(|_| false)?;
     let paths = Paths::of(&roots);

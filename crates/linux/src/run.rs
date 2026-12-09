@@ -3,17 +3,18 @@ use std::ops::{Deref, DerefMut};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
-use pith_core::{Config, ModelPreset, log};
+use pith_core::{Config, ModelPreset};
 use pith_infer::Worker;
-use pith_shell::{Capture, Current, Fault, Held, Inbound, Inbox, Paster, Ports, Quit, TrayPanel};
+use pith_shell::{Current, Fault, Held, Inbound, Inbox, Ports, Quit, TrayPanel};
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 
 use crate::accessibility::{Consent, Reader};
 use crate::apps::APPS;
 use crate::error::ReaderError;
-use crate::host::{Autostart, System, Tray};
-use crate::x11::{Clipboard, Desktop, Display, DisplayError, Grabs, listen, overlay};
+use crate::host::{Autostart, System, Tray, on_wayland, wayland_socket};
+use crate::x11::DisplayError;
+use crate::{wayland, x11};
 
 #[derive(Debug)]
 pub enum RunError {
@@ -109,41 +110,21 @@ pub fn run(
     inbound: Receiver<Inbound>,
     options: Options,
 ) -> Result<(), RunError> {
-    let display = Display::connect()?;
-    let desktop = Desktop::new(display.clone())?;
-    let grabs = Grabs::new(display.clone())?;
     let held = Held::default();
-    let presenter = overlay(display.clone(), desktop.clone(), config.ghost_opacity)?;
     let current = Current::default();
-    let paster = Clipboard::spawn(
-        current.clone(),
-        {
-            let unpasted = inbox.clone();
-            move || unpasted.post(Inbound::Unpasted)
-        },
-        {
-            let failures = inbox.clone();
-            move |error| failures.post(Inbound::Failed(Fault::of(error)))
-        },
-    )
-    .map_err(|error| log(&format!("clipboard unavailable: {error}")))
-    .ok();
-    let (keys, closed) = (inbox.clone(), inbox.clone());
-    let _listener = listen(
-        display,
-        grabs.clone(),
-        desktop.clone(),
-        held.clone(),
-        move |stroke| keys.post(Inbound::Key(stroke)),
-        move |error| closed.post(Inbound::Failed(Fault::of(error))),
-    );
+    let backend = if wayland_socket() {
+        wayland::backend(&inbox, &config)?
+    } else {
+        x11::backend(&inbox, &config, &held, &current)?
+    };
     let quit = Quit::default();
     forward_signals(&inbox, &quit)?;
     let reports = inbox.clone();
     let fields = match Reader::spawn(
         config.clone(),
         options.consent,
-        desktop,
+        backend.monitors,
+        backend.frames,
         held.clone(),
         &quit,
         Box::new(move |report| reports.post(Inbound::Report(report))),
@@ -156,14 +137,24 @@ pub fn run(
         apps: &APPS,
         host: Box::new(System),
         inference: Box::new(worker),
-        presenter: Box::new(presenter),
+        presenter: backend.presenter,
         fields: Box::new(fields),
-        capture: Capture::new(grabs),
-        paster: paster.map(|paster| Box::new(paster) as Box<dyn Paster>),
+        capture: backend.capture,
+        paster: backend.paster,
         tray: tray.map(|tray| Box::new(tray) as Box<dyn TrayPanel + Send>),
         held,
         current,
     };
     pith_shell::run(config, ports, inbox, inbound, options.shell)?;
     Ok(())
+}
+
+pub fn unsupported_session() -> Option<String> {
+    if wayland_socket() {
+        return wayland::unsupported();
+    }
+    on_wayland().then(|| {
+        "This is a Wayland session but WAYLAND_DISPLAY is not set, so Pith cannot reach the compositor."
+            .to_string()
+    })
 }

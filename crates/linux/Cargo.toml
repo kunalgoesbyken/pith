@@ -33,6 +33,10 @@ signal-hook.workspace = true
 directories.workspace = true
 libc.workspace = true
 ksni.workspace = true
-
-[target.'cfg(target_os = "linux")'.dev-dependencies]
+serde.workspace = true
 serde_json.workspace = true
+wayland-client.workspace = true
+wayland-protocols.workspace = true
+wayland-protocols-wlr.workspace = true
+wayland-protocols-misc.workspace = true
+rustix.workspace = true
