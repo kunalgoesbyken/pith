@@ -118,6 +118,20 @@ fn mask() -> u64 {
         .fold(0, |all, kind| all | (1 << kind.0))
 }
 
+pub(crate) fn can_create() -> bool {
+    unsafe {
+        CGEvent::tap_create(
+            CGEventTapLocation::SessionEventTap,
+            CGEventTapPlacement::HeadInsertEventTap,
+            CGEventTapOptions::Default,
+            mask(),
+            Some(callback),
+            std::ptr::null_mut(),
+        )
+    }
+    .is_some()
+}
+
 fn install(state: &'static State) -> bool {
     let info = std::ptr::from_ref(state).cast_mut().cast::<c_void>();
     let Some(port) = (unsafe {

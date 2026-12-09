@@ -116,6 +116,10 @@ jobs:
   linux:
     uses: ./.github/workflows/linux-package.yml
 
+  macos:
+    if: ${{ vars.PITH_MACOS_RELEASE == 'true' }}
+    uses: ./.github/workflows/macos-package.yml
+
   aur:
     needs: [build, linux]
     runs-on: ubuntu-latest

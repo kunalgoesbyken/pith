@@ -1,0 +1,86 @@
+name: macOS
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, macos-prep, macos-mvp, macos-ci]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo build --locked -p pith-macos -p pith --all-targets
+      - run: cargo clippy --locked -p pith-macos -p pith --all-targets -- -D warnings
+
+  engine:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo test --locked -p pith-core -p pith-infer -p pith-shell
+
+  accessibility:
+    runs-on: macos-15
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo build --locked -p pith-macos --example probe
+      - name: Open a text field
+        run: |
+          printf 'good morning every wor' > "$RUNNER_TEMP/field.txt"
+          open -a TextEdit "$RUNNER_TEMP/field.txt"
+          sleep 5
+      - name: Probe with the runner as it comes
+        run: target/debug/examples/probe | tee "$RUNNER_TEMP/baseline.txt"
+      - name: Probe after writing the TCC database directly
+        run: |
+          client="$PWD/target/debug/examples/probe"
+          for service in kTCCServiceAccessibility kTCCServiceListenEvent kTCCServicePostEvent; do
+            sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" \
+              "INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,csreq,policy_id,indirect_object_identifier_type,indirect_object_identifier,indirect_object_code_identity,flags,last_modified) VALUES('$service','$client',1,2,4,1,NULL,NULL,0,'UNUSED',NULL,0,$(date +%s));" \
+              || echo "write for $service failed"
+          done
+          sudo launchctl stop com.apple.tccd || true
+          sleep 2
+          target/debug/examples/probe | tee "$RUNNER_TEMP/direct.txt"
+      - uses: xa11y/setup-a11y@0dad2b7bb4c0d4601e99e53d9b42b3195274aa3d # v1
+        with:
+          macos-tcc-client: ${{ github.workspace }}/target/debug/examples/probe
+      - name: Probe after setup-a11y
+        run: target/debug/examples/probe | tee "$RUNNER_TEMP/setup-a11y.txt"
+      - name: Summary
+        if: always()
+        run: |
+          for step in baseline direct setup-a11y; do
+            printf '### %s\n\n```\n' "$step" >> "$GITHUB_STEP_SUMMARY"
+            cat "$RUNNER_TEMP/$step.txt" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "not run" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n\n' >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  package:
+    needs: [check, engine]
+    uses: ./.github/workflows/macos-package.yml

@@ -1,5 +1,5 @@
 mod post;
-mod tap;
+pub(crate) mod tap;
 
 use pith_core::{Chord, Key, Registrar, log};
 use pith_shell::mac::MacLayout;
@@ -8,6 +8,7 @@ use pith_shell::{Fault, Inbox, KeyCapture, Layout, Stroke, Table, Verdict};
 use crate::consent;
 
 pub(crate) use post::{press, type_text};
+pub(crate) use tap::can_create as tap_can_be_created;
 
 pub(crate) struct MacKeys {
     state: &'static tap::State,

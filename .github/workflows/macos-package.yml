@@ -1,0 +1,73 @@
+name: macOS package
+
+on:
+  workflow_call:
+    inputs:
+      metal:
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  DIST: dist
+
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Build
+        env:
+          FEATURES: ${{ inputs.metal && 'metal' || '' }}
+        run: cargo build --locked --release -p pith --features "$FEATURES"
+      - name: Version
+        id: version
+        run: echo "value=$(cargo metadata --locked --no-deps --format-version 1 | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "pith"))')" >> "$GITHUB_OUTPUT"
+      - name: Signing identity
+        id: identity
+        env:
+          CERT_P12: ${{ secrets.MACOS_SIGNING_P12 }}
+          PITH_CERT_PASSWORD: ${{ secrets.MACOS_SIGNING_PASSWORD }}
+        run: |
+          if [ -n "$CERT_P12" ]; then
+            printf '%s' "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+            echo "name=$(sh packaging/macos/import-cert.sh "$RUNNER_TEMP/signing.p12")" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::no MACOS_SIGNING_P12 secret, the app is signed ad-hoc"
+            echo "name=-" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Bundle and sign
+        env:
+          PITH_SIGN_IDENTITY: ${{ steps.identity.outputs.name }}
+        run: sh packaging/macos/build-app.sh target/release/pith "${{ steps.version.outputs.value }}" "$DIST"
+      - name: Smoke start
+        run: |
+          "$DIST/Pith.app/Contents/MacOS/pith" --diagnostics
+          "$DIST/Pith.app/Contents/MacOS/pith" &
+          pid=$!
+          sleep 8
+          kill -0 "$pid"
+          kill "$pid"
+      - name: Install script on the built archive
+        run: |
+          mkdir -p "$RUNNER_TEMP/served" "$RUNNER_TEMP/apps"
+          cp "$DIST/pith-macos-arm64.zip" "$DIST/SHA256SUMS" "$RUNNER_TEMP/served/"
+          PITH_RELEASE="file://$RUNNER_TEMP/served" PITH_APPLICATIONS="$RUNNER_TEMP/apps" sh packaging/macos/install.sh
+          test -x "$RUNNER_TEMP/apps/Pith.app/Contents/MacOS/pith"
+          pkill -x pith || true
+          PITH_APPLICATIONS="$RUNNER_TEMP/apps" sh packaging/macos/install.sh --uninstall
+          test ! -e "$RUNNER_TEMP/apps/Pith.app"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pith-macos
+          path: |
+            ${{ env.DIST }}/pith-macos-arm64.zip
+            ${{ env.DIST }}/SHA256SUMS
