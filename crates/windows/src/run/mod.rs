@@ -279,7 +279,11 @@ impl App {
         self.scheduled_update_check();
         self.presenter.poll(&self.prefs);
         if self.engine.config().enabled && !knobs().no_poll {
-            self.reader.poke();
+            if knobs().poll_as_activity {
+                self.reader.nudge();
+            } else {
+                self.reader.poke();
+            }
         }
         self.drain()
     }

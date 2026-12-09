@@ -37,6 +37,7 @@ const CONDS = {
   B_nouia: { about: 'Pith, hooks on, reader never calls UIA', pith: { PITH_X_NO_UIA: '1' } },
   B_focus: { about: 'Pith, reader asks UIA only for the focused element', pith: { PITH_X_FOCUS_ONLY: '1' } },
   B_nopoll: { about: 'Pith, 250 ms poll does not poke the reader', pith: { PITH_X_NO_POLL: '1' } },
+  B_pollact: { about: 'Pith, the 250 ms poll only nudges the reader like page activity (candidate fix)', pith: { PITH_X_POLL_AS_ACTIVITY: '1' } },
   B_notimers: { about: 'Pith, poll timer and glance thread off', pith: { PITH_X_NO_TIMERS: '1' } },
   B_nopoll_nohooks: { about: 'Pith, no poll poke and no hooks', pith: { PITH_X_NO_POLL: '1', PITH_X_NO_HOOKS: '1' } },
   B_recent: { about: 'Pith, Recent work and Memory on', pith: {}, config: 'recent_work = true\nlong_memory = true\n' },

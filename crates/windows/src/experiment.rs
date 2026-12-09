@@ -10,6 +10,7 @@ pub struct Knobs {
     pub focus_only: bool,
     pub no_poll: bool,
     pub no_timers: bool,
+    pub poll_as_activity: bool,
     pub trace: bool,
 }
 
@@ -25,6 +26,7 @@ pub fn knobs() -> &'static Knobs {
         focus_only: on("PITH_X_FOCUS_ONLY"),
         no_poll: on("PITH_X_NO_POLL"),
         no_timers: on("PITH_X_NO_TIMERS"),
+        poll_as_activity: on("PITH_X_POLL_AS_ACTIVITY"),
         trace: on("PITH_X_TRACE"),
     })
 }
