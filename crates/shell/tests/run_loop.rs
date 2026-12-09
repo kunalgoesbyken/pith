@@ -175,6 +175,7 @@ struct Session {
 fn config() -> Config {
     Config {
         check_updates: false,
+        accept_race_ms: 0,
         ..Config::default()
     }
 }
