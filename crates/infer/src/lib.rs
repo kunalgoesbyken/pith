@@ -37,4 +37,4 @@ pub use worker::{
     cpu_supported,
 };
 
-pub const VULKAN_ENABLED: bool = cfg!(feature = "vulkan");
+pub const GPU_ENABLED: bool = cfg!(any(feature = "vulkan", feature = "metal"));

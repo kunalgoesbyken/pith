@@ -47,6 +47,8 @@ Build with `cargo build --locked --release -p pith --features vulkan` to enable 
 
 On Windows, choose CPU or GPU in Settings → Model → Performance. Pith reloads the local model when the choice changes. The same setting is `inference_runtime` in `config.toml`. The GPU build uses the CPU if GPU initialization, model load, or initial context creation fails.
 
+On macOS, `--features metal` builds the GPU runtime on Metal and needs no extra libraries.
+
 To compare the runtimes with a local model, run `cargo run --locked --release -p pith-infer --features vulkan --example typing_bench -- path/to/model.gguf 4 inference_runtime=gpu`. Use `inference_runtime=cpu` for the CPU baseline.
 
 ## Roadmap
