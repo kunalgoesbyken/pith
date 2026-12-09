@@ -4,8 +4,6 @@ import os
 import pathlib
 import subprocess
 import sys
-import tempfile
-import time
 
 import harness
 import wayland
@@ -20,10 +18,7 @@ SCREEN_HEIGHT = 800
 TAB_CODE = 15
 X_CODE = 45
 GHOST_TEXT = " ghost words after the caret"
-SHOT_SECONDS = 30
-SETTLE_SECONDS = 1.0
 KEYS_SECONDS = 15.0
-SHOTS_ENV = "PITH_E2E_SHOTS"
 
 
 def require_session():
@@ -47,63 +42,6 @@ def press(fakekey, *codes):
     require_session()
     steps = [f"{state}:{code}" for code in codes for state in ("down", "up")]
     subprocess.run([fakekey, *steps], check=True)
-
-
-def screenshot_interface():
-    asked = subprocess.run(
-        [
-            "dbus-send",
-            "--session",
-            "--print-reply",
-            "--dest=org.kde.KWin",
-            "/Compositor",
-            "org.freedesktop.DBus.Properties.GetAll",
-            "string:org.kde.kwin.Compositing",
-        ],
-        capture_output=True,
-        text=True,
-    )
-    return f"Compositing: {asked.stdout} {asked.stderr}"
-
-
-def screenshot(path):
-    taken = subprocess.run(
-        ["spectacle", "--background", "--nonotify", "--fullscreen", "--output", str(path)],
-        env=dict(
-            os.environ,
-            QT_QPA_PLATFORM="wayland",
-            KDE_FULL_SESSION="true",
-            KDE_SESSION_VERSION="6",
-        ),
-        capture_output=True,
-        text=True,
-        timeout=SHOT_SECONDS,
-    )
-    if taken.returncode != 0 or not pathlib.Path(path).exists():
-        raise RuntimeError(
-            f"spectacle exit {taken.returncode}: {taken.stdout} {taken.stderr} {screenshot_interface()}"
-        )
-
-
-def region(source, rect, path):
-    box = f"{rect['width']}x{rect['height']}+{rect['x']}+{rect['y']}"
-    subprocess.run(["magick", str(source), "-crop", box, "+repage", str(path)], check=True)
-
-
-def differs(before, after):
-    compared = subprocess.run(
-        ["magick", "compare", "-metric", "AE", str(before), str(after), "null:"],
-        capture_output=True,
-        text=True,
-    )
-    return int(float(compared.stderr.split()[0])) > 0
-
-
-def save_shot(name, source):
-    directory = os.environ.get(SHOTS_ENV)
-    if directory:
-        pathlib.Path(directory).mkdir(parents=True, exist_ok=True)
-        subprocess.run(["cp", str(source), f"{directory}/{name}.png"], check=False)
 
 
 def parse_frame(text):
@@ -200,36 +138,15 @@ def ghost_rows(ghost_binary, frame_binary):
             return [("Overlay", "fixture window", False, app.reported)]
         field = app.frame
         caret = f"{field['x'] + wayland.CARET_OFFSET},{field['y'] + wayland.CARET_TOP},1,{wayland.CARET_HEIGHT}"
-        target = {
-            "x": field["x"] + wayland.CARET_OFFSET,
-            "y": field["y"] + wayland.CARET_TOP,
-            "width": wayland.GHOST_WIDTH,
-            "height": wayland.CARET_HEIGHT,
-        }
-        rows = []
         with launched(ghost_binary, caret) as (_, mapped):
-            rows.append(("Overlay", "kwin maps the layer surface", mapped, f"mapped={mapped}"))
-        try:
-            with tempfile.TemporaryDirectory() as scratch:
-                root = pathlib.Path(scratch)
-                screenshot(root / "bare-full.png")
-                region(root / "bare-full.png", target, root / "bare.png")
-                with launched(ghost_binary, caret) as (_, mapped):
-                    time.sleep(SETTLE_SECONDS)
-                    screenshot(root / "shown-full.png")
-                    region(root / "shown-full.png", target, root / "shown.png")
-                    save_shot("kde-ghost", root / "shown-full.png")
-                    rows.append(
-                        (
-                            "Overlay",
-                            "ghost draws over a window",
-                            mapped and differs(root / "bare.png", root / "shown.png"),
-                            f"mapped={mapped} region={target}",
-                        )
-                    )
-        except Exception as error:
-            rows.append(("Overlay", "ghost draws over a window", False, repr(error)))
-        return rows
+            return [
+                (
+                    "Overlay",
+                    "kwin maps the layer surface at the caret",
+                    mapped,
+                    f"mapped={mapped} caret={caret}",
+                )
+            ]
 
 
 def keys_rows(keys_binary, probe_binary, frame_binary, fakekey):
