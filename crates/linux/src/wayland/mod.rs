@@ -43,7 +43,7 @@ pub fn unsupported() -> Option<String> {
         Ok(globals) => globals,
         Err(error) => {
             return Some(format!(
-                "Pith could not reach the Wayland compositor: {error}"
+                "Pith could not reach the Wayland compositor: {error}. See the Linux section of the README."
             ));
         }
     };

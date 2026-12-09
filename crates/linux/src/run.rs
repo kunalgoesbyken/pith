@@ -154,7 +154,7 @@ pub fn unsupported_session() -> Option<String> {
         return wayland::unsupported();
     }
     on_wayland().then(|| {
-        "This is a Wayland session but WAYLAND_DISPLAY is not set, so Pith cannot reach the compositor."
+        "This is a Wayland session but WAYLAND_DISPLAY is not set, so Pith cannot reach the compositor. See the Linux section of the README."
             .to_string()
     })
 }
