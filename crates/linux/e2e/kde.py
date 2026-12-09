@@ -49,16 +49,40 @@ def press(fakekey, *codes):
     subprocess.run([fakekey, *steps], check=True)
 
 
+def screenshot_interface():
+    asked = subprocess.run(
+        [
+            "dbus-send",
+            "--session",
+            "--print-reply",
+            "--dest=org.kde.KWin",
+            "/org/kde/KWin/ScreenShot2",
+            "org.freedesktop.DBus.Properties.GetAll",
+            "string:org.kde.KWin.ScreenShot2",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    return f"ScreenShot2: {asked.stdout} {asked.stderr}"
+
+
 def screenshot(path):
     taken = subprocess.run(
         ["spectacle", "--background", "--nonotify", "--fullscreen", "--output", str(path)],
-        env=dict(os.environ, QT_QPA_PLATFORM="wayland"),
+        env=dict(
+            os.environ,
+            QT_QPA_PLATFORM="wayland",
+            KDE_FULL_SESSION="true",
+            KDE_SESSION_VERSION="6",
+        ),
         capture_output=True,
         text=True,
         timeout=SHOT_SECONDS,
     )
     if taken.returncode != 0 or not pathlib.Path(path).exists():
-        raise RuntimeError(f"spectacle exit {taken.returncode}: {taken.stdout} {taken.stderr}")
+        raise RuntimeError(
+            f"spectacle exit {taken.returncode}: {taken.stdout} {taken.stderr} {screenshot_interface()}"
+        )
 
 
 def region(source, rect, path):
@@ -156,6 +180,20 @@ def probe_rows(probe_binary, frame_binary, fakekey):
             probe.stop()
 
 
+@contextlib.contextmanager
+def launched(ghost_binary, caret):
+    process = subprocess.Popen(
+        [ghost_binary, "inline", caret, GHOST_TEXT],
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        yield process, process.stderr.readline().strip() == "shown"
+    finally:
+        process.kill()
+        process.wait()
+
+
 def ghost_rows(ghost_binary, frame_binary):
     with fixture(frame_binary) as app:
         if app.frame is None:
@@ -168,32 +206,27 @@ def ghost_rows(ghost_binary, frame_binary):
             "width": wayland.GHOST_WIDTH,
             "height": wayland.CARET_HEIGHT,
         }
+        rows = []
+        with launched(ghost_binary, caret) as (_, mapped):
+            rows.append(("Overlay", "kwin maps the layer surface", mapped, f"mapped={mapped}"))
         with tempfile.TemporaryDirectory() as scratch:
             root = pathlib.Path(scratch)
             screenshot(root / "bare-full.png")
             region(root / "bare-full.png", target, root / "bare.png")
-            process = subprocess.Popen(
-                [ghost_binary, "inline", caret, GHOST_TEXT],
-                stderr=subprocess.PIPE,
-                text=True,
-            )
-            try:
-                ready = process.stderr.readline().strip() == "shown"
+            with launched(ghost_binary, caret) as (_, mapped):
                 time.sleep(SETTLE_SECONDS)
                 screenshot(root / "shown-full.png")
                 region(root / "shown-full.png", target, root / "shown.png")
                 save_shot("kde-ghost", root / "shown-full.png")
-                return [
+                rows.append(
                     (
                         "Overlay",
                         "ghost draws over a window",
-                        ready and differs(root / "bare.png", root / "shown.png"),
-                        f"ready={ready} region={target}",
+                        mapped and differs(root / "bare.png", root / "shown.png"),
+                        f"mapped={mapped} region={target}",
                     )
-                ]
-            finally:
-                process.kill()
-                process.wait()
+                )
+        return rows
 
 
 def keys_rows(keys_binary, probe_binary, frame_binary, fakekey):
