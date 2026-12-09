@@ -19,6 +19,13 @@ required-features = ["e2e"]
 name = "ghost"
 required-features = ["e2e"]
 
+[[example]]
+name = "keys"
+required-features = ["e2e"]
+
+[[example]]
+name = "support"
+
 [target.'cfg(target_os = "linux")'.dependencies]
 pith-core.workspace = true
 pith-infer.workspace = true
