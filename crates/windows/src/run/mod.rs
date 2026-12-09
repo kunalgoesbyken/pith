@@ -35,6 +35,7 @@ use windows::Win32::UI::HiDpi::{
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::control::{Signal, arm_session_end, control_window, next_signal};
+use crate::experiment::knobs;
 use crate::field::events::Hooks;
 use crate::field::faults::Faults;
 use crate::field::glance::Glance;
@@ -277,7 +278,7 @@ impl App {
         self.poll_sources();
         self.scheduled_update_check();
         self.presenter.poll(&self.prefs);
-        if self.engine.config().enabled {
+        if self.engine.config().enabled && !knobs().no_poll {
             self.reader.poke();
         }
         self.drain()
@@ -425,13 +426,15 @@ pub fn run(
     );
     let _hooks = Hooks::install(reader.changes());
     let _power_watch = power::watch(control);
-    unsafe {
-        SetTimer(
-            Some(control),
-            TIMER_POLL,
-            options.poll_ms.max(MIN_POLL_MS),
-            None,
-        );
+    if !knobs().no_timers {
+        unsafe {
+            SetTimer(
+                Some(control),
+                TIMER_POLL,
+                options.poll_ms.max(MIN_POLL_MS),
+                None,
+            );
+        }
     }
     let open_home = matches!(options.start, Start::Home);
     let mut app = App::new(

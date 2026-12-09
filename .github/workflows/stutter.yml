@@ -1,0 +1,111 @@
+name: Stutter
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      conds:
+        description: Conditions, comma separated (A,B,C,D or B_nohooks,B_nouia,B_focus,B_nopoll,B_notimers,B_nopoll_nohooks,B_recent). Empty uses plan.json
+        type: string
+        default: ""
+      rounds:
+        description: Rounds, each runs every condition once in random order. Empty uses plan.json
+        type: string
+        default: ""
+      duration:
+        description: Seconds measured per run
+        type: string
+        default: ""
+  push:
+    branches: [stutter-repro]
+
+concurrency:
+  group: stutter-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  LIBCLANG_PATH: C:\Program Files\LLVM\bin
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - id: image
+        shell: pwsh
+        run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ steps.image.outputs.version }}
+      - name: Build pith.exe
+        run: cargo build --locked --release -p pith
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pith-exe
+          path: target/release/pith.exe
+          if-no-files-found: error
+
+  measure:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: pith-exe
+          path: ${{ runner.temp }}\pith
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}\pith-model
+          key: model-${{ hashFiles('crates/core/src/config/catalog.rs') }}
+      - name: Describe the machine
+        shell: pwsh
+        run: |
+          "interactive: $([Environment]::UserInteractive)"
+          "session id: $((Get-Process -Id $PID).SessionId)"
+          "cores: $([Environment]::ProcessorCount)"
+          Add-Type -AssemblyName System.Windows.Forms
+          "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+          $chrome = "C:\Program Files\Google\Chrome\Application\chrome.exe"
+          "chrome: $((Get-Item $chrome).VersionInfo.ProductVersion)"
+          $ffmpeg = Get-Command ffmpeg -ErrorAction SilentlyContinue
+          if ($ffmpeg) { "ffmpeg: $($ffmpeg.Source)"; "FFMPEG=$($ffmpeg.Source)" >> $env:GITHUB_ENV } else { "ffmpeg: not on this runner" }
+          ./.github/scripts/full-hd.ps1
+      - name: Prepare Pith's data folder
+        shell: pwsh
+        run: |
+          $data = "$env:LOCALAPPDATA\Pith\data"
+          New-Item -ItemType Directory -Force $data, "$env:RUNNER_TEMP\pith-model" | Out-Null
+          New-Item -ItemType Junction -Path "$data\models" -Target "$env:RUNNER_TEMP\pith-model" | Out-Null
+          Set-Content -Path "$data\onboarded" -Value "done"
+      - name: Measure
+        shell: pwsh
+        env:
+          PITH_EXE: ${{ runner.temp }}\pith\pith.exe
+          STUTTER_CONDS: ${{ inputs.conds }}
+          STUTTER_ROUNDS: ${{ inputs.rounds }}
+          STUTTER_DURATION: ${{ inputs.duration }}
+          STUTTER_OUT: stutter-results
+        run: node .github/scripts/stutter/run.mjs
+      - name: Keep only finished models in the cache
+        if: always()
+        shell: pwsh
+        run: Remove-Item "$env:RUNNER_TEMP\pith-model\*.part" -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: stutter-results
+          path: stutter-results

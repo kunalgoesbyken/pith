@@ -4,6 +4,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+use crate::experiment::{HOOK_CALLS, knobs};
 use crate::field::reader::Changes;
 
 static TARGET: Mutex<Option<Changes>> = Mutex::new(None);
@@ -25,6 +26,7 @@ unsafe extern "system" fn on_event(
     _thread: u32,
     _time: u32,
 ) {
+    HOOK_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     if event == EVENT_OBJECT_LOCATIONCHANGE && object != OBJID_CARET.0 {
         return;
     }
@@ -50,6 +52,9 @@ pub struct Hooks(Vec<HWINEVENTHOOK>);
 
 impl Hooks {
     pub fn install(target: Changes) -> Self {
+        if knobs().no_hooks {
+            return Self(Vec::new());
+        }
         if let Ok(mut guard) = TARGET.lock() {
             *guard = Some(target);
         }

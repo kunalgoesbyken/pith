@@ -3,6 +3,7 @@
 mod apps;
 mod ask;
 mod control;
+mod experiment;
 mod field;
 mod input;
 mod onboarding;

@@ -32,7 +32,7 @@ pub struct Glance {
 impl Glance {
     pub fn spawn(source: Source, on_seen: SeenCallback) -> Self {
         let (configs, rx) = channel();
-        if matches!(source, Source::Focused) {
+        if matches!(source, Source::Focused) && !crate::experiment::knobs().no_timers {
             std::thread::Builder::new()
                 .name("pith-glance".into())
                 .spawn(move || serve(rx, on_seen))

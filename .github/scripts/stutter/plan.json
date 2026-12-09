@@ -1,0 +1,7 @@
+{
+  "conds": ["A", "B", "C", "D"],
+  "rounds": 6,
+  "duration": 45,
+  "warmup": 10,
+  "pithLimited": true
+}

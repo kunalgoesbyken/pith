@@ -18,6 +18,7 @@ use windows::Win32::UI::Accessibility::{
 use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetForegroundWindow};
 use windows::core::{Interface, Result};
 
+use crate::experiment::{Tally, knobs};
 use crate::field::caret::{
     after_color, caret_range, caret_rect, collapse_selection, composing, document_range, font,
     has_selection, runtime_id, select_before_caret, text_around,
@@ -199,6 +200,7 @@ fn serve(
     let mut nearby = NearbyCache::default();
     let mut first = true;
     let mut errors = 0;
+    let mut tally = Tally::new();
     while let Ok(request) = rx.recv() {
         let mut served = None;
         let mut wanted = false;
@@ -242,7 +244,10 @@ fn serve(
             } else if served.is_some() && faults.take_failed_read() {
                 Err(E_FAIL.into())
             } else {
-                read(&automation, source, &current, own_pid, &mut nearby)
+                let started = std::time::Instant::now();
+                let result = read_probed(&automation, source, &current, own_pid, &mut nearby);
+                tally.note(started.elapsed());
+                result
             };
             if outcome.is_ok() {
                 break;
@@ -360,6 +365,24 @@ fn collapse(automation: &IUIAutomation, source: Source, field_id: u64, text: &st
     if let Some(target) = field_target(automation, source, field_id) {
         let _ = collapse_selection(&target.element, text);
     }
+}
+
+fn read_probed(
+    automation: &IUIAutomation,
+    source: Source,
+    config: &Config,
+    own_pid: u32,
+    nearby: &mut NearbyCache,
+) -> Result<Option<FieldSnapshot>> {
+    let knobs = knobs();
+    if knobs.no_uia {
+        return Ok(None);
+    }
+    if knobs.focus_only {
+        let _focused = unsafe { automation.GetFocusedElement() }?;
+        return Ok(None);
+    }
+    read(automation, source, config, own_pid, nearby)
 }
 
 fn read(

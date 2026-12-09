@@ -1,0 +1,139 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>stutter</title>
+<style>
+  html, body { margin: 0; background: #fff; }
+  #long { width: 100%; }
+  #hud { position: fixed; right: 16px; top: 16px; width: 640px; background: #111; padding: 8px; border-radius: 8px; z-index: 5; }
+  #hud video, #hud canvas { display: block; width: 640px; height: 360px; background: #000; }
+  #spin { position: fixed; left: 24px; top: 24px; width: 64px; height: 64px; border: 8px solid #08f; border-top-color: #f80; border-radius: 50%; animation: turn 1s linear infinite; z-index: 5; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+</style>
+<div id="spin"></div>
+<div id="hud"><video id="video" muted loop playsinline autoplay></video><canvas id="art" width="640" height="360"></canvas></div>
+<div id="long"></div>
+<script>
+const ROWS = 4000;
+const ROW_PX = 60;
+const SCROLL_PX_PER_S = 1200;
+const frame = document.createDocumentFragment();
+for (let i = 0; i < ROWS; i++) {
+  const row = document.createElement('p');
+  row.textContent = 'Row ' + i + ' ' + 'lorem ipsum dolor sit amet '.repeat(6);
+  row.style.cssText = 'margin:0;height:' + (ROW_PX - 13) + 'px;padding:6px 24px;font:16px sans-serif;border-bottom:1px solid #ddd;background:hsl(' + ((i * 7) % 360) + ',40%,92%)';
+  frame.appendChild(row);
+}
+document.getElementById('long').appendChild(frame);
+
+const video = document.getElementById('video');
+const art = document.getElementById('art').getContext('2d');
+let videoMode = 'none';
+
+function paint(ctx, t) {
+  ctx.fillStyle = 'hsl(' + ((t / 20) % 360) + ',60%,40%)';
+  ctx.fillRect(0, 0, 640, 360);
+  for (let i = 0; i < 12; i++) {
+    ctx.fillStyle = 'hsl(' + ((i * 30 + t / 10) % 360) + ',80%,60%)';
+    ctx.beginPath();
+    ctx.arc(320 + Math.cos(t / 400 + i) * 240, 180 + Math.sin(t / 300 + i * 2) * 120, 28, 0, 7);
+    ctx.fill();
+  }
+}
+
+async function prepareVideo() {
+  const head = await fetch('/video.mp4', { method: 'HEAD' }).catch(() => null);
+  if (head && head.ok) {
+    video.src = '/video.mp4';
+    videoMode = 'ffmpeg-h264';
+  } else {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 360;
+    const ctx = canvas.getContext('2d');
+    const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm;codecs=vp8' });
+    const parts = [];
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    const begun = performance.now();
+    const drawing = setInterval(() => paint(ctx, performance.now() - begun), 33);
+    recorder.start();
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    clearInterval(drawing);
+    const stopped = new Promise((resolve) => (recorder.onstop = resolve));
+    recorder.stop();
+    await stopped;
+    video.src = URL.createObjectURL(new Blob(parts, { type: 'video/webm' }));
+    videoMode = 'mediarecorder-vp8';
+  }
+  await video.play().catch(() => {});
+}
+prepareVideo();
+
+let recording = false;
+let last = 0;
+let begin = 0;
+let deltas = [];
+let marks = [];
+let longtasks = [];
+let frames = 0;
+let scrolled = 0;
+
+new PerformanceObserver((list) => {
+  for (const entry of list.getEntries()) {
+    if (recording && entry.startTime >= begin) longtasks.push([entry.startTime - begin, entry.duration]);
+  }
+}).observe({ type: 'longtask', buffered: false });
+
+function tick(now) {
+  paint(art, now);
+  const max = ROWS * ROW_PX - innerHeight;
+  scrolled = (now * SCROLL_PX_PER_S / 1000) % max;
+  scrollTo(0, scrolled);
+  if (recording) {
+    if (last) {
+      deltas.push(Math.round((now - last) * 10) / 10);
+      marks.push(Math.round((now - begin) * 10) / 10);
+    }
+    frames++;
+  }
+  last = now;
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+window.__info = () => ({
+  video: videoMode,
+  videoTime: video.currentTime,
+  visibility: document.visibilityState,
+  focus: document.hasFocus(),
+  inner: [innerWidth, innerHeight],
+  rows: document.querySelectorAll('#long p').length,
+});
+
+window.__start = () => {
+  deltas = [];
+  marks = [];
+  longtasks = [];
+  frames = 0;
+  last = 0;
+  begin = performance.now();
+  recording = true;
+  const quality = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
+  window.__videoStart = quality ? { total: quality.totalVideoFrames, dropped: quality.droppedVideoFrames } : null;
+  return begin;
+};
+
+window.__stop = () => {
+  recording = false;
+  const quality = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
+  return {
+    deltas,
+    marks,
+    longtasks,
+    frames,
+    info: window.__info(),
+    videoStart: window.__videoStart,
+    videoEnd: quality ? { total: quality.totalVideoFrames, dropped: quality.droppedVideoFrames } : null,
+    scrolled,
+  };
+};
+</script>
