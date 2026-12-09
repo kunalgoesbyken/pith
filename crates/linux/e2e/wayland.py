@@ -14,6 +14,7 @@ CI_FLAG = "--ci-runner"
 SESSION_FLAG = "PITH_E2E_WAYLAND"
 FIXTURE_TITLE = "pith-gtk3-textview"
 TYPED = "The quick brown fox jumps over the lazy dog"
+PRIMER = " "
 TAB = "\t"
 GHOST_TEXT = " ghost words after the caret"
 GHOST_REACH = 30
