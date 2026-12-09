@@ -3,7 +3,7 @@ mod ghost {
     use std::process::ExitCode;
 
     use pith_core::{Drawn, Placement, Rect, TextStyle};
-    use pith_linux::{Presenter, presenter};
+    use pith_linux::presenter;
 
     const READY_LINE: &str = "shown";
     const OPACITY_PERCENT: u8 = 60;

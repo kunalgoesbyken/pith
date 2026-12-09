@@ -23,4 +23,4 @@ pub use accessibility::Reader;
 #[cfg(feature = "e2e")]
 pub use e2e::{capture, presenter, sources};
 #[cfg(feature = "e2e")]
-pub use pith_shell::{Held, Presenter, Quit, Reading, Report, Stroke};
+pub use pith_shell::{Held, Presenter, Quit, Reading, Report, Verdict};
