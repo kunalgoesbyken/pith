@@ -41,7 +41,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: sudo apt-get install -y --no-install-recommends libclang-18-dev
       - run: cargo build --locked -p pith-core -p pith-infer -p pith-shell
-      - run: cargo test --locked -p pith-core -p pith-infer -p pith-shell
+      - run: cargo test --locked -p pith-core -p pith-infer -p pith-shell -p pith-linux
 
   e2e:
     runs-on: ubuntu-24.04

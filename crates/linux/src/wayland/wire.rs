@@ -28,7 +28,7 @@ use super::layer::Gate;
 
 const OUTPUT_VERSION: u32 = 4;
 
-pub const REQUIREMENTS: [Requirement; 6] = [
+pub const REQUIREMENTS: [Requirement; 5] = [
     Requirement {
         interface: "wl_compositor",
         version: 4,
@@ -53,11 +53,6 @@ pub const REQUIREMENTS: [Requirement; 6] = [
         interface: "zxdg_output_manager_v1",
         version: 1,
         purpose: "place the overlay on the right screen",
-    },
-    Requirement {
-        interface: "zwp_virtual_keyboard_manager_v1",
-        version: 1,
-        purpose: "pass keys through",
     },
 ];
 
@@ -219,7 +214,7 @@ pub struct Wire {
     pub shm: WlShm,
     pub layer_shell: ZwlrLayerShellV1,
     pub seat: WlSeat,
-    pub keyboards: ZwpVirtualKeyboardManagerV1,
+    pub keyboards: Option<ZwpVirtualKeyboardManagerV1>,
     outputs: Outputs,
 }
 
@@ -292,7 +287,7 @@ impl Wire {
             shm: bind(&list, &qh, 1..=1)?,
             layer_shell: bind(&list, &qh, 1..=4)?,
             seat: bind(&list, &qh, 1..=9)?,
-            keyboards: bind(&list, &qh, 1..=1)?,
+            keyboards: bind(&list, &qh, 1..=1).ok(),
             outputs,
         });
         for _ in 0..2 {

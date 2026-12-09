@@ -6,7 +6,7 @@ use std::time::Duration;
 use pith_core::{Chord, Rect, log};
 use serde::Deserialize;
 
-use super::{Compositor, held, keysym};
+use super::{Compositor, command, held, keysym};
 
 const SIGNATURE: &str = "HYPRLAND_INSTANCE_SIGNATURE";
 const RUNTIME: &str = "XDG_RUNTIME_DIR";
@@ -69,14 +69,14 @@ fn spelled(chord: &Chord) -> Option<String> {
 }
 
 impl Compositor for Hyprland {
-    fn bind(&self, chord: &Chord, command: &str) -> bool {
+    fn bind(&self, id: i32, chord: &Chord) -> bool {
         let Some(spelled) = spelled(chord) else {
             return false;
         };
-        self.keyword(&format!("bind {spelled},exec,{command}"))
+        self.keyword(&format!("bind {spelled},exec,{}", command(id)))
     }
 
-    fn unbind(&self, chord: &Chord) {
+    fn unbind(&self, _: i32, chord: &Chord) {
         if let Some(spelled) = spelled(chord) {
             self.keyword(&format!("unbind {spelled}"));
         }

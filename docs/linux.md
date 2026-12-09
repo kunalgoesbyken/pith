@@ -1,8 +1,8 @@
 # Linux (X11 and Wayland, experimental)
 
-Run `pith --allow-accessibility` in an X11 session, or in a Wayland session on sway or Hyprland. Under any other Wayland compositor it refuses to start and says what is missing. Desktop accessibility must be on; the flag switches it on for the session and `SIGINT` or `SIGTERM` (Ctrl+C, a kill, a logout) restores it. A process that is killed hard leaves it on.
+Run `pith --allow-accessibility` in an X11 session, or in a Wayland session on KDE Plasma, sway or Hyprland. Under any other Wayland compositor it refuses to start and says what is missing. Desktop accessibility must be on; the flag switches it on for the session and `SIGINT` or `SIGTERM` (Ctrl+C, a kill, a logout) restores it. A process that is killed hard leaves it on.
 
-> **Wayland: sway and Hyprland only.** Run `echo $XDG_SESSION_TYPE`. If it prints `x11`, everything below applies as written. If it prints `wayland`, Pith works only on a compositor that offers the protocols listed in [Wayland](#wayland) and that Pith can drive over its own IPC, which today means sway and Hyprland. On GNOME, KDE Plasma and the rest it refuses to start and names what the compositor lacks; log in to an X11 session there.
+> **Wayland: KDE Plasma, sway and Hyprland.** Run `echo $XDG_SESSION_TYPE`. If it prints `x11`, everything below applies as written. If it prints `wayland`, Pith works only on a compositor that offers the protocols listed in [Wayland](#wayland) and that Pith can drive, which today means KDE Plasma (KWin), sway and Hyprland. On GNOME and the rest it refuses to start and names what the compositor lacks; log in to an X11 session there.
 
 ## Install
 
@@ -54,7 +54,7 @@ Known gaps:
 
 Wayland has no global key grab, no way to ask where another app's caret is and no override-redirect window, so each of those is done differently. The X11 path above is unchanged.
 
-**What Pith needs.** At start it reads the compositor's registry and refuses, naming each missing interface, unless these are all there: `wl_compositor`, `wl_shm`, `wl_seat`, `zwlr_layer_shell_v1`, `zxdg_output_manager_v1` and `zwp_virtual_keyboard_manager_v1`. It also needs a compositor it can query for the focused window and bind keys through, which is sway (`SWAYSOCK`) or Hyprland (`HYPRLAND_INSTANCE_SIGNATURE`). GNOME and KDE do not offer layer-shell and virtual-keyboard to ordinary apps, so they are refused. niri, river and labwc offer the protocols but have no runtime way to bind a key or read the focused window, so they are refused too, with a message saying so.
+**What Pith needs.** At start it reads the compositor's registry and refuses, naming each missing interface, unless these are all there: `wl_compositor`, `wl_shm`, `wl_seat`, `zwlr_layer_shell_v1` and `zxdg_output_manager_v1`. It also needs a compositor it can query for the focused window and bind keys through, which is sway (`SWAYSOCK`), Hyprland (`HYPRLAND_INSTANCE_SIGNATURE`) or KDE Plasma (`org.kde.KWin` on the session bus). GNOME's Mutter has no layer-shell and offers an ordinary app no way to take a key only while a suggestion shows, so it is refused; supporting it would take a GNOME Shell extension that draws the overlay, grabs the key and reports the window rectangle, which Pith does not ship. niri, river and labwc offer the protocols but have no runtime way to bind a key or read the focused window, so they are refused too, with a message saying so.
 
 **Caret.** AT-SPI on Wayland reports positions relative to the app window, because a client cannot know where its window is. Pith asks the compositor for the focused window's rectangle and adds it. If the compositor cannot say where the window is, Pith gets no caret position from the field instead of a wrong one. GTK 4 does not report a caret rectangle, as on X11; there the suggestion appears below the field.
 
@@ -67,3 +67,15 @@ Wayland has no global key grab, no way to ask where another app's caret is and n
 **Not covered.** Fractional and HiDPI scaling are drawn at 1x. A real Hyprland session has not been run: Hyprland's IPC is written from its documentation and has not been exercised by any test, and whether a layer surface stays above a fullscreen window there (Hyprland issue 5399 is about input-method popups) is untested. If you run Hyprland, `~/.local/share/pith/pith.log` is the first thing to attach to an issue.
 
 **What CI proves.** A Wayland job starts a headless sway (`WLR_BACKENDS=headless`, pixman) with a GTK 3 text view. It checks that Pith refuses on a headless weston that lacks layer-shell and virtual-keyboard, and names them; that it starts on sway; that the caret it reads from the field lies inside the window's rectangle even when the window is not at the screen origin; that the overlay draws above a normal and a fullscreen window (compared with `grim` screenshots); and that a bound Tab reaches Pith and is either consumed or handed back to the app typed through a virtual keyboard. It does not run the model, a tray or Hyprland.
+
+### KDE Plasma
+
+**Overlay.** KWin offers layer-shell, so the suggestion is drawn exactly as on sway.
+
+**Accept keys.** Pith registers each key with KDE's global shortcut service (`org.kde.kglobalaccel`, component `pith`) only while a suggestion is shown, and unregisters it as soon as it is hidden. The service sends a `globalShortcutPressed` signal, which Pith turns into the same key press the sway path gets from `dbus-send`. A key Pith does not act on is unregistered, sent to the app and registered again. KDE has no virtual keyboard for ordinary apps, so Pith sends it through the `org.freedesktop.portal.RemoteDesktop` portal, which asks you once, when Pith starts, to allow Pith to press keys and remembers the answer. Until you allow it, or if the portal is missing, that key is dropped instead of passed on.
+
+**Caret.** A small KWin script, loaded over `org.kde.KWin /Scripting` the way kdotool and xremap do, reports the active window's client rectangle to Pith whenever the active window or its geometry changes. Pith adds it to the AT-SPI caret as on sway.
+
+**Not covered.** Plasma 5.27 uses the same calls, but only Plasma 6.3 is run in CI. A Pith that is killed hard leaves its KWin script loaded until KWin restarts; it does nothing without Pith. Fractional and HiDPI scaling are drawn at 1x. The RemoteDesktop prompt and permission storage are not exercised in CI, because the portal needs a person to answer it.
+
+**What CI proves.** A job starts `kwin_wayland --virtual` on Debian 13 (KWin 6.3) with a GTK 3 text view and checks that Pith starts, that the focused window rectangle matches the window, that the caret it reads lies inside it, that the overlay draws above the window (compared with Spectacle screenshots), and that a Tab pressed through KWin's fake-input interface reaches Pith through the shortcut service and is bound again afterwards.

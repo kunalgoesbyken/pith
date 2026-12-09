@@ -1,6 +1,7 @@
 mod compositor;
 mod keys;
 mod layer;
+mod portal;
 mod typist;
 mod wire;
 
@@ -11,8 +12,9 @@ use pith_shell::{Backdrop, Capture, Fault, Frames, Inbox, Overlay, refusal, unme
 
 use crate::backend::Backend;
 use compositor::Compositor;
-use keys::Keys;
+use keys::{Keys, Keystrokes};
 use layer::Pane;
+use portal::Portal;
 use typist::Typist;
 use wire::{REQUIREMENTS, Wire};
 
@@ -34,8 +36,18 @@ impl Backdrop for Unsampled {
 
 fn unlocated(name: &str) -> String {
     format!(
-        "Pith needs {name} to say where windows are and to take key bindings, and only sway and Hyprland do that so far. Use an X11 session, sway or Hyprland. See the Linux section of the README."
+        "Pith needs {name} to say where windows are and to take key bindings, and only KDE Plasma, sway and Hyprland do that so far. Use an X11 session, KDE Plasma, sway or Hyprland. See the Linux section of the README."
     )
+}
+
+const GNOME_NOTE: &str = " GNOME's compositor offers ordinary apps no layer-shell to draw above windows and no way to take a key only while a suggestion shows. Pith would need its own GNOME Shell extension for both, and does not ship one yet.";
+
+fn gnome_note(name: &str, reason: String) -> String {
+    if name.to_ascii_uppercase().contains("GNOME") {
+        format!("{reason}{GNOME_NOTE}")
+    } else {
+        reason
+    }
 }
 
 pub fn unsupported() -> Option<String> {
@@ -49,7 +61,8 @@ pub fn unsupported() -> Option<String> {
     };
     let name = compositor::name();
     refusal(&name, &unmet(&globals, &REQUIREMENTS))
-        .or_else(|| compositor::detect().is_none().then(|| unlocated(&name)))
+        .map(|reason| gnome_note(&name, reason))
+        .or_else(|| (!compositor::present()).then(|| unlocated(&name)))
 }
 
 pub fn presenter(wire: &Arc<Wire>, opacity: u8) -> Overlay {
@@ -64,12 +77,16 @@ pub fn presenter(wire: &Arc<Wire>, opacity: u8) -> Overlay {
 pub fn connect(inbox: &Inbox) -> Result<(Arc<Wire>, Arc<dyn Compositor>), Fault> {
     let wire = Wire::connect(inbox.clone()).map_err(Fault::new)?;
     let compositor =
-        compositor::detect().ok_or_else(|| Fault::new(unlocated(&compositor::name())))?;
+        compositor::detect(inbox).ok_or_else(|| Fault::new(unlocated(&compositor::name())))?;
     Ok((wire, compositor))
 }
 
 pub fn keys(wire: &Arc<Wire>, compositor: &Arc<dyn Compositor>) -> Capture {
-    Capture::new(Keys::new(compositor.clone(), Typist::new(wire.clone())))
+    let typist: Arc<dyn Keystrokes> = match Typist::new(wire) {
+        Some(typist) => Arc::new(typist),
+        None => Arc::new(Portal::start()),
+    };
+    Capture::new(Keys::new(compositor.clone(), typist))
 }
 
 pub fn backend(inbox: &Inbox, config: &Config) -> Result<Backend, Fault> {

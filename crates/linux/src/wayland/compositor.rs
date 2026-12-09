@@ -1,23 +1,52 @@
 use std::sync::Arc;
 
 use pith_core::{Chord, Key, Rect};
+use pith_shell::Inbox;
+
+use crate::host::{NAME, PATH, PRESS};
 
 mod hyprland;
+mod kwin;
 mod sway;
 
 const DESKTOP: &str = "XDG_CURRENT_DESKTOP";
 
 pub trait Compositor: Send + Sync {
-    fn bind(&self, chord: &Chord, command: &str) -> bool;
-    fn unbind(&self, chord: &Chord);
+    fn bind(&self, id: i32, chord: &Chord) -> bool;
+    fn unbind(&self, id: i32, chord: &Chord);
     fn focused(&self) -> Option<Rect>;
 }
 
-pub fn detect() -> Option<Arc<dyn Compositor>> {
-    if let Some(sway) = sway::Sway::detect() {
-        return Some(Arc::new(sway));
+enum Kind {
+    Sway,
+    Hyprland,
+    Kwin,
+}
+
+fn kind() -> Option<Kind> {
+    if sway::Sway::detect().is_some() {
+        Some(Kind::Sway)
+    } else if hyprland::Hyprland::detect().is_some() {
+        Some(Kind::Hyprland)
+    } else if kwin::present() {
+        Some(Kind::Kwin)
+    } else {
+        None
     }
-    hyprland::Hyprland::detect().map(|hyprland| Arc::new(hyprland) as Arc<dyn Compositor>)
+}
+
+pub fn present() -> bool {
+    kind().is_some()
+}
+
+pub fn detect(inbox: &Inbox) -> Option<Arc<dyn Compositor>> {
+    match kind()? {
+        Kind::Sway => sway::Sway::detect().map(|sway| Arc::new(sway) as Arc<dyn Compositor>),
+        Kind::Hyprland => {
+            hyprland::Hyprland::detect().map(|hyprland| Arc::new(hyprland) as Arc<dyn Compositor>)
+        }
+        Kind::Kwin => kwin::Kwin::start(inbox).map(|kwin| Arc::new(kwin) as Arc<dyn Compositor>),
+    }
 }
 
 pub fn name() -> String {
@@ -25,6 +54,10 @@ pub fn name() -> String {
         .ok()
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "this compositor".to_string())
+}
+
+pub(super) fn command(id: i32) -> String {
+    format!("dbus-send --session --type=method_call --dest={NAME} {PATH} {NAME}.{PRESS} int32:{id}")
 }
 
 pub(super) fn keysym(key: Key) -> Option<String> {

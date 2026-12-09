@@ -9,7 +9,7 @@ publish.workspace = true
 workspace = true
 
 [features]
-e2e = []
+e2e = ["dep:wayland-protocols-plasma"]
 
 [[example]]
 name = "probe"
@@ -21,6 +21,14 @@ required-features = ["e2e"]
 
 [[example]]
 name = "keys"
+required-features = ["e2e"]
+
+[[example]]
+name = "frame"
+required-features = ["e2e"]
+
+[[example]]
+name = "fakekey"
 required-features = ["e2e"]
 
 [[example]]
@@ -46,4 +54,5 @@ wayland-client.workspace = true
 wayland-protocols.workspace = true
 wayland-protocols-wlr.workspace = true
 wayland-protocols-misc.workspace = true
+wayland-protocols-plasma = { workspace = true, optional = true }
 rustix.workspace = true

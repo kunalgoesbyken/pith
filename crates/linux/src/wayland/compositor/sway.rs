@@ -7,7 +7,7 @@ use pith_core::{Chord, Rect, log};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Compositor, held, keysym};
+use super::{Compositor, command, held, keysym};
 
 const SOCKET: &str = "SWAYSOCK";
 const MAGIC: &[u8; 6] = b"i3-ipc";
@@ -106,14 +106,14 @@ fn content(node: &Value) -> Option<Rect> {
 }
 
 impl Compositor for Sway {
-    fn bind(&self, chord: &Chord, command: &str) -> bool {
+    fn bind(&self, id: i32, chord: &Chord) -> bool {
         let Some(spelled) = spelled(chord) else {
             return false;
         };
-        self.run(&format!("bindsym --no-warn {spelled} exec {command}"))
+        self.run(&format!("bindsym --no-warn {spelled} exec {}", command(id)))
     }
 
-    fn unbind(&self, chord: &Chord) {
+    fn unbind(&self, _: i32, chord: &Chord) {
         if let Some(spelled) = spelled(chord) {
             self.run(&format!("unbindsym {spelled}"));
         }

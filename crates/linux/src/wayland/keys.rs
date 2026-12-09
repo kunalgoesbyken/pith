@@ -4,21 +4,19 @@ use pith_core::{Chord, Registrar, log};
 use pith_shell::{Fault, KeyCapture, Stroke, Verdict};
 
 use super::compositor::Compositor;
-use super::typist::Typist;
-use crate::host::{NAME, PATH, PRESS};
+
+pub trait Keystrokes: Send + Sync {
+    fn press(&self, chord: &Chord) -> Result<(), Fault>;
+}
 
 pub struct Keys {
     compositor: Arc<dyn Compositor>,
-    typist: Typist,
+    typist: Arc<dyn Keystrokes>,
     bound: Mutex<Vec<(i32, Chord)>>,
 }
 
-fn command(id: i32) -> String {
-    format!("dbus-send --session --type=method_call --dest={NAME} {PATH} {NAME}.{PRESS} int32:{id}")
-}
-
 impl Keys {
-    pub fn new(compositor: Arc<dyn Compositor>, typist: Typist) -> Self {
+    pub fn new(compositor: Arc<dyn Compositor>, typist: Arc<dyn Keystrokes>) -> Self {
         Self {
             compositor,
             typist,
@@ -38,7 +36,7 @@ impl Keys {
 
 impl Registrar for Keys {
     fn register(&self, id: i32, chord: &Chord) -> bool {
-        if !self.compositor.bind(chord, &command(id)) {
+        if !self.compositor.bind(id, chord) {
             return false;
         }
         self.bound
@@ -54,7 +52,7 @@ impl Registrar for Keys {
             return;
         };
         let (_, chord) = bound.remove(index);
-        self.compositor.unbind(&chord);
+        self.compositor.unbind(id, &chord);
     }
 }
 
@@ -78,11 +76,11 @@ impl KeyCapture for Keys {
         let Some(chord) = self.chord_of(id) else {
             return;
         };
-        self.compositor.unbind(&chord);
+        self.compositor.unbind(id, &chord);
         if let Err(error) = self.typist.press(&chord) {
             log(&format!("key not passed through: {error}"));
         }
-        self.compositor.bind(&chord, &command(id));
+        self.compositor.bind(id, &chord);
     }
 
     fn send_tab_instead(&self, _: &Chord) -> Result<(), Fault> {

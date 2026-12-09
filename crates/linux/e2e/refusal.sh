@@ -12,4 +12,4 @@ reason=$(WAYLAND_DISPLAY=wl-weston XDG_CURRENT_DESKTOP=GNOME "$1")
 echo "$reason"
 echo "$reason" | grep -q "Pith cannot run on GNOME"
 echo "$reason" | grep -q "zwlr_layer_shell_v1"
-echo "$reason" | grep -q "zwp_virtual_keyboard_manager_v1"
+echo "$reason" | grep -q "GNOME Shell extension"

@@ -8,7 +8,10 @@ use pith_core::Chord;
 use pith_shell::Fault;
 use rustix::fs::{MemfdFlags, memfd_create};
 
+use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1;
+
 use super::compositor::keysym;
+use super::keys::Keystrokes;
 use super::wire::Wire;
 
 const XKB_V1: u32 = 1;
@@ -22,6 +25,7 @@ const SUPER_CODE: u32 = 5;
 
 pub struct Typist {
     wire: Arc<Wire>,
+    manager: ZwpVirtualKeyboardManagerV1,
 }
 
 fn keymap(sym: &str) -> String {
@@ -53,19 +57,24 @@ fn clock() -> u32 {
 }
 
 impl Typist {
-    pub fn new(wire: Arc<Wire>) -> Self {
-        Self { wire }
+    pub fn new(wire: &Arc<Wire>) -> Option<Self> {
+        Some(Self {
+            wire: wire.clone(),
+            manager: wire.keyboards.clone()?,
+        })
     }
+}
 
-    pub fn press(&self, chord: &Chord) -> Result<(), Fault> {
+impl Keystrokes for Typist {
+    fn press(&self, chord: &Chord) -> Result<(), Fault> {
         let sym = keysym(chord.key).ok_or_else(|| Fault::new("that key has no name"))?;
         let text = keymap(&sym);
         let file = File::from(memfd_create("pith-keymap", MemfdFlags::CLOEXEC).map_err(Fault::of)?);
         file.write_all_at(text.as_bytes(), 0).map_err(Fault::of)?;
         let size = u32::try_from(text.len()).map_err(Fault::of)?;
         let wire = &self.wire;
-        let keyboard = wire
-            .keyboards
+        let keyboard = self
+            .manager
             .create_virtual_keyboard(&wire.seat, &wire.qh, ());
         keyboard.keymap(XKB_V1, file.as_fd(), size);
         let held: Vec<u32> = [
