@@ -149,7 +149,7 @@ def probe_rows(binary):
             probe.wait(lambda snapshot: snapshot["app"] == harness.HOSTED_APP)
             table.step(
                 "field is read",
-                lambda: type_text(TYPED),
+                lambda: type_text(PRIMER + TYPED),
                 lambda snapshot: snapshot["before"].endswith(TYPED),
             )
             table.step(
