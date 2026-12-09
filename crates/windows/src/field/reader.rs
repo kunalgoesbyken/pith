@@ -56,6 +56,7 @@ pub struct Selection {
 
 pub enum Poke {
     Changed,
+    Activity,
     Key(u64),
     Select(Selection),
     Collapse(u64, String),
@@ -148,13 +149,27 @@ fn serve(
     let mut errors = 0;
     while let Ok(request) = rx.recv() {
         let mut served = None;
+        let mut wanted = false;
         for poke in std::iter::once(request).chain(rx.try_iter()) {
             match poke {
-                Poke::Changed => {}
-                Poke::Key(id) => served = served.max(Some(id)),
-                Poke::Select(selection) => select(&automation, source, selection),
-                Poke::Collapse(field_id, text) => collapse(&automation, source, field_id, &text),
+                Poke::Changed => wanted = true,
+                Poke::Activity => wanted |= last.is_some(),
+                Poke::Key(id) => {
+                    served = served.max(Some(id));
+                    wanted = true;
+                }
+                Poke::Select(selection) => {
+                    select(&automation, source, selection);
+                    wanted = true;
+                }
+                Poke::Collapse(field_id, text) => {
+                    collapse(&automation, source, field_id, &text);
+                    wanted = true;
+                }
             }
+        }
+        if !wanted {
+            continue;
         }
         let current = config
             .lock()

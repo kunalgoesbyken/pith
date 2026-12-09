@@ -39,7 +39,11 @@ unsafe extern "system" fn on_event(
     if let Ok(guard) = TARGET.lock()
         && let Some(sender) = guard.as_ref()
     {
-        let _ = sender.send(Poke::Changed);
+        let _ = sender.send(if follows_focus {
+            Poke::Changed
+        } else {
+            Poke::Activity
+        });
     }
 }
 

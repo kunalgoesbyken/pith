@@ -4,6 +4,10 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: Pith no longer reads the focused window every time the page changes while no text box is focused. In Chrome, a playing video or a moving scrollbar could make Pith look at the window many times a second, and some people saw Chrome freeze briefly. It now looks again only when focus moves, when you type, or while a text box is focused.
+
 ## [0.4.1] - 2026-12-09
 
 ### Added
