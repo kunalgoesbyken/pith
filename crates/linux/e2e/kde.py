@@ -249,6 +249,13 @@ def support_rows(binary):
     return [("Support", "KDE Plasma is supported", supported == "supported", supported)]
 
 
+def section(name, produce):
+    try:
+        return produce()
+    except Exception as error:
+        return [(name, "section ran", False, repr(error))]
+
+
 def main():
     require_session()
     parser = argparse.ArgumentParser()
@@ -257,11 +264,16 @@ def main():
         parser.add_argument(f"--{name}", required=True)
     options = parser.parse_args()
     rows = []
-    rows += support_rows(options.support)
-    rows += frame_rows(options.frame)
-    rows += probe_rows(options.probe, options.frame, options.fakekey)
-    rows += ghost_rows(options.ghost, options.frame)
-    rows += keys_rows(options.keys, options.probe, options.frame, options.fakekey)
+    rows += section("Support", lambda: support_rows(options.support))
+    rows += section("KWin", lambda: frame_rows(options.frame))
+    rows += section(
+        "GTK 3", lambda: probe_rows(options.probe, options.frame, options.fakekey)
+    )
+    rows += section("Overlay", lambda: ghost_rows(options.ghost, options.frame))
+    rows += section(
+        "Keys",
+        lambda: keys_rows(options.keys, options.probe, options.frame, options.fakekey),
+    )
     harness.report(rows)
     sys.exit(0 if all(ok is not False for _, _, ok, _ in rows) else 1)
 

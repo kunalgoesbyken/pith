@@ -5,7 +5,7 @@ apt-get update
 apt-get install -y --no-install-recommends \
   kwin-wayland kwin-common kglobalacceld dbus dbus-x11 at-spi2-core python3 python3-gi gir1.2-gtk-3.0 \
   libegl-mesa0 libgl1-mesa-dri libglx-mesa0 xwayland xauth wayland-utils kde-spectacle imagemagick \
-  fonts-dejavu-core libcap2-bin ca-certificates
+  fonts-dejavu-core libcap2-bin ca-certificates qt6-wayland xkb-data
 setcap -r /usr/bin/kwin_wayland || true
 useradd --create-home --uid 1000 tester
 install -d -m 0777 "$PITH_E2E_SHOTS"
