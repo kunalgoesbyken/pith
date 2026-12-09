@@ -152,6 +152,10 @@ impl Reader {
         self.changes.changed();
     }
 
+    pub fn activity(&self) {
+        self.changes.activity();
+    }
+
     pub fn request(&self, id: u64) {
         let _ = self.pokes.send(Poke::Key(id));
     }

@@ -278,7 +278,7 @@ impl App {
         self.scheduled_update_check();
         self.presenter.poll(&self.prefs);
         if self.engine.config().enabled {
-            self.reader.poke();
+            self.reader.activity();
         }
         self.drain()
     }
