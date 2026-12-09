@@ -142,6 +142,32 @@ jobs:
           path: pith-wayland-shots
           if-no-files-found: ignore
 
+  kde:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PITH_E2E_SHOTS: ${{ github.workspace }}/pith-kde-shots
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo build --locked -p pith-linux --example probe --example ghost --example keys --example support --example frame --example fakekey --features e2e
+      - name: KWin headless
+        run: >
+          docker run --rm -e CI=true -e PITH_E2E_SHOTS -v "$PWD":/work -w /work debian:trixie
+          sh crates/linux/e2e/kde-container.sh crates/linux/e2e/kde.py --ci-runner
+          --probe target/debug/examples/probe --ghost target/debug/examples/ghost
+          --keys target/debug/examples/keys --support target/debug/examples/support
+          --frame target/debug/examples/frame --fakekey target/debug/examples/fakekey
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: kde-screenshots
+          path: pith-kde-shots
+          if-no-files-found: ignore
+
   package:
     if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/linux-package.yml
