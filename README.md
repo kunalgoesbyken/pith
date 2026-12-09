@@ -104,7 +104,7 @@ curl -fsSL https://github.com/kunalgoesbyken/pith/releases/latest/download/insta
 
 Or use [`pith_amd64.deb`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith_amd64.deb) on Ubuntu and Debian, [`pith-x86_64.AppImage`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-x86_64.AppImage) anywhere, or the [`pith-linux-x86_64.tar.gz`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-linux-x86_64.tar.gz) tarball. Arch users can build the `pith-bin` package from `packaging/aur/PKGBUILD`; see [docs/linux.md](docs/linux.md).
 
-Linux support is experimental and X11 only. Pith will not start in a Wayland session, and Wayland is the default on GNOME, Ubuntu 26.04 and Fedora. Pick an X11 session at login if your desktop still offers one. See [docs/linux.md](docs/linux.md).
+Linux support is experimental. It runs on X11 and on Wayland compositors that offer layer-shell and a virtual keyboard and that Pith can ask where the focused window is and to bind a key: sway and Hyprland. It will not start under GNOME or KDE on Wayland, which are the defaults on Ubuntu, Fedora and most distros; there, pick an X11 session at login if your desktop still offers one. The Wayland path is new and has only been run on a headless sway in CI, not yet on a real Hyprland session. See [docs/linux.md](docs/linux.md).
 
 Pith needs a CPU with AVX2 (most PCs since 2015). On an older Windows PC with AVX but no AVX2, such as a Core i7-2600K, install with `pith-setup.exe`: Pith notices the CPU, switches itself to a build made for it, which is slower, and keeps it updated.
 

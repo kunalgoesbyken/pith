@@ -1,8 +1,8 @@
-# Linux (X11, experimental)
+# Linux (X11 and Wayland, experimental)
 
-Run `pith --allow-accessibility` in an X11 session. It refuses to start in a Wayland session. Desktop accessibility must be on; the flag switches it on for the session and `SIGINT` or `SIGTERM` (Ctrl+C, a kill, a logout) restores it. A process that is killed hard leaves it on.
+Run `pith --allow-accessibility` in an X11 session, or in a Wayland session on sway or Hyprland. Under any other Wayland compositor it refuses to start and says what is missing. Desktop accessibility must be on; the flag switches it on for the session and `SIGINT` or `SIGTERM` (Ctrl+C, a kill, a logout) restores it. A process that is killed hard leaves it on.
 
-> **X11 only.** Pith refuses to start in a Wayland session, and a growing number of current desktops no longer ship an X11 session. Run `echo $XDG_SESSION_TYPE` first; it must print `x11`. If it prints `wayland`, none of the packages below will work until you log in to an X11 session.
+> **Wayland: sway and Hyprland only.** Run `echo $XDG_SESSION_TYPE`. If it prints `x11`, everything below applies as written. If it prints `wayland`, Pith works only on a compositor that offers the protocols listed in [Wayland](#wayland) and that Pith can drive over its own IPC, which today means sway and Hyprland. On GNOME, KDE Plasma and the rest it refuses to start and names what the compositor lacks; log in to an X11 session there.
 
 ## Install
 
@@ -34,7 +34,7 @@ Every file is on the GitHub release, listed in `SHA256SUMS`, and each one has a 
 - **Settings** has no window yet. Open settings opens `config.toml` with `xdg-open` (it is created with the defaults first if it is missing). Edits to the file apply the next time Pith starts; pausing and the per-app switch from the tray apply at once and are saved.
 - **Start at login** writes or removes `~/.config/autostart/pith.desktop` (under `$XDG_CONFIG_HOME`), with the path of the running binary and `--allow-accessibility` if you started with it. While the file exists Pith checks it at each start. If the program in its `Exec=` line has moved, Pith swaps in the new path and keeps your arguments, your edits and every other line. A file it cannot read is never overwritten, and an entry the desktop has disabled (`Hidden=true` or `X-GNOME-Autostart-enabled=false`) stays off.
 - **Notices** go through `org.freedesktop.Notifications`: first run, a model that fails to load, and the status when there is no tray.
-- **Build** with `cargo build --release -p pith`. CI runs the end-to-end suite on Xvfb with GTK 3 and Firefox.
+- **Build** with `cargo build --release -p pith`. CI runs the end-to-end suite on Xvfb with GTK 3 and Firefox, and a Wayland suite on a headless sway (see [Wayland](#wayland)).
 
 Which app is behind a window comes from the process that owns it. Programs run by an interpreter or a sandbox are named as follows, and Pith reads nothing from a window it cannot name:
 
@@ -49,3 +49,21 @@ Known gaps:
 - No settings window yet (Phase 2); no battery-saver pause, and no rival-tool detection on Linux.
 - GTK 4 does not report the caret position, so there is no placement in GTK 4 fields.
 - The inline ghost wraps against the monitor, not the field.
+
+## Wayland
+
+Wayland has no global key grab, no way to ask where another app's caret is and no override-redirect window, so each of those is done differently. The X11 path above is unchanged.
+
+**What Pith needs.** At start it reads the compositor's registry and refuses, naming each missing interface, unless these are all there: `wl_compositor`, `wl_shm`, `wl_seat`, `zwlr_layer_shell_v1`, `zxdg_output_manager_v1` and `zwp_virtual_keyboard_manager_v1`. It also needs a compositor it can query for the focused window and bind keys through, which is sway (`SWAYSOCK`) or Hyprland (`HYPRLAND_INSTANCE_SIGNATURE`). GNOME and KDE do not offer layer-shell and virtual-keyboard to ordinary apps, so they are refused. niri, river and labwc offer the protocols but have no runtime way to bind a key or read the focused window, so they are refused too, with a message saying so.
+
+**Caret.** AT-SPI on Wayland reports positions relative to the app window, because a client cannot know where its window is. Pith asks the compositor for the focused window's rectangle and adds it. If the compositor cannot say where the window is, Pith gets no caret position from the field instead of a wrong one. GTK 4 does not report a caret rectangle, as on X11; there the suggestion appears below the field.
+
+**Accept keys.** Pith binds the accept keys and Esc in the compositor, through `bindsym` on sway and `keyword bind` on Hyprland, only while a suggestion is shown, and removes them as soon as it is hidden. The bound key runs `dbus-send` against Pith's own `org.pith.Pith` name, so `dbus-send` must be installed. A key Pith does not act on, or does not answer within 150 ms, is removed from the binding and sent again to the focused app through a virtual keyboard, then bound again. This is the least intrusive choice that needs no extra permission: it does not put Pith on the input group (evdev), does not take the input-method slot that fcitx5 and ibus use, and does not leave Tab bound while nothing is suggested. The cost is one `dbus-send` process per accepted key, and a brief unbind during the pass-through. A key bound by the compositor cannot be told apart from a typed one by the app, so there is no fallback that grabs without a bind.
+
+**Overlay.** The suggestion is a layer-shell surface on the overlay layer with no keyboard focus and an empty input region, placed at the caret by its margins from the top-left of the output under the caret. Its colour is not sampled from the screen yet, so it uses the default tone.
+
+**Insert.** Through the accessibility interface, as on X11. There is no clipboard fallback on Wayland yet: a field that refuses the insert (Firefox, Thunderbird, LibreWolf and Tor Browser accept the call and ignore it) gets no insert.
+
+**Not covered.** Fractional and HiDPI scaling are drawn at 1x. A real Hyprland session has not been run: Hyprland's IPC is written from its documentation and has not been exercised by any test, and whether a layer surface stays above a fullscreen window there (Hyprland issue 5399 is about input-method popups) is untested. If you run Hyprland, `~/.local/share/pith/pith.log` is the first thing to attach to an issue.
+
+**What CI proves.** A Wayland job starts a headless sway (`WLR_BACKENDS=headless`, pixman) with a GTK 3 text view. It checks that Pith refuses on a headless weston that lacks layer-shell and virtual-keyboard, and names them; that it starts on sway; that the caret it reads from the field lies inside the window's rectangle even when the window is not at the screen origin; that the overlay draws above a normal and a fullscreen window (compared with `grim` screenshots); and that a bound Tab reaches Pith and is either consumed or handed back to the app typed through a virtual keyboard. It does not run the model, a tray or Hyprland.
