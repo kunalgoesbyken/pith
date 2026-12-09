@@ -1,7 +1,8 @@
 {
-  "conds": ["A", "B", "C", "D"],
+  "conds": ["A", "B", "C", "B_nopoll", "B_nohooks", "B_nouia", "B_focus", "B_notimers"],
   "rounds": 6,
   "duration": 45,
   "warmup": 10,
+  "page": "churn",
   "pithLimited": true
 }

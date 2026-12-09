@@ -6,12 +6,15 @@
   #long { width: 100%; }
   #hud { position: fixed; right: 16px; top: 16px; width: 640px; background: #111; padding: 8px; border-radius: 8px; z-index: 5; }
   #hud video, #hud canvas { display: block; width: 640px; height: 360px; background: #000; }
+  #ticker { position: fixed; left: 0; bottom: 0; width: 560px; height: 280px; overflow: hidden; background: #fff; border-top: 2px solid #333; z-index: 5; font: 12px monospace; }
+  #ticker .cell { display: inline-block; width: 80px; height: 18px; }
   #spin { position: fixed; left: 24px; top: 24px; width: 64px; height: 64px; border: 8px solid #08f; border-top-color: #f80; border-radius: 50%; animation: turn 1s linear infinite; z-index: 5; }
   @keyframes turn { to { transform: rotate(360deg); } }
 </style>
 <div id="spin"></div>
 <div id="hud"><video id="video" muted loop playsinline autoplay></video><canvas id="art" width="640" height="360"></canvas></div>
 <div id="long"></div>
+<div id="ticker"></div>
 <script>
 const ROWS = 4000;
 const ROW_PX = 60;
@@ -68,6 +71,28 @@ async function prepareVideo() {
 }
 prepareVideo();
 
+const churn = location.search.includes('churn');
+const CELLS = 280;
+const CELL_UPDATES_PER_FRAME = 60;
+const ticker = document.getElementById('ticker');
+const cells = [];
+if (churn) {
+  for (let i = 0; i < CELLS; i++) {
+    const cell = document.createElement('span');
+    cell.className = 'cell';
+    cell.textContent = String(i);
+    ticker.appendChild(cell);
+    cells.push(cell);
+  }
+  setInterval(() => {
+    const row = document.createElement('div');
+    row.textContent = 'tick ' + performance.now().toFixed(0);
+    ticker.prepend(row);
+    if (ticker.children.length > CELLS + 8) ticker.removeChild(ticker.lastChild);
+  }, 400);
+}
+let sequence = 0;
+
 let recording = false;
 let last = 0;
 let begin = 0;
@@ -85,6 +110,9 @@ new PerformanceObserver((list) => {
 
 function tick(now) {
   paint(art, now);
+  if (churn) {
+    for (let k = 0; k < CELL_UPDATES_PER_FRAME; k++) cells[(sequence++ * 7) % CELLS].textContent = String((now * (k + 1)) % 100000 | 0);
+  }
   const max = ROWS * ROW_PX - innerHeight;
   scrolled = (now * SCROLL_PX_PER_S / 1000) % max;
   scrollTo(0, scrolled);
@@ -107,6 +135,7 @@ window.__info = () => ({
   focus: document.hasFocus(),
   inner: [innerWidth, innerHeight],
   rows: document.querySelectorAll('#long p').length,
+  churn,
 });
 
 window.__start = () => {

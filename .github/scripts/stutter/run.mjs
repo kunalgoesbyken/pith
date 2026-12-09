@@ -19,6 +19,7 @@ const cfg = {
   seed: Number(env.STUTTER_SEED || Date.now() % 1_000_000_000),
   pithLimited: (env.STUTTER_PITH_LIMITED || String(plan.pithLimited)) === 'true',
   out: env.STUTTER_OUT || 'stutter-results',
+  page: env.STUTTER_PAGE || plan.page || 'static',
   pith: env.PITH_EXE,
   launcher: env.LAUNCH_EXE,
   chrome: env.CHROME_EXE || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
@@ -166,31 +167,37 @@ async function evaluate(cdp, session, expression) {
 
 const A11Y_KEYS = ['Native accessibility API', 'Web accessibility', 'Screen reader', 'HTML', 'Text metrics', 'Form controls', 'Label images', 'PDF'];
 
-function parseA11y(text) {
+function parseA11y(text, boxes) {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const values = {};
-  for (const key of A11Y_KEYS) {
-    const at = lines.findIndex((l) => l.toLowerCase().startsWith(key.toLowerCase()));
-    if (at < 0) continue;
-    const rest = lines[at].slice(key.length).replace(/^[\s:]+/, '');
-    values[key] = rest || lines[at + 1] || '';
-  }
-  return { values, lines: lines.slice(0, 80) };
+  const nodes = lines.map((l) => /^Number of accessible nodes available.*?(\d+)\.$/.exec(l)).find(Boolean);
+  const active = lines.find((l) => l.startsWith('Active assistive technology:'));
+  const referenced = lines.map((l) => /^Number of accessible nodes referenced.*?(\d+)\.$/.exec(l)).find(Boolean);
+  return {
+    nodes: nodes ? Number(nodes[1]) : null,
+    referenced: referenced ? Number(referenced[1]) : null,
+    activeAT: active ? active.slice('Active assistive technology:'.length).trim() : null,
+    boxes,
+    lines: lines.slice(0, 60),
+  };
 }
 
+const BOXES = `JSON.stringify([...document.querySelectorAll('input[type=checkbox],[role=checkbox],[aria-checked]')].map((e) => ({ id: e.id || '', checked: !!e.checked || e.getAttribute('aria-checked') === 'true', label: ((e.closest('label') || e.parentElement || e).innerText || '').split('\\n')[0].slice(0, 60) })))`;
+
 async function readA11y(cdp, session) {
-  let last = '';
+  let text = '';
+  let boxes = [];
   for (let attempt = 0; attempt < 6; attempt++) {
     try {
       await cdp.send('Page.reload', {}, session);
       await sleep(1500 + attempt * 500);
-      last = await evaluate(cdp, session, 'document.body ? document.body.innerText : ""');
-      if (last && last.length > 40) break;
+      text = await evaluate(cdp, session, 'document.body ? document.body.innerText : ""');
+      boxes = JSON.parse(await evaluate(cdp, session, BOXES));
+      if (text && text.length > 40) break;
     } catch (error) {
-      last = `error: ${error.message}`;
+      text = `error: ${error.message}`;
     }
   }
-  return parseA11y(last);
+  return parseA11y(text, boxes);
 }
 
 async function waitFor(check, timeout, step = 500) {
@@ -275,7 +282,7 @@ async function runOne(condName, round, index, server) {
       '--start-maximized',
       '--disable-features=Translate',
       ...(def.flags || []),
-      `http://127.0.0.1:${server.port}/`,
+      `http://127.0.0.1:${server.port}/${cfg.page === 'churn' ? '?churn=1' : ''}`,
     ];
     chromePid = launchLimited(cfg.chrome, args, {});
     const version = await waitFor(async () => {
@@ -414,7 +421,7 @@ function summarize(results, meta) {
   const B = (pick) => by('B', pick);
   const lines = [];
   lines.push('## Stutter measurement', '');
-  lines.push(`Runner image ${env.ImageVersion || '?'}, Chrome ${meta.chrome || '?'}, ${meta.cores} cores, ${meta.memGb} GB. Seed ${cfg.seed}. ${cfg.rounds} rounds, ${cfg.warmup} s warmup, ${cfg.duration} s measured per run, order shuffled inside each round.`);
+  lines.push(`Runner image ${env.ImageVersion || '?'}, Chrome ${meta.chrome || '?'}, ${meta.cores} cores, ${meta.memGb} GB. Seed ${cfg.seed}. Page: ${cfg.page}. ${cfg.rounds} rounds, ${cfg.warmup} s warmup, ${cfg.duration} s measured per run, order shuffled inside each round.`);
   lines.push(`Video: ${meta.video}. Pith token: ${[...new Set(good.filter((r) => r.pith).map((r) => r.pith.token))].join(', ') || 'n/a'}. Failed runs: ${results.length - good.length}.`, '');
   lines.push('Per-run values, medians over runs. Frames are requestAnimationFrame deltas on the test page; RTT is a Browser.getVersion round trip (browser UI thread).', '');
   lines.push('| cond | runs | fps | frames >33 | >50 | >100 | p95 ms | p99 ms | max ms | longtasks | longtask ms | RTT p99 | RTT max | RTT >50 | chrome cpu ms/s | pith cpu ms/s | reads/s | read ms/s | p(>50 vs A) | p(p99 vs A) | p(>50 vs B) | p(p99 vs B) |');
@@ -428,13 +435,13 @@ function summarize(results, meta) {
   lines.push('', 'p-values are two-sided Mann-Whitney U on per-run values (exact permutation when 22 or fewer runs in total, `~` marks a normal approximation).', '');
   lines.push('Per-run frames over 50 ms, by condition, in run order:', '');
   for (const name of names) lines.push(`- ${name}: ${by(name, (r) => r.frames.over50).join(', ')}`);
-  lines.push('', 'Chrome accessibility mode (as read from chrome://accessibility before the warmup, then after the measured window), one line per run:', '');
+  lines.push('', 'Chrome accessibility, read from chrome://accessibility before the warmup and after the measured window (accessible nodes, active assistive technology, ticked boxes):', '');
   for (const r of good) {
-    const show = (a) => Object.entries(a?.values || {}).filter(([k]) => /^(Native|Web)/.test(k)).map(([k, v]) => `${k}=${v}`).join('; ') || 'unparsed';
-    lines.push(`- ${r.id}: pre [${show(r.a11yPre)}] post [${show(r.a11yPost)}] fg ${r.fgStart?.name}/${r.fgEnd?.name}`);
+    const show = (a) => `nodes ${a?.nodes ?? '?'}, AT ${a?.activeAT ?? '?'}, ticked [${(a?.boxes || []).filter((b) => b.checked).map((b) => b.label || b.id).join('; ')}]`;
+    lines.push(`- ${r.id}: pre {${show(r.a11yPre)}} post {${show(r.a11yPost)}} fg ${r.fgStart?.name}/${r.fgEnd?.name}`);
   }
-  const first = good[0];
-  if (first) lines.push('', 'First run, raw top of chrome://accessibility after the run:', '', '```', ...(first.a11yPost?.lines || []).slice(0, 40), '```');
+  const first = good.find((r) => r.cond === 'B') || good[0];
+  if (first) lines.push('', `Raw top of chrome://accessibility after ${first.id}:`, '', '```', ...(first.a11yPost?.lines || []).slice(0, 30), '```');
   for (const r of results.filter((x) => x.error)) lines.push('', `Failed ${r.id}:`, '', '```', r.error.slice(0, 1500), '```');
   return lines.join('\n');
 }
