@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Ask a question or share an idea
+    url: https://github.com/kunalgoesbyken/pith/discussions
+    about: Questions, ideas and show-and-tell go in Discussions.
   - name: Report a security problem
     url: https://github.com/kunalgoesbyken/pith/security/advisories/new
     about: Report it privately here, not in a public issue. See SECURITY.md.
