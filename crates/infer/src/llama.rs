@@ -34,8 +34,8 @@ impl LlamaModelHandle {
     }
 
     pub fn load_with_runtime(path: &Path, runtime: InferenceRuntime) -> Result<Self, String> {
-        if runtime == InferenceRuntime::Gpu && !crate::VULKAN_ENABLED {
-            return Err("this build does not include Vulkan support".into());
+        if runtime == InferenceRuntime::Gpu && !crate::GPU_ENABLED {
+            return Err("this build does not include GPU support".into());
         }
         let mut backend = LlamaBackend::init().map_err(|e| e.to_string())?;
         backend.void_logs();
@@ -57,7 +57,7 @@ impl LlamaModelHandle {
                             device.memory_free,
                         )
                     })
-                    .ok_or("no supported Vulkan GPU was found")?;
+                    .ok_or("no supported GPU was found")?;
                 pith_core::log(&format!(
                     "loading on {} ({})",
                     device.description, device.name

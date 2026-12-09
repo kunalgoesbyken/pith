@@ -12,6 +12,7 @@ workspace = true
 [features]
 e2e = ["pith-linux/e2e", "dep:serde_json"]
 vulkan = ["pith-infer/vulkan"]
+metal = ["pith-infer/metal"]
 
 [dependencies]
 pith-core.workspace = true

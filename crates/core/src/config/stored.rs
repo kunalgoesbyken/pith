@@ -136,7 +136,7 @@ fn resolved(path: &Path) -> PathBuf {
 
 fn folded(path: &Path) -> String {
     let text = resolved(path).to_string_lossy().into_owned();
-    if cfg!(windows) {
+    if cfg!(any(windows, target_os = "macos")) {
         text.to_lowercase()
     } else {
         text

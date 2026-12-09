@@ -609,9 +609,15 @@ fn the_stores_own_files_are_refused_as_an_export_target_however_they_are_spelled
         assert!(is_store_file(&store, &target), "{target:?}");
     }
     let upper = dir.join("MEMORY.BIN");
-    assert_eq!(is_store_file(&store, &upper), cfg!(windows));
+    assert_eq!(
+        is_store_file(&store, &upper),
+        cfg!(any(windows, target_os = "macos"))
+    );
     let upper_new = dir.join("Memory.Bin.Bad");
-    assert_eq!(is_store_file(&store, &upper_new), cfg!(windows));
+    assert_eq!(
+        is_store_file(&store, &upper_new),
+        cfg!(any(windows, target_os = "macos"))
+    );
 }
 
 #[test]

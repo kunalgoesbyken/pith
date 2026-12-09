@@ -246,7 +246,7 @@ fn performance_rows(model: &Model) -> Vec<Row> {
     );
     let mut rows = Vec::new();
     if config.remote_url.is_none()
-        && (pith_infer::VULKAN_ENABLED || config.inference_runtime == InferenceRuntime::Gpu)
+        && (pith_infer::GPU_ENABLED || config.inference_runtime == InferenceRuntime::Gpu)
     {
         let runtimes = choice(
             [
@@ -270,10 +270,10 @@ fn performance_rows(model: &Model) -> Vec<Row> {
             _ => "",
         };
         let row = Row::titled("Run the model on")
-            .caption(if pith_infer::VULKAN_ENABLED {
+            .caption(if pith_infer::GPU_ENABLED {
                 "Uses the CPU if the GPU can't start the model."
             } else {
-                "GPU requires a Pith build with Vulkan support."
+                "GPU requires a Pith build with GPU support."
             })
             .segments(runtimes);
         rows.push(if active.is_empty() {
