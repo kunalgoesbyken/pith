@@ -120,7 +120,7 @@ fn start() -> Result<(), String> {
             start,
             insert: InsertPolicy::Auto,
             observer: Observer::default(),
-            launch_agent: launch_agent(),
+            launch_agent: if roots.portable { None } else { launch_agent() },
         },
     )
 }
