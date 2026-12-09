@@ -50,11 +50,15 @@ def press(fakekey, *codes):
 
 
 def screenshot(path):
-    subprocess.run(
+    taken = subprocess.run(
         ["spectacle", "--background", "--nonotify", "--fullscreen", "--output", str(path)],
-        check=True,
+        env=dict(os.environ, QT_QPA_PLATFORM="wayland"),
+        capture_output=True,
+        text=True,
         timeout=SHOT_SECONDS,
     )
+    if taken.returncode != 0 or not pathlib.Path(path).exists():
+        raise RuntimeError(f"spectacle exit {taken.returncode}: {taken.stdout} {taken.stderr}")
 
 
 def region(source, rect, path):
