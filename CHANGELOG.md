@@ -4,6 +4,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-10
+
 ### Added
 
 - An experimental macOS build. It reads the text box through the Accessibility API, shows the suggestion in a small overlay window, takes Tab through an event tap and lives in the menu bar. Settings are in `config.toml` only. It has not been tried on a real Mac yet.
@@ -357,7 +359,8 @@ First release. Windows first, with an experimental Linux build.
 - Every release has `pith.exe`, a portable zip, the Linux tarball and a `SHA256SUMS` file, each with a GitHub build attestation. See [docs/verify.md](docs/verify.md).
 - `pith.exe` is not code-signed yet.
 
-[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/kunalgoesbyken/pith/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/kunalgoesbyken/pith/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/kunalgoesbyken/pith/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kunalgoesbyken/pith/compare/v0.3.5...v0.4.0
