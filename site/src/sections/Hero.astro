@@ -15,7 +15,7 @@ const ghost = 'in grey.'.split(' ');
 <section class="hero" id="top">
   <div class="hero__inner container">
     <h1 class="hero__head">{typed.slice(0, -1).map((word, i) => <span class="hero__word" style={`--i:${i}`}>{word} </span>)}<span class="hero__tail"><span class="hero__word" style={`--i:${typed.length - 1}`}>{typed[typed.length - 1]}</span><span class="hero__caret" style={`--i:${typed.length}`} aria-hidden="true"><span class="caret caret--display caret--blink"></span></span></span>{ghost.map((word, i) => <span class="hero__word hero__word--ghost" style={`--i:${typed.length + i + 2}`}>{i === 0 ? ' ' : ''}{word}{i < ghost.length - 1 ? ' ' : ''}</span>)}</h1>
-    <p class="lead hero__lead">Free, open source autocomplete for any app. Runs on your CPU, GPU optional, no account.</p>
+    <p class="lead hero__lead">Free, open source AI autocomplete for Windows and Linux. Offline, on your CPU, GPU optional, no account.</p>
     <div class="actions hero__actions">
       <a class="btn" href={links.download} data-os="windows">
         <Mark svg={windows} />Download for Windows

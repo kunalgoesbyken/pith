@@ -1,0 +1,36 @@
+---
+import Article from '../layouts/Article.astro';
+import { links } from '../content/links';
+
+const title = 'About Pith, a free offline AI typing assistant';
+const description = 'Pith is a free, open-source AI typing assistant for Windows. Who makes it, how to contact the maintainer, and the licence it comes under.';
+---
+
+<Article title={title} description={description}>
+  <h1>About Pith</h1>
+  <p class="lead">Pith is a free, open-source AI typing assistant. It shows the rest of your sentence in grey as you type, using a small model that runs on your own CPU.</p>
+
+  <h2>Who makes it</h2>
+  <p>Pith is made by <a href="https://github.com/kunalgoesbyken">Kunal Roy Choudhury</a>, who is also its only maintainer. It is built in Rust on llama.cpp. The code, the releases and the issue tracker are on <a href={links.repo}>GitHub</a>.</p>
+
+  <h2>Contact</h2>
+  <ul>
+    <li>Questions, bugs and ideas: <a href={`${links.repo}/issues`}>open an issue on GitHub</a>.</li>
+    <li>Security problems: use <a href={`${links.repo}/security/advisories/new`}>private vulnerability reporting</a> instead of a public issue.</li>
+  </ul>
+
+  <h2>Licence and terms</h2>
+  <p>Pith is free software under the <a href={links.licence}>GPL-3.0 licence</a>. You can use, study, change and share it. It comes with no warranty, as the licence says. The four models it can download are Apache 2.0.</p>
+
+  <h2>More</h2>
+  <ul>
+    <li><a href="/ai-autocomplete-for-windows">AI autocomplete for Windows</a>: how Pith works, which apps it works in and how fast the models are.</li>
+    <li><a href="/cotypist-for-windows">Cotypist alternative for Windows</a>: Pith compared with Cotypist and Lightkey.</li>
+    <li><a href="/privacy">Privacy</a>: what stays on your PC and what the network is used for.</li>
+    <li><a href="/code-signing">Code signing policy</a>.</li>
+  </ul>
+  <div class="actions">
+    <a class="btn" href={links.setup}>Download for Windows</a>
+    <a href="/">Pith home page</a>
+  </div>
+</Article>

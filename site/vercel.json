@@ -7,6 +7,12 @@
       "has": [{ "type": "host", "value": "pith.kunalrc.xyz" }],
       "destination": "https://pithtype.com/$1",
       "permanent": true
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "www.pithtype.com" }],
+      "destination": "https://pithtype.com/$1",
+      "permanent": true
     }
   ],
   "headers": [
