@@ -15,6 +15,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - Windows: the 4-times-a-second background check no longer reads the focused window when no text box is being tracked. In Chrome that read ran all the time and roughly doubled its CPU use, even with nothing focused. Text boxes are still picked up the moment they get focus.
+- Windows: the thread choices in Settings are greyed out and ignored while GPU inference is selected, and the screen-sharing switch is now named Hide Pith from screen sharing and screenshots, with a note that it hides Pith's windows too and how to turn it off to include Pith in screenshots. Thanks to CoolNinja2009.
 
 ## [0.4.2] - 2026-12-09
 
