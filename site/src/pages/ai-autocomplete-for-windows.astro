@@ -7,10 +7,10 @@ const description = 'Pith adds AI autocomplete to Windows apps. A small model on
 
 const faq = [
   { q: 'Is it free?', a: 'Yes. Pith is GPL-3.0 open source, with no account and no word limit.' },
-  { q: 'Does it need a GPU or internet?', a: 'No GPU. 8 GB of RAM is enough and the CPU needs AVX2, which most PCs since 2015 have; on an older PC with only AVX, the installer switches itself to a slower build that runs there. It needs the internet once, to download the model.' },
+  { q: 'Does it need a GPU or internet?', a: 'No GPU needed, but you can use one: run a local llama.cpp server on it and point Pith at it with remote_url, and your text still stays on your PC. 8 GB of RAM is enough and the CPU needs AVX2, which most PCs since 2015 have; on an older PC with only AVX, the installer switches itself to a slower build that runs there. It needs the internet once, to download the model.' },
   { q: 'Does it work in Google Docs?', a: 'Not yet. Google Docs draws its own text, so Pith has nothing to read there.' },
   { q: 'Will Windows warn me when I install it?', a: 'Probably. The files are not code-signed yet, so Windows may say the publisher is unknown. Click More info, then Run anyway. You can check the download against the checksums on the release page first.' },
-  { q: 'Does it work on Linux?', a: 'There is an experimental build for X11 sessions. It does not start in a Wayland session.' },
+  { q: 'Does it work on Linux?', a: 'There is an experimental build. It runs on X11 and on Wayland under KDE Plasma, sway and Hyprland. It does not start under GNOME on Wayland.' },
 ];
 
 const models = [
@@ -84,7 +84,7 @@ const models = [
   <p>Prefer no installer? Download <a href={links.download}>pith.exe</a> and run it. Or use <a href="https://scoop.sh">Scoop</a>:</p>
   <pre><code>scoop bucket add pith https://github.com/kunalgoesbyken/pith
 scoop install pith</code></pre>
-  <p>Linux support is experimental and X11 only. See the <a href={links.linux}>Linux notes</a>. Coming from Cotypist? See how Pith compares on the <a href="/cotypist-for-windows">Cotypist for Windows</a> page.</p>
+  <p>Linux support is experimental: X11, plus Wayland on KDE Plasma, sway and Hyprland. See the <a href={links.linux}>Linux notes</a>. Coming from Cotypist? See how Pith compares on the <a href="/cotypist-for-windows">Cotypist for Windows</a> page.</p>
 
   <h2>Questions</h2>
   <div class="faq-list">
