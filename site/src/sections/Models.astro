@@ -72,7 +72,8 @@ const slowest = Math.max(...models.map((model) => model.keystrokeMs));
     .models__table td { display: flex; justify-content: space-between; gap: var(--space-md); padding-block: var(--space-xs); font-size: var(--text-sm); }
     .models__table td::before { content: attr(data-label); align-self: center; color: var(--color-muted); font: 400 var(--text-sm) / 1.4 var(--font-body); letter-spacing: 0; }
     .models__table td.model__saved { font-size: var(--text-display-s); margin-block: var(--space-xs); }
-    .model__speed-in { flex: 0 1 60%; justify-items: end; }
-    .model__bar { justify-self: stretch; }
+    .models__table td.model__speed { display: grid; grid-template-columns: 1fr auto; row-gap: var(--space-xs); }
+    .model__speed-in { display: contents; }
+    .model__bar { grid-column: 1 / -1; order: 1; }
   }
 </style>
