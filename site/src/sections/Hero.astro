@@ -14,7 +14,7 @@ const ghost = 'in grey.'.split(' ');
 
 <section class="hero" id="top">
   <div class="hero__inner container">
-    <h1 class="hero__head">{typed.map((word, i) => <span class="hero__word" style={`--i:${i}`}>{word}{i < typed.length - 1 ? ' ' : ''}</span>)}<span class="hero__caret" style={`--i:${typed.length}`} aria-hidden="true"><span class="caret caret--display caret--blink"></span></span>{ghost.map((word, i) => <span class="hero__word hero__word--ghost" style={`--i:${typed.length + i + 2}`}>{i === 0 ? ' ' : ''}{word}{i < ghost.length - 1 ? ' ' : ''}</span>)}</h1>
+    <h1 class="hero__head">{typed.slice(0, -1).map((word, i) => <span class="hero__word" style={`--i:${i}`}>{word} </span>)}<span class="hero__tail"><span class="hero__word" style={`--i:${typed.length - 1}`}>{typed[typed.length - 1]}</span><span class="hero__caret" style={`--i:${typed.length}`} aria-hidden="true"><span class="caret caret--display caret--blink"></span></span></span>{ghost.map((word, i) => <span class="hero__word hero__word--ghost" style={`--i:${typed.length + i + 2}`}>{i === 0 ? ' ' : ''}{word}{i < ghost.length - 1 ? ' ' : ''}</span>)}</h1>
     <p class="lead hero__lead">Free, open source autocomplete for any app. Runs on your CPU, GPU optional, no account.</p>
     <div class="actions hero__actions">
       <a class="btn" href={links.download} data-os="windows">
@@ -51,6 +51,7 @@ const ghost = 'in grey.'.split(' ');
   .hero__inner { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
   .hero__head { max-width: 14ch; font-size: var(--text-display); }
   .hero__word { display: inline-block; white-space: pre; }
+  .hero__tail { white-space: nowrap; }
   .hero__word--ghost { color: var(--color-ghost); }
   .hero__lead { margin-top: var(--space-lg); max-width: 34em; color: var(--color-ink-2); text-wrap: balance; }
   .hero__actions { justify-content: center; margin-block: var(--space-xl) var(--space-md); }

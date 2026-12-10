@@ -62,7 +62,7 @@ const items = [
   .nav__home { display: block; padding: var(--space-2xs) 0; border-radius: var(--radius-key); text-decoration: none; }
   nav { margin-left: auto; }
   .nav__links { display: flex; gap: var(--space-2xs); margin: 0; padding: 0; list-style: none; }
-  .nav__links a { display: block; padding: var(--space-xs) var(--space-md); border-radius: var(--radius-pill); color: var(--color-ink-2); font-size: var(--text-sm); font-weight: 500; text-decoration: none; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .nav__links a { display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-md); border-radius: var(--radius-pill); color: var(--color-ink-2); font-size: var(--text-sm); font-weight: 500; text-decoration: none; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
   .nav__links a:hover, .nav__links a[aria-current] { background: var(--color-paper-2); color: var(--color-ink); }
   .nav__links a:focus-visible { outline-offset: 0; }
   .nav__star { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: 44px; padding: 0 var(--space-md); border: 1px solid var(--color-rule-2); border-radius: var(--radius-pill); color: var(--color-ink); font-size: var(--text-sm); font-weight: 600; text-decoration: none; transition: background-color var(--dur-micro) var(--ease-out); }
@@ -74,6 +74,6 @@ const items = [
   }
   @keyframes drop { from { opacity: 0; translate: 0 calc(var(--move-m) * -1); } }
   @media (max-width: 52rem) { .nav__links { display: none; } nav { margin-left: 0; } .nav__star { margin-left: auto; } }
-  @media (max-width: 24rem) { .nav__pill { gap: var(--space-xs); padding-left: var(--space-md); } .nav__star { padding: 0 var(--space-sm); } .nav__star-label { display: none; } }
+  @media (max-width: 30rem) { .nav__pill { gap: var(--space-xs); padding-left: var(--space-md); } .nav__star { padding: 0 var(--space-sm); } .nav__star-label { display: none; } }
   @media (max-width: 21rem) { .nav__pill { gap: var(--space-2xs); } .nav__star-count { display: none; } }
 </style>
