@@ -14,10 +14,10 @@ const bars = [
 
 const specs = [
   { figure: `${release?.exeMb ?? 14} MB`, body: 'One exe. No webview, no runtime to install.' },
-  { figure: 'No GPU', body: 'Any CPU with AVX2, most PCs since 2015.' },
+  { figure: 'GPU optional', body: 'Runs on any CPU with AVX2, most PCs since 2015. Got a GPU? Point Pith at a local llama.cpp server and it uses that, still on your PC.' },
 ];
 
-const settingsShot = { src: '/img/settings-general.webp', width: 960, height: 760 };
+const settingsShot = { src: '/img/settings-general.webp', width: 946, height: 753 };
 
 const switches = [
   { term: 'Send what you type', detail: 'Kept in memory, never sent.', on: false, locked: true },
@@ -113,7 +113,7 @@ const switches = [
   .spec dd { max-width: 40ch; margin: 0; color: var(--color-on-dark-muted); text-wrap: pretty; }
 
   .privacy { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap-columns); margin-top: var(--section-gap); }
-  .privacy__head { display: grid; align-content: start; gap: var(--space-lg); }
+  .privacy__head { position: sticky; top: 9rem; align-self: start; display: grid; align-content: start; gap: var(--space-lg); }
   .privacy__head p:not(:last-child) { color: var(--color-on-dark-muted); }
   .switches { margin: 0; }
   .switch { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: var(--space-lg); padding-block: var(--space-lg); }
@@ -141,6 +141,7 @@ const switches = [
     .shot h3 { font-size: var(--text-lg); }
     .privacy, .switch { grid-template-columns: minmax(0, 1fr); gap: var(--space-xs); }
     .privacy { gap: var(--space-xl); }
+    .privacy__head { position: static; }
   }
   @media (max-width: 40rem) {
     .ram__row dd { grid-template-columns: minmax(0, 1fr) 6rem; }
