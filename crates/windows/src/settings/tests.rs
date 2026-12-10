@@ -1864,6 +1864,58 @@ fn the_model_page_shows_runtime_choices_and_reports_cpu_fallback() {
 }
 
 #[test]
+fn cpu_thread_choices_are_disabled_when_gpu_is_selected() {
+    let _ui = ui::one_window_at_a_time();
+    let overview = models_overview(&CATALOG_DOWNLOADED, ModelStage::Ready);
+    for (runtime, enabled) in [
+        (InferenceRuntime::Cpu, true),
+        (InferenceRuntime::Gpu, false),
+    ] {
+        let config = Config {
+            inference_runtime: runtime,
+            ..Config::default()
+        };
+        let layout = built(Page::Model, &config, &overview);
+        let threads: Vec<_> = layout
+            .controls
+            .iter()
+            .filter(|placed| {
+                matches!(
+                    placed.item.action,
+                    action::Action::Apply(Setting::Threads(_))
+                )
+            })
+            .collect();
+        assert!(!threads.is_empty());
+        assert!(threads.iter().all(|placed| placed.item.enabled == enabled));
+    }
+}
+
+#[test]
+fn a_gpu_thread_click_cannot_apply_a_setting() {
+    let _ui = ui::one_window_at_a_time();
+    let config = Config {
+        inference_runtime: InferenceRuntime::Gpu,
+        ..Config::default()
+    };
+    let window = open(&config);
+    window.show_page(Page::Model);
+    let id = read(|model| {
+        model
+            .layout
+            .controls
+            .iter()
+            .find(|placed| placed.item.action == action::Action::Apply(Setting::Threads(1)))
+            .map(|placed| placed.id)
+    })
+    .flatten()
+    .unwrap();
+    take_events();
+    send(window.hwnd(), WM_CLICKED, id as usize, 0);
+    assert!(take_events().is_empty());
+}
+
+#[test]
 fn the_model_page_has_a_row_per_catalog_entry_with_the_buttons_its_state_allows() {
     let _ui = ui::one_window_at_a_time();
     let overview = models_overview(&CATALOG_DOWNLOADED, ModelStage::Ready);

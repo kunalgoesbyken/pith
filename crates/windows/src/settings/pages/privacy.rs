@@ -13,7 +13,7 @@ const READS: &str = "Reads the text around your caret to write a suggestion. Ski
 
 const RECENT: &str = "Uses text from windows you looked at in the last 45 minutes, and says where it came from. Kept in memory only, cleared when you pause, lock or quit. Skips password boxes, sign-in pages, private windows and blocked apps.";
 
-const HIDE: &str = "Keeps suggestions out of screen sharing (Zoom, Meet, Teams), screenshots and the Snipping Tool. You still see them. Windows 10 version 2004 or newer; older builds show an empty box.";
+const HIDE: &str = "Hides Pith's windows and suggestions from screen sharing, screenshots and the Snipping Tool. Turn off to include Pith in captures. Requires Windows 10 version 2004 or newer; older builds show an empty box.";
 const ASK: &str = "Press a key you set in Shortcuts to ask about the window in front of you. Read once, only on that key, and shown with where it was found. Skips password boxes and private windows. Nothing is saved or sent.";
 
 const FACT_CHECK: &str = "Offers a fix when a day, date, time, amount or number you type differs from a window you looked at or Memory. Careful on purpose: quiet when unsure.";
@@ -35,10 +35,10 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
     sheet.list(vec![
         Row::titled("Where your text goes").caption(&model.config.reach().footer()),
         Row::titled("What Pith reads").caption(READS),
-        Row::titled("Hide suggestions from screen sharing and screenshots")
+        Row::titled("Hide Pith from screen sharing and screenshots")
             .caption(HIDE)
             .control(switch(
-                "Hide suggestions from screen sharing and screenshots",
+                "Hide Pith from screen sharing and screenshots",
                 model.config.hide_from_capture,
                 Setting::HideFromCapture,
             )),

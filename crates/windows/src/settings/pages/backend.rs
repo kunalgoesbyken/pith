@@ -243,7 +243,10 @@ fn performance_rows(model: &Model) -> Vec<Row> {
             .map(|threads| (thread_label(threads), threads)),
         Some(config.threads),
         Setting::Threads,
-    );
+    )
+    .into_iter()
+    .map(|item| item.enabled(config.inference_runtime != InferenceRuntime::Gpu))
+    .collect();
     let mut rows = Vec::new();
     if config.remote_url.is_none()
         && (pith_infer::GPU_ENABLED || config.inference_runtime == InferenceRuntime::Gpu)

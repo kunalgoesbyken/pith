@@ -222,6 +222,7 @@ fn click(window: HWND, id: i32) {
         model
             .layout
             .control(id)
+            .filter(|placed| placed.item.enabled)
             .map(|placed| placed.item.action.clone())
     })
     .flatten() else {

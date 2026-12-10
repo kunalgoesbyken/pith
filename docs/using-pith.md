@@ -25,7 +25,7 @@ Pith pauses and frees the model while Windows battery saver is on.
 
 ## Screen sharing and screenshots
 
-On Windows, the suggestion, the pill and the label under a suggestion are hidden from screen capture by default, so Zoom, Google Meet, Teams, a screenshot, the Snipping Tool and a screen recording show your text without them. You still see them on your own screen. The switch is Hide suggestions from screen sharing and screenshots in Settings, Privacy & data, or `hide_from_capture = false` in `config.toml`, and it applies at once.
+On Windows, Pith's suggestions and windows are hidden from screen capture by default, so Zoom, Google Meet, Teams, a screenshot, the Snipping Tool and a screen recording do not show them. You still see them on your own screen. To include Pith in screenshots, turn off Hide Pith from screen sharing and screenshots in Settings, Privacy & data; the switch applies at once. You can also set `hide_from_capture = false` in `config.toml` and restart Pith.
 
 - It uses `SetWindowDisplayAffinity` with `WDA_EXCLUDEFROMCAPTURE`, which Windows 10 version 2004 (build 19041) and newer support. On an older build Windows shows an empty box where the suggestion is, and Pith says so once in `pith.log`. If Windows refuses the call, Pith logs the reason once and the suggestion stays visible in captures.
 - It works only while the Desktop Window Manager draws the desktop, and it does not stop someone from photographing your screen.
