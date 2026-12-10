@@ -1,0 +1,41 @@
+---
+import Article from '../layouts/Article.astro';
+import { links } from '../content/links';
+
+const title = 'Pith privacy: an offline autocomplete that sends nothing';
+const description = 'What Pith reads, what it keeps on your PC and what it uses the network for. No account, no telemetry, and your typing is never sent.';
+---
+
+<Article title={title} description={description}>
+  <h1>Pith privacy</h1>
+  <p class="lead">Pith runs the AI model on your own CPU. What you type stays in memory on your PC and is never sent anywhere.</p>
+
+  <h2>What Pith reads</h2>
+  <ul>
+    <li>The text in the box you are typing in, to build a suggestion. It is held in memory and never written to disk.</li>
+    <li>Password fields, password managers and sign-in screens are never read.</li>
+    <li>On Windows there is no keyboard hook, so Pith never sees your keystrokes.</li>
+  </ul>
+
+  <h2>What it keeps</h2>
+  <p>Pith has no account and no telemetry. Features that remember things, such as your writing style, facts about you and long-term memory, are off until you turn them on. When on, they save on this PC only, and Windows encrypts the files with your Windows account. <strong>Delete model and data</strong> in Settings removes them.</p>
+
+  <h2>What uses the network</h2>
+  <ul>
+    <li>One download of the model from Hugging Face, with a checksum check.</li>
+    <li>A check for a newer release on GitHub, when Pith starts, once a day and when you click Check for updates. It sends no text and no identifier. You can switch it off in Settings, General.</li>
+    <li>A few downloads only if you turn on the feature that needs them, such as dictation.</li>
+  </ul>
+  <p>If you set <code>remote_url</code> yourself, the text before the caret goes to that server. Pith then says so in the tray tooltip, the Settings footer and the welcome window.</p>
+
+  <h2>This website</h2>
+  <p>This site uses Vercel Web Analytics to count page views. It sets no cookies.</p>
+
+  <h2>Full policy</h2>
+  <p>The <a href={links.privacy}>full privacy policy</a> on GitHub lists every file Pith writes and every connection it makes. The code is open, so you can check it in the <a href={links.repo}>repository</a>.</p>
+  <div class="actions">
+    <a class="btn" href={links.setup}>Download for Windows</a>
+    <a href="/about">About Pith</a>
+    <a href="/ai-autocomplete-for-windows">AI autocomplete for Windows</a>
+  </div>
+</Article>
