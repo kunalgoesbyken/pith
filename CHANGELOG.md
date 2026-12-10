@@ -4,6 +4,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-10
+
 ### Added
 
 - An experimental macOS build. It reads the text box through the Accessibility API, shows the suggestion in a small overlay window, takes Tab through an event tap and lives in the menu bar. Settings are in `config.toml` only. It has not been tried on a real Mac yet.
@@ -13,6 +15,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - Windows: the 4-times-a-second background check no longer reads the focused window when no text box is being tracked. In Chrome that read ran all the time and roughly doubled its CPU use, even with nothing focused. Text boxes are still picked up the moment they get focus.
+- Windows: the thread choices in Settings are greyed out and ignored while GPU inference is selected, and the screen-sharing switch is now named Hide Pith from screen sharing and screenshots, with a note that it hides Pith's windows too and how to turn it off to include Pith in screenshots. Thanks to CoolNinja2009.
 
 ## [0.4.2] - 2026-12-09
 
@@ -357,7 +360,8 @@ First release. Windows first, with an experimental Linux build.
 - Every release has `pith.exe`, a portable zip, the Linux tarball and a `SHA256SUMS` file, each with a GitHub build attestation. See [docs/verify.md](docs/verify.md).
 - `pith.exe` is not code-signed yet.
 
-[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/kunalgoesbyken/pith/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/kunalgoesbyken/pith/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/kunalgoesbyken/pith/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kunalgoesbyken/pith/compare/v0.3.5...v0.4.0
