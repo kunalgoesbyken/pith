@@ -39,7 +39,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: sudo apt-get install -y --no-install-recommends libclang-18-dev
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libclang-18-dev
       - run: cargo build --locked -p pith-core -p pith-infer -p pith-shell
       - run: cargo test --locked -p pith-core -p pith-infer -p pith-shell -p pith-linux
 
@@ -53,7 +53,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: >
-          sudo apt-get install -y --no-install-recommends
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
           xvfb xdotool x11-utils openbox dbus-x11 at-spi2-core
           python3-gi gir1.2-gtk-3.0 gir1.2-gtk-4.0
       - run: cargo build --locked -p pith-linux --example probe --features e2e
@@ -83,7 +83,7 @@ jobs:
           path: pith-data/pith/models
           key: linux-model-${{ hashFiles('crates/core/src/config/catalog.rs') }}
       - run: >
-          sudo apt-get install -y --no-install-recommends
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
           libclang-18-dev xvfb xdotool x11-utils openbox xcompmgr imagemagick
           dbus-x11 at-spi2-core python3-gi gir1.2-gtk-3.0 fonts-dejavu-core fonts-lohit-deva
       - run: cargo build --locked --release -p pith
