@@ -1,0 +1,69 @@
+name: Chrome jank
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Release tag whose pith.exe is the baseline
+        type: string
+        default: v0.4.3
+      config:
+        description: Extra config.toml lines for Pith, with \n between lines
+        type: string
+        default: ""
+      seconds:
+        description: Seconds measured per scenario
+        type: string
+        default: "20"
+      rounds:
+        description: Rounds of every scenario
+        type: string
+        default: "2"
+  push:
+    branches: [fix-chrome-stutter]
+    paths:
+      - .github/chrome-jank/**
+      - .github/workflows/chrome-jank.yml
+
+jobs:
+  jank:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Download the released pith.exe
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release || 'v0.4.3' }}
+        run: |
+          New-Item -ItemType Directory -Force bin | Out-Null
+          gh release download $env:TAG --repo ${{ github.repository }} --pattern pith.exe --dir bin
+          Rename-Item bin\pith.exe released.exe
+      - name: Describe the session
+        shell: pwsh
+        run: |
+          "session id: $((Get-Process -Id $PID).SessionId)"
+          "chrome: $((Get-Item 'C:\Program Files\Google\Chrome\Application\chrome.exe').VersionInfo.ProductVersion)"
+          "cores: $env:NUMBER_OF_PROCESSORS"
+      - name: Measure
+        shell: pwsh
+        env:
+          CONFIG: ${{ inputs.config }}
+          SECONDS_PER: ${{ inputs.seconds || '20' }}
+          ROUNDS: ${{ inputs.rounds || '2' }}
+        run: |
+          node .github/chrome-jank/jank.mjs "--pith=released=$PWD\bin\released.exe" "--seconds=$env:SECONDS_PER" "--rounds=$env:ROUNDS" "--config=$env:CONFIG" --out=jank.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: chrome-jank
+          path: jank.json

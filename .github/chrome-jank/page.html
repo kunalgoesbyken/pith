@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>jank page</title>
+<style>
+  body { margin: 0; font: 16px/24px sans-serif; }
+  #top { position: sticky; top: 0; background: #eee; padding: 8px; }
+  #spin { width: 40px; height: 40px; background: #36c; animation: turn 1s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  #live span { display: inline-block; width: 90px; }
+  p { margin: 0; padding: 0 16px; }
+</style>
+<div id="top">
+  <div id="spin"></div>
+  <input id="box" type="text" placeholder="search">
+  <textarea id="note" rows="3" cols="60"></textarea>
+  <div id="live"></div>
+</div>
+<div id="rows"></div>
+<script>
+  const rows = document.getElementById("rows");
+  for (let i = 0; i < 4000; i++) {
+    const p = document.createElement("p");
+    p.textContent = "row " + i + " the quick brown fox jumps over the lazy dog";
+    rows.appendChild(p);
+  }
+  const live = document.getElementById("live");
+  const cells = [];
+  for (let i = 0; i < 120; i++) {
+    const s = document.createElement("span");
+    live.appendChild(s);
+    cells.push(s);
+  }
+  const frames = [];
+  const slow = [];
+  let last = performance.now();
+  let tick = 0;
+  function frame(now) {
+    frames.push(now - last);
+    last = now;
+    tick++;
+    for (let i = 0; i < cells.length; i++) cells[i].textContent = (tick + i) % 1000;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) slow.push(entry.duration);
+  }).observe({ entryTypes: ["longtask"] });
+  window.__take = () => {
+    const out = { frames: frames.splice(0), slow: slow.splice(0) };
+    return out;
+  };
+</script>
