@@ -358,9 +358,9 @@ def install_rows(support):
 WATCH_KEYS = (
     "globalThis.pithKeys = []; globalThis.pithTypes = {}; "
     "global.stage.connect('captured-event', (actor, event) => { "
-    "const type = event.type(); globalThis.pithTypes[type] = (globalThis.pithTypes[type] || 0) + 1; "
-    "if (type === 1) globalThis.pithKeys.push(event.get_key_symbol()); "
-    "return false; }); 1"
+    "const type = event.type(); globalThis.pithTypes[type] = (globalThis.pithTypes[type] || 0) + 1; return false; }); "
+    "global.stage.connect('key-press-event', (actor, event) => { "
+    "globalThis.pithKeys.push(event.get_key_symbol()); return false; }); 1"
 )
 
 
