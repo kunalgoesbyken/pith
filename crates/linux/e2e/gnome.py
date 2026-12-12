@@ -208,7 +208,7 @@ def window_frame(bus):
     script = (
         "JSON.stringify(global.get_window_actors().map(a => a.meta_window)"
         f".filter(w => w.title === '{FIXTURE_TITLE}')"
-        ".map(w => w.get_frame_rect()).map(r => ({{x: r.x, y: r.y, width: r.width, height: r.height}}))[0] || null)"
+        ".map(w => w.get_frame_rect()).map(r => ({x: r.x, y: r.y, width: r.width, height: r.height}))[0] || null)"
     )
     found = bus.evaluate(script)
     frame = json.loads(json.loads(found)) if found else None
