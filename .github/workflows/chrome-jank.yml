@@ -21,7 +21,7 @@ on:
       rounds:
         description: Rounds of every scenario
         type: string
-        default: "2"
+        default: "1"
   push:
     branches: [fix-chrome-stutter]
     paths:
@@ -59,7 +59,7 @@ jobs:
         env:
           CONFIG: ${{ inputs.config }}
           SECONDS_PER: ${{ inputs.seconds || '20' }}
-          ROUNDS: ${{ inputs.rounds || '2' }}
+          ROUNDS: ${{ inputs.rounds || '1' }}
         run: |
           node .github/chrome-jank/jank.mjs "--pith=released=$PWD\bin\released.exe" "--seconds=$env:SECONDS_PER" "--rounds=$env:ROUNDS" "--config=$env:CONFIG" --out=jank.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -30,8 +30,10 @@ const fakeServerPort = 18080;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+let served = 0;
 const fakeServer = http
   .createServer((request, response) => {
+    served++;
     request.resume();
     response.writeHead(200, { "content-type": "application/json" });
     response.end("{}");
@@ -122,6 +124,21 @@ function startPith(variant, workdir) {
   return { child, log: path.join(folder, "data", "pith.log") };
 }
 
+async function readAccessibility(root) {
+  const created = await root.send("Target.createTarget", { url: "chrome://accessibility" });
+  const targets = await getJson(`http://127.0.0.1:${debugPort}/json/list`);
+  const target = targets.find((entry) => entry.id === created.result.targetId);
+  const view = new Cdp(target.webSocketDebuggerUrl);
+  await view.ready;
+  await sleep(1500);
+  const read = await view.send("Runtime.evaluate", {
+    expression: `JSON.stringify([...document.querySelectorAll("input[type=checkbox]")].map((box) => (box.id || box.name || box.className) + ":" + box.checked).concat([document.body.innerText.slice(0, 400)]))`,
+    returnByValue: true,
+  });
+  view.close();
+  return read.result.result.value;
+}
+
 async function runScenario(scenario) {
   const workdir = fs.mkdtempSync(path.join(os.tmpdir(), "jank-"));
   const profile = path.join(workdir, "profile");
@@ -134,6 +151,7 @@ async function runScenario(scenario) {
       "--no-default-browser-check",
       "--window-position=0,0",
       "--window-size=1200,800",
+      ...(scenario.chromeArgs ?? []),
       pageUrl,
     ],
     { stdio: "ignore" },
@@ -160,9 +178,14 @@ async function runScenario(scenario) {
       await sleep(4000);
       await tab.send("Page.bringToFront");
     }
+    served = 0;
     if (scenario.field) {
       await tab.send("Runtime.evaluate", { expression: "document.getElementById('note').focus()" });
+      await sleep(1000);
+      await tab.send("Input.insertText", { text: "Hello team, thanks for the update on " });
+      await sleep(3000);
     }
+    const requested = served;
     await sleep(3000);
     await tab.send("Runtime.evaluate", { expression: "window.__take()" });
 
@@ -211,6 +234,8 @@ async function runScenario(scenario) {
         ? fs.readFileSync(pith.log, "utf8").split("\n").slice(-12)
         : [];
     }
+    result.completion_requests_after_typing = requested;
+    result.accessibility = await readAccessibility(root);
     await root.send("Browser.close");
     return result;
   } finally {
@@ -227,6 +252,7 @@ for (const variant of variants) {
   scenarios.push({ name: `${variant.label}:idle`, variant, field: false, scroll: false });
   scenarios.push({ name: `${variant.label}:field`, variant, field: true, scroll: true });
 }
+scenarios.push({ name: "pith-off:forced-a11y", variant: null, field: false, scroll: true, chromeArgs: ["--force-renderer-accessibility"] });
 scenarios.push({ name: "pith-off:idle", variant: null, field: false, scroll: false });
 
 const results = [];
@@ -236,7 +262,7 @@ for (let round = 1; round <= rounds; round++) {
     const result = await runScenario(scenario);
     result.round = round;
     results.push(result);
-    console.log(JSON.stringify({ ...result, pith_log_tail: undefined }));
+    console.log(JSON.stringify(result));
   }
 }
 fs.writeFileSync(out, JSON.stringify(results, null, 2));
