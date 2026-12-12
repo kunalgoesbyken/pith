@@ -1,0 +1,36 @@
+name: GNOME dev
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [fix-gnome-wayland]
+    paths:
+      - .github/workflows/gnome-dev.yml
+      - crates/linux/e2e/gnome*
+      - crates/linux/src/wayland/compositor/gnome/**
+
+jobs:
+  shell:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PITH_E2E_SHOTS: ${{ github.workspace }}/pith-gnome-shots
+      PITH_E2E_INSTALL: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: >
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          gnome-shell dbus dbus-x11 at-spi2-core python3-gi gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0
+          libglib2.0-bin gsettings-desktop-schemas libgl1-mesa-dri libegl-mesa0 fonts-dejavu-core
+      - name: Extension in a headless GNOME Shell
+        run: CI=true sh crates/linux/e2e/gnome.sh crates/linux/e2e/gnome.py --ci-runner
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: gnome-logs
+          path: pith-gnome-shots
+          if-no-files-found: ignore
