@@ -41,6 +41,7 @@ pub struct Target {
     pub app: App,
     pub exe: PathBuf,
     pub fixtures: PathBuf,
+    pub same_rights: bool,
 }
 
 struct Profile(PathBuf);
@@ -101,14 +102,17 @@ fn stage<T>(name: &str, result: windows::core::Result<T>) -> Result<T, String> {
     result.map_err(|error| format!("{name}: {error}"))
 }
 
+fn own_token() -> Result<Owned<HANDLE>, String> {
+    let mut current = HANDLE::default();
+    stage("open token", unsafe {
+        OpenProcessToken(GetCurrentProcess(), token_rights(), &mut current)
+    })?;
+    Ok(Owned::new(current))
+}
+
 fn limited_token() -> Result<Owned<HANDLE>, String> {
     unsafe {
-        let mut current = HANDLE::default();
-        stage(
-            "open token",
-            OpenProcessToken(GetCurrentProcess(), token_rights(), &mut current),
-        )?;
-        let current = Owned::new(current);
+        let current = own_token()?;
         let mut limited = HANDLE::default();
         stage(
             "restrict token",
@@ -164,8 +168,12 @@ fn job_for(process: HANDLE) -> Result<Owned<HANDLE>, String> {
     }
 }
 
-fn spawn_limited(exe: &Path, args: &[String]) -> Result<Owned<HANDLE>, String> {
-    let token = limited_token()?;
+fn spawn(exe: &Path, args: &[String], same_rights: bool) -> Result<Owned<HANDLE>, String> {
+    let token = if same_rights {
+        own_token()?
+    } else {
+        limited_token()?
+    };
     let quoted: Vec<String> = std::iter::once(exe.display().to_string())
         .chain(args.iter().cloned())
         .map(|part| format!("\"{part}\""))
@@ -258,6 +266,6 @@ pub fn launch(target: &Target, case: Case) -> Result<Launched, String> {
         App::Electron | App::ElectronLegacy | App::Notepad => None,
     };
     let args = arguments(target, case, profile.as_ref());
-    let job = spawn_limited(&target.exe, &args)?;
+    let job = spawn(&target.exe, &args, target.same_rights)?;
     Ok(Launched { job, profile })
 }
