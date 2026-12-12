@@ -54,6 +54,9 @@ jobs:
           "session id: $((Get-Process -Id $PID).SessionId)"
           "chrome: $((Get-Item 'C:\Program Files\Google\Chrome\Application\chrome.exe').VersionInfo.ProductVersion)"
           "cores: $env:NUMBER_OF_PROCESSORS"
+      - name: Probe mouse capture events
+        shell: pwsh
+        run: node .github/chrome-jank/probe-capture.mjs
       - name: Measure
         shell: pwsh
         env:
