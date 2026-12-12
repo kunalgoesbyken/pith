@@ -4,6 +4,10 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- Linux: Pith now runs on GNOME on Wayland, the default on Ubuntu and Fedora Workstation. GNOME gives an app no way to draw above windows or take a key only while a suggestion shows, so Pith ships a small GNOME Shell extension that does those jobs and reports the focused window's position. Run `pith --install-gnome-extension` once, log out and back in, then start Pith; Pith never installs it on its own. Only Pith can use the extension. Tested in CI on a headless GNOME Shell 46. See [docs/linux.md](docs/linux.md).
+
 ## [0.4.3] - 2026-12-10
 
 ### Added

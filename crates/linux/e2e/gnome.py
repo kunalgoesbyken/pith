@@ -300,7 +300,7 @@ def install_rows(support):
     gsettings("set", schema, "disabled-extensions", f"['{uuid}']")
     asked = run_support(support)
     rows.append(("Install", "a plain start names the install flag", "pith --install-gnome-extension" in asked and "issues/133" in asked, asked))
-    rows.append(("Install", "a plain start installs nothing", not target.exists() and gsettings("get", schema, "enabled-extensions") == "['other@example.com']", str(target)))
+    rows.append(("Install", "a plain start installs nothing", not target.exists() and gsettings("get", schema, "enabled-extensions") == "['other@example.com']", f"{target.exists()} {gsettings('get', schema, 'enabled-extensions')}"))
     gsettings("set", schema, "disable-user-extensions", "true")
     off = run_support(support, "install")
     rows.append(("Install", "extensions switched off are named and nothing is written", "switched off" in off and not target.exists(), off))
