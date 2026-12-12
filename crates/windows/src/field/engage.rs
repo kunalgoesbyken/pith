@@ -53,8 +53,8 @@ fn browser_state(window: HWND) -> Option<(u32, bool)> {
     process.browser.then_some((pid, process.awake))
 }
 
-pub fn may_read(window: HWND) -> bool {
-    browser_state(window).is_none_or(|(_, awake)| awake)
+pub fn may_read(_window: HWND) -> bool {
+    true
 }
 
 pub fn is_awake(window: HWND) -> bool {
