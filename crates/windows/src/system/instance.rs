@@ -66,7 +66,10 @@ unsafe fn token_integrity(token: HANDLE) -> windows::core::Result<u32> {
             length,
             &mut length,
         )?;
-        let label = &*buffer.as_ptr().cast::<TOKEN_MANDATORY_LABEL>();
+        let label = buffer
+            .as_ptr()
+            .cast::<TOKEN_MANDATORY_LABEL>()
+            .read_unaligned();
         let sid = label.Label.Sid;
         let last = u32::from(*GetSidSubAuthorityCount(sid)).saturating_sub(1);
         Ok(*GetSidSubAuthority(sid, last))
