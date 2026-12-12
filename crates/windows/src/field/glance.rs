@@ -12,7 +12,7 @@ use windows::core::Result;
 use crate::field::engage;
 use crate::field::foreground::is_shell;
 use crate::field::reader::{Source, automation};
-use crate::system::instance::is_elevated;
+use crate::system::instance::blocked_by_rights;
 use crate::system::process::{process_name, window_pid, window_title};
 
 const TICK: Duration = Duration::from_millis(1000);
@@ -215,7 +215,7 @@ fn look(
     if !(rules.admit)(config, &app, title) {
         return Look::Withheld;
     }
-    if rules.own_pid == Some(pid) || is_elevated(pid) || is_shell(window) {
+    if rules.own_pid == Some(pid) || blocked_by_rights(pid).is_some() || is_shell(window) {
         return Look::Refused;
     }
     let started = Instant::now();

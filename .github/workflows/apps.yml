@@ -18,6 +18,7 @@ env:
   LIBCLANG_PATH: C:\Program Files\LLVM\bin
   FIXTURES: crates\windows\fixtures\apps
   RESULTS: apps-results
+  RESULTS_SAME_RIGHTS: apps-results-same-rights
 
 jobs:
   matrix:
@@ -55,6 +56,14 @@ jobs:
           "session id: $((Get-Process -Id $PID).SessionId)"
           Add-Type -AssemblyName System.Windows.Forms
           "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+      - name: Run Notepad with the same rights as Pith
+        shell: pwsh
+        env:
+          ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || '' }}
+        run: |
+          if ($env:ONLY -and ($env:ONLY.Split(",").Trim() -notcontains "notepad")) { return }
+          .\target\release\examples\apps.exe --ci-runner --app notepad --exe C:\Windows\System32\notepad.exe --same-rights --fixtures "$env:GITHUB_WORKSPACE\$env:FIXTURES" --model-dir "$env:RUNNER_TEMP\pith-model" --out $env:RESULTS_SAME_RIGHTS
+          if ($LASTEXITCODE -ne 0) { throw "Notepad failed when Pith and Notepad run with the same rights" }
       - name: Run every app
         shell: pwsh
         env:
@@ -86,4 +95,6 @@ jobs:
         if: always()
         with:
           name: apps-results
-          path: ${{ env.RESULTS }}
+          path: |
+            ${{ env.RESULTS }}
+            ${{ env.RESULTS_SAME_RIGHTS }}

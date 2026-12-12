@@ -1,5 +1,6 @@
 use std::sync::Mutex;
 
+use pith_core::log;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -64,21 +65,35 @@ impl Hooks {
         if let Ok(mut guard) = TARGET.lock() {
             *guard = Some(target);
         }
-        let hooks = EVENTS
+        let hooks: Vec<HWINEVENTHOOK> = EVENTS
             .iter()
-            .map(|event| unsafe {
-                SetWinEventHook(
-                    *event,
-                    *event,
-                    None,
-                    Some(on_event),
-                    0,
-                    0,
-                    WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
-                )
+            .filter_map(|event| {
+                let hook = unsafe {
+                    SetWinEventHook(
+                        *event,
+                        *event,
+                        None,
+                        Some(on_event),
+                        0,
+                        0,
+                        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+                    )
+                };
+                if hook.is_invalid() {
+                    log(&format!(
+                        "window event hook {event:#x} not installed: {}",
+                        windows::core::Error::from_thread()
+                    ));
+                    return None;
+                }
+                Some(hook)
             })
-            .filter(|hook| !hook.is_invalid())
             .collect();
+        log(&format!(
+            "window event hooks installed: {} of {}",
+            hooks.len(),
+            EVENTS.len()
+        ));
         Self(hooks)
     }
 }
