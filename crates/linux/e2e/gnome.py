@@ -146,6 +146,16 @@ class Extension:
         )
 
 
+def describe(bus):
+    script = (
+        "JSON.stringify({focus: global.display.focus_window && global.display.focus_window.title, "
+        "windows: global.get_window_actors().map(a => [a.meta_window.title, a.meta_window.get_frame_rect().x, "
+        "a.meta_window.get_frame_rect().y, a.meta_window.get_frame_rect().width])})"
+    )
+    reply = bus.call(SHELL, "/org/gnome/Shell", SHELL, "Eval", GLib.Variant("(s)", (script,)), "(bs)")
+    return reply.unpack()
+
+
 def screenshot(bus, area, path):
     x, y, width, height = area
     bus.call(
@@ -177,12 +187,12 @@ def rows(scratch):
         return out
     shell = Extension(bus)
     out.append(("Extension", "no window, no rect", shell.focused()["width"] == 0, ""))
+    keyboard = Input(bus)
     fixture = subprocess.Popen([sys.executable, harness.GTK_FIXTURE, "3.0", "textview"])
     try:
         window = wait_for(lambda: shell.focused() if shell.focused()["width"] else None, WINDOW_SECONDS)
-        out.append(("Extension", "the focused window has a rect", window is not None, f"{window}"))
+        out.append(("Extension", "the focused window has a rect", window is not None, f"{window} {describe(bus)} exit={fixture.poll()}"))
         out.append(("Extension", "Tab is grabbed", shell.grab("Tab", 7), ""))
-        keyboard = Input(bus)
         keyboard.key(KEY_TAB)
         reached = wait_for(lambda: bus.presses, 5.0)
         out.append(("Extension", "a grabbed Tab reaches Pith", reached == [7], f"{bus.presses}"))
