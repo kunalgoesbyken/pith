@@ -356,15 +356,20 @@ def install_rows(support):
 
 
 WATCH_KEYS = (
-    "globalThis.pithKeys = []; "
+    "globalThis.pithKeys = []; globalThis.pithTypes = {}; "
     "global.stage.connect('captured-event', (actor, event) => { "
-    "if (event.type() === imports.gi.Clutter.EventType.KEY_PRESS) globalThis.pithKeys.push(event.get_key_symbol()); "
+    "const type = event.type(); globalThis.pithTypes[type] = (globalThis.pithTypes[type] || 0) + 1; "
+    "if (type === 1) globalThis.pithKeys.push(event.get_key_symbol()); "
     "return false; }); 1"
 )
 
 
 def keys_reaching_apps(bus):
     return json.loads(json.loads(bus.evaluate("JSON.stringify(globalThis.pithKeys)")))
+
+
+def event_types(bus):
+    return bus.evaluate("JSON.stringify(globalThis.pithTypes)")
 
 
 def start_keys(binary, mode, bus):
@@ -413,7 +418,7 @@ def keys_rows(binary, bus, keyboard):
     keyboard.key(KEY_TAB)
     time.sleep(SETTLE_SECONDS)
     arrived = keys_reaching_apps(bus)
-    rows.append(("Keys", "a killed pith gives tab back", line == "ready" and arrived == [KEY_TAB], f"{arrived} {line}"))
+    rows.append(("Keys", "a killed pith gives tab back", line == "ready" and arrived == [KEY_TAB], f"{arrived} {line} {event_types(bus)}"))
     return rows
 
 
