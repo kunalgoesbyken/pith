@@ -80,7 +80,7 @@ class Cdp {
 }
 
 async function getJson(url) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+  for (let attempt = 0; attempt < 400; attempt++) {
     try {
       const response = await fetch(url);
       return await response.json();
