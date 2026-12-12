@@ -10,13 +10,12 @@ use crate::field::reader::Changes;
 
 static TARGET: Mutex<Option<Changes>> = Mutex::new(None);
 
-const EVENTS: [u32; 6] = [
+const EVENTS: [u32; 5] = [
     EVENT_OBJECT_FOCUS,
     EVENT_OBJECT_VALUECHANGE,
     EVENT_OBJECT_TEXTSELECTIONCHANGED,
     EVENT_OBJECT_LOCATIONCHANGE,
     EVENT_SYSTEM_FOREGROUND,
-    EVENT_SYSTEM_CAPTURESTART,
 ];
 
 unsafe extern "system" fn on_event(
