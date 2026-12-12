@@ -408,7 +408,7 @@ fn read(
         )) = text_target(automation, source, focused)?
         else {
             log_once(&format!(
-                "not reading {label}: the focused control offers no text caret through UI Automation"
+                "not reading {label}: the focused control has no text caret in UI Automation (normal while focus is not in a text box)"
             ));
             return Ok(None);
         };
