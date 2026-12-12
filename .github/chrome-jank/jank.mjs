@@ -22,7 +22,7 @@ const variants = (options.pith ?? "")
     const [label, exe] = entry.split("=");
     return { label, exe };
   });
-const only = options.only ? options.only.split(",") : null;
+const only = options.only && options.only !== "true" ? options.only.split(",") : null;
 const extra = options.config === "true" ? "" : (options.config ?? "");
 const out = options.out ?? "jank.json";
 const debugPort = 9333;
@@ -175,7 +175,7 @@ async function runScenario(scenario) {
       "--window-position=0,0",
       "--window-size=1200,800",
       ...(scenario.chromeArgs ?? []),
-      pageUrl,
+      pageUrl + (scenario.churn ? "?churn=1" : ""),
     ],
     { stdio: "ignore" },
   );
@@ -291,6 +291,12 @@ for (const variant of variants) {
 scenarios.push({ name: "forced-a11y-no-pith", variant: null, field: false, scroll: true, chromeArgs: forced });
 scenarios.push({ name: "forced-a11y-hooks-only", variant: null, field: false, scroll: true, chromeArgs: forced, hookOnly: true });
 scenarios.push({ name: "hooks-only", variant: null, field: false, scroll: true, hookOnly: true });
+for (const variant of variants) {
+  scenarios.push({ name: `${variant.label}:churn`, variant, field: false, scroll: false, churn: true });
+}
+scenarios.push({ name: "churn-pith-off", variant: null, field: false, scroll: false, churn: true });
+scenarios.push({ name: "churn-forced-a11y", variant: null, field: false, scroll: false, churn: true, chromeArgs: forced });
+scenarios.push({ name: "churn-forced-a11y-hooks-only", variant: null, field: false, scroll: false, churn: true, chromeArgs: forced, hookOnly: true });
 
 const results = [];
 for (let round = 1; round <= rounds; round++) {
