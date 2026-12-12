@@ -25,16 +25,12 @@ SCREENSHOT = "org.gnome.Shell.Screenshot"
 SCREENSHOT_PATH = "/org/gnome/Shell/Screenshot"
 FIXTURE_TITLE = "pith-gtk3-textview"
 KEY_TAB = 0xFF09
-TAB = "\t"
-TYPED = "The quick brown fox jumps over the lazy dog"
-PRIMER = " "
 GHOST_TEXT = " ghost words after the caret"
 POLL_SECONDS = 0.1
 WINDOW_SECONDS = 40.0
 KEYS_SECONDS = 15.0
 SETTLE_SECONDS = 1.0
 CALL_MS = 5000
-KEY_DELAY_SECONDS = 0.03
 SCREEN = (0, 0, 1280, 800)
 CARET_OFFSET = 20
 CARET_TOP = 60
@@ -143,11 +139,6 @@ class Input:
                 "NotifyKeyboardKeysym",
                 GLib.Variant("(ub)", (keysym, state)),
             )
-
-    def type_text(self, text):
-        for character in text:
-            self.key(ord(character))
-            time.sleep(KEY_DELAY_SECONDS)
 
 
 class Extension:
