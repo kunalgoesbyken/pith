@@ -400,12 +400,14 @@ def keys_rows(binary, probe_binary, bus, keyboard):
         )
         try:
             line = keys.stderr.readline().strip()
+            noise = []
             while line and line != "ready" and line[0].isdigit():
+                noise.append(line)
                 line = keys.stderr.readline().strip()
             ready = line == "ready"
             if not ready:
                 keys.kill()
-                line = f"{line} | {keys.stderr.read().strip()}"
+                line = " | ".join([*noise, line, keys.stderr.read().strip()])
             rows.append(("Keys", f"{mode}: tab is grabbed", ready, line))
             if not ready:
                 continue
