@@ -49,6 +49,7 @@ pub fn wake(window: HWND, reason: &str) -> bool {
     awake.push(pid);
     drop(awake);
     log(&format!("chromium process {pid} woken: {reason}"));
+    eprintln!("DIAG woken {reason}");
     events::woke();
     true
 }
