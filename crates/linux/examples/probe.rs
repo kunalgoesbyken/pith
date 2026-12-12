@@ -4,30 +4,24 @@ mod probe {
     use std::sync::mpsc::channel;
 
     use pith_core::{Config, FieldSnapshot};
-    use pith_linux::{
-        APPS, Consent, Held, Inbox, Quit, Reader, Reading, Report, single_instance, sources,
-    };
+    use pith_linux::{APPS, Consent, Held, Quit, Reader, Reading, Report, sources};
 
     const ALLOW_ACCESSIBILITY: &str = "--allow-accessibility";
     const BLOCK_APP: &str = "--block";
-    const CLAIM: &str = "--claim";
     const NEARBY: &str = "--nearby";
     const READY_LINE: &str = "ready";
 
     struct Options {
-        claim: bool,
         consent: Option<Consent>,
         config: Config,
     }
 
     fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
-        let mut claim = false;
         let mut consent = None;
         let mut config = Config::with_apps(&APPS);
         while let Some(arg) = args.next() {
             match arg.as_str() {
                 ALLOW_ACCESSIBILITY => consent = Some(Consent::granted()),
-                CLAIM => claim = true,
                 NEARBY => config.nearby_context = true,
                 BLOCK_APP => config.blocked_apps.push(
                     args.next()
@@ -36,11 +30,7 @@ mod probe {
                 other => return Err(format!("unknown argument {other}")),
             }
         }
-        Ok(Options {
-            claim,
-            consent,
-            config,
-        })
+        Ok(Options { consent, config })
     }
 
     fn describe(field: &FieldSnapshot) -> serde_json::Result<String> {
@@ -57,8 +47,6 @@ mod probe {
                 return ExitCode::FAILURE;
             }
         };
-        let (inbox, _received) = Inbox::channel();
-        let _instance = options.claim.then(|| single_instance(inbox));
         let (readings, received) = channel();
         let (desktop, frames) = match sources() {
             Ok(sources) => sources,

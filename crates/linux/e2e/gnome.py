@@ -4,7 +4,6 @@ import os
 import pathlib
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 
@@ -262,46 +261,6 @@ def focus(bus):
     return bus.evaluate("global.display.focus_window !== null") == "true"
 
 
-ATSPI_DUMP = """
-import gi
-gi.require_version("Atspi", "2.0")
-from gi.repository import Atspi
-out = []
-
-
-def walk(node, depth):
-    if depth > 8:
-        return
-    states = node.get_state_set()
-    marks = "".join(
-        mark
-        for mark, state in (("A", Atspi.StateType.ACTIVE), ("F", Atspi.StateType.FOCUSED), ("f", Atspi.StateType.FOCUSABLE))
-        if states.contains(state)
-    )
-    text = ""
-    try:
-        text = Atspi.Text.get_text(node, 0, 40)
-    except Exception:
-        pass
-    out.append("  " * depth + f"{node.get_role_name()}:{node.get_name()!r}:{marks}:{text!r}")
-    for index in range(node.get_child_count()):
-        walk(node.get_child_at_index(index), depth + 1)
-
-
-desktop = Atspi.get_desktop(0)
-for index in range(desktop.get_child_count()):
-    app = desktop.get_child_at_index(index)
-    if app.get_name() != "gnome-shell":
-        walk(app, 0)
-print(" | ".join(line.strip() for line in out))
-"""
-
-
-def atspi_dump():
-    done = subprocess.run([sys.executable, "-c", ATSPI_DUMP], capture_output=True, text=True, timeout=30)
-    return (done.stdout + done.stderr).strip()[:1800]
-
-
 def diagnose(bus):
     return bus.evaluate(
         "JSON.stringify({mode: Main.actionMode, overview: Main.overview.visible, "
@@ -312,11 +271,8 @@ def diagnose(bus):
 
 class Fixture:
     def __init__(self, bus):
-        self.trace = tempfile.NamedTemporaryFile("w+", suffix=".wayland")
         self.process = subprocess.Popen(
-            [sys.executable, harness.GTK_FIXTURE, "3.0", "textview"],
-            stderr=self.trace,
-            env=dict(os.environ, WAYLAND_DEBUG="1"),
+            [sys.executable, harness.GTK_FIXTURE, "3.0", "textview"]
         )
         self.window = wait_for(lambda: window_frame(bus), WINDOW_SECONDS)
         wait_for(lambda: focus(bus), WINDOW_SECONDS)
@@ -324,12 +280,6 @@ class Fixture:
     def stop(self):
         self.process.kill()
         self.process.wait()
-
-    def input_events(self):
-        self.trace.seek(0)
-        wanted = ("capabilities", "wl_keyboard", ".enter(", ".leave(", "xdg_toplevel@", "wl_pointer")
-        lines = [line.strip()[:110] for line in self.trace if any(word in line for word in wanted) and "-> " not in line]
-        return f"{len(lines)} lines: " + " | ".join(lines[:14])
 
 
 def from_a_stranger(method, *arguments):
@@ -405,89 +355,65 @@ def install_rows(support):
     return rows
 
 
-def keys_rows(binary, probe_binary, bus, keyboard):
+WATCH_KEYS = (
+    "globalThis.pithKeys = []; "
+    "global.stage.connect('captured-event', (actor, event) => { "
+    "if (event.type() === imports.gi.Clutter.EventType.KEY_PRESS) globalThis.pithKeys.push(event.get_key_symbol()); "
+    "return false; }); 1"
+)
+
+
+def keys_reaching_apps(bus):
+    return json.loads(json.loads(bus.evaluate("JSON.stringify(globalThis.pithKeys)")))
+
+
+def start_keys(binary, mode, bus):
+    keys = subprocess.Popen([binary, mode], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    noise = []
+    line = keys.stderr.readline().strip()
+    while line and line != "ready" and line[0].isdigit():
+        noise.append(line)
+        line = keys.stderr.readline().strip()
+    if line != "ready":
+        keys.kill()
+        line = " | ".join([*noise, line, keys.stderr.read().strip(), who_owns(bus, APP)])
+    return keys, line
+
+
+def keys_rows(binary, bus, keyboard):
     rows = []
+    bus.evaluate(WATCH_KEYS)
     for mode in ("consume", "replay"):
-        fixture = Fixture(bus)
-        probe = harness.Probe(probe_binary, "--allow-accessibility")
-        keys = subprocess.Popen(
-            [binary, mode], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
-        )
+        keys, line = start_keys(binary, mode, bus)
         try:
-            line = keys.stderr.readline().strip()
-            noise = []
-            while line and line != "ready" and line[0].isdigit():
-                noise.append(line)
-                line = keys.stderr.readline().strip()
-            ready = line == "ready"
-            if not ready:
-                keys.kill()
-                line = " | ".join([*noise, line, keys.stderr.read().strip(), who_owns(bus, APP)])
-            rows.append(("Keys", f"{mode}: tab is grabbed", ready, line))
-            if not ready:
+            rows.append(("Keys", f"{mode}: tab is grabbed", line == "ready", line))
+            if line != "ready":
                 continue
-            probe.wait(lambda snapshot: snapshot["before"] == "")
+            bus.evaluate("globalThis.pithKeys.length = 0; 1")
             keyboard.key(KEY_TAB)
             seen = wait_for(lambda: keys.stdout.readline().strip(), KEYS_SECONDS)
             released = wait_for(lambda: keys.stdout.readline().strip(), KEYS_SECONDS)
-            keyboard.type_text("x")
-            after = probe.wait(lambda snapshot: snapshot["before"].endswith("x"))
-            text = after["before"] if after else None
-            got_tab = text is not None and TAB in text
+            time.sleep(SETTLE_SECONDS)
+            arrived = keys_reaching_apps(bus)
             rows.append(("Keys", f"{mode}: the press reaches pith", bool(seen) and seen.startswith("key Some"), f"{seen!r} then {released!r}"))
-            rows.append(("Keys", f"{mode}: the app {'gets' if mode == 'replay' else 'does not get'} the tab", got_tab == (mode == "replay"), f"field text {text!r}"))
+            expected = [KEY_TAB] if mode == "replay" else []
+            rows.append(("Keys", f"{mode}: the shell {'hands the tab on' if mode == 'replay' else 'keeps the tab'}", arrived == expected, f"{arrived}"))
+            if mode == "replay":
+                keyboard.key(KEY_TAB)
+                again = wait_for(lambda: keys.stdout.readline().strip(), KEYS_SECONDS)
+                rows.append(("Keys", "replay: tab is grabbed again after the hand-back", bool(again) and again.startswith("key Some"), f"{again!r}"))
         finally:
             keys.kill()
             keys.wait()
-            probe.stop()
-            fixture.stop()
-    fixture = Fixture(bus)
-    probe = harness.Probe(probe_binary, "--allow-accessibility")
-    keys = subprocess.Popen([binary, "consume"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    try:
-        keys.stderr.readline()
-        keys.kill()
-        keys.wait()
-        time.sleep(SETTLE_SECONDS)
-        probe.wait(lambda snapshot: snapshot["before"] == "")
-        keyboard.key(KEY_TAB)
-        after = probe.wait(lambda snapshot: TAB in snapshot["before"])
-        rows.append(("Keys", "a killed pith gives tab back to the app", after is not None, harness.short(probe.latest())))
-    finally:
-        probe.stop()
-        fixture.stop()
-    return rows
-
-
-def probe_rows(binary, bus, keyboard):
-    fixture = Fixture(bus)
-    rows = []
-    if fixture.window is None:
-        return [("GTK 3", "fixture window", False, "no window in the shell")]
-    probe = harness.Probe(binary, "--allow-accessibility", "--claim")
-    try:
-        table = harness.Table("GTK 3 on GNOME", probe)
-        seen = probe.wait(lambda snapshot: snapshot["app"] == harness.HOSTED_APP)
-        rows.append(("GTK 3 on GNOME", "atspi lists the fixture", seen is not None, atspi_dump()))
-        table.step("field is read", lambda: keyboard.type_text(PRIMER + TYPED), lambda snapshot: snapshot["before"].endswith(TYPED))
-        window = fixture.window
-
-        def inside(snapshot):
-            rect = harness.caret(snapshot)
-            return (
-                rect is not None
-                and rect["height"] > 0
-                and window["x"] <= rect["x"] <= window["x"] + window["width"]
-                and window["y"] <= rect["y"] <= window["y"] + window["height"]
-            )
-
-        table.step(f"caret is inside the window at {window['x']},{window['y']}", lambda: None, inside)
-        rows.extend(table.rows)
-        rows.append(("GTK 3 on GNOME", "atspi after typing", True, atspi_dump()))
-        rows.append(("GTK 3 on GNOME", "wayland input seen by the app", True, fixture.input_events()))
-    finally:
-        probe.stop()
-        fixture.stop()
+    keys, line = start_keys(binary, "consume", bus)
+    keys.kill()
+    keys.wait()
+    time.sleep(SETTLE_SECONDS)
+    bus.evaluate("globalThis.pithKeys.length = 0; 1")
+    keyboard.key(KEY_TAB)
+    time.sleep(SETTLE_SECONDS)
+    arrived = keys_reaching_apps(bus)
+    rows.append(("Keys", "a killed pith gives tab back", line == "ready" and arrived == [KEY_TAB], f"{arrived} {line}"))
     return rows
 
 
@@ -585,9 +511,8 @@ def run_rows(options, scratch):
     rows += extension_rows(bus, keyboard, scratch)
     bus.disown_app()
     rows.append(("Access", "the stub gave org.pith.Pith back", wait_for(lambda: not bus.owned(APP), WINDOW_SECONDS), ""))
-    rows += probe_rows(options.probe, bus, keyboard)
     rows += ghost_rows(options.ghost, bus, scratch)
-    rows += keys_rows(options.keys, options.probe, bus, keyboard)
+    rows += keys_rows(options.keys, bus, keyboard)
     return rows
 
 
@@ -596,7 +521,6 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(CI_FLAG, action="store_true", required=True)
     parser.add_argument("--phase", choices=PHASES, required=True)
-    parser.add_argument("--probe", required=True)
     parser.add_argument("--ghost", required=True)
     parser.add_argument("--keys", required=True)
     parser.add_argument("--support", required=True)

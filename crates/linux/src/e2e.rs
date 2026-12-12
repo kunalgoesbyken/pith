@@ -21,7 +21,6 @@ pub type Sources = (Box<dyn Monitors + Send>, Option<Box<dyn Frames + Send>>);
 pub fn sources() -> Result<Sources, String> {
     if wayland_socket() {
         let (inbox, _received) = Inbox::channel();
-        let _instance = single_instance(inbox.clone());
         let (wire, compositor) = wayland::connect(&inbox).map_err(|error| error.to_string())?;
         return Ok((
             Box::new(wire.monitors()),

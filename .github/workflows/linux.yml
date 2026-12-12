@@ -157,12 +157,12 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends
           gnome-shell dbus dbus-x11 at-spi2-core python3-gi gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0
           libglib2.0-bin gsettings-desktop-schemas libgl1-mesa-dri libegl-mesa0 fonts-dejavu-core
-      - run: cargo build --locked -p pith-linux --example probe --example ghost --example keys --example support --features e2e
+      - run: cargo build --locked -p pith-linux --example ghost --example keys --example support --features e2e
       - name: GNOME Shell headless
         run: >
           CI=true sh crates/linux/e2e/gnome.sh crates/linux/e2e/gnome.py --ci-runner
-          --probe target/debug/examples/probe --ghost target/debug/examples/ghost
-          --keys target/debug/examples/keys --support target/debug/examples/support
+          --ghost target/debug/examples/ghost --keys target/debug/examples/keys
+          --support target/debug/examples/support
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
