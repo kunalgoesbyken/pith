@@ -1,3 +1,4 @@
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use async_io::Timer;
@@ -15,6 +16,12 @@ pub(crate) const PRESS: &str = "Press";
 const OPEN: &str = "Open";
 const ATTEMPTS: usize = 3;
 const RETRY_DELAY: Duration = Duration::from_millis(200);
+
+static OWNED: OnceLock<Connection> = OnceLock::new();
+
+pub(crate) fn owned_connection() -> Option<Connection> {
+    OWNED.get().cloned()
+}
 
 struct Remote {
     inbox: Inbox,
@@ -51,13 +58,15 @@ async fn reveal() -> zbus::Result<()> {
 }
 
 async fn serve(inbox: Inbox) -> zbus::Result<Connection> {
-    Builder::session()?
+    let connection = Builder::session()?
         .name(NAME)?
         .allow_name_replacements(false)
         .replace_existing_names(false)
         .serve_at(PATH, Remote { inbox })?
         .build()
-        .await
+        .await?;
+    let _ = OWNED.set(connection.clone());
+    Ok(connection)
 }
 
 async fn claim(inbox: Inbox) -> zbus::Result<Option<Instance>> {

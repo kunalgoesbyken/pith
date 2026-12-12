@@ -3,7 +3,7 @@ use std::ops::{Deref, DerefMut};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
-use pith_core::{Config, ModelPreset};
+use pith_core::{Config, ModelPreset, log};
 use pith_infer::Worker;
 use pith_shell::{Current, Fault, Held, Inbound, Inbox, Ports, Quit, TrayPanel};
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
@@ -147,6 +147,14 @@ pub fn run(
     };
     pith_shell::run(config, ports, inbox, inbound, options.shell)?;
     Ok(())
+}
+
+pub fn install_gnome_extension() -> Result<String, String> {
+    let message = wayland::install_gnome_extension()?;
+    log(&format!(
+        "installed the GNOME Shell extension on request: {message}"
+    ));
+    Ok(message)
 }
 
 pub fn unsupported_session() -> Option<String> {

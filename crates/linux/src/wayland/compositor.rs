@@ -84,6 +84,10 @@ fn on_bus(name: &str) -> bool {
     matches!(block_on(within(DEADLINE, running(name))), Some(Ok(true)))
 }
 
+pub fn install_gnome_extension() -> Result<String, String> {
+    gnome::install()
+}
+
 pub fn is_gnome(name: &str) -> bool {
     name.to_ascii_uppercase().contains("GNOME")
 }

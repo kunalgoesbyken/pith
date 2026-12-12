@@ -18,6 +18,6 @@ pub use os::os_name;
 pub use session::on_wayland;
 pub(crate) use session::wayland_socket;
 pub use single::single_instance;
-pub(crate) use single::{NAME, PATH, PRESS};
+pub(crate) use single::{NAME, PATH, PRESS, owned_connection};
 pub use system::System;
 pub use tray::Tray;

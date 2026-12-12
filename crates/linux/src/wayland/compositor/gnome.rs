@@ -11,11 +11,12 @@ use zbus::{Connection, Message};
 
 use super::{Compositor, held, keysym, on_bus, owned};
 use crate::bounded::{DEADLINE, STARTUP_DEADLINE, within};
+use crate::host::owned_connection;
 use crate::wayland::keys::Keystrokes;
 
 mod install;
 
-use install::Outcome;
+pub use install::run as install;
 
 const SHELL: &str = "org.pith.Shell";
 const PATH: &str = "/org/pith/Shell";
@@ -82,35 +83,36 @@ pub fn present() -> bool {
 }
 
 pub fn absent() -> String {
-    match install::run() {
-        Ok(Outcome::Placed(path)) => format!(
-            "Pith put its GNOME Shell extension in {} and switched it on. GNOME Shell only looks for extensions when you log in, so log out and back in once, then start Pith again.",
-            path.display()
-        ),
-        Ok(Outcome::Waiting(uuid)) => format!(
-            "Pith's GNOME Shell extension ({uuid}) is installed and switched on, but GNOME Shell is not running it. GNOME Shell loads extensions when you log in, so log out and back in. If that does not help, run `gnome-extensions info {uuid}` to see why. If it stays stuck, tell us at {ISSUES}/133."
-        ),
-        Err(reason) => format!(
-            "Pith could not set up its GNOME Shell extension: {reason}. Without it Pith cannot draw above windows or take Tab on GNOME. See the Linux section of the README, or tell us at {ISSUES}/133."
-        ),
+    let uuid = install::uuid().unwrap_or_default();
+    if install::placed() {
+        return format!(
+            "Pith's GNOME Shell extension ({uuid}) is installed but GNOME Shell is not running it. GNOME Shell loads extensions when you log in, so log out and back in. If that does not help, run `gnome-extensions info {uuid}` to see why. If it stays stuck, tell us at {ISSUES}/133."
+        );
     }
+    format!(
+        "On GNOME, Pith needs its own GNOME Shell extension to draw above windows and to take Tab only while a suggestion shows. Run `pith --install-gnome-extension` to copy it into ~/.local/share/gnome-shell/extensions and add it to enabled-extensions, then log out and back in once and start Pith again. If this does not work, tell us at {ISSUES}/133."
+    )
 }
 
 impl Gnome {
     pub fn start() -> Option<Self> {
-        match block_on(within(STARTUP_DEADLINE, Connection::session())) {
-            Some(Ok(connection)) => Some(Self {
-                link: Arc::new(Link { connection }),
-            }),
-            Some(Err(error)) => {
-                log(&format!("gnome shell: {error}"));
-                None
+        let connection = owned_connection().or_else(|| {
+            log("gnome shell: this process does not own org.pith.Pith, so the extension will refuse its calls");
+            match block_on(within(STARTUP_DEADLINE, Connection::session())) {
+                Some(Ok(connection)) => Some(connection),
+                Some(Err(error)) => {
+                    log(&format!("gnome shell: {error}"));
+                    None
+                }
+                None => {
+                    log("gnome shell: no answer");
+                    None
+                }
             }
-            None => {
-                log("gnome shell: no answer");
-                None
-            }
-        }
+        })?;
+        Some(Self {
+            link: Arc::new(Link { connection }),
+        })
     }
 }
 

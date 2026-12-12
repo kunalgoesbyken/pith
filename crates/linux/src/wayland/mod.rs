@@ -49,6 +49,10 @@ pub fn unsupported() -> Option<String> {
         .or_else(|| (!compositor::present()).then(|| compositor::absent(&name)))
 }
 
+pub fn install_gnome_extension() -> Result<String, String> {
+    compositor::install_gnome_extension()
+}
+
 pub fn presenter(wire: &Arc<Wire>, compositor: &Arc<dyn Compositor>, opacity: u8) -> Overlay {
     let canvas = compositor
         .canvas()

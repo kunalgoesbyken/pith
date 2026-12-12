@@ -13,12 +13,7 @@ const ENABLED: &str = "enabled-extensions";
 const DISABLED: &str = "disabled-extensions";
 const SWITCH: &str = "disable-user-extensions";
 
-pub enum Outcome {
-    Placed(PathBuf),
-    Waiting(String),
-}
-
-fn uuid() -> Option<String> {
+pub fn uuid() -> Option<String> {
     let metadata: Value = serde_json::from_str(METADATA).ok()?;
     metadata.get("uuid")?.as_str().map(str::to_owned)
 }
@@ -122,17 +117,22 @@ fn place(directory: &Path) -> Result<bool, String> {
     Ok(changed)
 }
 
-pub fn run() -> Result<Outcome, String> {
+pub fn run() -> Result<String, String> {
     let uuid = uuid().ok_or("the bundled extension has no name")?;
     let directory = directory(&uuid).ok_or("there is no home directory to put it in")?;
     if gnome(&["get", SCHEMA, SWITCH])? == "true" {
-        return Err("extensions are switched off in GNOME (disable-user-extensions). Turn them on in the Extensions app and start Pith again".to_string());
+        return Err("extensions are switched off in GNOME (disable-user-extensions). Turn them on in the Extensions app and run this again".to_string());
     }
     let placed = place(&directory)?;
     let enabled = enable(&uuid)?;
-    Ok(if placed || enabled {
-        Outcome::Placed(directory)
-    } else {
-        Outcome::Waiting(uuid)
-    })
+    let changes = match (placed, enabled) {
+        (false, false) => "it was already installed and switched on",
+        (true, false) => "files copied, it was already switched on",
+        (false, true) => "files were already there, switched it on",
+        (true, true) => "files copied and switched on",
+    };
+    Ok(format!(
+        "Pith's GNOME Shell extension is in {} ({changes}; it lets Pith draw above windows and take Tab while a suggestion shows). Log out and back in once, then start Pith.",
+        directory.display()
+    ))
 }
