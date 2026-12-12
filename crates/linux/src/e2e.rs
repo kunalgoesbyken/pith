@@ -1,13 +1,14 @@
 use pith_shell::{Capture, Frames, Inbox, Monitors, Presenter};
 
-use crate::host::wayland_socket;
+use crate::host::{single_instance, wayland_socket};
 use crate::{wayland, x11};
 
 pub fn presenter(opacity: u8) -> Result<Box<dyn Presenter>, String> {
     if wayland_socket() {
         let (inbox, _received) = Inbox::channel();
-        let (wire, _) = wayland::connect(&inbox).map_err(|error| error.to_string())?;
-        return Ok(Box::new(wayland::presenter(&wire, opacity)));
+        let _instance = single_instance(inbox.clone());
+        let (wire, compositor) = wayland::connect(&inbox).map_err(|error| error.to_string())?;
+        return Ok(Box::new(wayland::presenter(&wire, &compositor, opacity)));
     }
     let display = x11::Display::connect().map_err(|error| error.to_string())?;
     let desktop = x11::Desktop::new(display.clone()).map_err(|error| error.to_string())?;

@@ -28,7 +28,9 @@ use super::layer::Gate;
 
 const OUTPUT_VERSION: u32 = 4;
 
-pub const REQUIREMENTS: [Requirement; 5] = [
+const LAYER_SHELL: &str = "zwlr_layer_shell_v1";
+
+const REQUIREMENTS: [Requirement; 5] = [
     Requirement {
         interface: "wl_compositor",
         version: 4,
@@ -45,7 +47,7 @@ pub const REQUIREMENTS: [Requirement; 5] = [
         purpose: "send keys back to the focused app",
     },
     Requirement {
-        interface: "zwlr_layer_shell_v1",
+        interface: LAYER_SHELL,
         version: 1,
         purpose: "draw above other windows",
     },
@@ -55,6 +57,13 @@ pub const REQUIREMENTS: [Requirement; 5] = [
         purpose: "place the overlay on the right screen",
     },
 ];
+
+pub fn requirements(layered: bool) -> Vec<Requirement> {
+    REQUIREMENTS
+        .into_iter()
+        .filter(|need| layered || need.interface != LAYER_SHELL)
+        .collect()
+}
 
 #[derive(Clone)]
 struct Output {
@@ -212,7 +221,7 @@ pub struct Wire {
     pub qh: QueueHandle<State>,
     pub compositor: WlCompositor,
     pub shm: WlShm,
-    pub layer_shell: ZwlrLayerShellV1,
+    pub layer_shell: Option<ZwlrLayerShellV1>,
     pub seat: WlSeat,
     pub keyboards: Option<ZwpVirtualKeyboardManagerV1>,
     outputs: Outputs,
@@ -285,7 +294,7 @@ impl Wire {
             qh: qh.clone(),
             compositor: bind(&list, &qh, 4..=6)?,
             shm: bind(&list, &qh, 1..=1)?,
-            layer_shell: bind(&list, &qh, 1..=4)?,
+            layer_shell: bind(&list, &qh, 1..=4).ok(),
             seat: bind(&list, &qh, 1..=9)?,
             keyboards: bind(&list, &qh, 1..=1).ok(),
             outputs,

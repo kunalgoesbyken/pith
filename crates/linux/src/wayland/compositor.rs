@@ -1,26 +1,42 @@
 use std::sync::Arc;
 
+use futures_lite::future::block_on;
 use pith_core::{Chord, Key, Rect};
-use pith_shell::Inbox;
+use pith_shell::{Canvas, ISSUES, Inbox};
+use zbus::Connection;
 
+use super::keys::Keystrokes;
+use crate::bounded::{DEADLINE, within};
 use crate::host::{NAME, PATH, PRESS};
 
+mod gnome;
 mod hyprland;
 mod kwin;
 mod sway;
 
 const DESKTOP: &str = "XDG_CURRENT_DESKTOP";
+const BUS: &str = "org.freedesktop.DBus";
+const BUS_PATH: &str = "/org/freedesktop/DBus";
 
 pub trait Compositor: Send + Sync {
     fn bind(&self, id: i32, chord: &Chord) -> bool;
     fn unbind(&self, id: i32, chord: &Chord);
     fn focused(&self) -> Option<Rect>;
+
+    fn canvas(&self) -> Option<Box<dyn Canvas>> {
+        None
+    }
+
+    fn keystrokes(&self) -> Option<Arc<dyn Keystrokes>> {
+        None
+    }
 }
 
 enum Kind {
     Sway,
     Hyprland,
     Kwin,
+    Gnome,
 }
 
 fn kind() -> Option<Kind> {
@@ -30,6 +46,8 @@ fn kind() -> Option<Kind> {
         Some(Kind::Hyprland)
     } else if kwin::present() {
         Some(Kind::Kwin)
+    } else if gnome::present() {
+        Some(Kind::Gnome)
     } else {
         None
     }
@@ -46,7 +64,41 @@ pub fn detect(inbox: &Inbox) -> Option<Arc<dyn Compositor>> {
             hyprland::Hyprland::detect().map(|hyprland| Arc::new(hyprland) as Arc<dyn Compositor>)
         }
         Kind::Kwin => kwin::Kwin::start(inbox).map(|kwin| Arc::new(kwin) as Arc<dyn Compositor>),
+        Kind::Gnome => gnome::Gnome::start().map(|gnome| Arc::new(gnome) as Arc<dyn Compositor>),
     }
+}
+
+async fn owned(connection: &Connection, name: &str) -> zbus::Result<bool> {
+    let reply = connection
+        .call_method(Some(BUS), BUS_PATH, Some(BUS), "NameHasOwner", &(name,))
+        .await?;
+    reply.body().deserialize()
+}
+
+async fn running(name: &str) -> zbus::Result<bool> {
+    let connection = Connection::session().await?;
+    owned(&connection, name).await
+}
+
+fn on_bus(name: &str) -> bool {
+    matches!(block_on(within(DEADLINE, running(name))), Some(Ok(true)))
+}
+
+pub fn install_gnome_extension() -> Result<String, String> {
+    gnome::install()
+}
+
+pub fn is_gnome(name: &str) -> bool {
+    name.to_ascii_uppercase().contains("GNOME")
+}
+
+pub fn absent(name: &str) -> String {
+    if is_gnome(name) {
+        return gnome::absent();
+    }
+    format!(
+        "Pith needs {name} to say where windows are and to take key bindings, and only KDE Plasma, sway, Hyprland and GNOME (with Pith's extension) do that so far. Use an X11 session or one of those. See the Linux section of the README. If {name} should work, say so at {ISSUES}."
+    )
 }
 
 pub fn name() -> String {

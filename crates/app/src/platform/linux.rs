@@ -3,8 +3,8 @@ use std::process::ExitCode;
 
 use pith_core::{Config, Diagnostics, init_log, log, log_panics};
 use pith_linux::{
-    APPS, Autostart, Consent, Inbound, Inbox, Options, Start, hardware, os_name, run,
-    single_instance, unsupported_session,
+    APPS, Autostart, Consent, Inbound, Inbox, Options, Start, hardware, install_gnome_extension,
+    os_name, run, single_instance, unsupported_session,
 };
 
 use crate::hooks;
@@ -13,6 +13,7 @@ use crate::setup::{Cli, Extra, Paths, Roots, WorkerMessage, load_config, recomme
 const ALLOW_ACCESSIBILITY: &str = "--allow-accessibility";
 const OPEN_SETTINGS: &str = "--settings";
 const DIAGNOSTICS: &str = "--diagnostics";
+const INSTALL_GNOME_EXTENSION: &str = "--install-gnome-extension";
 const HOME_VARIABLE: &str = "HOME";
 const NOT_CHECKED: &str = "not checked (run from the command line)";
 const FLAGS: &[Extra] = &[
@@ -26,6 +27,10 @@ const FLAGS: &[Extra] = &[
     },
     Extra {
         name: DIAGNOSTICS,
+        takes_value: false,
+    },
+    Extra {
+        name: INSTALL_GNOME_EXTENSION,
         takes_value: false,
     },
 ];
@@ -70,11 +75,22 @@ fn diagnostics() -> Result<(), String> {
     Ok(())
 }
 
+fn gnome_extension() -> Result<(), String> {
+    let roots = Roots::resolve(|_| false)?;
+    init_log(&Paths::of(&roots).log);
+    let message = install_gnome_extension()?;
+    println!("{message}");
+    Ok(())
+}
+
 fn start() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
     let cli = Cli::parse(&args, &[FLAGS, hooks::FLAGS])?;
     if cli.has(DIAGNOSTICS) {
         return diagnostics();
+    }
+    if cli.has(INSTALL_GNOME_EXTENSION) {
+        return gnome_extension();
     }
     if let Some(reason) = unsupported_session() {
         return Err(reason);

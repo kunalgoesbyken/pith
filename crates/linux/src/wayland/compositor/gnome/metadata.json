@@ -1,0 +1,8 @@
+{
+  "uuid": "pith@pithtype.com",
+  "name": "Pith",
+  "description": "Lets the Pith app draw its grey suggestion above windows, take the accept key only while a suggestion shows and learn where the focused window is. It does nothing while Pith is not running.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "session-modes": ["user"],
+  "url": "https://github.com/kunalgoesbyken/pith"
+}
