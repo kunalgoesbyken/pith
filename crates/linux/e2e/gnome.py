@@ -266,22 +266,39 @@ import gi
 gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
 out = []
+
+
+def walk(node, depth):
+    if depth > 8:
+        return
+    states = node.get_state_set()
+    marks = "".join(
+        mark
+        for mark, state in (("A", Atspi.StateType.ACTIVE), ("F", Atspi.StateType.FOCUSED), ("f", Atspi.StateType.FOCUSABLE))
+        if states.contains(state)
+    )
+    text = ""
+    try:
+        text = Atspi.Text.get_text(node, 0, 40)
+    except Exception:
+        pass
+    out.append("  " * depth + f"{node.get_role_name()}:{node.get_name()!r}:{marks}:{text!r}")
+    for index in range(node.get_child_count()):
+        walk(node.get_child_at_index(index), depth + 1)
+
+
 desktop = Atspi.get_desktop(0)
-for i in range(desktop.get_child_count()):
-    app = desktop.get_child_at_index(i)
-    frames = []
-    for j in range(app.get_child_count()):
-        frame = app.get_child_at_index(j)
-        states = frame.get_state_set()
-        frames.append((frame.get_name(), states.contains(Atspi.StateType.ACTIVE), states.contains(Atspi.StateType.FOCUSED)))
-    out.append((app.get_name(), frames))
-print(out)
+for index in range(desktop.get_child_count()):
+    app = desktop.get_child_at_index(index)
+    if app.get_name() != "gnome-shell":
+        walk(app, 0)
+print(" | ".join(line.strip() for line in out))
 """
 
 
 def atspi_dump():
     done = subprocess.run([sys.executable, "-c", ATSPI_DUMP], capture_output=True, text=True, timeout=30)
-    return (done.stdout + done.stderr).strip()[:600]
+    return (done.stdout + done.stderr).strip()[:1800]
 
 
 def diagnose(bus):
@@ -376,6 +393,9 @@ def keys_rows(binary, probe_binary, bus, keyboard):
             while line and line != "ready" and line[0].isdigit():
                 line = keys.stderr.readline().strip()
             ready = line == "ready"
+            if not ready:
+                keys.kill()
+                line = f"{line} | {keys.stderr.read().strip()}"
             rows.append(("Keys", f"{mode}: tab is grabbed", ready, line))
             if not ready:
                 continue
@@ -436,6 +456,7 @@ def probe_rows(binary, bus, keyboard):
 
         table.step(f"caret is inside the window at {window['x']},{window['y']}", lambda: None, inside)
         rows.extend(table.rows)
+        rows.append(("GTK 3 on GNOME", "atspi after typing", True, atspi_dump()))
     finally:
         probe.stop()
         fixture.stop()
