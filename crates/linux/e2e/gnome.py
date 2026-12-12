@@ -296,8 +296,6 @@ def install_rows(support):
     target = pathlib.Path(os.environ["XDG_DATA_HOME"]) / "gnome-shell/extensions" / uuid
     schema = "org.gnome.shell"
     rows = []
-    gsettings("set", schema, "enabled-extensions", "['other@example.com']")
-    gsettings("set", schema, "disabled-extensions", f"['{uuid}']")
     asked = run_support(support)
     rows.append(("Install", "a plain start names the install flag", "pith --install-gnome-extension" in asked and "issues/133" in asked, asked))
     rows.append(("Install", "a plain start installs nothing", not target.exists() and gsettings("get", schema, "enabled-extensions") == "['other@example.com']", f"{target.exists()} {gsettings('get', schema, 'enabled-extensions')}"))

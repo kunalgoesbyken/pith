@@ -25,6 +25,8 @@ neighbour="$XDG_DATA_HOME/gnome-shell/extensions/other@example.com"
 mkdir -p "$neighbour"
 printf '%s\n' '{"uuid":"other@example.com","name":"Other","description":"another extension that must survive","shell-version":["45","46","47","48","49","50","51"]}' > "$neighbour/metadata.json"
 printf '%s\n' "import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';" 'export default class Other extends Extension {}' > "$neighbour/extension.js"
+gsettings set org.gnome.shell enabled-extensions "['other@example.com']"
+gsettings set org.gnome.shell disabled-extensions "['pith@pithtype.com']"
 start_shell
 python3 "$@" --phase install
 stop_shell
