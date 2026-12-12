@@ -189,7 +189,7 @@ pub(crate) fn look_now(source: Source, config: &Config, target: Option<isize>) -
     if window.is_invalid() {
         return (Look::Refused, 0);
     }
-    engage::wake(window);
+    engage::wake(window, "ask");
     let rules = Rules {
         admit: may_ask,
         own_pid,

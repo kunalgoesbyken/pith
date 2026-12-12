@@ -386,7 +386,7 @@ fn read(
         if matches!(source, Source::Focused) {
             let foreground = GetForegroundWindow();
             if requested {
-                engage::wake(foreground);
+                engage::wake(foreground, "requested read");
             } else if !engage::may_read(foreground) {
                 return Ok(None);
             }

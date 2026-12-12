@@ -1,5 +1,6 @@
 use std::sync::Mutex;
 
+use pith_core::log;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor};
 
@@ -26,7 +27,7 @@ pub fn may_read(window: HWND) -> bool {
     AWAKE.lock().is_ok_and(|awake| awake.contains(&pid))
 }
 
-pub fn wake(window: HWND) -> bool {
+pub fn wake(window: HWND, reason: &str) -> bool {
     let Some(pid) = chromium_pid(window) else {
         return false;
     };
@@ -40,5 +41,6 @@ pub fn wake(window: HWND) -> bool {
         awake.remove(0);
     }
     awake.push(pid);
+    log(&format!("chromium process {pid} woken: {reason}"));
     true
 }
