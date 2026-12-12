@@ -4,6 +4,7 @@ use pith_core::log;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor};
 
+use crate::field::events;
 use crate::field::foreground::class_name;
 use crate::system::process::window_pid;
 
@@ -46,7 +47,9 @@ pub fn wake(window: HWND, reason: &str) -> bool {
         awake.remove(0);
     }
     awake.push(pid);
+    drop(awake);
     log(&format!("chromium process {pid} woken: {reason}"));
+    events::woke();
     true
 }
 

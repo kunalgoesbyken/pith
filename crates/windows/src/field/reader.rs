@@ -228,7 +228,17 @@ fn serve(
                 Err(_) => break,
             }
         };
-        eprintln!("DIAG poke {}", match &request { None => "timeout", Some(Poke::Changed) => "changed", Some(Poke::Woke) => "woke", Some(Poke::Activity) => "activity", Some(Poke::Key(_)) => "key", _ => "other" });
+        eprintln!(
+            "DIAG poke {}",
+            match &request {
+                None => "timeout",
+                Some(Poke::Changed) => "changed",
+                Some(Poke::Woke) => "woke",
+                Some(Poke::Activity) => "activity",
+                Some(Poke::Key(_)) => "key",
+                _ => "other",
+            }
+        );
         let mut served = None;
         let mut wanted = request.is_none();
         let mut activity = false;
@@ -310,7 +320,12 @@ fn serve(
         }
         if first || served.is_some() || snapshot != last {
             first = false;
-            eprintln!("DIAG snap served={:?} before_len={} woke_settling={}", served, snapshot.as_ref().map_or(-1, |s| s.before.len() as i64), settling);
+            eprintln!(
+                "DIAG snap served={:?} before_len={} woke_settling={}",
+                served,
+                snapshot.as_ref().map_or(-1, |s| s.before.len() as i64),
+                settling
+            );
             last = snapshot.clone();
             on_snapshot(snapshot, served);
         }

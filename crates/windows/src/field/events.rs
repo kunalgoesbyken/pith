@@ -38,25 +38,34 @@ unsafe extern "system" fn on_event(
     {
         return;
     }
+    let woke = !follows_focus
+        && !hwnd.is_invalid()
+        && if event == EVENT_SYSTEM_CAPTURESTART {
+            engage::wake(hwnd, "click")
+        } else {
+            engage::wake_on_web_event(hwnd)
+        };
+    if woke {
+        return;
+    }
     if let Ok(guard) = TARGET.lock()
         && let Some(sender) = guard.as_ref()
     {
-        let woke = !follows_focus
-            && !hwnd.is_invalid()
-            && if event == EVENT_SYSTEM_CAPTURESTART {
-                engage::wake(hwnd, "click")
-            } else {
-                engage::wake_on_web_event(hwnd)
-            };
-        if woke {
-            sender.woke();
-        } else if follows_focus
+        if follows_focus
             || (event == EVENT_SYSTEM_CAPTURESTART && !hwnd.is_invalid() && engage::is_awake(hwnd))
         {
             sender.changed();
         } else if event != EVENT_SYSTEM_CAPTURESTART {
             sender.activity();
         }
+    }
+}
+
+pub(crate) fn woke() {
+    if let Ok(guard) = TARGET.lock()
+        && let Some(sender) = guard.as_ref()
+    {
+        sender.woke();
     }
 }
 
