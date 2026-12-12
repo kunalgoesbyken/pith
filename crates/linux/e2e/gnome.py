@@ -345,8 +345,9 @@ def keys_rows(binary, probe_binary, bus, keyboard):
             [binary, mode], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
         )
         try:
-            ready = keys.stderr.readline().strip() == "ready"
-            rows.append(("Keys", f"{mode}: tab is grabbed", ready, "keys example did not grab tab"))
+            line = keys.stderr.readline().strip()
+            ready = line == "ready"
+            rows.append(("Keys", f"{mode}: tab is grabbed", ready, line))
             if not ready:
                 continue
             probe.wait(lambda snapshot: snapshot["before"] == "")
