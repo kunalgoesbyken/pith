@@ -124,6 +124,14 @@ function startPith(variant, workdir) {
   return { child, log: path.join(folder, "data", "pith.log") };
 }
 
+function sendKeys(keys) {
+  execFileSync(
+    "powershell",
+    ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('${keys}')`],
+    { encoding: "utf8" },
+  );
+}
+
 const CPU_SCRIPT = `
 $out = @{}
 foreach ($p in Get-CimInstance Win32_Process -Filter "Name='chrome.exe'") {
@@ -210,7 +218,13 @@ async function runScenario(scenario) {
     if (scenario.field) {
       await tab.send("Runtime.evaluate", { expression: "document.getElementById('note').focus()" });
       await sleep(1000);
-      await tab.send("Input.insertText", { text: "Hello team, thanks for the update on " });
+      sendKeys("Hello team, thanks for the update on ");
+      await sleep(4000);
+    }
+    if (scenario.omnibox) {
+      sendKeys("^l");
+      await sleep(1000);
+      sendKeys("how to");
       await sleep(3000);
     }
     const requested = served;
@@ -292,9 +306,12 @@ for (const variant of variants) {
   scenarios.push({ name: `${variant.label}:scroll`, variant, field: false, scroll: true });
   scenarios.push({ name: `${variant.label}:idle`, variant, field: false, scroll: false });
   scenarios.push({ name: `${variant.label}:field`, variant, field: true, scroll: true });
+  scenarios.push({ name: `${variant.label}:omnibox`, variant, field: false, omnibox: true, scroll: true });
   scenarios.push({ name: `${variant.label}:scroll-a11y-blocked`, variant, field: false, scroll: true, chromeArgs: blocked });
   scenarios.push({ name: `${variant.label}:scroll-a11y-forced`, variant, field: false, scroll: true, chromeArgs: forced });
 }
+scenarios.push({ name: "omnibox-pith-off", variant: null, field: false, omnibox: true, scroll: true });
+scenarios.push({ name: "field-pith-off", variant: null, field: true, scroll: true });
 scenarios.push({ name: "forced-a11y-no-pith", variant: null, field: false, scroll: true, chromeArgs: forced });
 scenarios.push({ name: "forced-a11y-hooks-only", variant: null, field: false, scroll: true, chromeArgs: forced, hookOnly: true });
 scenarios.push({ name: "hooks-only", variant: null, field: false, scroll: true, hookOnly: true });
