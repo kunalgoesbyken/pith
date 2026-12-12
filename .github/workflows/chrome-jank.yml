@@ -22,11 +22,10 @@ on:
         description: Rounds of every scenario
         type: string
         default: "3"
-  push:
-    branches: [fix-chrome-stutter]
-    paths:
-      - .github/chrome-jank/**
-      - .github/workflows/chrome-jank.yml
+      only:
+        description: Comma separated parts of scenario names to run, empty runs all
+        type: string
+        default: ""
 
 env:
   CARGO_TERM_COLOR: always
@@ -67,18 +66,15 @@ jobs:
           "session id: $((Get-Process -Id $PID).SessionId)"
           "chrome: $((Get-Item 'C:\Program Files\Google\Chrome\Application\chrome.exe').VersionInfo.ProductVersion)"
           "cores: $env:NUMBER_OF_PROCESSORS"
-      - name: Probe mouse capture events
-        shell: pwsh
-        run: node .github/chrome-jank/probe-capture.mjs
       - name: Measure
         shell: pwsh
         env:
           CONFIG: ${{ inputs.config }}
           SECONDS_PER: ${{ inputs.seconds || '15' }}
           ROUNDS: ${{ inputs.rounds || '3' }}
+          ONLY: ${{ inputs.only }}
         run: |
-          $only = if (Test-Path .github/chrome-jank/only.txt) { (Get-Content .github/chrome-jank/only.txt -Raw).Trim() } else { "" }
-          node .github/chrome-jank/jank.mjs "--pith=released=$PWD\bin\released.exe;built=$PWD\target\release\pith.exe" "--seconds=$env:SECONDS_PER" "--rounds=$env:ROUNDS" "--config=$env:CONFIG" "--only=$only" --out=jank.json
+          node .github/chrome-jank/jank.mjs "--pith=released=$PWD\bin\released.exe;built=$PWD\target\release\pith.exe" "--seconds=$env:SECONDS_PER" "--rounds=$env:ROUNDS" "--config=$env:CONFIG" "--only=$env:ONLY" --out=jank.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

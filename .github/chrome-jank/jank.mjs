@@ -30,10 +30,8 @@ const fakeServerPort = 18080;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-let served = 0;
 const fakeServer = http
   .createServer((request, response) => {
-    served++;
     request.resume();
     response.writeHead(200, { "content-type": "application/json" });
     response.end("{}");
@@ -124,14 +122,6 @@ function startPith(variant, workdir) {
   return { child, log: path.join(folder, "data", "pith.log") };
 }
 
-function sendKeys(keys) {
-  execFileSync(
-    "powershell",
-    ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('${keys}')`],
-    { encoding: "utf8" },
-  );
-}
-
 const CPU_SCRIPT = `
 $out = @{}
 foreach ($p in Get-CimInstance Win32_Process -Filter "Name='chrome.exe'") {
@@ -184,7 +174,7 @@ async function runScenario(scenario) {
       "--window-position=0,0",
       "--window-size=1200,800",
       ...(scenario.chromeArgs ?? []),
-      pageUrl + (scenario.churn ? "?churn=1" : ""),
+      pageUrl,
     ],
     { stdio: "ignore" },
   );
@@ -211,13 +201,8 @@ async function runScenario(scenario) {
       await sleep(4000);
       await tab.send("Page.bringToFront");
     }
-    served = 0;
     if (scenario.uiaOnly) {
       hooker = spawn("powershell", ["-NoProfile", "-File", path.join(here, "uia-only.ps1")], { stdio: "ignore" });
-      await sleep(4000);
-    }
-    if (scenario.hookOnly) {
-      hooker = spawn("powershell", ["-NoProfile", "-File", path.join(here, "hook-only.ps1")], { stdio: "ignore" });
       await sleep(4000);
     }
     const modesStart = await readAccessibility(root);
@@ -232,19 +217,6 @@ async function runScenario(scenario) {
       execFileSync("powershell", ["-NoProfile", "-File", path.join(here, "click.ps1"), String(Math.round(at.x * at.dpr)), String(Math.round(at.y * at.dpr))], { encoding: "utf8" });
       await sleep(3000);
     }
-    if (scenario.field) {
-      await tab.send("Runtime.evaluate", { expression: "document.getElementById('note').focus()" });
-      await sleep(1000);
-      sendKeys("Hello team, thanks for the update on ");
-      await sleep(4000);
-    }
-    if (scenario.omnibox) {
-      sendKeys("^l");
-      await sleep(1000);
-      sendKeys("how to");
-      await sleep(3000);
-    }
-    const requested = served;
     await sleep(3000);
     await tab.send("Runtime.evaluate", { expression: "window.__take()" });
 
@@ -296,7 +268,6 @@ async function runScenario(scenario) {
         ? fs.readFileSync(pith.log, "utf8").split("\n").slice(-12)
         : [];
     }
-    result.completion_requests_after_typing = requested;
     result.accessibility_before = modesStart;
     result.accessibility = await readAccessibility(root);
     await root.send("Browser.close");

@@ -13,7 +13,6 @@
   <div id="spin"></div>
   <input id="box" type="text" placeholder="search">
   <textarea id="note" rows="3" cols="60"></textarea>
-  <div id="buttons"></div>
   <div id="live"></div>
 </div>
 <div id="rows"></div>
@@ -30,18 +29,6 @@
     const s = document.createElement("span");
     live.appendChild(s);
     cells.push(s);
-  }
-  if (location.search.includes("churn")) {
-    const box = document.getElementById("buttons");
-    const buttons = [];
-    for (let i = 0; i < 20; i++) {
-      const button = document.createElement("button");
-      button.textContent = "b" + i;
-      box.appendChild(button);
-      buttons.push(button);
-    }
-    let at = 0;
-    setInterval(() => buttons[at++ % buttons.length].focus(), 250);
   }
   const frames = [];
   const slow = [];
