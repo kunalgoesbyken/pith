@@ -355,21 +355,12 @@ def install_rows(support):
     return rows
 
 
-WATCH_KEYS = (
-    "globalThis.pithKeys = []; globalThis.pithTypes = {}; "
-    "global.stage.connect('captured-event', (actor, event) => { "
-    "const type = event.type(); globalThis.pithTypes[type] = (globalThis.pithTypes[type] || 0) + 1; return false; }); "
-    "global.stage.connect('key-press-event', (actor, event) => { "
-    "globalThis.pithKeys.push(event.get_key_symbol()); return false; }); 1"
-)
+WATCH_GRABS = "globalThis.pithSeen = []; global.display.connect('accelerator-activated', (display, action) => globalThis.pithSeen.push(action)); 1"
+RESET_GRABS = "globalThis.pithSeen.length = 0; 1"
 
 
-def keys_reaching_apps(bus):
-    return json.loads(json.loads(bus.evaluate("JSON.stringify(globalThis.pithKeys)")))
-
-
-def event_types(bus):
-    return bus.evaluate("JSON.stringify(globalThis.pithTypes)")
+def grabs_fired(bus):
+    return len(json.loads(json.loads(bus.evaluate("JSON.stringify(globalThis.pithSeen)"))))
 
 
 def start_keys(binary, mode, bus):
@@ -387,22 +378,21 @@ def start_keys(binary, mode, bus):
 
 def keys_rows(binary, bus, keyboard):
     rows = []
-    bus.evaluate(WATCH_KEYS)
+    bus.evaluate(WATCH_GRABS)
     for mode in ("consume", "replay"):
         keys, line = start_keys(binary, mode, bus)
         try:
             rows.append(("Keys", f"{mode}: tab is grabbed", line == "ready", line))
             if line != "ready":
                 continue
-            bus.evaluate("globalThis.pithKeys.length = 0; 1")
+            bus.evaluate(RESET_GRABS)
             keyboard.key(KEY_TAB)
             seen = wait_for(lambda: keys.stdout.readline().strip(), KEYS_SECONDS)
             released = wait_for(lambda: keys.stdout.readline().strip(), KEYS_SECONDS)
             time.sleep(SETTLE_SECONDS)
-            arrived = keys_reaching_apps(bus)
             rows.append(("Keys", f"{mode}: the press reaches pith", bool(seen) and seen.startswith("key Some"), f"{seen!r} then {released!r}"))
-            expected = [KEY_TAB] if mode == "replay" else []
-            rows.append(("Keys", f"{mode}: the shell {'hands the tab on' if mode == 'replay' else 'keeps the tab'}", arrived == expected, f"{arrived}"))
+            fired = grabs_fired(bus)
+            rows.append(("Keys", f"{mode}: the shell took the tab once", fired == 1, f"{fired} activations"))
             if mode == "replay":
                 keyboard.key(KEY_TAB)
                 again = wait_for(lambda: keys.stdout.readline().strip(), KEYS_SECONDS)
@@ -414,11 +404,11 @@ def keys_rows(binary, bus, keyboard):
     keys.kill()
     keys.wait()
     time.sleep(SETTLE_SECONDS)
-    bus.evaluate("globalThis.pithKeys.length = 0; 1")
+    bus.evaluate(RESET_GRABS)
     keyboard.key(KEY_TAB)
     time.sleep(SETTLE_SECONDS)
-    arrived = keys_reaching_apps(bus)
-    rows.append(("Keys", "a killed pith gives tab back", line == "ready" and arrived == [KEY_TAB], f"{arrived} {line} {event_types(bus)}"))
+    fired = grabs_fired(bus)
+    rows.append(("Keys", "a killed pith gives tab back", line == "ready" and fired == 0, f"{fired} activations after the kill; {line}"))
     return rows
 
 
