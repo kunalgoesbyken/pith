@@ -212,6 +212,10 @@ async function runScenario(scenario) {
       await tab.send("Page.bringToFront");
     }
     served = 0;
+    if (scenario.uiaOnly) {
+      hooker = spawn("powershell", ["-NoProfile", "-File", path.join(here, "uia-only.ps1")], { stdio: "ignore" });
+      await sleep(4000);
+    }
     if (scenario.hookOnly) {
       hooker = spawn("powershell", ["-NoProfile", "-File", path.join(here, "hook-only.ps1")], { stdio: "ignore" });
       await sleep(4000);
@@ -311,6 +315,7 @@ const scenarios = [
   { name: "pith-off", variant: null, scroll: true },
   { name: "pith-off:idle", variant: null, scroll: false },
   { name: "forced-a11y-no-pith", variant: null, scroll: true, chromeArgs: forced },
+  { name: "uia-created-only", variant: null, scroll: false, uiaOnly: true },
 ];
 for (const variant of variants) {
   scenarios.push({ name: `${variant.label}:idle`, variant, scroll: false });
