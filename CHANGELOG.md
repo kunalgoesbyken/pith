@@ -8,6 +8,15 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 - Linux: Pith now runs on GNOME on Wayland, the default on Ubuntu and Fedora Workstation. GNOME gives an app no way to draw above windows or take a key only while a suggestion shows, so Pith ships a small GNOME Shell extension that does those jobs and reports the focused window's position. Run `pith --install-gnome-extension` once, log out and back in, then start Pith; Pith never installs it on its own. Only Pith can use the extension. Tested in CI on a headless GNOME Shell 46. See [docs/linux.md](docs/linux.md).
 
+### Fixed
+
+- Windows: Pith no longer skips every app on a PC where Pith and the app run with the same rights, such as a PC with User Account Control turned off or Pith started as administrator. It used to treat any app whose token was elevated as out of reach, so on those PCs the status stayed Ready and nothing showed anywhere. It now skips an app only when the app runs with more rights than Pith, which is the case Windows really blocks.
+- Windows 10: hiding Pith from screen sharing and screenshots did nothing on Windows 10 and Windows Server 2022 builds, where Windows refused the request for Pith's suggestion windows with `Not enough memory resources are available to process this command (0x80070008)` and Pith logged that it could not hide them. Pith now applies the setting in a way those builds accept.
+
+### Changed
+
+- `pith.log` now says why nothing shows: how many of the five window event hooks were installed, which app Pith started reading, and the reason it skipped an app (it runs with more rights than Pith, its focused control offers no text caret, the focused field could not be read, or the suggestion could not be drawn). Each reason is written once per app, and no line holds anything you typed.
+
 ## [0.4.3] - 2026-12-10
 
 ### Added

@@ -11,7 +11,9 @@ mod scene;
 mod screen;
 mod window;
 
-use pith_core::{Drawn, Form, Label, Placed, Placement, Rect, Rgb, TextStyle, inline_anchor};
+use pith_core::{
+    Drawn, Form, Label, Placed, Placement, Rect, Rgb, TextStyle, inline_anchor, log_once,
+};
 
 use compose::{Request, compose, render};
 use inline::Backdrop;
@@ -199,6 +201,7 @@ impl Overlay {
             |frame, placed, index| self.present(frame, &request, placed, index),
         )
         .unwrap_or_else(|| {
+            log_once("could not draw the suggestion: no room for it on this screen");
             self.window.hide();
             Drawn::Nothing
         })
@@ -241,6 +244,7 @@ impl Overlay {
                 Drawn::Shown(index)
             }
             None => {
+                log_once("could not draw the suggestion: no bitmap for it");
                 self.window.hide();
                 Drawn::Nothing
             }

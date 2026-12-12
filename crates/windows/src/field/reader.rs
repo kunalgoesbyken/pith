@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use pith_core::{
     AFTER_CHARS, Config, FieldParts, FieldSnapshot, NearbyCache, SelectOutcome, Surrounding,
-    is_private_title, is_redacted, is_rtl, only_closers_after, place,
+    is_private_title, is_redacted, is_rtl, log_once, only_closers_after, place,
 };
 use windows::Win32::Foundation::{E_FAIL, HWND};
 use windows::Win32::System::Com::{
@@ -25,7 +25,7 @@ use crate::field::caret::{
 use crate::field::faults::Faults;
 use crate::field::language::input_language;
 use crate::field::nearby;
-use crate::system::instance::is_elevated;
+use crate::system::instance::blocked_by_rights;
 use crate::system::monitor::{monitor_dpi, rect_of, work_areas};
 use crate::system::process::{process_name, window_pid, window_title};
 
@@ -264,7 +264,10 @@ fn serve(
                 errors += 1;
                 continue;
             }
-            Err(_) => None,
+            Err(error) => {
+                log_once(&format!("could not read the focused field: {error}"));
+                None
+            }
         };
         if first || served.is_some() || snapshot != last {
             first = false;
@@ -386,7 +389,13 @@ fn read(
             return Ok(None);
         }
         let owner = window_pid(focused.root).unwrap_or(pid);
-        if is_elevated(pid) || (owner != pid && is_elevated(owner)) {
+        let app = process_name(owner);
+        let label = app.clone().unwrap_or_else(|| format!("process {owner}"));
+        if let Some(reason) = std::iter::once(pid)
+            .chain((owner != pid).then_some(owner))
+            .find_map(blocked_by_rights)
+        {
+            log_once(&format!("not reading {label}: {reason}"));
             return Ok(None);
         }
         let Some((
@@ -398,9 +407,11 @@ fn read(
             caret,
         )) = text_target(automation, source, focused)?
         else {
+            log_once(&format!(
+                "not reading {label}: the focused control has no text caret in UI Automation (normal while focus is not in a text box)"
+            ));
             return Ok(None);
         };
-        let app = process_name(owner);
         let is_password = element
             .CurrentIsPassword()
             .map(|b| b.as_bool())

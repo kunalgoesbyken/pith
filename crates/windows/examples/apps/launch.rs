@@ -5,9 +5,10 @@ use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{HANDLE, HLOCAL, LocalFree};
 use windows::Win32::Security::Authorization::ConvertStringSidToSidW;
 use windows::Win32::Security::{
-    CreateRestrictedToken, DISABLE_MAX_PRIVILEGE, LUA_TOKEN, PSID, SID_AND_ATTRIBUTES,
-    SetTokenInformation, TOKEN_ACCESS_MASK, TOKEN_ADJUST_DEFAULT, TOKEN_ADJUST_SESSIONID,
-    TOKEN_ASSIGN_PRIMARY, TOKEN_DUPLICATE, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TokenIntegrityLevel,
+    CreateRestrictedToken, DISABLE_MAX_PRIVILEGE, DuplicateTokenEx, LUA_TOKEN, PSID,
+    SID_AND_ATTRIBUTES, SecurityImpersonation, SetTokenInformation, TOKEN_ACCESS_MASK,
+    TOKEN_ADJUST_DEFAULT, TOKEN_ADJUST_SESSIONID, TOKEN_ASSIGN_PRIMARY, TOKEN_DUPLICATE,
+    TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TokenIntegrityLevel, TokenPrimary,
 };
 use windows::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
@@ -41,6 +42,7 @@ pub struct Target {
     pub app: App,
     pub exe: PathBuf,
     pub fixtures: PathBuf,
+    pub same_rights: bool,
 }
 
 struct Profile(PathBuf);
@@ -101,14 +103,33 @@ fn stage<T>(name: &str, result: windows::core::Result<T>) -> Result<T, String> {
     result.map_err(|error| format!("{name}: {error}"))
 }
 
+fn own_token() -> Result<Owned<HANDLE>, String> {
+    let mut current = HANDLE::default();
+    stage("open token", unsafe {
+        OpenProcessToken(GetCurrentProcess(), token_rights(), &mut current)
+    })?;
+    Ok(unsafe { Owned::new(current) })
+}
+
+fn same_rights_token() -> Result<Owned<HANDLE>, String> {
+    let current = own_token()?;
+    let mut copy = HANDLE::default();
+    stage("copy token", unsafe {
+        DuplicateTokenEx(
+            *current,
+            TOKEN_ACCESS_MASK(0),
+            None,
+            SecurityImpersonation,
+            TokenPrimary,
+            &mut copy,
+        )
+    })?;
+    Ok(unsafe { Owned::new(copy) })
+}
+
 fn limited_token() -> Result<Owned<HANDLE>, String> {
     unsafe {
-        let mut current = HANDLE::default();
-        stage(
-            "open token",
-            OpenProcessToken(GetCurrentProcess(), token_rights(), &mut current),
-        )?;
-        let current = Owned::new(current);
+        let current = own_token()?;
         let mut limited = HANDLE::default();
         stage(
             "restrict token",
@@ -164,8 +185,12 @@ fn job_for(process: HANDLE) -> Result<Owned<HANDLE>, String> {
     }
 }
 
-fn spawn_limited(exe: &Path, args: &[String]) -> Result<Owned<HANDLE>, String> {
-    let token = limited_token()?;
+fn spawn(exe: &Path, args: &[String], same_rights: bool) -> Result<Owned<HANDLE>, String> {
+    let token = if same_rights {
+        same_rights_token()?
+    } else {
+        limited_token()?
+    };
     let quoted: Vec<String> = std::iter::once(exe.display().to_string())
         .chain(args.iter().cloned())
         .map(|part| format!("\"{part}\""))
@@ -258,6 +283,6 @@ pub fn launch(target: &Target, case: Case) -> Result<Launched, String> {
         App::Electron | App::ElectronLegacy | App::Notepad => None,
     };
     let args = arguments(target, case, profile.as_ref());
-    let job = spawn_limited(&target.exe, &args)?;
+    let job = spawn(&target.exe, &args, target.same_rights)?;
     Ok(Launched { job, profile })
 }

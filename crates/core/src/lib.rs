@@ -43,7 +43,7 @@ pub use context::reply::{build_reply, reply_suggestion};
 pub use engine::{Action, AskReport, Engine, Event, MAX_ASK_HITS, SelectOutcome};
 pub use input::chord::{Chord, Key};
 pub use input::keys::{Binding, KeyAction, Keys, Press, PressQueue, Registrar};
-pub use log::{current_log, init_log, log, log_completion, log_panics, log_tail};
+pub use log::{current_log, init_log, log, log_completion, log_once, log_panics, log_tail};
 pub use memory::{
     Embed, Item as MemoryItem, Kind as MemoryKind, Memory, MemoryStore, Note, age_text,
     export_json, matches_query,
@@ -76,7 +76,7 @@ pub use session::preferences::Preferences;
 pub use session::standing::Standing;
 pub use session::stats::{Counts, Day, HISTORY_DAYS, Ledger, Stats};
 pub use session::status::{
-    DOWNLOADING_TITLE, MODEL_READY_NOTICE, Model, Notice, Status, model_failed_notice,
+    DOWNLOADING_TITLE, MODEL_READY_NOTICE, Model, Notice, Status, model_failed_notice, skip_label,
 };
 pub use session::tray::{
     FORGET_ITEM_LABEL, FORGET_MENU_LABEL, ForegroundApp, ForgetChoice, PAUSE_MEMORY_LABEL,
