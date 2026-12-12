@@ -28,6 +28,10 @@ pub fn may_read(window: HWND) -> bool {
     AWAKE.lock().is_ok_and(|awake| awake.contains(&pid))
 }
 
+pub fn is_awake(window: HWND) -> bool {
+    chromium_pid(window).is_some_and(|pid| AWAKE.lock().is_ok_and(|awake| awake.contains(&pid)))
+}
+
 pub fn wake(window: HWND, reason: &str) -> bool {
     let Some(pid) = chromium_pid(window) else {
         return false;

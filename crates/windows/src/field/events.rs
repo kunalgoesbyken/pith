@@ -50,7 +50,9 @@ unsafe extern "system" fn on_event(
             };
         if woke {
             sender.woke();
-        } else if follows_focus {
+        } else if follows_focus
+            || (event == EVENT_SYSTEM_CAPTURESTART && !hwnd.is_invalid() && engage::is_awake(hwnd))
+        {
             sender.changed();
         } else if event != EVENT_SYSTEM_CAPTURESTART {
             sender.activity();
