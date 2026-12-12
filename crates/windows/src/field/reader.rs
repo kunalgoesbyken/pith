@@ -36,7 +36,6 @@ pub enum Source {
     Window(&'static AtomicIsize),
 }
 
-static DIAG_START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 const MAX_READ_ERRORS: u32 = 3;
 const READ_RETRY_PAUSE: Duration = Duration::from_millis(30);
 const SETTLE_READS: u32 = 8;
@@ -229,18 +228,6 @@ fn serve(
                 Err(_) => break,
             }
         };
-        eprintln!(
-            "DIAG poke {}",
-            match &request {
-                None => "timeout",
-                Some(Poke::Changed) => "changed",
-                Some(Poke::Woke) => "woke",
-                Some(Poke::Activity) => "activity",
-                Some(Poke::Key(_)) => "key",
-                _ => "other",
-            }
-        );
-        eprintln!("DIAG {}ms poke {}", DIAG_START.get_or_init(std::time::Instant::now).elapsed().as_millis(), match &request { None => "timeout", Some(Poke::Changed) => "changed", Some(Poke::Woke) => "woke", Some(Poke::Activity) => "activity", Some(Poke::Key(_)) => "key", _ => "other" });
         let mut served = None;
         let mut wanted = request.is_none();
         let mut activity = false;
@@ -322,12 +309,6 @@ fn serve(
         }
         if first || served.is_some() || snapshot != last {
             first = false;
-            eprintln!(
-                "DIAG snap served={:?} before_len={} woke_settling={}",
-                served,
-                snapshot.as_ref().map_or(-1, |s| s.before.len() as i64),
-                settling
-            );
             last = snapshot.clone();
             on_snapshot(snapshot, served);
         }

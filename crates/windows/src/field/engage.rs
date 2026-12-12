@@ -1,4 +1,4 @@
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use pith_core::log;
 use windows::Win32::Foundation::HWND;
@@ -6,50 +6,72 @@ use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor};
 
 use crate::field::events;
 use crate::field::foreground::class_name;
-use crate::system::process::window_pid;
+use crate::system::process::{process_name, window_pid};
 
 const CHROMIUM_CLASS: &str = "Chrome_WidgetWin";
 const WEB_CONTENT_CLASS: &str = "Chrome_RenderWidgetHostHWND";
+const BROWSERS: [&str; 3] = ["chrome", "msedge", "brave"];
 const REMEMBERED: usize = 64;
 
-static AWAKE: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+struct Process {
+    pid: u32,
+    browser: bool,
+    awake: bool,
+}
 
-fn chromium_pid(window: HWND) -> Option<u32> {
+static PROCESSES: Mutex<Vec<Process>> = Mutex::new(Vec::new());
+
+fn entry(processes: &mut MutexGuard<'_, Vec<Process>>, pid: u32) -> usize {
+    if let Some(index) = processes.iter().position(|process| process.pid == pid) {
+        return index;
+    }
+    if processes.len() >= REMEMBERED {
+        processes.remove(0);
+    }
+    let browser = process_name(pid).is_some_and(|name| {
+        BROWSERS
+            .iter()
+            .any(|known| name.eq_ignore_ascii_case(known))
+    });
+    processes.push(Process {
+        pid,
+        browser,
+        awake: false,
+    });
+    processes.len() - 1
+}
+
+fn browser_state(window: HWND) -> Option<(u32, bool)> {
     let root = unsafe { GetAncestor(window, GA_ROOT) };
     if !class_name(root).starts_with(CHROMIUM_CLASS) {
         return None;
     }
-    window_pid(root)
+    let pid = window_pid(root)?;
+    let mut processes = PROCESSES.lock().ok()?;
+    let index = entry(&mut processes, pid);
+    let process = &processes[index];
+    process.browser.then_some((pid, process.awake))
 }
 
 pub fn may_read(window: HWND) -> bool {
-    let Some(pid) = chromium_pid(window) else {
-        return true;
-    };
-    AWAKE.lock().is_ok_and(|awake| awake.contains(&pid))
+    browser_state(window).is_none_or(|(_, awake)| awake)
 }
 
 pub fn is_awake(window: HWND) -> bool {
-    chromium_pid(window).is_some_and(|pid| AWAKE.lock().is_ok_and(|awake| awake.contains(&pid)))
+    browser_state(window).is_some_and(|(_, awake)| awake)
 }
 
 pub fn wake(window: HWND, reason: &str) -> bool {
-    let Some(pid) = chromium_pid(window) else {
+    let Some((pid, false)) = browser_state(window) else {
         return false;
     };
-    let Ok(mut awake) = AWAKE.lock() else {
+    let Ok(mut processes) = PROCESSES.lock() else {
         return false;
     };
-    if awake.contains(&pid) {
-        return false;
-    }
-    if awake.len() >= REMEMBERED {
-        awake.remove(0);
-    }
-    awake.push(pid);
-    drop(awake);
-    log(&format!("chromium process {pid} woken: {reason}"));
-    eprintln!("DIAG woken {reason}");
+    let index = entry(&mut processes, pid);
+    processes[index].awake = true;
+    drop(processes);
+    log(&format!("browser process {pid} woken: {reason}"));
     events::woke();
     true
 }
