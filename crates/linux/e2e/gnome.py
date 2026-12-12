@@ -146,6 +146,23 @@ class Extension:
         )
 
 
+def evaluate(bus, script):
+    ok, value = bus.call(
+        SHELL, "/org/gnome/Shell", SHELL, "Eval", GLib.Variant("(s)", (script,)), "(bs)"
+    ).unpack()
+    return value if ok else None
+
+
+def leave_overview(bus):
+    def left():
+        if evaluate(bus, "Main.overview.visible") == "false":
+            return True
+        evaluate(bus, "Main.overview.hide()")
+        return False
+
+    return wait_for(left, WINDOW_SECONDS)
+
+
 def describe(bus):
     script = (
         "JSON.stringify({overview: Main.overview.visible, mode: Main.actionMode, focus: global.display.focus_window && global.display.focus_window.title, "
@@ -188,8 +205,7 @@ def rows(scratch):
     shell = Extension(bus)
     out.append(("Extension", "no window, no rect", shell.focused()["width"] == 0, ""))
     keyboard = Input(bus)
-    bus.call(SHELL, "/org/gnome/Shell", SHELL, "Eval", GLib.Variant("(s)", ("Main.overview.hide()",)), "(bs)")
-    time.sleep(1.0)
+    leave_overview(bus)
     fixture = subprocess.Popen([sys.executable, harness.GTK_FIXTURE, "3.0", "textview"])
     try:
         window = wait_for(lambda: shell.focused() if shell.focused()["width"] else None, WINDOW_SECONDS)
