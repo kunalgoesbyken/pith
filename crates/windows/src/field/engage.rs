@@ -8,6 +8,7 @@ use crate::field::foreground::class_name;
 use crate::system::process::window_pid;
 
 const CHROMIUM_CLASS: &str = "Chrome_WidgetWin";
+const WEB_CONTENT_CLASS: &str = "Chrome_RenderWidgetHostHWND";
 const REMEMBERED: usize = 64;
 
 static AWAKE: Mutex<Vec<u32>> = Mutex::new(Vec::new());
@@ -43,4 +44,8 @@ pub fn wake(window: HWND, reason: &str) -> bool {
     awake.push(pid);
     log(&format!("chromium process {pid} woken: {reason}"));
     true
+}
+
+pub fn wake_on_web_event(window: HWND) -> bool {
+    class_name(window) == WEB_CONTENT_CLASS && wake(window, "web accessibility event")
 }

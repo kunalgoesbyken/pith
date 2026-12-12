@@ -18,14 +18,6 @@ const EVENTS: [u32; 6] = [
     EVENT_SYSTEM_CAPTURESTART,
 ];
 
-fn wake_reason(event: u32) -> &'static str {
-    if event == EVENT_SYSTEM_CAPTURESTART {
-        "click"
-    } else {
-        "accessibility event"
-    }
-}
-
 unsafe extern "system" fn on_event(
     _hook: HWINEVENTHOOK,
     event: u32,
@@ -48,8 +40,16 @@ unsafe extern "system" fn on_event(
     if let Ok(guard) = TARGET.lock()
         && let Some(sender) = guard.as_ref()
     {
-        let woke = !follows_focus && !hwnd.is_invalid() && engage::wake(hwnd, wake_reason(event));
-        if follows_focus || woke {
+        let woke = !follows_focus
+            && !hwnd.is_invalid()
+            && if event == EVENT_SYSTEM_CAPTURESTART {
+                engage::wake(hwnd, "click")
+            } else {
+                engage::wake_on_web_event(hwnd)
+            };
+        if woke {
+            sender.woke();
+        } else if follows_focus {
             sender.changed();
         } else if event != EVENT_SYSTEM_CAPTURESTART {
             sender.activity();
