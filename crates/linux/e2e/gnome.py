@@ -327,9 +327,9 @@ class Fixture:
 
     def input_events(self):
         self.trace.seek(0)
-        wanted = ("wl_keyboard", "wl_seat", "activated")
-        lines = [line.strip()[:150] for line in self.trace if any(word in line for word in wanted)]
-        return " | ".join(lines[:12])
+        wanted = ("capabilities", "wl_keyboard", ".enter(", ".leave(", "xdg_toplevel@", "wl_pointer")
+        lines = [line.strip()[:110] for line in self.trace if any(word in line for word in wanted) and "-> " not in line]
+        return f"{len(lines)} lines: " + " | ".join(lines[:14])
 
 
 def from_a_stranger(method, *arguments):
@@ -347,6 +347,21 @@ def from_a_stranger(method, *arguments):
         text=True,
     )
     return done.returncode != 0 and "AccessDenied" in done.stderr
+
+
+def who_owns(bus, name):
+    try:
+        owner = bus.call(
+            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+            "GetNameOwner", GLib.Variant("(s)", (name,)), "(s)",
+        ).unpack()[0]
+        pid = bus.call(
+            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+            "GetConnectionUnixProcessID", GLib.Variant("(s)", (owner,)), "(u)",
+        ).unpack()[0]
+        return f"{name} owned by {owner} pid {pid} {pathlib.Path(f'/proc/{pid}/cmdline').read_text().replace(chr(0), ' ')}"
+    except (GLib.Error, OSError):
+        return f"{name} has no owner"
 
 
 def run_support(binary, *arguments, **environment):
@@ -407,7 +422,7 @@ def keys_rows(binary, probe_binary, bus, keyboard):
             ready = line == "ready"
             if not ready:
                 keys.kill()
-                line = " | ".join([*noise, line, keys.stderr.read().strip()])
+                line = " | ".join([*noise, line, keys.stderr.read().strip(), who_owns(bus, APP)])
             rows.append(("Keys", f"{mode}: tab is grabbed", ready, line))
             if not ready:
                 continue
