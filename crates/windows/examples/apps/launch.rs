@@ -5,9 +5,10 @@ use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{HANDLE, HLOCAL, LocalFree};
 use windows::Win32::Security::Authorization::ConvertStringSidToSidW;
 use windows::Win32::Security::{
-    CreateRestrictedToken, DISABLE_MAX_PRIVILEGE, LUA_TOKEN, PSID, SID_AND_ATTRIBUTES,
-    SetTokenInformation, TOKEN_ACCESS_MASK, TOKEN_ADJUST_DEFAULT, TOKEN_ADJUST_SESSIONID,
-    TOKEN_ASSIGN_PRIMARY, TOKEN_DUPLICATE, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TokenIntegrityLevel,
+    CreateRestrictedToken, DISABLE_MAX_PRIVILEGE, DuplicateTokenEx, LUA_TOKEN, PSID,
+    SID_AND_ATTRIBUTES, SecurityImpersonation, SetTokenInformation, TOKEN_ACCESS_MASK,
+    TOKEN_ADJUST_DEFAULT, TOKEN_ADJUST_SESSIONID, TOKEN_ASSIGN_PRIMARY, TOKEN_DUPLICATE,
+    TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TokenIntegrityLevel, TokenPrimary,
 };
 use windows::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
@@ -110,6 +111,22 @@ fn own_token() -> Result<Owned<HANDLE>, String> {
     Ok(unsafe { Owned::new(current) })
 }
 
+fn same_rights_token() -> Result<Owned<HANDLE>, String> {
+    let current = own_token()?;
+    let mut copy = HANDLE::default();
+    stage("copy token", unsafe {
+        DuplicateTokenEx(
+            *current,
+            TOKEN_ACCESS_MASK(0),
+            None,
+            SecurityImpersonation,
+            TokenPrimary,
+            &mut copy,
+        )
+    })?;
+    Ok(unsafe { Owned::new(copy) })
+}
+
 fn limited_token() -> Result<Owned<HANDLE>, String> {
     unsafe {
         let current = own_token()?;
@@ -170,7 +187,7 @@ fn job_for(process: HANDLE) -> Result<Owned<HANDLE>, String> {
 
 fn spawn(exe: &Path, args: &[String], same_rights: bool) -> Result<Owned<HANDLE>, String> {
     let token = if same_rights {
-        own_token()?
+        same_rights_token()?
     } else {
         limited_token()?
     };
