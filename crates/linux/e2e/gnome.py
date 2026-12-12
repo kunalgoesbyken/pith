@@ -179,10 +179,11 @@ class Extension:
 
     def accepts(self, method, parameters):
         try:
-            self.call(method, parameters)
+            reply = self.call(method, parameters)
         except GLib.Error:
             return False
-        return True
+        values = reply.unpack() if reply is not None else ()
+        return values != (False,)
 
     def refuses(self, *shape):
         try:
@@ -248,13 +249,29 @@ def region_of(window):
     }
 
 
+def focus(bus):
+    bus.evaluate(
+        "global.get_window_actors().map(a => a.meta_window)"
+        f".filter(w => w.title === '{FIXTURE_TITLE}').forEach(w => w.activate(global.get_current_time()))"
+    )
+    return bus.evaluate("global.display.focus_window !== null") == "true"
+
+
+def diagnose(bus):
+    return bus.evaluate(
+        "JSON.stringify({mode: Main.actionMode, overview: Main.overview.visible, "
+        "focus: global.display.focus_window ? global.display.focus_window.title : null, "
+        "seen: globalThis.pithSeen || null})"
+    )
+
+
 class Fixture:
     def __init__(self, bus):
         self.process = subprocess.Popen(
             [sys.executable, harness.GTK_FIXTURE, "3.0", "textview"]
         )
         self.window = wait_for(lambda: window_frame(bus), WINDOW_SECONDS)
-        wait_for(lambda: bus.evaluate("global.display.focus_window !== null") == "true", WINDOW_SECONDS)
+        wait_for(lambda: focus(bus), WINDOW_SECONDS)
 
     def stop(self):
         self.process.kill()
@@ -445,11 +462,13 @@ def extension_rows(bus, keyboard, scratch):
         for number in range(len(safe)):
             shell.ungrab(50 + number)
         press = lambda key, modifiers: shell.accepts("Press", GLib.Variant("(sas)", (key, modifiers)))
-        rows.append(("Access", "Press only types keys Pith took", press("Escape", []) and press("Right", ["Control_L"]) and not press("a", []) and not press("Delete", []) and not press("Return", []) and not press("Right", ["Alt_L"]) and not press("Tab", ["Meta_L"]), ""))
+        outcomes = [press("Escape", []), press("Right", ["Control_L"]), press("a", []), press("Delete", []), press("Return", []), press("Right", ["Alt_L"]), press("Tab", ["Meta_L"])]
+        rows.append(("Access", "Press only types keys Pith took", outcomes == [True, True, False, False, False, False, False], f"{outcomes}"))
+        bus.evaluate("globalThis.pithSeen = []; global.display.connect('accelerator-activated', (d, a) => globalThis.pithSeen.push(a)); 1")
         rows.append(("Extension", "Tab is grabbed", shell.grab("Tab", 7), ""))
         keyboard.key(KEY_TAB)
         reached = wait_for(lambda: bus.presses, 5.0)
-        rows.append(("Extension", "a grabbed Tab reaches Pith", reached == [7], f"{bus.presses}"))
+        rows.append(("Extension", "a grabbed Tab reaches Pith", reached == [7], f"{bus.presses} {diagnose(bus)}"))
         shell.ungrab(7)
         red = bytes([0, 0, 255, 255]) * (120 * 24)
         shell.show(300, 300, 120, 24, red)
