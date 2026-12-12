@@ -4,6 +4,10 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: Pith no longer switches on Chrome's accessibility mode just because Chrome is open. Until now the first read of Chrome, which happened when it came to the front, when Pith started or when you changed a setting, turned that mode on for every tab until Chrome was restarted, and on busy pages that costs Chrome a few extra milliseconds of freeze at a time even when you are not typing. Pith now leaves Chrome, Edge and other Chromium apps alone until you click in one, until another tool such as a screen reader has already switched the mode on, or until you press one of Pith's keys there. Suggestions in a text box you clicked into still appear the same way. The one gap: a text box that only got keyboard focus on a fresh page (an auto-focused search box, Tab into a field) gets no suggestion until the first click in that Chrome.
+
 ## [0.4.3] - 2026-12-10
 
 ### Added
