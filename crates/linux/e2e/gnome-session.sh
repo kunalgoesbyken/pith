@@ -30,5 +30,7 @@ gsettings set org.gnome.shell disabled-extensions "['pith@pithtype.com']"
 start_shell
 python3 "$@" --phase install
 stop_shell
+gsettings get org.gnome.shell enabled-extensions
+gsettings get org.gnome.shell disable-user-extensions
 start_shell
 python3 "$@" --phase run
