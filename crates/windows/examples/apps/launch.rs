@@ -107,7 +107,7 @@ fn own_token() -> Result<Owned<HANDLE>, String> {
     stage("open token", unsafe {
         OpenProcessToken(GetCurrentProcess(), token_rights(), &mut current)
     })?;
-    Ok(Owned::new(current))
+    Ok(unsafe { Owned::new(current) })
 }
 
 fn limited_token() -> Result<Owned<HANDLE>, String> {
