@@ -201,6 +201,7 @@ impl Overlay {
             |frame, placed, index| self.present(frame, &request, placed, index),
         )
         .unwrap_or_else(|| {
+            log_once("could not draw the suggestion: no room for it on this screen");
             self.window.hide();
             Drawn::Nothing
         })
