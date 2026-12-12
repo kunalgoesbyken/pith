@@ -28,6 +28,10 @@ on:
       - .github/chrome-jank/**
       - .github/workflows/chrome-jank.yml
 
+env:
+  CARGO_TERM_COLOR: always
+  LIBCLANG_PATH: C:\Program Files\LLVM\bin
+
 jobs:
   jank:
     runs-on: windows-2025
@@ -36,6 +40,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - id: image
+        shell: pwsh
+        run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ steps.image.outputs.version }}
+      - name: Build this checkout
+        run: cargo build --locked --release -p pith
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
@@ -65,7 +78,7 @@ jobs:
           ROUNDS: ${{ inputs.rounds || '3' }}
         run: |
           $only = if (Test-Path .github/chrome-jank/only.txt) { (Get-Content .github/chrome-jank/only.txt -Raw).Trim() } else { "" }
-          node .github/chrome-jank/jank.mjs "--pith=released=$PWD\bin\released.exe" "--seconds=$env:SECONDS_PER" "--rounds=$env:ROUNDS" "--config=$env:CONFIG" "--only=$only" --out=jank.json
+          node .github/chrome-jank/jank.mjs "--pith=released=$PWD\bin\released.exe;built=$PWD\target\release\pith.exe" "--seconds=$env:SECONDS_PER" "--rounds=$env:ROUNDS" "--config=$env:CONFIG" "--only=$only" --out=jank.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

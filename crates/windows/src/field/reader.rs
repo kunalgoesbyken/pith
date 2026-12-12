@@ -22,6 +22,7 @@ use crate::field::caret::{
     after_color, caret_range, caret_rect, collapse_selection, composing, document_range, font,
     has_selection, runtime_id, select_before_caret, text_around,
 };
+use crate::field::engage;
 use crate::field::faults::Faults;
 use crate::field::language::input_language;
 use crate::field::nearby;
@@ -246,7 +247,14 @@ fn serve(
             } else if served.is_some() && faults.take_failed_read() {
                 Err(E_FAIL.into())
             } else {
-                read(&automation, source, &current, own_pid, &mut nearby)
+                read(
+                    &automation,
+                    source,
+                    &current,
+                    own_pid,
+                    &mut nearby,
+                    served.is_some(),
+                )
             };
             if outcome.is_ok() {
                 break;
@@ -372,8 +380,17 @@ fn read(
     config: &Config,
     own_pid: u32,
     nearby: &mut NearbyCache,
+    requested: bool,
 ) -> Result<Option<FieldSnapshot>> {
     unsafe {
+        if matches!(source, Source::Focused) {
+            let foreground = GetForegroundWindow();
+            if requested {
+                engage::wake(foreground);
+            } else if !engage::may_read(foreground) {
+                return Ok(None);
+            }
+        }
         let focused = target(automation, source)?;
         let pid = focused.element.CurrentProcessId()? as u32;
         if matches!(source, Source::Focused)

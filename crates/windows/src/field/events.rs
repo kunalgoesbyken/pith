@@ -4,16 +4,18 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+use crate::field::engage;
 use crate::field::reader::Changes;
 
 static TARGET: Mutex<Option<Changes>> = Mutex::new(None);
 
-const EVENTS: [u32; 5] = [
+const EVENTS: [u32; 6] = [
     EVENT_OBJECT_FOCUS,
     EVENT_OBJECT_VALUECHANGE,
     EVENT_OBJECT_TEXTSELECTIONCHANGED,
     EVENT_OBJECT_LOCATIONCHANGE,
     EVENT_SYSTEM_FOREGROUND,
+    EVENT_SYSTEM_CAPTURESTART,
 ];
 
 unsafe extern "system" fn on_event(
@@ -38,9 +40,10 @@ unsafe extern "system" fn on_event(
     if let Ok(guard) = TARGET.lock()
         && let Some(sender) = guard.as_ref()
     {
-        if follows_focus {
+        let woke = !follows_focus && !hwnd.is_invalid() && engage::wake(hwnd);
+        if follows_focus || woke {
             sender.changed();
-        } else {
+        } else if event != EVENT_SYSTEM_CAPTURESTART {
             sender.activity();
         }
     }

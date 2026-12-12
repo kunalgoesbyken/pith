@@ -163,10 +163,11 @@ async function readAccessibility(root) {
   await view.ready;
   await sleep(1500);
   const read = await view.send("Runtime.evaluate", {
-    expression: `JSON.stringify([...document.querySelectorAll("input[type=checkbox]")].map((box) => (box.id || box.name || box.className) + ":" + box.checked).concat([document.body.innerText.slice(0, 400)]))`,
+    expression: `[...document.querySelectorAll("input[type=checkbox]")].filter((box) => box.checked).map((box) => box.id).join("+") || "off"`,
     returnByValue: true,
   });
   view.close();
+  await root.send("Target.closeTarget", { targetId: created.result.targetId });
   return read.result.result.value;
 }
 
@@ -214,6 +215,18 @@ async function runScenario(scenario) {
     if (scenario.hookOnly) {
       hooker = spawn("powershell", ["-NoProfile", "-File", path.join(here, "hook-only.ps1")], { stdio: "ignore" });
       await sleep(4000);
+    }
+    const modesStart = await readAccessibility(root);
+    await tab.send("Page.bringToFront");
+    await sleep(500);
+    if (scenario.click) {
+      const spot = await tab.send("Runtime.evaluate", {
+        expression: `(() => { const r = document.getElementById('note').getBoundingClientRect(); return JSON.stringify({ x: window.screenX + r.left + r.width / 2, y: window.screenY + (window.outerHeight - window.innerHeight) + r.top + r.height / 2, dpr: devicePixelRatio }); })()`,
+        returnByValue: true,
+      });
+      const at = JSON.parse(spot.result.result.value);
+      execFileSync("powershell", ["-NoProfile", "-File", path.join(here, "click.ps1"), String(Math.round(at.x * at.dpr)), String(Math.round(at.y * at.dpr))], { encoding: "utf8" });
+      await sleep(3000);
     }
     if (scenario.field) {
       await tab.send("Runtime.evaluate", { expression: "document.getElementById('note').focus()" });
@@ -280,14 +293,8 @@ async function runScenario(scenario) {
         : [];
     }
     result.completion_requests_after_typing = requested;
+    result.accessibility_before = modesStart;
     result.accessibility = await readAccessibility(root);
-    if (pith) {
-      pith.child.kill();
-      await sleep(8000);
-      result.accessibility_after_quit = await readAccessibility(root);
-      await sleep(30000);
-      result.accessibility_30s_after_quit = await readAccessibility(root);
-    }
     await root.send("Browser.close");
     return result;
   } finally {
@@ -300,27 +307,16 @@ async function runScenario(scenario) {
 }
 
 const forced = ["--force-renderer-accessibility"];
-const blocked = ["--disable-renderer-accessibility"];
-const scenarios = [{ name: "pith-off", variant: null, field: false, scroll: true }];
+const scenarios = [
+  { name: "pith-off", variant: null, scroll: true },
+  { name: "pith-off:idle", variant: null, scroll: false },
+  { name: "forced-a11y-no-pith", variant: null, scroll: true, chromeArgs: forced },
+];
 for (const variant of variants) {
-  scenarios.push({ name: `${variant.label}:scroll`, variant, field: false, scroll: true });
-  scenarios.push({ name: `${variant.label}:idle`, variant, field: false, scroll: false });
-  scenarios.push({ name: `${variant.label}:field`, variant, field: true, scroll: true });
-  scenarios.push({ name: `${variant.label}:omnibox`, variant, field: false, omnibox: true, scroll: true });
-  scenarios.push({ name: `${variant.label}:scroll-a11y-blocked`, variant, field: false, scroll: true, chromeArgs: blocked });
-  scenarios.push({ name: `${variant.label}:scroll-a11y-forced`, variant, field: false, scroll: true, chromeArgs: forced });
+  scenarios.push({ name: `${variant.label}:idle`, variant, scroll: false });
+  scenarios.push({ name: `${variant.label}:scroll`, variant, scroll: true });
+  scenarios.push({ name: `${variant.label}:click-then-scroll`, variant, scroll: true, click: true });
 }
-scenarios.push({ name: "omnibox-pith-off", variant: null, field: false, omnibox: true, scroll: true });
-scenarios.push({ name: "field-pith-off", variant: null, field: true, scroll: true });
-scenarios.push({ name: "forced-a11y-no-pith", variant: null, field: false, scroll: true, chromeArgs: forced });
-scenarios.push({ name: "forced-a11y-hooks-only", variant: null, field: false, scroll: true, chromeArgs: forced, hookOnly: true });
-scenarios.push({ name: "hooks-only", variant: null, field: false, scroll: true, hookOnly: true });
-for (const variant of variants) {
-  scenarios.push({ name: `${variant.label}:churn`, variant, field: false, scroll: false, churn: true });
-}
-scenarios.push({ name: "churn-pith-off", variant: null, field: false, scroll: false, churn: true });
-scenarios.push({ name: "churn-forced-a11y", variant: null, field: false, scroll: false, churn: true, chromeArgs: forced });
-scenarios.push({ name: "churn-forced-a11y-hooks-only", variant: null, field: false, scroll: false, churn: true, chromeArgs: forced, hookOnly: true });
 
 const results = [];
 for (let round = 1; round <= rounds; round++) {
@@ -333,10 +329,10 @@ for (let round = 1; round <= rounds; round++) {
   }
 }
 fs.writeFileSync(out, JSON.stringify(results, null, 2));
-const table = ["| scenario | round | frames | frame p95 ms | frame p99 ms | frame max ms | >50ms | >100ms | ui p50 | ui p99 | ui max | ui >50ms | ui >100ms | browser cpu % | renderer cpu % | gpu cpu % |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"];
+const table = ["| scenario | round | frames | frame p95 ms | frame p99 ms | frame max ms | >50ms | >100ms | ui p50 | ui p99 | ui max | ui >50ms | ui >100ms | browser cpu % | accessibility at start | accessibility at end |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"];
 for (const row of results) {
   table.push(
-    `| ${row.name} | ${row.round} | ${row.frame.n} | ${row.frame.p95} | ${row.frame.p99} | ${row.frame.max} | ${row.frame.over50} | ${row.frame.over100} | ${row.ui_ping.p50} | ${row.ui_ping.p99} | ${row.ui_ping.max} | ${row.ui_ping.over50} | ${row.ui_ping.over100} | ${row.chrome_cpu_percent.browser} | ${row.chrome_cpu_percent.renderer} | ${row.chrome_cpu_percent.gpu} |`,
+    `| ${row.name} | ${row.round} | ${row.frame.n} | ${row.frame.p95} | ${row.frame.p99} | ${row.frame.max} | ${row.frame.over50} | ${row.frame.over100} | ${row.ui_ping.p50} | ${row.ui_ping.p99} | ${row.ui_ping.max} | ${row.ui_ping.over50} | ${row.ui_ping.over100} | ${row.chrome_cpu_percent.browser} | ${row.accessibility_before} | ${row.accessibility} |`,
   );
 }
 const text = table.join("\n");

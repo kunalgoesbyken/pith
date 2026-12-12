@@ -9,6 +9,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINF
 use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetForegroundWindow};
 use windows::core::Result;
 
+use crate::field::engage;
 use crate::field::foreground::is_shell;
 use crate::field::reader::{Source, automation};
 use crate::system::instance::is_elevated;
@@ -143,7 +144,7 @@ fn serve(configs: Receiver<Config>, on_seen: SeenCallback) {
             continue;
         }
         let window = unsafe { GetForegroundWindow() };
-        if window.is_invalid() {
+        if window.is_invalid() || !engage::may_read(window) {
             continue;
         }
         let now = Instant::now();
@@ -188,6 +189,7 @@ pub(crate) fn look_now(source: Source, config: &Config, target: Option<isize>) -
     if window.is_invalid() {
         return (Look::Refused, 0);
     }
+    engage::wake(window);
     let rules = Rules {
         admit: may_ask,
         own_pid,
