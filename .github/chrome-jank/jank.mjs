@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -23,7 +23,7 @@ const variants = (options.pith ?? "")
     return { label, exe };
   });
 const only = options.only ? options.only.split(",") : null;
-const extra = options.config ?? "";
+const extra = options.config === "true" ? "" : (options.config ?? "");
 const out = options.out ?? "jank.json";
 const debugPort = 9333;
 const fakeServerPort = 18080;
@@ -124,6 +124,29 @@ function startPith(variant, workdir) {
   return { child, log: path.join(folder, "data", "pith.log") };
 }
 
+const CPU_SCRIPT = `
+$out = @{}
+foreach ($p in Get-CimInstance Win32_Process -Filter "Name='chrome.exe'") {
+  $role = if ($p.CommandLine -match '--type=([a-z-]+)') { $Matches[1] } else { 'browser' }
+  $cpu = (Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue).CPU
+  if ($cpu) { $out[$role] = [double]$out[$role] + $cpu }
+}
+$out | ConvertTo-Json -Compress
+`;
+
+function chromeCpu() {
+  const text = execFileSync("powershell", ["-NoProfile", "-Command", CPU_SCRIPT], { encoding: "utf8" });
+  return JSON.parse(text);
+}
+
+function cpuShare(before, after, seconds) {
+  const share = {};
+  for (const role of Object.keys(after)) {
+    share[role] = +((((after[role] ?? 0) - (before[role] ?? 0)) / seconds) * 100).toFixed(1);
+  }
+  return share;
+}
+
 async function readAccessibility(root) {
   const created = await root.send("Target.createTarget", { url: "chrome://accessibility" });
   const targets = await getJson(`http://127.0.0.1:${debugPort}/json/list`);
@@ -189,6 +212,7 @@ async function runScenario(scenario) {
     await sleep(3000);
     await tab.send("Runtime.evaluate", { expression: "window.__take()" });
 
+    const cpuBefore = chromeCpu();
     const pings = [];
     let running = true;
     const pinger = (async () => {
@@ -217,6 +241,7 @@ async function runScenario(scenario) {
     })();
     await sleep(seconds * 1000);
     running = false;
+    const cpuAfter = chromeCpu();
     await Promise.all([pinger, scroller]);
     const taken = await tab.send("Runtime.evaluate", {
       expression: "JSON.stringify(window.__take())",
@@ -228,6 +253,7 @@ async function runScenario(scenario) {
       frame: stats(data.frames),
       ui_ping: stats(pings),
       long_tasks: stats(data.slow),
+      chrome_cpu_percent: cpuShare(cpuBefore, cpuAfter, seconds),
     };
     if (pith) {
       result.pith_log_tail = fs.existsSync(pith.log)
@@ -266,10 +292,10 @@ for (let round = 1; round <= rounds; round++) {
   }
 }
 fs.writeFileSync(out, JSON.stringify(results, null, 2));
-const table = ["| scenario | round | frames | frame p95 ms | frame p99 ms | frame max ms | >50ms | >100ms | ui p50 | ui p99 | ui max | ui >50ms | ui >100ms |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|"];
+const table = ["| scenario | round | frames | frame p95 ms | frame p99 ms | frame max ms | >50ms | >100ms | ui p50 | ui p99 | ui max | ui >50ms | ui >100ms | browser cpu % | renderer cpu % | gpu cpu % |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"];
 for (const row of results) {
   table.push(
-    `| ${row.name} | ${row.round} | ${row.frame.n} | ${row.frame.p95} | ${row.frame.p99} | ${row.frame.max} | ${row.frame.over50} | ${row.frame.over100} | ${row.ui_ping.p50} | ${row.ui_ping.p99} | ${row.ui_ping.max} | ${row.ui_ping.over50} | ${row.ui_ping.over100} |`,
+    `| ${row.name} | ${row.round} | ${row.frame.n} | ${row.frame.p95} | ${row.frame.p99} | ${row.frame.max} | ${row.frame.over50} | ${row.frame.over100} | ${row.ui_ping.p50} | ${row.ui_ping.p99} | ${row.ui_ping.max} | ${row.ui_ping.over50} | ${row.ui_ping.over100} | ${row.chrome_cpu_percent.browser} | ${row.chrome_cpu_percent.renderer} | ${row.chrome_cpu_percent.gpu} |`,
   );
 }
 const text = table.join("\n");
