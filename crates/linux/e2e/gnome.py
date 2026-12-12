@@ -355,7 +355,11 @@ def install_rows(support):
     return rows
 
 
-WATCH_GRABS = "globalThis.pithSeen = []; global.display.connect('accelerator-activated', (display, action) => globalThis.pithSeen.push(action)); 1"
+WATCH_GRABS = (
+    "globalThis.pithSeen = globalThis.pithSeen || []; globalThis.pithSeen.length = 0; "
+    "if (!globalThis.pithWatching) { globalThis.pithWatching = true; "
+    "global.display.connect('accelerator-activated', (display, action) => globalThis.pithSeen.push(action)); } 1"
+)
 RESET_GRABS = "globalThis.pithSeen.length = 0; 1"
 
 
@@ -465,7 +469,7 @@ def extension_rows(bus, keyboard, scratch):
         press = lambda key, modifiers: shell.accepts("Press", GLib.Variant("(sas)", (key, modifiers)))
         outcomes = [press("Escape", []), press("Right", ["Control_L"]), press("a", []), press("Delete", []), press("Return", []), press("Right", ["Alt_L"]), press("Tab", ["Meta_L"])]
         rows.append(("Access", "Press only types keys Pith took", outcomes == [True, True, False, False, False, False, False], f"{outcomes}"))
-        bus.evaluate("globalThis.pithSeen = []; global.display.connect('accelerator-activated', (d, a) => globalThis.pithSeen.push(a)); 1")
+        bus.evaluate(WATCH_GRABS)
         rows.append(("Extension", "Tab is grabbed", shell.grab("Tab", 7), ""))
         keyboard.key(KEY_TAB)
         reached = wait_for(lambda: bus.presses, 5.0)
