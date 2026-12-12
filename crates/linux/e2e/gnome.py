@@ -154,6 +154,8 @@ def evaluate(bus, script):
 
 
 def leave_overview(bus):
+    wait_for(lambda: evaluate(bus, "Main.layoutManager._startingUp") == "false", WINDOW_SECONDS)
+
     def left():
         if evaluate(bus, "Main.overview.visible") == "false":
             return True
