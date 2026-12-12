@@ -450,7 +450,7 @@ def extension_rows(bus, keyboard, scratch):
         ):
             rows.append(("Access", f"{method} from another connection is denied", from_a_stranger(method, *arguments), ""))
         rows.append(("Access", "the owner of org.pith.Pith is served", shell.focused()["width"] > 0, ""))
-        unsafe = ["a", "space", "<Control><Alt>x", "<Control>Delete", "Tab<Control>", "<Control><Control>Tab", "<Hyper>Tab", "", "F25", "F0", "<Shift>a", "Fx"]
+        unsafe = ["a", "space", "<Control><Alt>x", "<Control>Delete", "Tab<Control>", "<Control><Control>Tab", "<Hyper>Tab", "", "F25", "F0", "<Shift>a", "Fx", "<Control><Alt>F2", "<Alt>F4", "<Alt>Tab", "<Shift><Alt>Tab", "<Alt>Escape", "<Super>Escape", "<Control><Alt>Tab"]
         rows.append(("Access", "keys that type text or are not Pith's are not grabbed", not any(shell.accepts("Grab", GLib.Variant("(si)", (key, 40))) for key in unsafe), f"{unsafe}"))
         safe = ["Tab", "<Shift>Tab", "<Control>Right", "Escape", "F1", "F12", "<Control><Shift>space", "<Alt>j"]
         granted = [shell.accepts("Grab", GLib.Variant("(si)", (key, 50 + number))) for number, key in enumerate(safe)]
@@ -458,8 +458,13 @@ def extension_rows(bus, keyboard, scratch):
         for number in range(len(safe)):
             shell.ungrab(50 + number)
         press = lambda key, modifiers: shell.accepts("Press", GLib.Variant("(sas)", (key, modifiers)))
-        outcomes = [press("Escape", []), press("Right", ["Control_L"]), press("a", []), press("Delete", []), press("Return", []), press("Right", ["Alt_L"]), press("Tab", ["Meta_L"])]
-        rows.append(("Access", "Press only types keys Pith took", outcomes == [True, True, False, False, False, False, False], f"{outcomes}"))
+        outcomes = [press("Escape", []), press("Right", ["Control_L"]), press("Escape", []), press("a", []), press("Delete", []), press("Return", []), press("Right", ["Alt_L"]), press("Tab", ["Meta_L"]), press("F4", ["Alt_L"])]
+        rows.append(("Access", "Press types a released chord once and nothing else", outcomes == [True, True, False, False, False, False, False, False, False], f"{outcomes}"))
+        shell.grab("F1", 90)
+        held = press("F1", [])
+        shell.ungrab(90)
+        rows.append(("Access", "Press refuses a chord that is still grabbed", not held and press("F1", []), f"{held}"))
+        rows.append(("Access", "plain Tab can always be typed back", press("Tab", []) and press("Tab", []), ""))
         bus.evaluate(WATCH_GRABS)
         rows.append(("Extension", "Tab is grabbed", shell.grab("Tab", 7), ""))
         keyboard.key(KEY_TAB)

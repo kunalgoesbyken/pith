@@ -29,9 +29,10 @@ const MODIFIERS = new Map([
     ['<Control>', CONTROL],
     ['<Shift>', 'Shift_L'],
     ['<Alt>', ALT],
-    ['<Super>', 'Super_L'],
 ]);
+const TAB_SIGNATURE = `+${TAB}`;
 const NAMED_KEYS = new Set([TAB, 'Right', 'Escape']);
+const ALT_RESERVED_KEYS = new Set([TAB, 'Escape', 'F4']);
 
 const INTERFACE = `
 <node>
@@ -83,16 +84,17 @@ const isFunctionKey = key => {
 const typesText = key => key === 'space' || (key.length === 1 &&
     ((key >= 'a' && key <= 'z') || (key >= '0' && key <= '9')));
 
+const signature = (key, modifiers) => `${[...modifiers].sort().join('+')}+${key}`;
+
 const safe = (key, modifiers) => {
+    if (modifiers.includes(CONTROL) && modifiers.includes(ALT))
+        return false;
+    if (modifiers.includes(ALT) && ALT_RESERVED_KEYS.has(key))
+        return false;
     if (NAMED_KEYS.has(key) || isFunctionKey(key))
         return true;
-    if (!typesText(key))
-        return false;
-    const command = modifiers.includes(CONTROL) || modifiers.includes(ALT) || modifiers.includes('Super_L');
-    return command && !(modifiers.includes(CONTROL) && modifiers.includes(ALT));
+    return typesText(key) && (modifiers.includes(CONTROL) || modifiers.includes(ALT));
 };
-
-const signature = (key, modifiers) => `${[...modifiers].sort().join('+')}+${key}`;
 
 const parseAccelerator = accelerator => {
     const modifiers = [];
@@ -108,23 +110,11 @@ const parseAccelerator = accelerator => {
     return safe(rest, modifiers) ? {key: rest, modifiers} : null;
 };
 
-const appOwner = () => {
-    try {
-        const reply = Gio.DBus.session.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus',
-            'org.freedesktop.DBus', 'GetNameOwner', new GLib.Variant('(s)', [APP_NAME]),
-            new GLib.VariantType('(s)'), Gio.DBusCallFlags.NONE, -1, null);
-        return reply.deepUnpack()[0];
-    } catch {
-        return null;
-    }
-};
-
 class Service {
     constructor() {
         this._grabs = new Map();
-        this._allowed = new Set([signature(TAB, [])]);
-        this._holder = null;
-        this._watch = null;
+        this._released = new Set();
+        this._owner = null;
         this._actor = new St.Widget({reactive: false, can_focus: false, visible: false});
         Main.layoutManager.uiGroup.add_child(this._actor);
         const seat = backend().get_default_seat();
@@ -137,6 +127,8 @@ class Service {
         this._export.export(Gio.DBus.session, OBJECT_PATH);
         this._name = Gio.bus_own_name_on_connection(
             Gio.DBus.session, BUS_NAME, Gio.BusNameOwnerFlags.NONE, null, null);
+        this._watch = Gio.bus_watch_name(Gio.BusType.SESSION, APP_NAME, Gio.BusNameWatcherFlags.NONE,
+            (connection, name, owner) => this._appeared(owner), () => this._vanished());
     }
 
     destroy() {
@@ -144,36 +136,35 @@ class Service {
         this._export.unexport();
         Main.overview.disconnect(this._overview);
         global.display.disconnect(this._activated);
-        this._drop();
+        Gio.bus_unwatch_name(this._watch);
+        this._vanished();
         this._actor.destroy();
         this._keyboard = null;
     }
 
-    _authorize(invocation) {
-        const sender = invocation.get_sender();
-        const owner = appOwner();
-        if (!owner || owner !== sender) {
-            failure(invocation, Gio.DBusError.ACCESS_DENIED, `${invocation.get_method_name()} is only for Pith`);
-            return false;
-        }
-        if (this._holder !== sender) {
+    _appeared(owner) {
+        if (this._owner !== owner)
             this._drop();
-            this._holder = sender;
-            this._watch = Gio.bus_watch_name(Gio.BusType.SESSION, sender, Gio.BusNameWatcherFlags.NONE,
-                null, () => this._drop());
-        }
-        return true;
+        this._owner = owner;
+    }
+
+    _vanished() {
+        this._drop();
+        this._owner = null;
+    }
+
+    _authorize(invocation) {
+        if (this._owner !== null && invocation.get_sender() === this._owner)
+            return true;
+        failure(invocation, Gio.DBusError.ACCESS_DENIED, `${invocation.get_method_name()} is only for Pith`);
+        return false;
     }
 
     _drop() {
         for (const id of [...this._grabs.keys()])
             this._ungrab(id);
-        this._allowed = new Set([signature(TAB, [])]);
+        this._released.clear();
         this._hide();
-        if (this._watch !== null)
-            Gio.bus_unwatch_name(this._watch);
-        this._watch = null;
-        this._holder = null;
     }
 
     _hide() {
@@ -186,6 +177,7 @@ class Service {
         if (!grab)
             return false;
         this._grabs.delete(id);
+        this._released.add(grab.signature);
         return global.display.ungrab_accelerator(grab.action);
     }
 
@@ -218,8 +210,9 @@ class Service {
             return;
         }
         Main.wm.allowKeybinding(Meta.external_binding_name_for_action(action), Shell.ActionMode.NORMAL);
-        this._grabs.set(id, {action});
-        this._allowed.add(signature(chord.key, chord.modifiers));
+        const taken = signature(chord.key, chord.modifiers);
+        this._grabs.set(id, {action, signature: taken});
+        this._released.delete(taken);
         invocation.return_value(new GLib.Variant('(b)', [true]));
     }
 
@@ -234,7 +227,8 @@ class Service {
         if (!this._authorize(invocation))
             return;
         const known = modifiers.every(modifier => [...MODIFIERS.values()].includes(modifier));
-        if (!known || !this._allowed.has(signature(name, modifiers))) {
+        const wanted = signature(name, modifiers);
+        if (!known || !(wanted === TAB_SIGNATURE || this._released.delete(wanted))) {
             failure(invocation, Gio.DBusError.ACCESS_DENIED, 'not a key Pith took');
             return;
         }
