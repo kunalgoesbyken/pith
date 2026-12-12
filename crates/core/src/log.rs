@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -9,6 +10,8 @@ use crate::redact::HIDDEN;
 
 static SINK: OnceLock<Mutex<File>> = OnceLock::new();
 static PATH: OnceLock<PathBuf> = OnceLock::new();
+static SEEN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+const MAX_DISTINCT_LINES: usize = 256;
 const TAIL_BYTES: u64 = 64 * 1024;
 const MAX_LOG_BYTES: u64 = 1 << 20;
 
@@ -81,6 +84,16 @@ pub fn log(line: &str) {
         && let Ok(mut file) = sink.lock()
     {
         let _ = file.write_all(entry.as_bytes());
+    }
+}
+
+pub fn log_once(line: &str) {
+    let fresh = SEEN
+        .get_or_init(Mutex::default)
+        .lock()
+        .is_ok_and(|mut seen| seen.len() < MAX_DISTINCT_LINES && seen.insert(line.to_string()));
+    if fresh {
+        log(line);
     }
 }
 

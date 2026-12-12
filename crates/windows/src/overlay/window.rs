@@ -1,11 +1,12 @@
 use std::sync::Once;
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, WPARAM};
 
-use pith_core::log;
+use pith_core::{log, log_once};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, HWND_TOPMOST, MA_NOACTIVATE, SW_HIDE, SW_SHOWNOACTIVATE,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowDisplayAffinity, SetWindowPos, ShowWindow,
-    ULW_ALPHA, UpdateLayeredWindow, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WM_MOUSEACTIVATE, WM_TIMER,
+    CreateWindowExW, DefWindowProcW, GWL_EXSTYLE, GetWindowLongPtrW, HWND_TOPMOST, MA_NOACTIVATE,
+    SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowDisplayAffinity,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, ULW_ALPHA, UpdateLayeredWindow,
+    WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WINDOW_DISPLAY_AFFINITY, WM_MOUSEACTIVATE, WM_TIMER,
     WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
@@ -40,13 +41,27 @@ unsafe extern "system" fn procedure(
     }
 }
 
+fn set_affinity(hwnd: HWND, affinity: WINDOW_DISPLAY_AFFINITY) -> windows::core::Result<()> {
+    unsafe { SetWindowDisplayAffinity(hwnd, affinity) }.or_else(|first| {
+        let style = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) };
+        let layered = WS_EX_LAYERED.0 as isize;
+        if style & layered == 0 {
+            return Err(first);
+        }
+        unsafe { SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style & !layered) };
+        let retried = unsafe { SetWindowDisplayAffinity(hwnd, affinity) };
+        unsafe { SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style) };
+        retried.map_err(|_| first)
+    })
+}
+
 pub(crate) fn set_capture_exclusion(hwnd: HWND, hidden: bool) -> bool {
     let affinity = if hidden {
         WDA_EXCLUDEFROMCAPTURE
     } else {
         WDA_NONE
     };
-    match unsafe { SetWindowDisplayAffinity(hwnd, affinity) } {
+    match set_affinity(hwnd, affinity) {
         Ok(()) => {
             if hidden && os::build().is_some_and(|build| build < EXCLUDE_FROM_CAPTURE_BUILD) {
                 AFFINITY_EMPTY_BOX.call_once(|| {
@@ -123,8 +138,8 @@ impl Layered {
         if !self.visible {
             fade::reset(self.hwnd, animated);
         }
-        unsafe {
-            let _ = UpdateLayeredWindow(
+        let updated = unsafe {
+            UpdateLayeredWindow(
                 self.hwnd,
                 Some(screen.0),
                 Some(&destination),
@@ -134,7 +149,10 @@ impl Layered {
                 COLORREF(0),
                 Some(&fade::blend(fade::step(self.hwnd))),
                 ULW_ALPHA,
-            );
+            )
+        };
+        if let Err(error) = updated {
+            log_once(&format!("could not draw the suggestion window: {error}"));
         }
         self.reveal();
     }
