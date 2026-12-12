@@ -217,6 +217,7 @@ def window_frame(bus):
 
 def screenshot(bus, area, path):
     x, y, width, height = area
+    pathlib.Path(path).parent.mkdir(parents=True, exist_ok=True)
     bus.call(
         SCREENSHOT,
         SCREENSHOT_PATH,
