@@ -54,15 +54,12 @@ jobs:
           "session id: $((Get-Process -Id $PID).SessionId)"
           "chrome: $((Get-Item 'C:\Program Files\Google\Chrome\Application\chrome.exe').VersionInfo.ProductVersion)"
           "cores: $env:NUMBER_OF_PROCESSORS"
-      - name: Probe which UIA calls turn on accessibility
-        shell: pwsh
-        run: node .github/chrome-jank/probe-flips.mjs
       - name: Measure
         shell: pwsh
         env:
           CONFIG: ${{ inputs.config }}
           SECONDS_PER: ${{ inputs.seconds || '15' }}
-          ROUNDS: ${{ inputs.rounds || '3' }}
+          ROUNDS: ${{ inputs.rounds || '1' }}
         run: |
           $only = if (Test-Path .github/chrome-jank/only.txt) { (Get-Content .github/chrome-jank/only.txt -Raw).Trim() } else { "" }
           node .github/chrome-jank/jank.mjs "--pith=released=$PWD\bin\released.exe" "--seconds=$env:SECONDS_PER" "--rounds=$env:ROUNDS" "--config=$env:CONFIG" "--only=$only" --out=jank.json

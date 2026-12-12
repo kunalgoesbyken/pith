@@ -267,6 +267,13 @@ async function runScenario(scenario) {
     }
     result.completion_requests_after_typing = requested;
     result.accessibility = await readAccessibility(root);
+    if (pith) {
+      pith.child.kill();
+      await sleep(8000);
+      result.accessibility_after_quit = await readAccessibility(root);
+      await sleep(30000);
+      result.accessibility_30s_after_quit = await readAccessibility(root);
+    }
     await root.send("Browser.close");
     return result;
   } finally {
