@@ -238,8 +238,12 @@ class Service {
             failure(invocation, Gio.DBusError.ACCESS_DENIED, 'not a key Pith took');
             return;
         }
-        const key = Clutter.keyval_from_name(name);
-        const held = modifiers.map(modifier => Clutter.keyval_from_name(modifier));
+        const key = Clutter[`KEY_${name}`];
+        const held = modifiers.map(modifier => Clutter[`KEY_${modifier}`]);
+        if (key === undefined || held.includes(undefined)) {
+            failure(invocation, Gio.DBusError.INVALID_ARGS, 'not a key name');
+            return;
+        }
         const type = (keyval, state) => {
             this._keyboard.notify_keyval(GLib.get_monotonic_time(), keyval, state);
         };

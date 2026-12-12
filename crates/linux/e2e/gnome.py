@@ -202,7 +202,11 @@ def leave_overview(bus):
         bus.evaluate("Main.overview.hide()")
         return False
 
-    return wait_for(left, WINDOW_SECONDS)
+    wait_for(left, WINDOW_SECONDS)
+    bus.evaluate(
+        "if (Main.actionMode === 0) { const grab = Main.pushModal(Main.layoutManager.uiGroup); Main.popModal(grab); } 1"
+    )
+    return bus.evaluate("Main.actionMode") == "1"
 
 
 def window_frame(bus):
@@ -255,6 +259,29 @@ def focus(bus):
         f".filter(w => w.title === '{FIXTURE_TITLE}').forEach(w => w.activate(global.get_current_time()))"
     )
     return bus.evaluate("global.display.focus_window !== null") == "true"
+
+
+ATSPI_DUMP = """
+import gi
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi
+out = []
+desktop = Atspi.get_desktop(0)
+for i in range(desktop.get_child_count()):
+    app = desktop.get_child_at_index(i)
+    frames = []
+    for j in range(app.get_child_count()):
+        frame = app.get_child_at_index(j)
+        states = frame.get_state_set()
+        frames.append((frame.get_name(), states.contains(Atspi.StateType.ACTIVE), states.contains(Atspi.StateType.FOCUSED)))
+    out.append((app.get_name(), frames))
+print(out)
+"""
+
+
+def atspi_dump():
+    done = subprocess.run([sys.executable, "-c", ATSPI_DUMP], capture_output=True, text=True, timeout=30)
+    return (done.stdout + done.stderr).strip()[:600]
 
 
 def diagnose(bus):
@@ -346,6 +373,8 @@ def keys_rows(binary, probe_binary, bus, keyboard):
         )
         try:
             line = keys.stderr.readline().strip()
+            while line and line != "ready" and line[0].isdigit():
+                line = keys.stderr.readline().strip()
             ready = line == "ready"
             rows.append(("Keys", f"{mode}: tab is grabbed", ready, line))
             if not ready:
@@ -388,10 +417,11 @@ def probe_rows(binary, bus, keyboard):
     rows = []
     if fixture.window is None:
         return [("GTK 3", "fixture window", False, "no window in the shell")]
-    probe = harness.Probe(binary, "--allow-accessibility")
+    probe = harness.Probe(binary, "--allow-accessibility", "--claim")
     try:
         table = harness.Table("GTK 3 on GNOME", probe)
-        probe.wait(lambda snapshot: snapshot["app"] == harness.HOSTED_APP)
+        seen = probe.wait(lambda snapshot: snapshot["app"] == harness.HOSTED_APP)
+        rows.append(("GTK 3 on GNOME", "atspi lists the fixture", seen is not None, atspi_dump()))
         table.step("field is read", lambda: keyboard.type_text(PRIMER + TYPED), lambda snapshot: snapshot["before"].endswith(TYPED))
         window = fixture.window
 
@@ -457,7 +487,7 @@ def extension_rows(bus, keyboard, scratch):
         rows.append(("Access", "the owner of org.pith.Pith is served", shell.focused()["width"] > 0, ""))
         unsafe = ["a", "space", "<Control><Alt>x", "<Control>Delete", "Tab<Control>", "<Control><Control>Tab", "<Hyper>Tab", "", "F25", "F0", "<Shift>a", "Fx"]
         rows.append(("Access", "keys that type text or are not Pith's are not grabbed", not any(shell.accepts("Grab", GLib.Variant("(si)", (key, 40))) for key in unsafe), f"{unsafe}"))
-        safe = ["Tab", "<Shift>Tab", "<Control>Right", "Escape", "F1", "F24", "<Control><Shift>space", "<Alt>j"]
+        safe = ["Tab", "<Shift>Tab", "<Control>Right", "Escape", "F1", "F12", "<Control><Shift>space", "<Alt>j"]
         granted = [shell.accepts("Grab", GLib.Variant("(si)", (key, 50 + number))) for number, key in enumerate(safe)]
         rows.append(("Access", "Pith's own chords are grabbed", all(granted), f"{granted}"))
         for number in range(len(safe)):
@@ -499,12 +529,13 @@ def run_rows(options, scratch):
     rows = [("Extension", "the extension owns org.pith.Shell", bool(ready), "")]
     if not ready:
         return rows
-    leave_overview(bus)
+    rows.append(("Extension", "the shell is in normal mode", leave_overview(bus), diagnose(bus)))
     keyboard = Input(bus)
     supported = run_support(options.support)
     rows.append(("Pith", "a GNOME session with the extension is supported", supported == "supported", supported))
     rows += extension_rows(bus, keyboard, scratch)
     bus.disown_app()
+    rows.append(("Access", "the stub gave org.pith.Pith back", wait_for(lambda: not bus.owned(APP), WINDOW_SECONDS), ""))
     rows += probe_rows(options.probe, bus, keyboard)
     rows += ghost_rows(options.ghost, bus, scratch)
     rows += keys_rows(options.keys, options.probe, bus, keyboard)
