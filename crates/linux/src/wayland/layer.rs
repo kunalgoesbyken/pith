@@ -129,9 +129,13 @@ impl Pane {
 
     fn map(&self, output: &WlOutput, size: Size, margin: Point) -> Result<Mapped, Fault> {
         let wire = &self.wire;
+        let layer_shell = wire
+            .layer_shell
+            .as_ref()
+            .ok_or_else(|| Fault::new("the compositor has no layer shell to draw on"))?;
         let surface = wire.compositor.create_surface(&wire.qh, ());
         let gate = Arc::new(Gate::default());
-        let layer = wire.layer_shell.get_layer_surface(
+        let layer = layer_shell.get_layer_surface(
             &surface,
             Some(output),
             Layer::Overlay,

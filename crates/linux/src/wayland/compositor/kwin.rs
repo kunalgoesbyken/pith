@@ -12,8 +12,6 @@ use zbus::{Connection, MatchRule, Message, MessageStream};
 use super::Compositor;
 use crate::bounded::{DEADLINE, STARTUP_DEADLINE, within};
 
-const BUS: &str = "org.freedesktop.DBus";
-const BUS_PATH: &str = "/org/freedesktop/DBus";
 const KWIN: &str = "org.kde.KWin";
 const SCRIPTING_PATH: &str = "/Scripting";
 const SCRIPTING: &str = "org.kde.kwin.Scripting";
@@ -146,20 +144,8 @@ fn script() -> String {
         .replace("__METHOD__", FRAME_METHOD)
 }
 
-async fn owned(connection: &Connection, name: &str) -> zbus::Result<bool> {
-    let reply = connection
-        .call_method(Some(BUS), BUS_PATH, Some(BUS), "NameHasOwner", &(name,))
-        .await?;
-    reply.body().deserialize()
-}
-
-async fn running() -> zbus::Result<bool> {
-    let connection = Connection::session().await?;
-    owned(&connection, KWIN).await
-}
-
 pub fn present() -> bool {
-    matches!(block_on(within(DEADLINE, running())), Some(Ok(true)))
+    super::on_bus(KWIN)
 }
 
 async fn accel<B>(connection: &Connection, member: &str, body: &B) -> zbus::Result<Message>

@@ -37,4 +37,4 @@ pub use poll::{Accessibility, PollingFields};
 pub use quit::Quit;
 pub use run::{InsertPolicy, Options, Ports, Start, run};
 pub use space::{Area, Geometry, ScreenInfo, Space};
-pub use support::{Global, Requirement, refusal, unmet};
+pub use support::{Global, ISSUES, Requirement, refusal, unmet};
