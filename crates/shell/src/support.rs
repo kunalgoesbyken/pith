@@ -34,6 +34,6 @@ pub fn refusal(compositor: &str, unmet: &[&Requirement]) -> Option<String> {
         .collect::<Vec<_>>()
         .join(", ");
     Some(format!(
-        "Pith cannot run on {compositor} because it does not offer {lacking}. Use an X11 session or a compositor that has them, such as KDE Plasma, sway, Hyprland or GNOME. See the Linux section of the README. If {compositor} should work, say so at {ISSUES}."
+        "Pith cannot run on {compositor} because it does not offer {lacking}. Use an X11 session, or KDE Plasma, sway, Hyprland or GNOME. See the Linux section of the README. If {compositor} should work, say so at {ISSUES}."
     ))
 }
