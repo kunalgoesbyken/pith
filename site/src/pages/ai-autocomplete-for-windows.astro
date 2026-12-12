@@ -10,7 +10,7 @@ const faq = [
   { q: 'Does it need a GPU or internet?', a: 'No GPU needed, but you can use one: run a local llama.cpp server on it and point Pith at it with remote_url, and your text still stays on your PC. 8 GB of RAM is enough and the CPU needs AVX2, which most PCs since 2015 have; on an older PC with only AVX, the installer switches itself to a slower build that runs there. It needs the internet once, to download the model.' },
   { q: 'Does it work in Google Docs?', a: 'Not yet. Google Docs draws its own text, so Pith has nothing to read there.' },
   { q: 'Will Windows warn me when I install it?', a: 'Probably. The files are not code-signed yet, so Windows may say the publisher is unknown. Click More info, then Run anyway. You can check the download against the checksums on the release page first.' },
-  { q: 'Does it work on Linux?', a: 'There is an experimental build. It runs on X11 and on Wayland under KDE Plasma, sway and Hyprland. It does not start under GNOME on Wayland.' },
+  { q: 'Does it work on Linux?', a: 'There is an experimental build. It runs on X11 and on Wayland under GNOME, KDE Plasma, sway and Hyprland. On GNOME it needs a small extension that Pith installs when you ask it to.' },
 ];
 
 const models = [
