@@ -11,7 +11,7 @@ const SHELL_CLASSES: [&str; 5] = [
     "XamlExplorerHostIslandWindow",
 ];
 
-fn class_name(hwnd: HWND) -> String {
+pub(crate) fn class_name(hwnd: HWND) -> String {
     let mut buffer = [0u16; 256];
     let length = unsafe { GetClassNameW(hwnd, &mut buffer) };
     String::from_utf16_lossy(&buffer[..length.max(0) as usize])

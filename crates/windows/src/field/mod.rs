@@ -1,4 +1,5 @@
 pub(crate) mod caret;
+pub(crate) mod engage;
 pub(crate) mod events;
 pub(crate) mod faults;
 pub(crate) mod foreground;

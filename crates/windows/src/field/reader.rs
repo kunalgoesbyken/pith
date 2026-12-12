@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -22,6 +22,7 @@ use crate::field::caret::{
     after_color, caret_range, caret_rect, collapse_selection, composing, document_range, font,
     has_selection, runtime_id, select_before_caret, text_around,
 };
+use crate::field::engage;
 use crate::field::faults::Faults;
 use crate::field::language::input_language;
 use crate::field::nearby;
@@ -37,6 +38,8 @@ pub enum Source {
 
 const MAX_READ_ERRORS: u32 = 3;
 const READ_RETRY_PAUSE: Duration = Duration::from_millis(30);
+const SETTLE_READS: u32 = 8;
+const SETTLE_PAUSE: Duration = Duration::from_millis(250);
 
 static READABLE_OWN_FIELD: AtomicIsize = AtomicIsize::new(0);
 
@@ -57,6 +60,7 @@ pub struct Selection {
 
 pub enum Poke {
     Changed,
+    Woke,
     Activity,
     Key(u64),
     Select(Selection),
@@ -74,6 +78,10 @@ pub struct Changes {
 impl Changes {
     pub fn changed(&self) {
         let _ = self.pokes.send(Poke::Changed);
+    }
+
+    pub fn woke(&self) {
+        let _ = self.pokes.send(Poke::Woke);
     }
 
     pub fn activity(&self) {
@@ -203,13 +211,33 @@ fn serve(
     let mut nearby = NearbyCache::default();
     let mut first = true;
     let mut errors = 0;
-    while let Ok(request) = rx.recv() {
+    let mut settling = 0;
+    loop {
+        let request = if settling > 0 {
+            match rx.recv_timeout(SETTLE_PAUSE) {
+                Ok(request) => Some(request),
+                Err(RecvTimeoutError::Timeout) => {
+                    settling -= 1;
+                    None
+                }
+                Err(RecvTimeoutError::Disconnected) => break,
+            }
+        } else {
+            match rx.recv() {
+                Ok(request) => Some(request),
+                Err(_) => break,
+            }
+        };
         let mut served = None;
-        let mut wanted = false;
+        let mut wanted = request.is_none();
         let mut activity = false;
-        for poke in std::iter::once(request).chain(rx.try_iter()) {
+        for poke in request.into_iter().chain(rx.try_iter()) {
             match poke {
                 Poke::Changed => wanted = true,
+                Poke::Woke => {
+                    wanted = true;
+                    settling = SETTLE_READS;
+                }
                 Poke::Activity => {
                     activity = true;
                     wanted |= last.is_some();
@@ -246,7 +274,14 @@ fn serve(
             } else if served.is_some() && faults.take_failed_read() {
                 Err(E_FAIL.into())
             } else {
-                read(&automation, source, &current, own_pid, &mut nearby)
+                read(
+                    &automation,
+                    source,
+                    &current,
+                    own_pid,
+                    &mut nearby,
+                    served.is_some(),
+                )
             };
             if outcome.is_ok() {
                 break;
@@ -269,6 +304,9 @@ fn serve(
                 None
             }
         };
+        if snapshot.is_some() {
+            settling = 0;
+        }
         if first || served.is_some() || snapshot != last {
             first = false;
             last = snapshot.clone();
@@ -375,8 +413,17 @@ fn read(
     config: &Config,
     own_pid: u32,
     nearby: &mut NearbyCache,
+    requested: bool,
 ) -> Result<Option<FieldSnapshot>> {
     unsafe {
+        if matches!(source, Source::Focused) {
+            let foreground = GetForegroundWindow();
+            if requested {
+                engage::wake(foreground, "requested read");
+            } else if !engage::may_read(foreground) {
+                return Ok(None);
+            }
+        }
         let focused = target(automation, source)?;
         let pid = focused.element.CurrentProcessId()? as u32;
         if matches!(source, Source::Focused)
