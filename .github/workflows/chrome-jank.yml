@@ -59,7 +59,7 @@ jobs:
         env:
           CONFIG: ${{ inputs.config }}
           SECONDS_PER: ${{ inputs.seconds || '15' }}
-          ROUNDS: ${{ inputs.rounds || '1' }}
+          ROUNDS: ${{ inputs.rounds || '3' }}
         run: |
           $only = if (Test-Path .github/chrome-jank/only.txt) { (Get-Content .github/chrome-jank/only.txt -Raw).Trim() } else { "" }
           node .github/chrome-jank/jank.mjs "--pith=released=$PWD\bin\released.exe" "--seconds=$env:SECONDS_PER" "--rounds=$env:ROUNDS" "--config=$env:CONFIG" "--only=$only" --out=jank.json
