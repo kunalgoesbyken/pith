@@ -4,7 +4,7 @@ use std::time::SystemTime;
 
 use pith_core::{
     CheckOrigin, Completion, Event, FieldSnapshot, Glimpse, Model, SelectOutcome, SourceKind,
-    Spelling, TrayCommand, log,
+    Spelling, TrayCommand, log, log_once, skip_label,
 };
 use pith_infer::{Failure, Ready, Stage, UpdateCheck, Updater, check_for_update};
 use windows::Win32::Foundation::HWND;
@@ -152,7 +152,20 @@ impl App {
 
     fn snapshot_read(&mut self, snapshot: Option<FieldSnapshot>, served: Option<u64>) {
         self.dictation.remember_field(snapshot.as_ref());
+        let app = snapshot.as_ref().map(|field| {
+            if field.app.is_empty() {
+                "an app Windows would not name".to_string()
+            } else {
+                field.app.clone()
+            }
+        });
         self.dispatch(Event::Field(snapshot));
+        if let Some(app) = app {
+            log_once(&format!("reading text in {app}"));
+            if let Some(reason) = self.engine.skip() {
+                log_once(&format!("no suggestion in {app}: {}", skip_label(reason)));
+            }
+        }
         if self.keyboard.serves(served) {
             self.release_keys();
         }

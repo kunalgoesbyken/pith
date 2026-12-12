@@ -26,6 +26,7 @@ use report::{App, Row, record};
 
 const WORKER_READY_WAIT: Duration = Duration::from_secs(120);
 const CI_FLAG: &str = "--ci-runner";
+const SAME_RIGHTS_FLAG: &str = "--same-rights";
 const CI_ENVIRONMENT: [(&str, &str); 3] = [
     ("CI", "true"),
     ("GITHUB_ACTIONS", "true"),
@@ -97,6 +98,7 @@ fn main() {
         app,
         exe: PathBuf::from(required(&args, "--exe")),
         fixtures: PathBuf::from(required(&args, "--fixtures")),
+        same_rights: args.iter().any(|arg| arg == SAME_RIGHTS_FLAG),
     };
     let models = PathBuf::from(required(&args, "--model-dir"));
     let out = PathBuf::from(required(&args, "--out"));
