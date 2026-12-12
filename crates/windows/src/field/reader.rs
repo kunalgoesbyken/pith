@@ -38,7 +38,7 @@ pub enum Source {
 
 const MAX_READ_ERRORS: u32 = 3;
 const READ_RETRY_PAUSE: Duration = Duration::from_millis(30);
-const SETTLE_READS: u32 = 8;
+const SETTLE_READS: u32 = 40;
 const SETTLE_PAUSE: Duration = Duration::from_millis(250);
 
 static READABLE_OWN_FIELD: AtomicIsize = AtomicIsize::new(0);
@@ -240,7 +240,7 @@ fn serve(
                 }
                 Poke::Activity => {
                     activity = true;
-                    wanted |= last.is_some();
+                    wanted |= last.is_some() || settling > 0;
                 }
                 Poke::Key(id) => {
                     served = served.max(Some(id));
