@@ -19,7 +19,7 @@ const MAX_GRABS = 16;
 const MAX_WIDTH = 4096;
 const MAX_HEIGHT = 1024;
 const BYTES_PER_PIXEL = 4;
-const COGL_CONTEXT_FROM = 48;
+const CONTEXT_BACKEND_FROM = 48;
 const CLIENT_CONTENT_RECT_FROM = 47;
 
 const INTERFACE = `
@@ -56,6 +56,10 @@ const INTERFACE = `
 
 const shellMajor = () => Number.parseInt(PACKAGE_VERSION.split('.')[0], 10);
 
+const backend = () => shellMajor() >= CONTEXT_BACKEND_FROM
+    ? global.stage.context.get_backend()
+    : Clutter.get_default_backend();
+
 const failure = (invocation, code, message) => {
     invocation.return_error_literal(Gio.DBusError, code, message);
 };
@@ -67,7 +71,7 @@ class Service {
         this._shownBy = null;
         this._actor = new St.Widget({reactive: false, can_focus: false, visible: false});
         Main.layoutManager.uiGroup.add_child(this._actor);
-        const seat = global.stage.context.get_backend().get_default_seat();
+        const seat = backend().get_default_seat();
         this._keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
         this._activated = global.display.connect('accelerator-activated', (display, action) => {
             this._activate(action);
@@ -186,8 +190,8 @@ class Service {
             return;
         }
         const content = St.ImageContent.new_with_preferred_size(width, height);
-        const context = shellMajor() >= COGL_CONTEXT_FROM
-            ? [global.stage.context.get_backend().get_cogl_context()]
+        const context = shellMajor() >= CONTEXT_BACKEND_FROM
+            ? [backend().get_cogl_context()]
             : [];
         content.set_bytes(...context, GLib.Bytes.new(pixels), Cogl.PixelFormat.BGRA_8888_PRE,
             width, height, width * BYTES_PER_PIXEL);
