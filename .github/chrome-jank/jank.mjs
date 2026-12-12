@@ -180,6 +180,7 @@ async function runScenario(scenario) {
     { stdio: "ignore" },
   );
   let pith = null;
+  let hooker = null;
   try {
     const targets = await getJson(`http://127.0.0.1:${debugPort}/json/list`);
     let page = targets.find((target) => target.type === "page" && target.url.startsWith("http://127.0.0.1"));
@@ -202,6 +203,10 @@ async function runScenario(scenario) {
       await tab.send("Page.bringToFront");
     }
     served = 0;
+    if (scenario.hookOnly) {
+      hooker = spawn("powershell", ["-NoProfile", "-File", path.join(here, "hook-only.ps1")], { stdio: "ignore" });
+      await sleep(4000);
+    }
     if (scenario.field) {
       await tab.send("Runtime.evaluate", { expression: "document.getElementById('note').focus()" });
       await sleep(1000);
@@ -266,20 +271,26 @@ async function runScenario(scenario) {
     return result;
   } finally {
     if (pith) pith.child.kill();
+    if (hooker) hooker.kill();
     browser.kill();
     await sleep(1500);
     fs.rmSync(workdir, { recursive: true, force: true });
   }
 }
 
+const forced = ["--force-renderer-accessibility"];
+const blocked = ["--disable-renderer-accessibility"];
 const scenarios = [{ name: "pith-off", variant: null, field: false, scroll: true }];
 for (const variant of variants) {
   scenarios.push({ name: `${variant.label}:scroll`, variant, field: false, scroll: true });
   scenarios.push({ name: `${variant.label}:idle`, variant, field: false, scroll: false });
   scenarios.push({ name: `${variant.label}:field`, variant, field: true, scroll: true });
+  scenarios.push({ name: `${variant.label}:scroll-a11y-blocked`, variant, field: false, scroll: true, chromeArgs: blocked });
+  scenarios.push({ name: `${variant.label}:scroll-a11y-forced`, variant, field: false, scroll: true, chromeArgs: forced });
 }
-scenarios.push({ name: "pith-off:forced-a11y", variant: null, field: false, scroll: true, chromeArgs: ["--force-renderer-accessibility"] });
-scenarios.push({ name: "pith-off:idle", variant: null, field: false, scroll: false });
+scenarios.push({ name: "forced-a11y-no-pith", variant: null, field: false, scroll: true, chromeArgs: forced });
+scenarios.push({ name: "forced-a11y-hooks-only", variant: null, field: false, scroll: true, chromeArgs: forced, hookOnly: true });
+scenarios.push({ name: "hooks-only", variant: null, field: false, scroll: true, hookOnly: true });
 
 const results = [];
 for (let round = 1; round <= rounds; round++) {
