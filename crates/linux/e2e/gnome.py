@@ -148,7 +148,7 @@ class Extension:
 
 def describe(bus):
     script = (
-        "JSON.stringify({focus: global.display.focus_window && global.display.focus_window.title, "
+        "JSON.stringify({overview: Main.overview.visible, mode: Main.actionMode, focus: global.display.focus_window && global.display.focus_window.title, "
         "windows: global.get_window_actors().map(a => [a.meta_window.title, a.meta_window.get_frame_rect().x, "
         "a.meta_window.get_frame_rect().y, a.meta_window.get_frame_rect().width])})"
     )
@@ -188,6 +188,8 @@ def rows(scratch):
     shell = Extension(bus)
     out.append(("Extension", "no window, no rect", shell.focused()["width"] == 0, ""))
     keyboard = Input(bus)
+    bus.call(SHELL, "/org/gnome/Shell", SHELL, "Eval", GLib.Variant("(s)", ("Main.overview.hide()",)), "(bs)")
+    time.sleep(1.0)
     fixture = subprocess.Popen([sys.executable, harness.GTK_FIXTURE, "3.0", "textview"])
     try:
         window = wait_for(lambda: shell.focused() if shell.focused()["width"] else None, WINDOW_SECONDS)
