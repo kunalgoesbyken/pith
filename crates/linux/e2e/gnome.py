@@ -4,6 +4,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -311,8 +312,11 @@ def diagnose(bus):
 
 class Fixture:
     def __init__(self, bus):
+        self.trace = tempfile.NamedTemporaryFile("w+", suffix=".wayland")
         self.process = subprocess.Popen(
-            [sys.executable, harness.GTK_FIXTURE, "3.0", "textview"]
+            [sys.executable, harness.GTK_FIXTURE, "3.0", "textview"],
+            stderr=self.trace,
+            env=dict(os.environ, WAYLAND_DEBUG="1"),
         )
         self.window = wait_for(lambda: window_frame(bus), WINDOW_SECONDS)
         wait_for(lambda: focus(bus), WINDOW_SECONDS)
@@ -320,6 +324,12 @@ class Fixture:
     def stop(self):
         self.process.kill()
         self.process.wait()
+
+    def input_events(self):
+        self.trace.seek(0)
+        wanted = ("wl_keyboard", "wl_seat", "activated")
+        lines = [line.strip()[:150] for line in self.trace if any(word in line for word in wanted)]
+        return " | ".join(lines[:12])
 
 
 def from_a_stranger(method, *arguments):
@@ -457,6 +467,7 @@ def probe_rows(binary, bus, keyboard):
         table.step(f"caret is inside the window at {window['x']},{window['y']}", lambda: None, inside)
         rows.extend(table.rows)
         rows.append(("GTK 3 on GNOME", "atspi after typing", True, atspi_dump()))
+        rows.append(("GTK 3 on GNOME", "wayland input seen by the app", True, fixture.input_events()))
     finally:
         probe.stop()
         fixture.stop()
