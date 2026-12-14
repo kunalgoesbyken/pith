@@ -4,6 +4,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-14
+
 ### Added
 
 - Linux: Pith now runs on GNOME on Wayland, the default on Ubuntu and Fedora Workstation. GNOME gives an app no way to draw above windows or take a key only while a suggestion shows, so Pith ships a small GNOME Shell extension that does those jobs and reports the focused window's position. Run `pith --install-gnome-extension` once, log out and back in, then start Pith; Pith never installs it on its own. Only Pith can use the extension. Tested in CI on a headless GNOME Shell 46. See [docs/linux.md](docs/linux.md).
@@ -374,7 +376,8 @@ First release. Windows first, with an experimental Linux build.
 - Every release has `pith.exe`, a portable zip, the Linux tarball and a `SHA256SUMS` file, each with a GitHub build attestation. See [docs/verify.md](docs/verify.md).
 - `pith.exe` is not code-signed yet.
 
-[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.4.3...HEAD
+[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.4.4...HEAD
+[0.4.4]: https://github.com/kunalgoesbyken/pith/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/kunalgoesbyken/pith/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/kunalgoesbyken/pith/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/kunalgoesbyken/pith/compare/v0.4.0...v0.4.1
