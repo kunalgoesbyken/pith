@@ -19,12 +19,6 @@ pub enum Rival {
     App(&'static str),
 }
 
-impl Rival {
-    pub fn settings_page(&self) -> Option<&'static str> {
-        matches!(self, Self::TextSuggestions).then_some(TYPING_SETTINGS_PAGE)
-    }
-}
-
 fn running_images() -> Vec<String> {
     let mut images = Vec::new();
     unsafe {
