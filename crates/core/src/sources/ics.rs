@@ -6,10 +6,8 @@ use zones::Zones;
 
 use super::calendar::{Appointment, appointment_entry};
 use super::clock::Zone;
-use super::{
-    CALENDAR_AHEAD_DAYS, CALENDAR_BACK_DAYS, Entry, Kind, MAX_ENTRIES, civil_from_days,
-    days_from_civil, weekday,
-};
+use super::{CALENDAR_AHEAD_DAYS, CALENDAR_BACK_DAYS, Entry, Kind, MAX_ENTRIES, weekday};
+use crate::civil::{civil_from_days, days_from_civil};
 
 pub const MAX_ICS_BYTES: usize = 16 * 1024 * 1024;
 const MAX_LINE: usize = 8 * 1024;

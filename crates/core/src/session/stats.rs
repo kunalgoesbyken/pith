@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::civil::days_from_civil;
 use crate::config::stored::{file_label, set_aside, write_atomically};
 use crate::log::log;
 
@@ -11,8 +12,6 @@ const CHARS_PER_WORD: u64 = 5;
 const SECONDS_PER_MINUTE: u64 = 60;
 const HINTED_ACCEPTS: u64 = 3;
 pub const HISTORY_DAYS: usize = 14;
-const DAYS_PER_ERA: i64 = 146_097;
-const EPOCH_SHIFT: i64 = 719_468;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Day(u32);
@@ -26,13 +25,7 @@ impl Day {
         let year = i64::from(self.0 / 10_000);
         let month = i64::from(self.0 / 100 % 100);
         let day = i64::from(self.0 % 100);
-        let year = year - i64::from(month <= 2);
-        let era = year.div_euclid(400);
-        let year_of_era = year - era * 400;
-        let shifted_month = (month + 9) % 12;
-        let day_of_year = (153 * shifted_month + 2) / 5 + day - 1;
-        let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-        era * DAYS_PER_ERA + day_of_era - EPOCH_SHIFT
+        days_from_civil(year, month, day)
     }
 
     fn days_since(self, earlier: Day) -> i64 {

@@ -1,6 +1,7 @@
 use super::clock::Zone;
 use super::mail::{Letter, letter_entry};
-use super::{Entry, Kind, MAIL_DAYS, MONTHS, days_from_civil};
+use super::{Entry, Kind, MAIL_DAYS, MONTHS};
+use crate::civil::days_from_civil;
 
 pub const MAX_MBOX_BYTES: usize = 2 * 1024 * 1024;
 const MAX_MESSAGES: usize = 300;

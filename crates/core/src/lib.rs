@@ -1,5 +1,6 @@
 mod about;
 mod apps;
+mod civil;
 mod config;
 mod context;
 mod engine;
@@ -20,6 +21,7 @@ pub use about::{
     MAX_LINE_CHARS, MAX_LINES, Profile, ProfileStore, SOURCE as ABOUT_SOURCE, SignOff, Tidied,
 };
 pub use apps::{Access, AppCatalog, AppIds, app_name};
+pub use civil::{civil_from_days, days_from_civil};
 pub use config::catalog::{
     ACCURACY_CUTOFFS_PCT, MEASURED_THREADS, ModelEntry, ModelSpec, SPEED_CUTOFFS_MS,
 };
@@ -87,8 +89,7 @@ pub use session::updates::{CheckOrigin, CheckResult, UpdateWatch};
 pub use sources::{
     Appointment, CALENDAR_AHEAD_DAYS, CALENDAR_BACK_DAYS, Entry as SourceEntry, Kind as SourceKind,
     Letter, Link, MAIL_DAYS, MAX_ICS_BYTES, MAX_MBOX_BYTES, SourceStore, Sources, Zone,
-    appointment_entry, civil_from_days, days_from_civil, letter_entry, parse_link, read_calendar,
-    read_mbox,
+    appointment_entry, letter_entry, parse_link, read_calendar, read_mbox,
 };
 pub use style::{
     PEOPLE_CAPACITY, PERSON_CAPACITY, Person, PlainVault, Primer, Recipient, Sample, Sentence,
