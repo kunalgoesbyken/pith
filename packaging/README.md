@@ -5,7 +5,6 @@ Everything here is free to run and nothing publishes by itself. The release work
 | Directory | What it is | Filled in by | Artifact |
 | --- | --- | --- | --- |
 | `winget/` | winget manifests, `KunalRoyChoudhury.Pith` | `build` job | `winget` |
-| `scoop/pith.json` | Scoop manifest | `build` job | `scoop` |
 | `aur/PKGBUILD` | AUR `pith-bin` | `aur` job | `aur` |
 | `linux/pith.desktop` | desktop entry for the AppImage, the deb, the AUR package and the tarball | not templated | none |
 
@@ -48,7 +47,7 @@ scoop bucket add pith https://github.com/kunalgoesbyken/pith
 scoop install pith
 ```
 
-`bucket/pith.json` carries `checkver` and `autoupdate` (GitHub releases, hash read from the release `SHA256SUMS`). It is not updated automatically, because `master` is protected. After each release, copy `scoop/pith.json` from the `scoop` artifact over `bucket/pith.json` and merge it with a pull request. Running Scoop's `checkver.ps1 -App pith -Dir bucket -Update` in a Scoop checkout gives the same result from the published release.
+`bucket/pith.json` carries `checkver` and `autoupdate` (GitHub releases, hash read from the release `SHA256SUMS`). After each release the `scoop` job of the release workflow sets the version, url and hash from the published `SHA256SUMS` and opens a pull request that squash-merges itself. That needs **Settings > Actions > General > Allow GitHub Actions to create and approve pull requests**. If the merge step is refused, merge the pull request by hand. Running Scoop's `checkver.ps1 -App pith -Dir bucket -Update` in a Scoop checkout gives the same result.
 
 ## AUR
 
