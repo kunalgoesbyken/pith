@@ -1,7 +1,8 @@
 use std::cell::RefCell;
+use std::collections::HashMap;
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Graphics::Gdi::{DeleteObject, HFONT};
+use windows::Win32::Graphics::Gdi::HFONT;
 use windows::Win32::System::LibraryLoader::LoadLibraryW;
 use windows::Win32::UI::Controls::RichEdit::{
     CFM_COLOR, CHARFORMAT2W, CHARFORMATW, EM_EXLIMITTEXT, EM_SETBKGNDCOLOR, EM_SETCHARFORMAT,
@@ -27,23 +28,17 @@ const MAX_CHARS: usize = 20_000;
 const SUBCLASS_ID: usize = 0x5748_4C53;
 
 thread_local! {
-    static FONT: RefCell<Option<(u32, HFONT)>> = const { RefCell::new(None) };
+    static FONTS: RefCell<HashMap<u32, HFONT>> = RefCell::new(HashMap::new());
 }
 
 fn font_for(scale: Scale) -> Option<HFONT> {
-    FONT.with(|cell| {
+    FONTS.with(|cell| {
         let mut cached = cell.borrow_mut();
-        if let Some((dpi, font)) = *cached
-            && dpi == scale.0
-        {
-            return Some(font);
+        if let Some(font) = cached.get(&scale.0) {
+            return Some(*font);
         }
         let font = gdi_font(Role::Body, scale)?;
-        if let Some((_, old)) = cached.replace((scale.0, font)) {
-            unsafe {
-                let _ = DeleteObject(old.into());
-            }
-        }
+        cached.insert(scale.0, font);
         Some(font)
     })
 }
