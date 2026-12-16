@@ -1,7 +1,7 @@
 use super::layout::Grip;
 use super::model::{Effect, Model, read};
 use super::*;
-use crate::control::messages::{WM_CLICKED, WM_RECORDED};
+use crate::settings::messages::{WM_CLICKED, WM_RECORDED};
 use crate::ui::{self, Theme, force_dark_theme};
 use pith_core::{Chord, KeyAction, Length, MemoryKind, PauseSpan, Suggestions};
 use std::collections::HashMap;

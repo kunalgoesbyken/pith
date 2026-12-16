@@ -2,6 +2,7 @@ mod accessible;
 mod action;
 mod controls;
 mod layout;
+mod messages;
 mod model;
 mod page;
 mod pages;

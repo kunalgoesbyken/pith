@@ -20,7 +20,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{PCWSTR, w};
 
 use super::accessible::provider_for;
-use crate::control::messages::WM_SLIDE_TO;
+use crate::settings::messages::WM_SLIDE_TO;
 use crate::system::wide::wide;
 use crate::ui::{
     BASE_DPI, Scale, arrow_cursor, begin_paint, client_rect, erase_as_parent_says, height,
