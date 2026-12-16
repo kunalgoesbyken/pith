@@ -17,6 +17,7 @@ use windows::core::{PCWSTR, w};
 
 use crate::control::messages::WM_WAKE;
 use crate::system::appearance::is_appearance_change;
+use crate::system::process::window_pid;
 use crate::ui;
 
 const REVEAL_ATTEMPTS: u32 = 50;
@@ -48,9 +49,10 @@ pub fn reveal_running_instance() {
     let Some(control) = running_control() else {
         return;
     };
-    let mut pid = 0u32;
+    let Some(pid) = window_pid(control) else {
+        return;
+    };
     unsafe {
-        GetWindowThreadProcessId(control, Some(&mut pid));
         let _ = AllowSetForegroundWindow(pid);
         let _ = PostMessageW(Some(control), reveal_message(), WPARAM(0), LPARAM(0));
     }
