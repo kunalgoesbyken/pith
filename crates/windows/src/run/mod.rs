@@ -294,6 +294,8 @@ impl App {
         self.reopen_style();
         self.about.expire_copies();
         self.style.expire_copies();
+        self.memories.expire_copies();
+        self.linked.expire_copies();
         if let Some(path) = self.prefs.config_path() {
             pith_core::expire_copies(path);
         }

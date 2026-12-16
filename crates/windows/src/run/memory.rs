@@ -50,6 +50,10 @@ fn now_secs() -> u64 {
 }
 
 impl Memories {
+    pub fn expire_copies(&self) {
+        self.store.expire_copies();
+    }
+
     pub fn open(data_dir: Option<&Path>) -> Self {
         let store = Slot::open(
             data_dir.map(|dir| dir.join(MEMORY_FILE)),

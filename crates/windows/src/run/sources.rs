@@ -97,6 +97,10 @@ impl Linked {
         }
     }
 
+    pub fn expire_copies(&self) {
+        self.store.expire_copies();
+    }
+
     fn forget_kind(&mut self, kind: SourceKind, link_too: bool) -> Result<(), String> {
         match self.store.as_mut() {
             Some(store) if link_too => store.forget(kind),
