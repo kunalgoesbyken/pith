@@ -73,6 +73,12 @@ pub struct Completion {
     pub stop: StopReason,
 }
 
+impl StopReason {
+    pub fn is_cut(self) -> bool {
+        matches!(self, Self::MaxTokens | Self::LowConfidence)
+    }
+}
+
 impl Completion {
     pub fn cancelled(prompt_tokens_evaluated: usize) -> Self {
         Self {

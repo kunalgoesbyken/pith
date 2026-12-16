@@ -3,8 +3,8 @@ use crate::recent::{RECALL_TOKENS, Recalled};
 use crate::style::{Primer, STYLE_TOKENS, spaces_words};
 use crate::text::suffix::fit;
 use crate::{
-    After, Completion, Config, FieldSnapshot, StopReason, clean_completion, split_partial,
-    tail_chars,
+    After, Completion, Config, FieldSnapshot, StopReason, clean_completion, one_line,
+    split_partial, tail_chars, whole_sentences,
 };
 
 const SUGGESTION_SENTENCES: usize = 1;
@@ -123,6 +123,30 @@ fn confident_enough(
         .is_none_or(|first| first >= floor)
 }
 
+pub(super) fn build_asked(
+    field: &FieldSnapshot,
+    config: &Config,
+    primer: &Primer,
+    recalled: &Recalled,
+) -> CompletionRequest {
+    let unwritten = FieldSnapshot {
+        before: String::new(),
+        nearby: field.nearby.for_reply(),
+        ..field.clone()
+    };
+    build(&unwritten, &config.for_reply(), primer, recalled)
+}
+
+pub(super) fn cut_to_sentences(completion: &Completion) -> (String, bool) {
+    let joined = one_line(&completion.text);
+    let cut = completion.stop.is_cut();
+    if cut {
+        (whole_sentences(&joined).to_string(), true)
+    } else {
+        (joined, false)
+    }
+}
+
 pub fn suggestion(
     completion: &Completion,
     before: &str,
@@ -139,11 +163,7 @@ pub fn suggestion(
     if completion.stop == StopReason::Cancelled || unsure {
         return None;
     }
-    let truncated = matches!(
-        completion.stop,
-        StopReason::MaxTokens | StopReason::LowConfidence
-    );
-    let text = clean_completion(&completion.text, config.max_words, truncated)?;
+    let text = clean_completion(&completion.text, config.max_words, completion.stop.is_cut())?;
     let text = if before.ends_with(char::is_whitespace) {
         text.trim_start().to_string()
     } else {

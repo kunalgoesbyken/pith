@@ -1,10 +1,7 @@
-use super::prompt::{CompletionRequest, Gate, build, suggestion};
+use super::prompt::{CompletionRequest, Gate, build_asked, cut_to_sentences, suggestion};
 use crate::recent::Recalled;
 use crate::style::Primer;
-use crate::{
-    After, Completion, Config, FieldSnapshot, StopReason, one_line, sentence_end, split_partial,
-    whole_sentences,
-};
+use crate::{After, Completion, Config, FieldSnapshot, StopReason, sentence_end, split_partial};
 
 const REPLY_LEAD: &str = "My reply to this message:";
 const REPLY_SENTENCES: usize = 3;
@@ -17,12 +14,7 @@ pub fn build_reply(
     recalled: &Recalled,
 ) -> CompletionRequest {
     let (typed, partial) = split_partial(&field.before);
-    let unwritten = FieldSnapshot {
-        before: String::new(),
-        nearby: field.nearby.for_reply(),
-        ..field.clone()
-    };
-    let base = build(&unwritten, &config.for_reply(), primer, recalled);
+    let base = build_asked(field, config, primer, recalled);
     CompletionRequest {
         prompt: format!("{}{REPLY_LEAD}\n{typed}", base.prompt),
         forced_prefix: partial.to_string(),
@@ -38,16 +30,7 @@ pub fn reply_suggestion(
     after: &After,
     config: &Config,
 ) -> Option<String> {
-    let joined = one_line(&completion.text);
-    let cut = matches!(
-        completion.stop,
-        StopReason::MaxTokens | StopReason::LowConfidence
-    );
-    let text = if cut {
-        whole_sentences(&joined).to_string()
-    } else {
-        joined
-    };
+    let (text, cut) = cut_to_sentences(completion);
     let stop = if cut && sentence_end(&text).is_some() {
         StopReason::Sentence
     } else {
