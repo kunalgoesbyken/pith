@@ -1,3 +1,4 @@
+use std::process::ExitCode;
 use std::sync::Arc;
 
 use pith_core::{Observer, init_log, log, log_panics};
@@ -83,10 +84,14 @@ fn start() -> Result<(), String> {
     run(config, worker, inbox, receiver, options).map_err(|error| error.to_string())
 }
 
-pub fn launch() {
+pub fn launch() -> ExitCode {
     updates::run_hooks();
-    if let Err(error) = start() {
-        eprintln!("{error}");
-        log(&format!("fatal: {error}"));
+    match start() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            log(&format!("fatal: {error}"));
+            ExitCode::FAILURE
+        }
     }
 }

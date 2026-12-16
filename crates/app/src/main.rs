@@ -5,17 +5,7 @@ mod hooks;
 mod platform;
 mod setup;
 
-#[cfg(windows)]
-fn main() {
-    platform::launch();
-}
-
-#[cfg(target_os = "linux")]
-fn main() -> std::process::ExitCode {
-    platform::launch()
-}
-
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 fn main() -> std::process::ExitCode {
     platform::launch()
 }
