@@ -234,7 +234,7 @@ impl App {
                 self.stop_waiting(kind);
             }
             let due = self.linked.due.get(&kind).is_some_and(|at| *at <= now);
-            let usable = self.engine.config().uses_source(kind);
+            let usable = self.engine.config().uses_source(kind) && self.linked.store.is_some();
             let free =
                 !self.linked.busy.contains_key(&kind) && !self.linked.hung.contains_key(&kind);
             if due && usable && free {
