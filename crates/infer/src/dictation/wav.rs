@@ -9,6 +9,7 @@ const DATA: &[u8; 4] = b"data";
 const PCM: u16 = 1;
 const FLOAT: u16 = 3;
 const EXTENSIBLE: u16 = 0xFFFE;
+const SUBFORMAT_AT: usize = 24;
 const HEADER: usize = 12;
 const CHUNK_HEAD: usize = 8;
 const PCM_SCALE: f32 = 32768.0;
@@ -28,9 +29,16 @@ fn le32(bytes: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
 }
 
+fn format_tag(chunk: &[u8]) -> Option<u16> {
+    match le16(chunk, 0)? {
+        EXTENSIBLE => le16(chunk, SUBFORMAT_AT),
+        tag => Some(tag),
+    }
+}
+
 fn layout(chunk: &[u8]) -> Option<Layout> {
     Some(Layout {
-        tag: le16(chunk, 0)?,
+        tag: format_tag(chunk)?,
         channels: usize::from(le16(chunk, 2)?),
         rate: le32(chunk, 4)? as usize,
         bits: usize::from(le16(chunk, 14)?),
@@ -41,10 +49,8 @@ fn sample(data: &[u8], layout: &Layout, index: usize) -> Option<f32> {
     let width = layout.bits / 8;
     let bytes = data.get(index * width..(index + 1) * width)?;
     match (layout.tag, layout.bits) {
-        (PCM | EXTENSIBLE, 16) => {
-            Some(f32::from(i16::from_le_bytes(bytes.try_into().ok()?)) / PCM_SCALE)
-        }
-        (FLOAT | EXTENSIBLE, 32) => Some(f32::from_le_bytes(bytes.try_into().ok()?)),
+        (PCM, 16) => Some(f32::from(i16::from_le_bytes(bytes.try_into().ok()?)) / PCM_SCALE),
+        (FLOAT, 32) => Some(f32::from_le_bytes(bytes.try_into().ok()?)),
         _ => None,
     }
 }
