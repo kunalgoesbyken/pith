@@ -24,14 +24,15 @@ use windows::Win32::System::Ole::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_V};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, GUITHREADINFO, GetForegroundWindow,
-    GetGUIThreadInfo, GetWindowThreadProcessId, MSG, MsgWaitForMultipleObjects, PM_QS_SENDMESSAGE,
-    PM_REMOVE, PeekMessageW, PostMessageW, QS_ALLINPUT, QS_SENDMESSAGE, SendMessageW,
-    WINDOW_EX_STYLE, WM_APP, WM_DESTROYCLIPBOARD, WM_PASTE, WM_RENDERFORMAT, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetForegroundWindow, MSG,
+    MsgWaitForMultipleObjects, PM_QS_SENDMESSAGE, PM_REMOVE, PeekMessageW, PostMessageW,
+    QS_ALLINPUT, QS_SENDMESSAGE, SendMessageW, WINDOW_EX_STYLE, WM_APP, WM_DESTROYCLIPBOARD,
+    WM_PASTE, WM_RENDERFORMAT, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
 use crate::apps::trims_pasted_space;
+use crate::field::caret::gui_thread_info;
 use crate::input::keys::{modifiers_released, send_typed_then_chord};
 use crate::system::process::{process_name, window_pid, window_title};
 use crate::system::wide::wide;
@@ -444,13 +445,7 @@ struct Target {
 impl Target {
     fn current() -> Self {
         let window = unsafe { GetForegroundWindow() };
-        let thread = unsafe { GetWindowThreadProcessId(window, None) };
-        let mut info = GUITHREADINFO {
-            cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
-            ..Default::default()
-        };
-        let focus = unsafe { GetGUIThreadInfo(thread, &mut info) }
-            .map_or(HWND::default(), |_| info.hwndFocus);
+        let focus = gui_thread_info(Some(window)).map_or(HWND::default(), |info| info.hwndFocus);
         Self {
             window: window.0 as isize,
             focus: focus.0 as isize,
