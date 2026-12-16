@@ -46,6 +46,20 @@ const CANCELLED: &str = "download cancelled";
 
 static MODEL_FILES: Mutex<()> = Mutex::new(());
 
+pub(crate) const fn model_file(
+    file: &'static str,
+    url: &'static str,
+    bytes: u64,
+    sha256: &'static str,
+) -> ModelSpec {
+    ModelSpec {
+        file,
+        url,
+        bytes,
+        sha256,
+    }
+}
+
 fn exclusive<T>(work: impl FnOnce() -> T) -> T {
     let _held = MODEL_FILES.lock().unwrap_or_else(PoisonError::into_inner);
     work()
