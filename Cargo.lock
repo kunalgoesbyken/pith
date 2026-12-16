@@ -2699,7 +2699,6 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation",
  "pith-core",
- "pith-infer",
  "pith-shell",
  "signal-hook",
 ]
