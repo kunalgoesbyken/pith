@@ -6,6 +6,7 @@ pub(crate) mod recover;
 pub(crate) mod setting;
 pub(crate) mod stored;
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -678,56 +679,56 @@ impl Config {
             .remote_url
             .map(|u| u.trim().trim_end_matches('/').to_string())
             .filter(|u| !u.is_empty());
-        let rules = [
-            (self.max_words >= 1, "max_words must be at least 1"),
-            (self.max_tokens >= 1, "max_tokens must be at least 1"),
+        let rules: Vec<(bool, Cow<str>)> = vec![
+            (self.max_words >= 1, "max_words must be at least 1".into()),
+            (self.max_tokens >= 1, "max_tokens must be at least 1".into()),
             (
                 self.reply_max_tokens >= 1,
-                "reply_max_tokens must be at least 1",
+                "reply_max_tokens must be at least 1".into(),
             ),
-            (self.context_chars >= 1, "context_chars must be at least 1"),
+            (self.context_chars >= 1, "context_chars must be at least 1".into()),
             (
                 self.context_tokens as usize >= self.max_tokens + MIN_CONTEXT_HEADROOM as usize,
-                "context_tokens must exceed max_tokens by at least 64",
+                format!("context_tokens must exceed max_tokens by at least {MIN_CONTEXT_HEADROOM}").into(),
             ),
             (
                 !self.min_continue_logprob.is_nan()
                     && !self.min_first_word_logprob.is_nan()
                     && !self.min_word_end_logprob.is_nan(),
-                "logprob thresholds must be numbers",
+                "logprob thresholds must be numbers".into(),
             ),
-            (self.threads <= MAX_THREADS, "threads must be at most 256"),
+            (self.threads <= MAX_THREADS, format!("threads must be at most {MAX_THREADS}").into()),
             (
                 self.context_tokens <= MAX_CONTEXT_TOKENS,
-                "context_tokens must be at most 16384",
+                format!("context_tokens must be at most {MAX_CONTEXT_TOKENS}").into(),
             ),
             (
                 self.debounce_ms <= MAX_DEBOUNCE_MS,
-                "debounce_ms must be at most 5000",
+                format!("debounce_ms must be at most {MAX_DEBOUNCE_MS}").into(),
             ),
             (
                 (MIN_GHOST_OPACITY..=MAX_GHOST_OPACITY).contains(&self.ghost_opacity),
-                "ghost_opacity must be a percentage from 10 to 100",
+                format!("ghost_opacity must be a percentage from {MIN_GHOST_OPACITY} to {MAX_GHOST_OPACITY}").into(),
             ),
             (
                 self.accept_race_ms <= MAX_ACCEPT_RACE_MS,
-                "accept_race_ms must be at most 1000",
+                format!("accept_race_ms must be at most {MAX_ACCEPT_RACE_MS}").into(),
             ),
             (
                 self.remote_url.as_deref().is_none_or(is_private_remote),
-                "remote_url must use https, or http to this computer",
+                "remote_url must use https, or http to this computer".into(),
             ),
             (
                 self.model_path.as_deref().is_none_or(Path::is_file),
-                "model_path does not point to a file",
+                "model_path does not point to a file".into(),
             ),
             (
                 (1..=MAX_TYPING_WPM).contains(&self.typing_wpm),
-                "typing_wpm must be from 1 to 500",
+                format!("typing_wpm must be from 1 to {MAX_TYPING_WPM}").into(),
             ),
         ];
         match rules.into_iter().find(|(ok, _)| !ok) {
-            Some((_, message)) => Err(message.to_string()),
+            Some((_, message)) => Err(message.into_owned()),
             None => Ok(self),
         }
     }
