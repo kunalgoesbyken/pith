@@ -2,7 +2,9 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use pith_core::log;
-use pith_infer::{Release, UpdateCheck, UpdateFailure, Updater, avx_build_would_run};
+use pith_infer::{
+    REPOSITORY, Release, UpdateCheck, UpdateFailure, Updater, avx_build_would_run, release_url,
+};
 use pith_windows::{BACKGROUND_FLAG, forget_start_with_windows_under};
 use url::Url;
 use velopack::locator::{LocationContext, auto_locate_app_manifest};
@@ -10,12 +12,6 @@ use velopack::sources::GithubSource;
 use velopack::{
     Error, UpdateCheck as Found, UpdateInfo, UpdateManager, UpdateOptions, VelopackApp,
 };
-
-const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
-const _: () = assert!(
-    !REPOSITORY.is_empty(),
-    "set repository.workspace = true in crates/app/Cargo.toml"
-);
 
 const AVX_CHANNEL: &str = "win-avx";
 
@@ -61,7 +57,7 @@ fn failed(error: &Error) -> UpdateCheck {
 fn release_of(update: &UpdateInfo) -> Release {
     let version = update.TargetFullRelease.Version.clone();
     Release {
-        url: format!("{REPOSITORY}/releases/tag/v{version}"),
+        url: release_url(&format!("v{version}")),
         version,
     }
 }

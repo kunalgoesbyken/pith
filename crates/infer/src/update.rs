@@ -4,7 +4,7 @@ use pith_core::CheckResult;
 use semver::Version;
 use serde::Deserialize;
 
-const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
+pub const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 const _: () = assert!(
     !REPOSITORY.is_empty(),
     "set repository.workspace = true in crates/infer/Cargo.toml"
@@ -59,6 +59,10 @@ pub trait Updater: Send + Sync {
     fn restart(&self) -> Result<(), String>;
 }
 
+pub fn release_url(tag: &str) -> String {
+    format!("{REPOSITORY}/releases/tag/{tag}")
+}
+
 fn running() -> Version {
     Version::parse(env!("CARGO_PKG_VERSION")).unwrap_or(Version::new(0, 0, 0))
 }
@@ -110,7 +114,7 @@ fn newest_above(running: &Version, entries: Vec<Entry>) -> Option<Release> {
         .max_by(|(a, _), (b, _)| a.cmp(b))
         .map(|(version, tag)| Release {
             version: version.to_string(),
-            url: format!("{REPOSITORY}/releases/tag/{tag}"),
+            url: release_url(&tag),
         })
 }
 
