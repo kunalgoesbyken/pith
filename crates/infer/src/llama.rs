@@ -20,6 +20,9 @@ use crate::slots::Slots;
 const BATCH: usize = 64;
 const FIELD_SLOTS: usize = 2;
 const DEFAULT_FIELD: u64 = 0;
+const MIN_CONTEXT_TOKENS: u32 = 256;
+const PROMPT_HEADROOM_TOKENS: usize = 16;
+const GENERATION_SLACK_TOKENS: usize = 8;
 
 pub struct LlamaModelHandle {
     model: LlamaModel,
@@ -96,7 +99,7 @@ impl LlamaModelHandle {
     fn slot(&self, threads: usize, context_tokens: u32) -> Result<Slot<'_>, String> {
         let threads = i32::try_from(threads.max(1)).unwrap_or(1);
         let params = LlamaContextParams::default()
-            .with_n_ctx(NonZeroU32::new(context_tokens.max(256)))
+            .with_n_ctx(NonZeroU32::new(context_tokens.max(MIN_CONTEXT_TOKENS)))
             .with_n_batch(BATCH as u32)
             .with_n_ubatch(BATCH as u32)
             .with_type_k(KvCacheType::Q8_0)
@@ -137,7 +140,7 @@ impl LlamaModelHandle {
             .unwrap_or_default();
         let mut tokens = self.tokenize(&request.prompt);
         let budget = context
-            .saturating_sub(request.max_tokens + 16 + typed.len())
+            .saturating_sub(request.max_tokens + PROMPT_HEADROOM_TOKENS + typed.len())
             .max(1);
         if tokens.len() > budget {
             let step = (budget / 2).max(1);
@@ -292,7 +295,9 @@ impl Completer for LlamaSession<'_> {
             if cancelled() {
                 return Ok(Completion::cancelled(evaluated));
             }
-            if produced >= request.max_tokens + 8 || scored >= request.max_tokens {
+            if produced >= request.max_tokens + GENERATION_SLACK_TOKENS
+                || scored >= request.max_tokens
+            {
                 break if awaiting_space {
                     StopReason::Sentence
                 } else {

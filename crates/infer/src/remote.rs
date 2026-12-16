@@ -5,6 +5,8 @@ use pith_core::{
 };
 use serde::Deserialize;
 
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(3);
+
 pub struct RemoteCompleter {
     url: String,
     model: Option<String>,
@@ -31,7 +33,7 @@ struct Logprobs {
 impl RemoteCompleter {
     pub fn new(url: &str, model: Option<String>) -> Self {
         let agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(3)))
+            .timeout_global(Some(REQUEST_TIMEOUT))
             .build()
             .into();
         Self {
