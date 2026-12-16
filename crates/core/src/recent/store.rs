@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 use super::WINDOW;
-use super::glimpse::{Glimpse, MAX_TITLE_CHARS, admits, may_ask, snippets};
+use super::glimpse::{Glimpse, admits, may_ask, snippets};
 use super::rank::terms;
 use crate::Config;
 use crate::context::title;
@@ -150,8 +150,7 @@ impl Recent {
     }
 
     fn keep(&mut self, glimpse: Glimpse, config: &Config, admitted: bool) {
-        let raw: String = glimpse.title.chars().take(MAX_TITLE_CHARS).collect();
-        let title = title::clean(&raw, "");
+        let title = title::key(&glimpse.title);
         let same = |window: &Window| {
             config.apps.same_app(&window.app, &glimpse.app) && window.title == title
         };

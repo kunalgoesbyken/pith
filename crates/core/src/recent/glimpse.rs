@@ -9,7 +9,6 @@ use crate::{Config, FieldSnapshot, LINE_BREAKS};
 
 pub(super) const MAX_WINDOW_CHARS: usize = 3000;
 pub(super) const MAX_SNIPPETS: usize = 40;
-pub(crate) const MAX_TITLE_CHARS: usize = 200;
 const MIN_SNIPPET_GRAPHEMES: usize = 24;
 const MAX_SNIPPET_GRAPHEMES: usize = 200;
 const MAX_DIGIT_RUN: usize = 12;

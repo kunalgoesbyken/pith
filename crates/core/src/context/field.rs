@@ -65,7 +65,7 @@ impl FieldSnapshot {
         let window_key = if redacted {
             String::new()
         } else {
-            title::clean(&parts.window_title, "")
+            title::key(&parts.window_title)
         };
         let nearby = if redacted || !config.uses_nearby() {
             Nearby::default()

@@ -3,7 +3,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::{Kind, NOTES_PER_LOOK, Note};
 use crate::context::title;
 use crate::context::typed::TypedRun;
-use crate::recent::{Glimpse, MAX_TITLE_CHARS, is_guarded, looks_secret, may_keep, snippets};
+use crate::recent::{Glimpse, is_guarded, looks_secret, may_keep, snippets};
 use crate::style::{Sentence, is_personal};
 use crate::text::{is_finished, open_sentence};
 use crate::{Config, FieldSnapshot, app_name};
@@ -121,8 +121,7 @@ pub(crate) fn seen(glimpse: &Glimpse, config: &Config) -> Vec<Note> {
     {
         return Vec::new();
     }
-    let raw: String = glimpse.title.chars().take(MAX_TITLE_CHARS).collect();
-    let title = title::clean(&raw, "");
+    let title = title::key(&glimpse.title);
     snippets(&glimpse.text)
         .into_iter()
         .filter(|snippet| keepable(snippet))
