@@ -185,9 +185,7 @@ pub fn send_tab_instead(chord: &Chord) {
         .collect();
     inputs.push(key(VK_TAB, false));
     inputs.push(key(VK_TAB, true));
-    unsafe {
-        SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
-    }
+    send(&inputs);
 }
 
 pub fn modifiers_released() -> bool {
