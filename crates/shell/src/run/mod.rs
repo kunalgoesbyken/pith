@@ -121,7 +121,7 @@ impl App {
                     Flow::Stop => return Ok(()),
                     Flow::Fail(error) => return Err(error),
                 },
-                Err(RecvTimeoutError::Timeout) => self.fire_timers(),
+                Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             }
         }

@@ -21,8 +21,7 @@ impl App {
         match message {
             Inbound::Report(Ok(Report::Reading(reading, served))) => self.reading(reading, served),
             Inbound::Report(Ok(Report::Inserted(outcome))) => self.inserted(outcome),
-            Inbound::Report(Err(error)) => return Flow::Fail(error),
-            Inbound::Failed(error) => return Flow::Fail(error),
+            Inbound::Report(Err(error)) | Inbound::Failed(error) => return Flow::Fail(error),
             Inbound::Unpasted => {
                 self.fields.refresh();
                 self.dispatch(Event::InsertFailed);
