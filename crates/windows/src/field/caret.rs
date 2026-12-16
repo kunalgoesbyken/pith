@@ -391,8 +391,6 @@ pub fn caret_rect(
     trailing_edge: Option<bool>,
 ) -> Option<Rect> {
     if let Some(rtl) = trailing_edge {
-        // Chromium can report the start of the edit for a collapsed range at the end.
-        // At the end of the line, the last character has the edge we need.
         let last = neighbour(caret, bounds, TextPatternRangeEndpoint_Start, -1)?;
         return rects(&last)
             .into_iter()
