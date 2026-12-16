@@ -34,8 +34,7 @@ pub fn caret_range(element: &IUIAutomationElement) -> Result<IUIAutomationTextRa
                 return Ok(range);
             }
         }
-        let pattern: IUIAutomationTextPattern = element.GetCurrentPatternAs(UIA_TextPatternId)?;
-        let range = pattern.GetSelection()?.GetElement(0)?;
+        let range = selection_range(element)?;
         range.MoveEndpointByRange(
             TextPatternRangeEndpoint_Start,
             &range,
@@ -45,19 +44,18 @@ pub fn caret_range(element: &IUIAutomationElement) -> Result<IUIAutomationTextRa
     }
 }
 
-pub fn has_selection(element: &IUIAutomationElement) -> bool {
+fn selection_range(element: &IUIAutomationElement) -> Result<IUIAutomationTextRange> {
     unsafe {
-        let Ok(pattern) =
-            element.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)
-        else {
-            return false;
-        };
-        let Ok(selection) = pattern.GetSelection() else {
-            return false;
-        };
-        let Ok(range) = selection.GetElement(0) else {
-            return false;
-        };
+        let pattern: IUIAutomationTextPattern = element.GetCurrentPatternAs(UIA_TextPatternId)?;
+        pattern.GetSelection()?.GetElement(0)
+    }
+}
+
+pub fn has_selection(element: &IUIAutomationElement) -> bool {
+    let Ok(range) = selection_range(element) else {
+        return false;
+    };
+    unsafe {
         range
             .CompareEndpoints(
                 TextPatternRangeEndpoint_Start,
@@ -70,11 +68,8 @@ pub fn has_selection(element: &IUIAutomationElement) -> bool {
 }
 
 fn selected_text(element: &IUIAutomationElement) -> Result<String> {
-    unsafe {
-        let pattern: IUIAutomationTextPattern = element.GetCurrentPatternAs(UIA_TextPatternId)?;
-        let range = pattern.GetSelection()?.GetElement(0)?;
-        Ok(normalize(range.GetText(-1)?.to_string()))
-    }
+    let range = selection_range(element)?;
+    unsafe { Ok(normalize(range.GetText(-1)?.to_string())) }
 }
 
 fn unit_counts(text: &str) -> BTreeSet<i32> {
