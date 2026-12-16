@@ -8,7 +8,7 @@ use windows::Win32::System::Registry::{
 };
 use windows::core::{PCWSTR, Result};
 
-use crate::system::wide::wide;
+use crate::system::wide::{until_nul, wide};
 
 pub const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 pub const RUN_VALUE: &str = "Pith";
@@ -89,12 +89,7 @@ pub fn read_string(subkey: &str, name: &str) -> Option<String> {
             return None;
         }
         let length = (size as usize / 2).min(buffer.len());
-        let text = &buffer[..length];
-        let end = text
-            .iter()
-            .position(|unit| *unit == 0)
-            .unwrap_or(text.len());
-        Some(String::from_utf16_lossy(&text[..end]))
+        Some(String::from_utf16_lossy(until_nul(&buffer[..length])))
     }
 }
 

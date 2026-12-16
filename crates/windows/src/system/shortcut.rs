@@ -13,6 +13,8 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{Error, Interface, PCWSTR, Result, w};
 
+use crate::system::wide::until_nul;
+
 const LINK_NAME: &str = "Pith.lnk";
 
 fn path_text(path: &Path) -> Vec<u16> {
@@ -30,11 +32,7 @@ fn target_of(shell: &IShellLinkW, file: &IPersistFile, link: &[u16]) -> Option<P
     unsafe { file.Load(PCWSTR(link.as_ptr()), STGM_READ) }.ok()?;
     let mut buffer = [0u16; MAX_PATH as usize];
     unsafe { shell.GetPath(&mut buffer, std::ptr::null_mut::<WIN32_FIND_DATAW>(), 0) }.ok()?;
-    let length = buffer
-        .iter()
-        .position(|unit| *unit == 0)
-        .unwrap_or(buffer.len());
-    Some(PathBuf::from(OsString::from_wide(&buffer[..length])))
+    Some(PathBuf::from(OsString::from_wide(until_nul(&buffer))))
 }
 
 fn write_link(exe: &Path, link: &Path) -> Result<()> {

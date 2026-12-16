@@ -4,6 +4,7 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
 };
 
 use crate::system::registry;
+use crate::system::wide::until_nul;
 
 pub const TYPING_SETTINGS_PAGE: &str = "ms-settings:typing";
 const INPUT_SETTINGS_KEY: &str = r"Software\Microsoft\Input\Settings";
@@ -31,12 +32,7 @@ fn running_images() -> Vec<String> {
         };
         let mut more = Process32FirstW(snapshot, &mut entry).is_ok();
         while more {
-            let length = entry
-                .szExeFile
-                .iter()
-                .position(|unit| *unit == 0)
-                .unwrap_or(entry.szExeFile.len());
-            images.push(String::from_utf16_lossy(&entry.szExeFile[..length]));
+            images.push(String::from_utf16_lossy(until_nul(&entry.szExeFile)));
             more = Process32NextW(snapshot, &mut entry).is_ok();
         }
         let _ = CloseHandle(snapshot);
