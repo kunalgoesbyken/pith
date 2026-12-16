@@ -2,11 +2,11 @@ use std::path::{Path, PathBuf};
 
 use toml_edit::{DocumentMut, value};
 
+use crate::redact::HIDDEN;
 use crate::{Backend, Config, ModelPreset, hide_paths, hide_remote, log_tail};
 
 const LOG_LINES: usize = 50;
 const MAX_LINE_CHARS: usize = 200;
-const HIDDEN: &str = "(hidden)";
 const MASKED: char = '\u{2026}';
 const QUOTES: [char; 3] = ['"', '\'', '`'];
 const ESCAPE: char = '\\';

@@ -78,7 +78,7 @@ impl Entry {
     }
 
     pub(crate) fn expired(&self, now: u64) -> bool {
-        let keep = self.kind.keep_days().min(RETENTION_DAYS) * DAY;
+        let keep = self.kind.keep_days() * DAY;
         let ahead = self.kind.ahead_days() * DAY;
         self.at < now.saturating_sub(keep.unsigned_abs())
             || self.at > now.saturating_add(ahead.unsigned_abs())

@@ -6,7 +6,7 @@ use zones::Zones;
 
 use super::calendar::{Appointment, appointment_entry};
 use super::clock::Zone;
-use super::{CALENDAR_AHEAD_DAYS, CALENDAR_BACK_DAYS, Entry, Kind, MAX_ENTRIES, weekday};
+use super::{CALENDAR_AHEAD_DAYS, CALENDAR_BACK_DAYS, DAY, Entry, Kind, MAX_ENTRIES, weekday};
 use crate::civil::{civil_from_days, days_from_civil};
 
 pub const MAX_ICS_BYTES: usize = 16 * 1024 * 1024;
@@ -16,7 +16,6 @@ const MAX_EVENT_STEPS: u64 = 50_000;
 const MAX_SERIES: usize = 20_000;
 const MAX_PEOPLE: usize = 20;
 const MAX_EXDATES: usize = 500;
-const DAY: i64 = 86_400;
 const WEEK: i64 = 7;
 const ZONE_REACH_DAYS: i64 = 3;
 const MAX_INTERVAL: i64 = 10_000;

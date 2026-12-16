@@ -6,7 +6,7 @@ pub enum Link {
 
 const WEBCAL: &str = "webcal://";
 const HTTPS: &str = "https://";
-const MAX_LINK_CHARS: usize = 2048;
+pub(super) const MAX_LINK_CHARS: usize = 2048;
 
 pub fn parse_link(text: &str) -> Result<Option<Link>, String> {
     let text = text.trim().trim_matches('"').trim();

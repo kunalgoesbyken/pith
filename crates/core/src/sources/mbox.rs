@@ -1,13 +1,12 @@
 use super::clock::Zone;
 use super::mail::{Letter, letter_entry};
-use super::{Entry, Kind, MAIL_DAYS, MONTHS};
+use super::{DAY, Entry, Kind, MAIL_DAYS, MONTHS};
 use crate::civil::days_from_civil;
 
 pub const MAX_MBOX_BYTES: usize = 2 * 1024 * 1024;
 const MAX_MESSAGES: usize = 300;
 const MAX_HEADER_BYTES: usize = 64 * 1024;
 const MAX_DEPTH: usize = 3;
-const DAY: i64 = 86_400;
 const DELETED: u32 = 0x0008;
 
 struct Headers(Vec<(String, String)>);
