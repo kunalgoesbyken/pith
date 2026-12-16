@@ -1,20 +1,10 @@
-use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use pith_core::{Config, log};
+use pith_shell::ensure_config;
 
 const OPENER: &str = "xdg-open";
-
-fn ensure_config(path: &Path, config: &Config) -> io::Result<()> {
-    if path.exists() {
-        return Ok(());
-    }
-    if let Some(directory) = path.parent() {
-        std::fs::create_dir_all(directory)?;
-    }
-    std::fs::write(path, config.to_toml())
-}
 
 fn launch(path: PathBuf) {
     std::thread::spawn(move || match Command::new(OPENER).arg(&path).status() {
