@@ -808,6 +808,10 @@ impl Config {
         Kind::ALL.into_iter().any(|kind| self.uses_source(kind))
     }
 
+    pub fn uses_recall(&self) -> bool {
+        self.uses_recent() || self.uses_about() || self.uses_memory() || self.uses_sources()
+    }
+
     pub fn uses_dictation(&self) -> bool {
         self.dictation
     }

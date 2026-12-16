@@ -34,10 +34,24 @@ pub(crate) fn press(keycode: u32, flags: u64) -> Result<(), String> {
     Ok(())
 }
 
+fn unit_chunks(text: &str) -> Vec<Vec<u16>> {
+    let mut chunks: Vec<Vec<u16>> = Vec::new();
+    let mut units = [0u16; 2];
+    for c in text.chars() {
+        let encoded = c.encode_utf16(&mut units);
+        match chunks.last_mut() {
+            Some(last) if last.len() + encoded.len() <= CHUNK_UNITS => {
+                last.extend_from_slice(encoded)
+            }
+            _ => chunks.push(encoded.to_vec()),
+        }
+    }
+    chunks
+}
+
 pub(crate) fn type_text(text: &str) -> Result<(), String> {
     let source = source();
-    let units: Vec<u16> = text.encode_utf16().collect();
-    for chunk in units.chunks(CHUNK_UNITS) {
+    for chunk in unit_chunks(text) {
         for down in [true, false] {
             let event = CGEvent::new_keyboard_event(source.as_deref(), NO_KEY, down)
                 .ok_or("a key event could not be created")?;
