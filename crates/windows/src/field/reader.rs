@@ -18,6 +18,7 @@ use windows::Win32::UI::Accessibility::{
 use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetForegroundWindow};
 use windows::core::{Interface, Result};
 
+use crate::apps::reports_caret_at_line_start;
 use crate::field::caret::{
     after_color, caret_range, caret_rect, collapse_selection, composing, document_range, font,
     has_selection, runtime_id, select_before_caret, text_around,
@@ -504,10 +505,7 @@ fn read(
         let trailing_edge = surrounding
             .as_ref()
             .filter(|text| {
-                text.after.is_empty()
-                    && app
-                        .as_deref()
-                        .is_some_and(|name| crate::apps::APPS.same_app(name, "brave"))
+                text.after.is_empty() && app.as_deref().is_some_and(reports_caret_at_line_start)
             })
             .and_then(|text| text.before.rsplit(['\r', '\n']).next())
             .filter(|line| !line.trim().is_empty())

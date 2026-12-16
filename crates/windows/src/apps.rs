@@ -2,6 +2,13 @@ use pith_core::AppCatalog;
 
 const TRIMS_PASTED_SPACE: &[&str] = &["teams"];
 const TRIMS_PASTED_SPACE_TITLE: &str = "Microsoft Teams";
+const CARET_AT_LINE_START: &[&str] = &["brave"];
+
+pub fn reports_caret_at_line_start(app: &str) -> bool {
+    CARET_AT_LINE_START
+        .iter()
+        .any(|known| APPS.same_app(app, known))
+}
 
 pub fn trims_pasted_space(app: &str, title: &str) -> bool {
     TRIMS_PASTED_SPACE
