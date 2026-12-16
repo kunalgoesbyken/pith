@@ -34,7 +34,7 @@ fn sections(text: &str) -> Vec<Section> {
         } else if let (Some(section), Some((key, value))) = (found.last_mut(), line.split_once('='))
         {
             match key.trim().to_ascii_lowercase().as_str() {
-                "path" | "default" if section.name.starts_with("Install") => {
+                "default" if section.name.starts_with("Install") => {
                     section.path = value.trim().to_string();
                 }
                 "path" => section.path = value.trim().to_string(),
