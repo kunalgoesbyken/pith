@@ -42,10 +42,8 @@ pub use system::hardware::hardware;
 pub use system::instance::single_instance;
 pub use system::registry::{
     BACKGROUND_FLAG, forget_start_with_windows_under, refresh_start_with_windows,
-    set_start_with_windows,
 };
 pub use system::rival::Rival;
-pub use system::shell::open_path;
 pub use system::shortcut::ensure_start_menu_shortcut;
 pub use system::vault::DpapiVault;
 pub use ui::brand;
