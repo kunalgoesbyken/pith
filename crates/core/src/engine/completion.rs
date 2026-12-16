@@ -5,8 +5,8 @@ use super::{Action, Engine, Phase};
 use crate::context::expand::build_expansion;
 use crate::context::policy::enough_context;
 use crate::{
-    Completion, CompletionRequest, FieldSnapshot, Gate, Primer, TriggerMode, build, build_reply,
-    check, reply_suggestion, suggestion,
+    Completion, CompletionRequest, FieldSnapshot, Gate, Primer, Recalled, TriggerMode, build,
+    build_reply, check, reply_suggestion, suggestion,
 };
 
 impl Engine {
@@ -56,19 +56,22 @@ impl Engine {
         });
     }
 
-    pub(super) fn request(&self, field: &FieldSnapshot) -> CompletionRequest {
-        let recalled = self.recall.borrow_mut().pick(
+    fn recalled(&self, field: &FieldSnapshot) -> Recalled {
+        self.recall.borrow_mut().pick(
             (&self.recent, &self.about, &self.memory),
             field,
             &self.config,
             Instant::now(),
-        );
-        build(
-            field,
-            &self.config,
-            &Primer::select(&self.style, field, &self.config),
-            &recalled,
         )
+    }
+
+    fn primer(&self, field: &FieldSnapshot) -> Primer {
+        Primer::select(&self.style, field, &self.config)
+    }
+
+    pub(super) fn request(&self, field: &FieldSnapshot) -> CompletionRequest {
+        let recalled = self.recalled(field);
+        build(field, &self.config, &self.primer(field), &recalled)
     }
 
     pub(super) fn asked_request(&self, field: &FieldSnapshot) -> CompletionRequest {
@@ -79,18 +82,8 @@ impl Engine {
             return self.request(field);
         }
         self.recall.borrow_mut().clear();
-        let recalled = self.recall.borrow_mut().pick(
-            (&self.recent, &self.about, &self.memory),
-            field,
-            &self.config,
-            Instant::now(),
-        );
-        build_reply(
-            field,
-            &self.config,
-            &Primer::select(&self.style, field, &self.config),
-            &recalled,
-        )
+        let recalled = self.recalled(field);
+        build_reply(field, &self.config, &self.primer(field), &recalled)
     }
 
     pub(super) fn on_completed(
