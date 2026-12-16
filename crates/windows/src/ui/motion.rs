@@ -190,6 +190,7 @@ pub fn detach() {
     MOTION.with_borrow_mut(|motion| {
         motion.clear();
         motion.owner = 0;
+        motion.enabled = false;
     });
 }
 
