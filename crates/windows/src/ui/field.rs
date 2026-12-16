@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::HFONT;
 use windows::Win32::System::LibraryLoader::LoadLibraryW;
 use windows::Win32::UI::Controls::RichEdit::{
@@ -16,10 +16,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::w;
 
+use super::canvas::Canvas;
 use super::control::Parent;
 use super::font::gdi_font;
-use super::metrics::{Role, Scale};
+use super::metrics::{FOCUS_RING, RADIUS_CONTROL, Role, STROKE, Scale, rect, width};
 use super::opaque::{make_opaque, set_hint, style_hint};
+use super::shape::Corner;
 use super::theme::{Theme, colorref};
 
 const BOX_STYLE: u32 = (ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN) as u32 | WS_TABSTOP.0;
@@ -29,6 +31,27 @@ const SUBCLASS_ID: usize = 0x5748_4C53;
 
 thread_local! {
     static FONTS: RefCell<HashMap<u32, HFONT>> = RefCell::new(HashMap::new());
+}
+
+pub fn paint_frame(canvas: &Canvas, theme: &Theme, scale: Scale, bounds: RECT, focused: bool) {
+    let palette = &theme.palette;
+    let shape = canvas.shape(bounds, Corner::Control);
+    canvas.fill_shape(shape, palette.field);
+    canvas.stroke_shape(shape, palette.stroke_strong, scale.px(STROKE));
+    if !focused {
+        return;
+    }
+    let thickness = scale.px(FOCUS_RING);
+    let reach = scale.px(RADIUS_CONTROL);
+    canvas.fill(
+        rect(
+            bounds.left + reach,
+            bounds.bottom - thickness,
+            width(bounds) - 2 * reach,
+            thickness,
+        ),
+        palette.accent.base,
+    );
 }
 
 fn font_for(scale: Scale) -> Option<HFONT> {

@@ -7,33 +7,12 @@ use super::layout::{
 use super::model::Model;
 use super::{DONE_ID, HINT_ID, KEYS_ID, PROGRESS_ID, STATUS_ID};
 use crate::ui::{
-    self, Canvas, Corner, FOCUS_RING, KeyColumn, Look, RADIUS_CONTROL, Role, STROKE, Text, Tone,
-    paint_backdrop, paint_key_columns, paint_mark, rect, width,
+    self, Canvas, Corner, KeyColumn, Look, Role, Text, Tone, paint_backdrop, paint_key_columns,
+    paint_mark, width,
 };
 
 fn rule(canvas: &Canvas, model: &Model, bounds: RECT) {
     canvas.fill(bounds, model.theme.palette.divider);
-}
-
-fn paint_field(canvas: &Canvas, model: &Model, layout: &Layout, focused: bool) {
-    let palette = &model.theme.palette;
-    let scale = model.scale;
-    let shape = canvas.shape(layout.field, Corner::Control);
-    canvas.fill_shape(shape, palette.field);
-    canvas.stroke_shape(shape, palette.stroke_strong, scale.px(STROKE));
-    if !focused {
-        return;
-    }
-    let thickness = scale.px(FOCUS_RING);
-    let reach = scale.px(RADIUS_CONTROL);
-    let field = layout.field;
-    let underline = rect(
-        field.left + reach,
-        field.bottom - thickness,
-        width(field) - 2 * reach,
-        thickness,
-    );
-    canvas.fill(underline, palette.accent.base);
 }
 
 pub fn paint_page(canvas: &Canvas, model: &Model, layout: &Layout, focused: bool) {
@@ -60,7 +39,7 @@ pub fn paint_page(canvas: &Canvas, model: &Model, layout: &Layout, focused: bool
             TRY_LABEL,
             Text::new(Role::BodyStrong, palette.text),
         );
-        paint_field(canvas, model, layout, focused);
+        ui::field::paint_frame(canvas, &model.theme, model.scale, layout.field, focused);
     }
     rule(canvas, model, layout.rule_footer);
     canvas.text(
