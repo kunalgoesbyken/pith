@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 
 use pith_core::{Completer, Completion, CompletionRequest, Config, InferenceRuntime};
 
-use crate::{Failure, RemoteCompleter};
+use crate::Failure;
+use crate::remote::RemoteCompleter;
 
 pub enum Backend {
     Local {

@@ -29,10 +29,6 @@ pub struct LlamaModelHandle {
 }
 
 impl LlamaModelHandle {
-    pub fn load(path: &Path) -> Result<Self, String> {
-        Self::load_with_runtime(path, InferenceRuntime::Cpu)
-    }
-
     pub fn load_with_runtime(path: &Path, runtime: InferenceRuntime) -> Result<Self, String> {
         if runtime == InferenceRuntime::Gpu && !crate::GPU_ENABLED {
             return Err("this build does not include GPU support".into());

@@ -26,12 +26,10 @@ pub use models::{
     Folders, ModelSpec, download, download_with_idle_limit, downloaded, find_local, models_dir,
     partial_path, partly_downloaded, remove_model,
 };
-pub use remote::RemoteCompleter;
 pub use resolve::{Stage, resolve_backend};
 pub use update::{Release, UpdateCheck, UpdateFailure, Updater, check_for_update};
 pub use worker::{
     Backend, DoneCallback, Prepare, Ready, ReadyCallback, Worker, avx_build_would_run,
-    cpu_supported,
 };
 
 pub const GPU_ENABLED: bool = cfg!(any(feature = "vulkan", feature = "metal"));
