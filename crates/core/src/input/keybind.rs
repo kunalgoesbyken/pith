@@ -1,16 +1,6 @@
 use crate::{Chord, Config, KeyAction};
 
 impl KeyAction {
-    pub const ALL: [Self; 8] = [
-        Self::Accept,
-        Self::AcceptWord,
-        Self::Trigger,
-        Self::Toggle,
-        Self::TabThrough,
-        Self::Dictate,
-        Self::Ask,
-        Self::Dismiss,
-    ];
     pub const REBINDABLE: [Self; 7] = [
         Self::Accept,
         Self::AcceptWord,

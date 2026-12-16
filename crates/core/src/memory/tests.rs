@@ -148,7 +148,9 @@ fn the_store_round_trips_sets_garbage_aside_and_erases() {
     store.flush().unwrap();
     store.erase().unwrap();
     assert!(!path.exists() && !dir.join("memory.bin.bad").exists());
-    assert!(store.items().is_empty() && !store.is_dirty());
+    assert!(store.items().is_empty());
+    store.flush().unwrap();
+    assert!(!path.exists());
 }
 
 #[test]

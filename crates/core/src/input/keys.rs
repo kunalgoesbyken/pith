@@ -27,13 +27,6 @@ impl KeyAction {
             KeyAction::Toggle | KeyAction::TabThrough | KeyAction::Dictate | KeyAction::Ask => None,
         }
     }
-
-    pub fn acts_alone(self) -> bool {
-        matches!(
-            self,
-            KeyAction::Toggle | KeyAction::TabThrough | KeyAction::Ask
-        )
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

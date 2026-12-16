@@ -108,10 +108,6 @@ impl MemoryStore {
         Ok(expired)
     }
 
-    pub fn is_dirty(&self) -> bool {
-        self.dirty
-    }
-
     pub fn add(&mut self, notes: Vec<Note>, now: u64) -> bool {
         let mut changed = false;
         for note in notes {
