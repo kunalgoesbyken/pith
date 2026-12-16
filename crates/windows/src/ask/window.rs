@@ -1,3 +1,5 @@
+use std::cell::Cell;
+
 use unicode_segmentation::UnicodeSegmentation;
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
@@ -489,10 +491,16 @@ fn centre_on(window: HWND, anchor: HWND) {
     }
 }
 
+thread_local! {
+    static COM_READY: Cell<bool> = const { Cell::new(false) };
+}
+
 fn name_edit(edit: HWND, name: &str) {
     let name = wide(name);
     unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        if !COM_READY.with(|ready| ready.replace(true)) {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        }
         if let Ok(services) =
             CoCreateInstance::<_, IAccPropServices>(&CAccPropServices, None, CLSCTX_INPROC_SERVER)
         {
