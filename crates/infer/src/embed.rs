@@ -4,11 +4,11 @@ use model2vec_rs::model::StaticModel;
 use pith_core::{Embed, Transfer};
 
 use crate::Failure;
-use crate::models::{ModelSpec, download_files, files_bytes, files_ready, model_file};
+use crate::models::{ModelSpec, download_files, model_file};
 
 pub const EMBEDDER_FOLDER: &str = "meaning-model";
 
-pub const EMBEDDER_FILES: [ModelSpec; 3] = [
+const EMBEDDER_FILES: [ModelSpec; 3] = [
     model_file(
         "config.json",
         "https://huggingface.co/minishlab/blink-8M/resolve/54c84674b9493639220a4762db2ce261a61daa4d/config.json",
@@ -28,14 +28,6 @@ pub const EMBEDDER_FILES: [ModelSpec; 3] = [
         "e10d60e7e4b2cbaafaf3282f1eec108b597047f8013088f77178aa2ef0055866",
     ),
 ];
-
-pub fn embedder_ready(dir: &Path) -> bool {
-    files_ready(dir, &EMBEDDER_FILES)
-}
-
-pub fn embedder_bytes() -> u64 {
-    files_bytes(&EMBEDDER_FILES)
-}
 
 pub fn download_embedder(
     dir: &Path,
