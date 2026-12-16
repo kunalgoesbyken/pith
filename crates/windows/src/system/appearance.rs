@@ -1,7 +1,7 @@
 use windows::Win32::Foundation::POINT;
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTOPRIMARY, MonitorFromPoint};
-use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetSystemMetricsForDpi, MDT_EFFECTIVE_DPI};
+use windows::Win32::UI::HiDpi::GetSystemMetricsForDpi;
 use windows::Win32::UI::WindowsAndMessaging::{
     SM_CXSMICON, SPI_GETCLIENTAREAANIMATION, SPI_SETCLIENTAREAANIMATION, SPI_SETICONMETRICS,
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW, WM_DISPLAYCHANGE, WM_DPICHANGED,
@@ -9,7 +9,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::BOOL;
 
-use crate::ui::{BASE_DPI, Taskbar, Theme, is_theme_change};
+use crate::system::monitor::dpi_of;
+use crate::ui::{Taskbar, Theme, is_theme_change};
 
 const DEFAULT_ICON_PX: u32 = 16;
 
@@ -47,10 +48,7 @@ pub fn animations_enabled() -> bool {
 }
 
 fn primary_dpi() -> u32 {
-    let primary = unsafe { MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY) };
-    let (mut dpi_x, mut dpi_y) = (BASE_DPI, BASE_DPI);
-    let _ = unsafe { GetDpiForMonitor(primary, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y) };
-    dpi_x
+    dpi_of(unsafe { MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY) })
 }
 
 fn icon_px() -> u32 {

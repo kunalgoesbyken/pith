@@ -7,7 +7,7 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::core::BOOL;
 
-const BASE_DPI: u32 = 96;
+use crate::ui::BASE_DPI;
 
 pub fn rect_of(raw: RECT) -> Rect {
     Rect {
@@ -60,6 +60,10 @@ pub fn monitor_dpi(caret: Option<&Rect>, window: HWND) -> u32 {
             None => MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST),
         }
     };
+    dpi_of(monitor)
+}
+
+pub fn dpi_of(monitor: HMONITOR) -> u32 {
     let (mut x, mut y) = (0, 0);
     unsafe { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut x, &mut y) }
         .map_or(BASE_DPI, |_| x)

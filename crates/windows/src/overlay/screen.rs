@@ -4,12 +4,11 @@ use windows::Win32::Graphics::Gdi::{
     GetDC, GetMonitorInfoW, GetPixel, HDC, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
     ReleaseDC,
 };
-use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
 
 use crate::field::caret::gui_thread_info;
-use crate::system::monitor::rect_of;
-use crate::ui::{BASE_DPI, Scale};
+use crate::system::monitor::{dpi_of, rect_of};
+use crate::ui::Scale;
 
 const CLR_INVALID: u32 = 0xFFFF_FFFF;
 const SAMPLE_COLUMNS: i32 = 4;
@@ -61,11 +60,9 @@ impl Monitor {
                 height: 2 * UNKNOWN_WORK_REACH,
             }
         };
-        let (mut dpi_x, mut dpi_y) = (BASE_DPI, BASE_DPI);
-        let _ = unsafe { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y) };
         Self {
             work,
-            scale: Scale(dpi_x.max(BASE_DPI)),
+            scale: Scale(dpi_of(monitor)),
         }
     }
 }
