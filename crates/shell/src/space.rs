@@ -58,10 +58,6 @@ impl Space {
         }
     }
 
-    pub fn factor(&self) -> f64 {
-        self.factor
-    }
-
     pub fn pixels(&self, area: Area) -> Rect {
         let scaled = |value: f64| (value * self.factor).round() as i32;
         Rect {

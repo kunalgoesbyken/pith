@@ -27,10 +27,6 @@ impl<L: Layout> Table<L> {
         }
     }
 
-    pub fn layout(&self) -> &L {
-        &self.layout
-    }
-
     pub fn register(&self, id: i32, chord: &Chord) -> bool {
         let (Some(keycode), Some(modifiers)) =
             (self.layout.keycode(chord.key), self.layout.mask(chord))
