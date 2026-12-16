@@ -6,7 +6,11 @@ permissions:
 on:
   pull_request:
     paths:
-      - crates/**
+      - crates/core/**
+      - crates/infer/**
+      - crates/shell/**
+      - crates/windows/**
+      - crates/app/**
       - Cargo.toml
       - Cargo.lock
       - .github/workflows/e2e.yml
@@ -15,12 +19,13 @@ on:
       only:
         description: Scenarios to run, separated by commas (an empty value runs every scenario)
         type: string
-        default: capture,expand,replyrecall,onboarding,cfgrecover,cfgnotice,storeage,storeerase,storeaside,endsession,hidesettings
+        default: ""
 
 env:
   CARGO_TERM_COLOR: always
   LIBCLANG_PATH: C:\Program Files\LLVM\bin
   OUT: e2e-out
+  SCENARIOS: capture,expand,replyrecall,onboarding,cfgrecover,cfgnotice,storeage,storeerase,storeaside,endsession,hidesettings
 
 jobs:
   scenarios:
@@ -55,7 +60,7 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.only != 'heldfiles'
         shell: pwsh
         env:
-          PITH_E2E_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || 'capture,expand,replyrecall,onboarding,cfgrecover,cfgnotice,storeage,storeerase,storeaside,endsession,hidesettings' }}
+          PITH_E2E_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || env.SCENARIOS }}
         run: |
           .\target\release\examples\e2e.exe "$env:RUNNER_TEMP\pith-model" $env:OUT 2>&1 | Tee-Object -FilePath "$env:OUT\e2e.log"
           $code = $LASTEXITCODE

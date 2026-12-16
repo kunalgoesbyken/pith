@@ -1,7 +1,7 @@
 pkgname=pith-bin
 pkgver='{{version}}'
 pkgrel=1
-pkgdesc='Local autocomplete for every text box, on X11'
+pkgdesc='Local autocomplete for every text box'
 arch=('x86_64')
 url='https://github.com/kunalgoesbyken/pith'
 license=('GPL-3.0-only')

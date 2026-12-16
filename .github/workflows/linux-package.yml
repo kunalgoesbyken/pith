@@ -150,9 +150,9 @@ jobs:
           Homepage: https://github.com/$GITHUB_REPOSITORY
           Description: local autocomplete for every text box
            Pith shows the rest of your sentence in grey at the caret while you type,
-           using a small language model that runs on your CPU. It needs an X11
-           session and desktop accessibility, and sends nothing off the machine
-           after the one-time model download.
+           using a small language model that runs on your CPU. It needs desktop
+           accessibility, and sends nothing off the machine after the one-time
+           model download.
           CONTROL
           dpkg-deb --root-owner-group -Zxz --build "$root" "$DIST/pith_amd64.deb"
       - name: Check the deb

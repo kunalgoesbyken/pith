@@ -6,7 +6,7 @@ permissions:
 on:
   workflow_dispatch:
   push:
-    branches: [master, linux, linux-app]
+    branches: [master]
   pull_request:
 
 env:

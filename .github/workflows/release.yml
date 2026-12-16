@@ -193,7 +193,7 @@ jobs:
           name: velopack-avx
           path: ${{ env.DIST }}
       - name: Sum every release file
-        run: cd "$DIST" && sha256sum pith.exe *.zip *.tar.gz *.AppImage *.deb install.sh pith-setup.exe *.nupkg *.json | tee SHA256SUMS
+        run: cd "$DIST" && sha256sum pith.exe *.zip *.tar.gz *.AppImage *.deb install.sh pith-setup.exe *.nupkg *.json RELEASES-* | tee SHA256SUMS
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: |
@@ -206,13 +206,14 @@ jobs:
             ${{ env.DIST }}/pith-setup.exe
             ${{ env.DIST }}/*.nupkg
             ${{ env.DIST }}/*.json
+            ${{ env.DIST }}/RELEASES-*
             ${{ env.DIST }}/SHA256SUMS
       - name: Verify the attestations
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          for file in "$DIST/pith.exe" "$DIST"/*.zip "$DIST"/*.tar.gz "$DIST"/*.AppImage "$DIST"/*.deb "$DIST/install.sh" "$DIST/pith-setup.exe" "$DIST"/*.nupkg "$DIST"/*.json "$DIST/SHA256SUMS"; do
+          for file in "$DIST/pith.exe" "$DIST"/*.zip "$DIST"/*.tar.gz "$DIST"/*.AppImage "$DIST"/*.deb "$DIST/install.sh" "$DIST/pith-setup.exe" "$DIST"/*.nupkg "$DIST"/*.json "$DIST"/RELEASES-* "$DIST/SHA256SUMS"; do
             gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-ref "refs/tags/v$VERSION"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

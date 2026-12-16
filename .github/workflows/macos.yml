@@ -6,7 +6,7 @@ permissions:
 on:
   workflow_dispatch:
   push:
-    branches: [master, macos-prep, macos-mvp, macos-ci]
+    branches: [master]
   pull_request:
 
 env:
