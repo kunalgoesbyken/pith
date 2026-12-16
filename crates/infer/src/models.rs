@@ -26,7 +26,6 @@ const TOO_EARLY: u16 = 425;
 const TOO_MANY_REQUESTS: u16 = 429;
 const SERVER_ERRORS: std::ops::RangeInclusive<u16> = 500..=599;
 const MODELS_FOLDER: &str = "models";
-const OVERRUN_PROBE_BYTES: u64 = 1;
 const RANGE_NOT_SATISFIABLE: u16 = 416;
 const OFFLINE: &str = "Could not reach Hugging Face. Check your internet connection, then retry.";
 const DROPPED: &str = "The connection dropped. Retry to continue where it stopped.";
@@ -162,16 +161,15 @@ fn disk_fault(error: io::Error) -> Fault {
     }
 }
 
-fn is_timeout(error: &io::Error) -> bool {
-    error
-        .get_ref()
-        .and_then(|inner| inner.downcast_ref::<ureq::Error>())
-        .is_some_and(|inner| matches!(inner, ureq::Error::Timeout(_)))
+fn wrapped(error: &io::Error) -> Option<&ureq::Error> {
+    error.get_ref()?.downcast_ref::<ureq::Error>()
 }
 
 fn read_fault(error: io::Error) -> Fault {
-    if is_timeout(&error) {
-        return Fault::resumable(STALLED);
+    match wrapped(&error) {
+        Some(ureq::Error::Timeout(_)) => return Fault::resumable(STALLED),
+        Some(ureq::Error::BodyExceedsLimit(_)) => return Fault::damaged(WRONG_SIZE),
+        _ => {}
     }
     match error.kind() {
         io::ErrorKind::TimedOut
@@ -434,7 +432,7 @@ fn receive(
     let mut reader = response
         .body_mut()
         .with_config()
-        .limit(spec.bytes - start + OVERRUN_PROBE_BYTES)
+        .limit(spec.bytes - start)
         .reader();
     let mut meter = Meter::new(spec.bytes, start);
     let clock = Instant::now();
@@ -460,9 +458,6 @@ fn receive(
 fn verify(spec: &ModelSpec, written: u64, hasher: Sha256) -> Result<(), Fault> {
     if written < spec.bytes {
         return Err(Fault::resumable(DROPPED));
-    }
-    if written > spec.bytes {
-        return Err(Fault::damaged(WRONG_SIZE));
     }
     let digest: String = hasher
         .finalize()
