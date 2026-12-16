@@ -326,7 +326,9 @@ fn save_about(window: HWND) {
 
 fn save_calendar(window: HWND) {
     let link = field::text(field_control(window, Field::Calendar));
-    set_field_text(window, Field::Calendar, "");
+    if pith_core::parse_link(&link).is_ok() {
+        set_field_text(window, Field::Calendar, "");
+    }
     dispatch(window, UiEvent::SetCalendar(link));
 }
 
