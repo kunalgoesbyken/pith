@@ -1,15 +1,11 @@
-use super::rank::Candidate;
+use super::rank::{Candidate, typed_query};
 use crate::FieldSnapshot;
-use crate::text::{split_partial, tail_chars};
 
 const RRF_K: f32 = 60.0;
-const QUERY_CHARS: usize = 300;
 const MIN_QUERY_CHARS: usize = 24;
 
 pub(super) fn semantic_query(field: &FieldSnapshot) -> Option<String> {
-    let typed = split_partial(tail_chars(&field.before, QUERY_CHARS))
-        .0
-        .trim();
+    let typed = typed_query(field).trim();
     (typed.chars().count() >= MIN_QUERY_CHARS)
         .then(|| format!("{typed} {}", field.window_title).trim().to_string())
 }

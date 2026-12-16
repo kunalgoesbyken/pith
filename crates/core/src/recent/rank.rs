@@ -113,12 +113,15 @@ pub(super) fn distinctive(
         .collect()
 }
 
+pub(super) fn typed_query(field: &FieldSnapshot) -> &str {
+    split_partial(tail_chars(&field.before, QUERY_CHARS)).0
+}
+
 fn query_of(field: &FieldSnapshot) -> Vec<(String, f32)> {
-    let before = tail_chars(&field.before, QUERY_CHARS);
     let sentence = split_partial(open_sentence(&field.before)).0;
     let sources = [
         (sentence, SENTENCE_WEIGHT),
-        (split_partial(before).0, 1.0),
+        (typed_query(field), 1.0),
         (&field.window_title, 1.0),
     ];
     let lines = field.nearby.lines().map(|line| (line, 1.0));
