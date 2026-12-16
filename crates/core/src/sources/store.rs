@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::{Entry, Kind, MAX_ENTRIES, RETENTION_DAYS};
 use crate::config::stored::{
     ASIDE_KEPT, FUTURE_SLACK, erase_owned, expire_asides, open_sealed, remove_asides, remove_live,
-    write_private,
+    save_sealed,
 };
 use crate::style::Vault;
 
@@ -164,8 +164,7 @@ impl SourceStore {
         };
         let text =
             toml_edit::ser::to_string_pretty(&document).map_err(|error| error.to_string())?;
-        let sealed = self.vault.seal(text.as_bytes())?;
-        write_private(&self.path, &sealed).map_err(|error| error.to_string())?;
+        save_sealed(&self.path, self.vault.as_ref(), &text)?;
         self.dirty = false;
         Ok(())
     }

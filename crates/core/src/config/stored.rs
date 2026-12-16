@@ -245,6 +245,11 @@ pub fn erase_owned(path: &Path) -> Result<(), String> {
     result
 }
 
+pub(crate) fn save_sealed(path: &Path, vault: &dyn Vault, text: &str) -> Result<(), String> {
+    let sealed = vault.seal(text.as_bytes())?;
+    write_private(path, &sealed).map_err(|error| error.to_string())
+}
+
 pub(crate) fn open_sealed<T>(
     path: &Path,
     vault: &dyn Vault,

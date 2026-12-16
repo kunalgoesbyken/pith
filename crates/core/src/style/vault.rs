@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use super::memory::{Sample, StyleMemory};
 use super::recipient::Recipient;
-use crate::config::stored::{erase_owned, open_sealed, remove_asides, write_private};
+use crate::config::stored::{erase_owned, open_sealed, remove_asides, save_sealed};
 use crate::{AppCatalog, Config};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,8 +100,7 @@ impl StyleStore {
         if !change(&mut memory) {
             return Ok(false);
         }
-        let sealed = self.vault.seal(memory.render()?.as_bytes())?;
-        write_private(&self.path, &sealed).map_err(|error| error.to_string())?;
+        save_sealed(&self.path, self.vault.as_ref(), &memory.render()?)?;
         self.memory = memory;
         Ok(true)
     }

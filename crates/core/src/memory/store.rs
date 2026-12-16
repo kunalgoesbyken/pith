@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::{Item, Kind, MAX_BYTES, MAX_ITEMS, Note, RETENTION, SAVED_PER_WINDOW};
 use crate::Config;
 use crate::config::stored::{
-    ASIDE_KEPT, erase_owned, expire_asides, open_sealed, owns, remove_asides, write_private,
+    ASIDE_KEPT, erase_owned, expire_asides, open_sealed, owns, remove_asides, save_sealed,
 };
 use crate::log::log;
 use crate::style::Vault;
@@ -160,10 +160,8 @@ impl MemoryStore {
         if !self.dirty {
             return Ok(());
         }
-        let sealed = self
-            .vault
-            .seal(render(&self.items, &self.gone)?.as_bytes())?;
-        write_private(&self.path, &sealed).map_err(|error| error.to_string())?;
+        let text = render(&self.items, &self.gone)?;
+        save_sealed(&self.path, self.vault.as_ref(), &text)?;
         self.dirty = false;
         Ok(())
     }
