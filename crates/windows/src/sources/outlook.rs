@@ -9,7 +9,7 @@ use windows::Win32::System::Ole::GetActiveObject;
 use windows::core::{IUnknown, Interface, PCWSTR, w};
 
 use super::dispatch::{Apartment, Obj, Val};
-use crate::system::clock::systemtime_of;
+use crate::system::clock::{DAY, systemtime_of};
 
 const CALENDAR_FOLDER: i32 = 9;
 const INBOX_FOLDER: i32 = 6;
@@ -19,7 +19,6 @@ const PRIVATE: i32 = 2;
 const MAX_APPOINTMENTS: usize = 300;
 const MAX_MAIL: usize = 40;
 const OLE_EPOCH_DAYS: f64 = 25_569.0;
-const DAY: i64 = 86_400;
 const NOT_RUNNING: &str = "Outlook is not running. Pith never starts it.";
 const NOT_CLASSIC: &str = "Pith can only read classic Outlook.";
 

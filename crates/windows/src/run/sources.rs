@@ -9,13 +9,13 @@ use super::slot::Slot;
 use super::{App, Inbound};
 use crate::settings::{SourceLine, SourcesView};
 use crate::sources::{self as fetch, Gateway, Live, Pull};
+use crate::system::clock::DAY;
 use crate::system::vault::DpapiVault;
 
 const SOURCES_FILE: &str = "sources.bin";
 const CALENDAR_EVERY: Duration = Duration::from_secs(30 * 60);
 const MAIL_EVERY: Duration = Duration::from_secs(15 * 60);
 const RETRY_AFTER: Duration = Duration::from_secs(5 * 60);
-const DAY: i64 = 86_400;
 const AGE_CHECK_EVERY: Duration = Duration::from_secs(30);
 const READING: &str = "Reading now.";
 const NOT_SAVED: &str = "Connected sources could not be saved.";
