@@ -562,6 +562,19 @@ pub fn create(promise: String, keymap: &Keymap) -> windows::core::Result<Control
             Some(instance),
             None,
         )?;
+        populate(window, instance, promise, keymap).inspect_err(|_| {
+            let _ = DestroyWindow(window);
+        })
+    }
+}
+
+fn populate(
+    window: HWND,
+    instance: HINSTANCE,
+    promise: String,
+    keymap: &Keymap,
+) -> windows::core::Result<Controls> {
+    unsafe {
         let theme = Theme::detect();
         ui::apply_chrome(window, &theme);
         let scale = Scale(GetDpiForWindow(window).max(BASE_DPI));

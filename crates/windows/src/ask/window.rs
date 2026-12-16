@@ -526,6 +526,20 @@ impl AskWindow {
                 Some(instance),
                 None,
             )?;
+            Self::populate(hwnd, instance, near, status, hidden).inspect_err(|_| {
+                let _ = DestroyWindow(hwnd);
+            })
+        }
+    }
+
+    fn populate(
+        hwnd: HWND,
+        instance: HINSTANCE,
+        near: HWND,
+        status: &str,
+        hidden: bool,
+    ) -> windows::core::Result<Self> {
+        unsafe {
             set_capture_exclusion(hwnd, hidden);
             let theme = Theme::detect();
             ui::apply_chrome(hwnd, &theme);
