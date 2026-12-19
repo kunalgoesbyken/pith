@@ -7,4 +7,5 @@ pub(crate) mod glance;
 pub(crate) mod language;
 pub(crate) mod nearby;
 pub(crate) mod reader;
+pub(crate) mod scintilla;
 pub(crate) mod spell;

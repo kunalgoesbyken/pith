@@ -4,12 +4,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pith_core::{
-    AFTER_CHARS, Config, FieldParts, FieldSnapshot, NearbyCache, Rect, SelectOutcome, Surrounding,
+    AFTER_CHARS, Config, FieldParts, FieldSnapshot, NearbyCache, SelectOutcome, Surrounding,
     TextStyle, is_private_title, is_redacted, is_rtl, log_once, only_closers_after, place,
 };
-use windows::Win32::Foundation::{E_FAIL, HWND, LPARAM, POINT, WPARAM};
-use windows::Win32::Globalization::{GetACP, WideCharToMultiByte};
-use windows::Win32::Graphics::Gdi::ClientToScreen;
+use windows::Win32::Foundation::{E_FAIL, HWND};
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
 };
@@ -17,21 +15,19 @@ use windows::Win32::UI::Accessibility::{
     CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationElement, IUIAutomationTextRange,
     UIA_EditControlTypeId,
 };
-use windows::Win32::UI::WindowsAndMessaging::{
-    GA_ROOT, GetAncestor, GetClassNameW, GetForegroundWindow, SMTO_ABORTIFHUNG,
-    SendMessageTimeoutW, WM_GETTEXT, WM_GETTEXTLENGTH,
-};
-use windows::core::{Interface, PCSTR, Result};
+use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetForegroundWindow};
+use windows::core::{Interface, Result};
 
 use crate::apps::reports_caret_at_line_start;
 use crate::field::caret::{
     after_color, caret_range, caret_rect, collapse_selection, composing, document_range, font,
-    gui_thread_info, has_selection, runtime_id, select_before_caret, text_around,
+    has_selection, runtime_id, select_before_caret, text_around,
 };
 use crate::field::engage;
 use crate::field::faults::Faults;
 use crate::field::language::input_language;
 use crate::field::nearby;
+use crate::field::scintilla;
 use crate::system::instance::blocked_by_rights;
 use crate::system::monitor::{monitor_dpi, rect_of, work_areas};
 use crate::system::process::{process_name, window_pid, window_title};
@@ -328,136 +324,23 @@ struct Target {
     foreground: Option<HWND>,
 }
 
-const SCI_GETLENGTH: u32 = 2006;
-const SCI_GETCURRENTPOS: u32 = 2008;
-const SCI_GETANCHOR: u32 = 2009;
-const SCI_GETCODEPAGE: u32 = 2137;
-const SCI_SETSEL: u32 = 2160;
-const SCI_POINTXFROMPOSITION: u32 = 2164;
-const SCI_POINTYFROMPOSITION: u32 = 2165;
-const SCI_LINEFROMPOSITION: u32 = 2166;
-const SCI_TEXTHEIGHT: u32 = 2279;
-const MAX_SCINTILLA_TEXT: usize = 1_000_000;
-const SCINTILLA_CLASS: &str = "Scintilla";
-
-fn class_name(hwnd: HWND) -> Option<String> {
-    let mut name = [0u16; 128];
-    let length = unsafe { GetClassNameW(hwnd, &mut name) };
-    (length > 0).then(|| String::from_utf16_lossy(&name[..length as usize]))
-}
-
-fn scintilla_message(hwnd: HWND, message: u32, wparam: usize, lparam: isize) -> Option<isize> {
-    let mut result = 0usize;
-    let sent = unsafe {
-        SendMessageTimeoutW(
-            hwnd,
-            message,
-            WPARAM(wparam),
-            LPARAM(lparam),
-            SMTO_ABORTIFHUNG,
-            100,
-            Some(&mut result),
-        )
-    };
-    (sent.0 != 0).then_some(result as isize)
-}
-
-fn focused_scintilla(target: &Target) -> Option<HWND> {
-    let info = gui_thread_info(Some(target.root))?;
-    (!info.hwndFocus.is_invalid()
-        && class_name(info.hwndFocus).as_deref() == Some(SCINTILLA_CLASS))
-    .then_some(info.hwndFocus)
-}
-
-fn text_from_scintilla(hwnd: HWND, expected_bytes: usize) -> Option<String> {
-    if expected_bytes > MAX_SCINTILLA_TEXT {
-        return None;
-    }
-    let length = usize::try_from(scintilla_message(
-        hwnd,
-        WM_GETTEXTLENGTH,
-        0,
-        0,
-    )?)
-    .ok()?;
-    if length > MAX_SCINTILLA_TEXT {
-        return None;
-    }
-    let mut buffer = vec![0u16; length.saturating_add(1)];
-    let copied = usize::try_from(scintilla_message(
-        hwnd,
-        WM_GETTEXT,
-        buffer.len(),
-        buffer.as_mut_ptr() as isize,
-    )?)
-    .ok()?
-    .min(length);
-    Some(String::from_utf16_lossy(&buffer[..copied]))
-}
-
-fn encoded_char_length(character: char, codepage: u32) -> Option<usize> {
-    let mut wide = [0u16; 2];
-    let units = character.encode_utf16(&mut wide);
-    let count = unsafe {
-        WideCharToMultiByte(codepage, 0, units, None, PCSTR::null(), None)
-    };
-    usize::try_from(count).ok().filter(|count| *count > 0)
-}
-
-fn rust_offset_at_position(text: &str, codepage: u32, position: usize) -> Option<usize> {
-    let mut encoded = 0usize;
-    for (offset, character) in text.char_indices() {
-        if encoded == position {
-            return Some(offset);
-        }
-        encoded = encoded.checked_add(encoded_char_length(character, codepage)?)?;
-        if encoded > position {
-            return None;
-        }
-    }
-    (encoded == position).then_some(text.len())
-}
-
-fn encoded_text_length(text: &str, codepage: u32) -> Option<usize> {
-    text.chars().try_fold(0usize, |length, character| {
-        length.checked_add(encoded_char_length(character, codepage)?)
-    })
-}
-
 fn scintilla_snapshot(
     target: &Target,
     config: &Config,
     app: Option<String>,
     nearby: &mut NearbyCache,
 ) -> Option<FieldSnapshot> {
-    let hwnd = focused_scintilla(target)?;
-    let byte_length = usize::try_from(scintilla_message(hwnd, SCI_GETLENGTH, 0, 0)?).ok()?;
-    if byte_length > MAX_SCINTILLA_TEXT {
-        log_once("not reading Scintilla: document is larger than the safe text-read limit");
-        return None;
-    }
-    let codepage = usize::try_from(scintilla_message(hwnd, SCI_GETCODEPAGE, 0, 0)?).ok()? as u32;
-    let codepage = if codepage == 0 { unsafe { GetACP() } } else { codepage };
-    let password = unsafe { target.element.CurrentIsPassword() }
+    let hwnd = scintilla::focused(target.root)?;
+    let caret = scintilla::caret(hwnd)?;
+    let is_password = unsafe { target.element.CurrentIsPassword() }
         .map(|value| value.as_bool())
         .unwrap_or(true);
-    let redacted = is_redacted(config, app.as_deref(), password);
-    let text = if redacted {
-        String::new()
-    } else {
-        let text = text_from_scintilla(hwnd, byte_length)?;
-        if encoded_text_length(&text, codepage)? != byte_length {
-            log_once("not reading Scintilla: text encoding did not match the editor's character positions");
-            return None;
-        }
-        text
-    };
-    let position = usize::try_from(scintilla_message(hwnd, SCI_GETCURRENTPOS, 0, 0)?).ok()?;
-    let anchor = usize::try_from(scintilla_message(hwnd, SCI_GETANCHOR, 0, 0)?).ok()?;
-    let surrounding = if redacted {
+    let surrounding = if is_redacted(config, app.as_deref(), is_password) {
         None
     } else {
-        let offset = rust_offset_at_position(&text, codepage, position)?;
+        let document = scintilla::Document::read(hwnd)?;
+        let text = document.text();
+        let offset = document.offset(caret.position)?;
         let before_all = &text[..offset];
         let before_start = before_all
             .char_indices()
@@ -469,65 +352,23 @@ fn scintilla_snapshot(
             after: text[offset..].chars().take(AFTER_CHARS).collect(),
         })
     };
-    let x = i32::try_from(scintilla_message(
-        hwnd,
-        SCI_POINTXFROMPOSITION,
-        0,
-        position as isize,
-    )?)
-    .ok()?;
-    let y = i32::try_from(scintilla_message(
-        hwnd,
-        SCI_POINTYFROMPOSITION,
-        0,
-        position as isize,
-    )?)
-    .ok()?;
-    let line = usize::try_from(scintilla_message(
-        hwnd,
-        SCI_LINEFROMPOSITION,
-        0,
-        position as isize,
-    )?)
-    .ok()?;
-    let height = i32::try_from(scintilla_message(hwnd, SCI_TEXTHEIGHT, line, 0)?)
-        .ok()?
-        .max(1);
-    let mut point = POINT { x, y };
-    if !unsafe { ClientToScreen(hwnd, &mut point) }.as_bool() {
-        return None;
-    }
+    let caret_area = scintilla::caret_rect(hwnd, caret.position)?;
     let title = window_title(target.root);
-    let element_rect = unsafe {
-        let mut rect = windows::Win32::Foundation::RECT::default();
-        windows::Win32::UI::WindowsAndMessaging::GetWindowRect(hwnd, &mut rect)
-            .ok()
-            .map(|()| rect_of(rect))
-    };
     nearby.clear();
     log_once("using Scintilla cursor support for focused editor controls");
     Some(FieldSnapshot::from_parts(
         config,
         FieldParts {
-            field_id: hwnd.0 as usize as u64,
+            field_id: scintilla::field_id(hwnd),
             app,
             window_title: title.clone(),
             surrounding,
-            has_selection: position != anchor,
-            is_password: password,
+            has_selection: caret.position != caret.anchor,
+            is_password,
             composing: false,
             private_window: config.uses_memory() && is_private_title(&title),
             language: input_language(target.root),
-            placement: place(
-                Some(Rect {
-                    x: point.x,
-                    y: point.y,
-                    width: 1,
-                    height,
-                }),
-                element_rect,
-                &work_areas(),
-            ),
+            placement: place(Some(caret_area), scintilla::bounds(hwnd), &work_areas()),
             style: TextStyle::default(),
             after_color: None,
             nearby: Vec::new(),
@@ -602,113 +443,38 @@ fn field_target(automation: &IUIAutomation, source: Source, field_id: u64) -> Op
     (runtime_id(&target.element) == field_id).then_some(target)
 }
 
+fn focused_editor(automation: &IUIAutomation, source: Source, field_id: u64) -> Option<HWND> {
+    if !matches!(source, Source::Focused) {
+        return None;
+    }
+    let root = target(automation, source).ok()?.root;
+    scintilla::focused(root).filter(|editor| scintilla::field_id(*editor) == field_id)
+}
+
 fn select(automation: &IUIAutomation, source: Source, selection: Selection) {
     let Selection {
         field_id,
         text,
         done,
     } = selection;
-    let outcome = if matches!(source, Source::Focused)
-        && let Ok(target) = target(automation, source)
-        && let Some(hwnd) = focused_scintilla(&target)
-        && hwnd.0 as usize as u64 == field_id
+    let outcome = if let Some(target) = field_target(automation, source, field_id) {
+        select_before_caret(&target.element, &text)
+    } else if let Some(editor) = focused_editor(automation, source, field_id)
+        && scintilla::select_before_caret(editor, &text).is_some()
     {
-        scintilla_select_before_caret(hwnd, field_id, &text)
+        SelectOutcome::Selected { field_id, text }
     } else {
-        field_target(automation, source, field_id).map_or(SelectOutcome::Lost, |target| {
-            select_before_caret(&target.element, &text)
-        })
+        SelectOutcome::Lost
     };
     done(outcome);
 }
 
 fn collapse(automation: &IUIAutomation, source: Source, field_id: u64, text: &str) {
-    if matches!(source, Source::Focused)
-        && let Ok(target) = target(automation, source)
-        && let Some(hwnd) = focused_scintilla(&target)
-        && hwnd.0 as usize as u64 == field_id
-    {
-        let _ = scintilla_collapse_selection(hwnd, text);
-        return;
-    }
     if let Some(target) = field_target(automation, source, field_id) {
         let _ = collapse_selection(&target.element, text);
+    } else if let Some(editor) = focused_editor(automation, source, field_id) {
+        let _ = scintilla::collapse_selection(editor, text);
     }
-}
-
-fn scintilla_select_before_caret(hwnd: HWND, field_id: u64, text: &str) -> SelectOutcome {
-    let Some(position) = scintilla_message(hwnd, SCI_GETCURRENTPOS, 0, 0)
-        .and_then(|position| usize::try_from(position).ok())
-    else {
-        return SelectOutcome::Lost;
-    };
-    let Some(anchor) = scintilla_message(hwnd, SCI_GETANCHOR, 0, 0)
-        .and_then(|anchor| usize::try_from(anchor).ok())
-    else {
-        return SelectOutcome::Lost;
-    };
-    if position != anchor {
-        return SelectOutcome::Lost;
-    }
-    let Some(codepage) = scintilla_message(hwnd, SCI_GETCODEPAGE, 0, 0)
-        .and_then(|codepage| u32::try_from(codepage).ok())
-        .map(|codepage| if codepage == 0 { unsafe { GetACP() } } else { codepage })
-    else {
-        return SelectOutcome::Lost;
-    };
-    let Some(byte_count) = encoded_text_length(text, codepage) else {
-        return SelectOutcome::Lost;
-    };
-    if byte_count > position {
-        return SelectOutcome::Lost;
-    }
-    let Some(length) = scintilla_message(hwnd, SCI_GETLENGTH, 0, 0)
-        .and_then(|length| usize::try_from(length).ok())
-    else {
-        return SelectOutcome::Lost;
-    };
-    let Some(document) = text_from_scintilla(hwnd, length) else {
-        return SelectOutcome::Lost;
-    };
-    let Some(offset) = rust_offset_at_position(&document, codepage, position) else {
-        return SelectOutcome::Lost;
-    };
-    if !document[..offset].ends_with(text) {
-        return SelectOutcome::Lost;
-    }
-    if scintilla_message(hwnd, SCI_SETSEL, position - byte_count, position as isize).is_none() {
-        return SelectOutcome::Lost;
-    }
-    SelectOutcome::Selected {
-        field_id,
-        text: text.to_string(),
-    }
-}
-
-fn scintilla_collapse_selection(hwnd: HWND, text: &str) -> Result<()> {
-    let position = usize::try_from(scintilla_message(hwnd, SCI_GETCURRENTPOS, 0, 0).unwrap_or(-1))
-        .map_err(|_| E_FAIL)?;
-    let anchor = usize::try_from(scintilla_message(hwnd, SCI_GETANCHOR, 0, 0).unwrap_or(-1))
-        .map_err(|_| E_FAIL)?;
-    let Some(codepage) = scintilla_message(hwnd, SCI_GETCODEPAGE, 0, 0)
-        .and_then(|codepage| u32::try_from(codepage).ok())
-        .map(|codepage| if codepage == 0 { unsafe { GetACP() } } else { codepage })
-    else {
-        return Err(E_FAIL.into());
-    };
-    if anchor == position {
-        return Err(E_FAIL.into());
-    }
-    let length = usize::try_from(scintilla_message(hwnd, SCI_GETLENGTH, 0, 0).unwrap_or(-1))
-        .map_err(|_| E_FAIL)?;
-    let document = text_from_scintilla(hwnd, length).ok_or(E_FAIL)?;
-    let start = rust_offset_at_position(&document, codepage, anchor.min(position)).ok_or(E_FAIL)?;
-    let end = rust_offset_at_position(&document, codepage, anchor.max(position)).ok_or(E_FAIL)?;
-    if &document[start..end] != text {
-        return Err(E_FAIL.into());
-    }
-    scintilla_message(hwnd, SCI_SETSEL, position, position as isize).ok_or(E_FAIL)?;
-    Ok(())
 }
 
 fn read(
@@ -749,7 +515,6 @@ fn read(
             log_once(&format!("not reading {label}: {reason}"));
             return Ok(None);
         }
-        let text_target = text_target(automation, source, focused.clone())?;
         let Some((
             Target {
                 element,
@@ -757,11 +522,10 @@ fn read(
                 foreground,
             },
             caret,
-        )) = text_target
+        )) = text_target(automation, source, focused.clone())?
         else {
             if matches!(source, Source::Focused)
-                && let Some(snapshot) =
-                    scintilla_snapshot(&focused, config, app.clone(), nearby)
+                && let Some(snapshot) = scintilla_snapshot(&focused, config, app.clone(), nearby)
             {
                 return Ok(Some(snapshot));
             }
