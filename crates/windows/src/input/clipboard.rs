@@ -33,9 +33,9 @@ use windows::core::{PCWSTR, w};
 
 use crate::apps::trims_pasted_space;
 use crate::field::caret::gui_thread_info;
+use crate::host::process::{process_name, window_pid, window_title};
+use crate::host::wide::wide;
 use crate::input::keys::{modifiers_released, send_typed_then_chord};
-use crate::system::process::{process_name, window_pid, window_title};
-use crate::system::wide::wide;
 use crate::ui;
 
 const MODIFIER_WAIT: Duration = Duration::from_secs(2);
@@ -48,6 +48,7 @@ const SAVE_BUDGET: usize = 64 << 20;
 const SAVE_TIME: Duration = Duration::from_secs(1);
 const HANDLE_FORMATS: std::ops::RangeInclusive<u32> = 0x200..=0x3FF;
 const WAKE: u32 = WM_APP;
+#[cfg(feature = "testing")]
 static REFUSE_NEXT_OFFER: AtomicBool = AtomicBool::new(false);
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static WORKER: OnceLock<Worker> = OnceLock::new();
@@ -314,9 +315,20 @@ fn unicode_bytes(text: &str) -> Vec<u8> {
         .collect()
 }
 
+#[cfg(feature = "testing")]
 #[doc(hidden)]
 pub fn fail_next_offer() {
     REFUSE_NEXT_OFFER.store(true, Ordering::SeqCst);
+}
+
+#[cfg(feature = "testing")]
+fn offer_refused() -> bool {
+    REFUSE_NEXT_OFFER.swap(false, Ordering::SeqCst)
+}
+
+#[cfg(not(feature = "testing"))]
+fn offer_refused() -> bool {
+    false
 }
 
 pub fn copy(text: &str) -> bool {
@@ -362,7 +374,7 @@ fn offer(text: &str, basis: Basis) -> bool {
         return false;
     }
     empty();
-    if !REFUSE_NEXT_OFFER.swap(false, Ordering::SeqCst) {
+    if !offer_refused() {
         unsafe {
             let _ = SetClipboardData(id(CF_UNICODETEXT), None);
         }

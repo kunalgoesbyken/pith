@@ -4,8 +4,8 @@ use std::time::Duration;
 use pith_core::{Counts, Day, Ledger, log};
 
 use super::App;
+use crate::host::clock::local_time;
 use crate::settings::StatsView;
-use crate::system::clock::local_time;
 
 const STATS_FILE: &str = "stats.toml";
 const STATS_FLUSH: Duration = Duration::from_secs(60);

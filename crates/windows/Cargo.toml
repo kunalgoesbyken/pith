@@ -9,6 +9,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+testing = []
+
 [dependencies]
 pith-core.workspace = true
 pith-infer.workspace = true
@@ -71,3 +74,28 @@ features = [
   "Win32_System_JobObjects",
   "Win32_System_ProcessStatus",
 ]
+
+[[example]]
+name = "e2e"
+path = "examples/e2e/main.rs"
+required-features = ["testing"]
+
+[[example]]
+name = "flicker"
+path = "examples/flicker/main.rs"
+required-features = ["testing"]
+
+[[example]]
+name = "ui_shots"
+path = "examples/ui_shots/main.rs"
+required-features = ["testing"]
+
+[[example]]
+name = "dictation"
+path = "examples/dictation/main.rs"
+required-features = ["testing"]
+
+[[example]]
+name = "settings_host"
+path = "examples/settings_host.rs"
+required-features = ["testing"]

@@ -38,6 +38,7 @@ impl<'a> Raster<'a> {
         self.face.memory
     }
 
+    #[cfg(feature = "testing")]
     pub fn pixels(&self) -> Vec<u32> {
         let length = (self.size.cx * self.size.cy) as usize;
         unsafe { std::slice::from_raw_parts(self.bits, length) }.to_vec()

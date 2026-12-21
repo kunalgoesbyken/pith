@@ -14,9 +14,9 @@ use windows::core::{PCWSTR, w};
 
 use super::layout::{COPY_LABEL, FOOTER, HINT, LINE_SLACK, Layout, OPEN_LABEL, build};
 use super::{AskEvent, MAX_ROWS, Model, Row, clear, emit, install, read, update};
+use crate::host::com::Apartment;
+use crate::host::wide::wide;
 use crate::overlay::set_capture_exclusion;
-use crate::system::com::Apartment;
-use crate::system::wide::wide;
 use crate::ui::{
     self, BASE_DPI, Canvas, Look, Parent, Rgb, Role, Scale, Surface, Text, Theme, Tone, height,
     measure, paint_backdrop, rect, width,

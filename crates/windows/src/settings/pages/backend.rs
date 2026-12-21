@@ -11,8 +11,8 @@ use super::super::action::Action;
 use super::super::layout::{Item, Meter, Row, Sheet, Voice};
 use super::super::model::Model;
 use super::{choice, switch};
-use crate::text::format::number;
 use crate::ui::Tone;
+use crate::ui::number;
 
 const BYTES_PER_MB: u64 = 1_000_000;
 const SELECTED: &str = "Selected";

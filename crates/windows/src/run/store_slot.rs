@@ -3,13 +3,13 @@ use std::path::{Path, PathBuf};
 
 use pith_core::{erase_owned, expire_copies, log};
 
-pub struct Slot<S> {
+pub struct StoreSlot<S> {
     store: Option<S>,
     file: Option<PathBuf>,
     name: &'static str,
 }
 
-impl<S> Slot<S> {
+impl<S> StoreSlot<S> {
     pub fn open(
         file: Option<PathBuf>,
         name: &'static str,
@@ -53,7 +53,7 @@ impl<S> Slot<S> {
     }
 }
 
-impl<S> Deref for Slot<S> {
+impl<S> Deref for StoreSlot<S> {
     type Target = Option<S>;
 
     fn deref(&self) -> &Option<S> {
@@ -61,7 +61,7 @@ impl<S> Deref for Slot<S> {
     }
 }
 
-impl<S> DerefMut for Slot<S> {
+impl<S> DerefMut for StoreSlot<S> {
     fn deref_mut(&mut self) -> &mut Option<S> {
         &mut self.store
     }

@@ -3,12 +3,12 @@ use pith_infer::UpdateCheck;
 
 use super::App;
 use super::confirm::Confirm;
+use crate::host::open::{open_path, open_target};
+use crate::host::registry;
+use crate::host::rival;
 use crate::settings::{UiEvent, take_events};
-use crate::system::registry;
-use crate::system::rival;
-use crate::system::shell::{open_path, open_target};
-use crate::system::update::Update;
 use crate::tray::TrayEvent;
+use crate::tray::update::Update;
 
 impl App {
     pub(super) fn ui_events(&mut self) -> bool {

@@ -11,9 +11,9 @@ use windows::core::Result;
 use crate::field::engage;
 use crate::field::foreground::is_shell;
 use crate::field::reader::{Source, automation};
-use crate::system::com::Apartment;
-use crate::system::instance::blocked_by_rights;
-use crate::system::process::{process_name, window_pid, window_title};
+use crate::host::com::Apartment;
+use crate::host::process::blocked_by_rights;
+use crate::host::process::{process_name, window_pid, window_title};
 
 const TICK: Duration = Duration::from_millis(1000);
 const DWELL: Duration = Duration::from_millis(2500);

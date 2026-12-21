@@ -7,7 +7,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor};
 use crate::apps::is_chromium_browser;
 use crate::field::events;
 use crate::field::foreground::class_name;
-use crate::system::process::{process_name, window_pid};
+use crate::host::process::{process_name, window_pid};
 
 const CHROMIUM_CLASS: &str = "Chrome_WidgetWin";
 const WEB_CONTENT_CLASS: &str = "Chrome_RenderWidgetHostHWND";

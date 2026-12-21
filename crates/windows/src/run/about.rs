@@ -4,9 +4,9 @@ use std::sync::Arc;
 use pith_core::{Event, Profile, ProfileStore, SignOff, Tidied, log};
 
 use super::App;
-use super::slot::Slot;
+use super::store_slot::StoreSlot;
+use crate::host::vault::DpapiVault;
 use crate::settings::AboutView;
-use crate::system::vault::DpapiVault;
 
 const ABOUT_FILE: &str = "about.bin";
 const FULL: &str = "About you is full. Remove a line, then try again.";
@@ -15,7 +15,7 @@ const NOT_SAVED: &str = "About you could not be saved.";
 const NOTICED: &str = "Pith noticed how you end your messages. Keep it in Settings, About you.";
 
 pub struct About {
-    store: Slot<ProfileStore>,
+    store: StoreSlot<ProfileStore>,
     noticed: Vec<String>,
 }
 
@@ -25,7 +25,7 @@ fn open_store(path: &Path) -> Result<ProfileStore, String> {
 
 impl About {
     pub fn open(data_dir: Option<&Path>) -> Self {
-        let store = Slot::open(
+        let store = StoreSlot::open(
             data_dir.map(|dir| dir.join(ABOUT_FILE)),
             "about you",
             open_store,

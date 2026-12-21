@@ -5,12 +5,12 @@ use std::time::{Duration, Instant};
 
 use pith_core::{Link, Setting, SourceKind, SourceStore, Sources, age_text, log, parse_link};
 
-use super::slot::Slot;
+use super::store_slot::StoreSlot;
 use super::{App, Inbound};
+use crate::host::clock::DAY;
+use crate::host::vault::DpapiVault;
 use crate::settings::{SourceLine, SourcesView};
 use crate::sources::{self as fetch, Gateway, Live, Pull};
-use crate::system::clock::DAY;
-use crate::system::vault::DpapiVault;
 
 const SOURCES_FILE: &str = "sources.bin";
 const CALENDAR_EVERY: Duration = Duration::from_secs(30 * 60);
@@ -38,7 +38,7 @@ struct Tag {
 }
 
 pub struct Linked {
-    store: Slot<SourceStore>,
+    store: StoreSlot<SourceStore>,
     notes: HashMap<SourceKind, String>,
     busy: HashMap<SourceKind, Flight>,
     hung: HashMap<SourceKind, Hung>,
@@ -80,7 +80,7 @@ fn flag(config: &pith_core::Config, kind: SourceKind) -> bool {
 
 impl Linked {
     pub fn open(data_dir: Option<&Path>, gateway: Option<Arc<dyn Gateway>>) -> Self {
-        let store = Slot::open(
+        let store = StoreSlot::open(
             data_dir.map(|dir| dir.join(SOURCES_FILE)),
             "connected sources",
             open_store,

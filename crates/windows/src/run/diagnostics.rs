@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use pith_core::{Diagnostics, current_log, log};
 
 use super::App;
+use crate::host::os;
 use crate::input::clipboard::copy;
-use crate::system::os;
 
 const HOME_VARIABLE: &str = "USERPROFILE";
 

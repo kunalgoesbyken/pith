@@ -5,9 +5,9 @@ use pith_core::{Config, Event, Model, ModelPreset, PauseSpan, Preferences, Setti
 use pith_infer::{Failure, find_local, remove_model};
 
 use super::App;
+use crate::host::clock::local_time;
+use crate::host::power::Power;
 use crate::onboarding::Event as OnboardingEvent;
-use crate::system::clock::local_time;
-use crate::system::power::Power;
 
 pub(super) fn read_power(prefs: &mut Preferences) -> bool {
     prefs

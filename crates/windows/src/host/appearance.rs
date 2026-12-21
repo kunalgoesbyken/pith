@@ -9,7 +9,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::BOOL;
 
-use crate::system::monitor::dpi_of;
+use crate::host::monitor::dpi_of;
 use crate::ui::{Taskbar, Theme, is_theme_change};
 
 const DEFAULT_ICON_PX: u32 = 16;

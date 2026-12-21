@@ -19,7 +19,7 @@ use super::model::{self, Model, read, update};
 use super::step::{Event, Step};
 use super::view::{draw_item, paint_page};
 use super::{Controls, DONE_ID, HINT_ID, KEYS_ID, PRACTICE_ID, PROGRESS_ID, STATUS_ID};
-use crate::system::appearance::is_animation_change;
+use crate::host::appearance::is_animation_change;
 use crate::ui::{self, BASE_DPI, Parent, S4, Scale, Theme, height, key_hints, rect, width};
 
 const WINDOW: WINDOW_STYLE =

@@ -25,7 +25,8 @@ mod enabled {
     use std::sync::mpsc::channel;
 
     use pith_core::{Action, Observer};
-    use pith_linux::{InsertPolicy, Options};
+    use pith_linux::Options;
+    use pith_shell::InsertPolicy;
     use serde_json::json;
 
     use crate::setup::Cli;

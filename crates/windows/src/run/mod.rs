@@ -11,9 +11,9 @@ mod keyboard;
 mod memory;
 mod preferences;
 mod presenter;
-mod slot;
 mod sources;
 mod stats;
+mod store_slot;
 mod style;
 
 use std::cell::RefCell;
@@ -29,9 +29,6 @@ use pith_core::{
 };
 use pith_infer::{Folders, Updater, Worker};
 use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::HiDpi::{
-    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
-};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::control::{Signal, arm_session_end, control_window, next_signal};
@@ -40,12 +37,12 @@ use crate::field::faults::Faults;
 use crate::field::glance::Glance;
 use crate::field::reader::{Reader, Source};
 use crate::field::spell::Speller;
+use crate::host::appearance::Appearance;
+use crate::host::erase::{RELEASE_WAIT, erase};
+use crate::host::power;
 use crate::input::clipboard::finish as finish_pastes;
 use crate::overlay::Overlay;
 use crate::sources::Gateway;
-use crate::system::appearance::Appearance;
-use crate::system::erase::{RELEASE_WAIT, erase};
-use crate::system::power;
 use crate::ui::release_resources;
 use crate::voice::AudioInput;
 
@@ -411,9 +408,6 @@ pub fn run(
     inbound: Receiver<Inbound>,
     options: Options,
 ) -> windows::core::Result<()> {
-    unsafe {
-        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    }
     let control = control_window()?;
     inbox.attach(control);
     let snapshots = inbox.clone();

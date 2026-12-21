@@ -10,8 +10,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{BOOL, PCWSTR};
 
 use crate::apps::APPS;
-use crate::system::process::{process_name, window_pid};
-use crate::system::wide::wide;
+use crate::host::process::{process_name, window_pid};
+use crate::host::wide::wide;
 
 const NO_OTHER_APPS: &str = "No other apps are open";
 

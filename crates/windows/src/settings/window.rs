@@ -22,9 +22,9 @@ use super::recorder::{Recorded, interpret};
 use super::slider::{self, TBM_GETPOS};
 use super::view::{draw_item, paint_page};
 use super::{Overview, UiEvent, emit, picker, scrollbar};
+use crate::host::appearance::is_animation_change;
+use crate::host::wide::wide;
 use crate::settings::messages::{WM_CLICKED, WM_RECORDED, WM_RELAYOUT};
-use crate::system::appearance::is_animation_change;
-use crate::system::wide::wide;
 use crate::ui::field;
 use crate::ui::{self, BASE_DPI, Scale, Theme, height, rect, width};
 

@@ -16,7 +16,6 @@ mod x11;
 pub use accessibility::Consent;
 pub use apps::APPS;
 pub use host::{Autostart, hardware, on_wayland, os_name, single_instance};
-pub use pith_shell::{Inbound, Inbox, InsertPolicy, Start};
 pub use run::{Options, RunError, install_gnome_extension, run, unsupported_session};
 
 #[cfg(feature = "e2e")]

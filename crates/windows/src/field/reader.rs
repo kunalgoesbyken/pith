@@ -26,10 +26,10 @@ use crate::field::faults::Faults;
 use crate::field::language::input_language;
 use crate::field::nearby;
 use crate::field::scintilla;
-use crate::system::com::Apartment;
-use crate::system::instance::blocked_by_rights;
-use crate::system::monitor::{monitor_dpi, rect_of, work_areas};
-use crate::system::process::{process_name, window_pid, window_title};
+use crate::host::com::Apartment;
+use crate::host::monitor::{monitor_dpi, rect_of, work_areas};
+use crate::host::process::blocked_by_rights;
+use crate::host::process::{process_name, window_pid, window_title};
 
 #[derive(Clone, Copy, Debug)]
 pub enum Source {

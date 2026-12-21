@@ -17,7 +17,7 @@ use crate::field::glance::Look;
 use crate::onboarding::Event as OnboardingEvent;
 use crate::settings::UiEvent;
 use crate::sources::Pull;
-use crate::system::update::Update;
+use crate::tray::update::Update;
 
 pub enum Inbound {
     Snapshot(Option<Box<FieldSnapshot>>, Option<u64>),

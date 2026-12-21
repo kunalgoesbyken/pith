@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(target_os = "linux")]
-mod hooks;
+mod e2e_flags;
 mod platform;
 mod setup;
 

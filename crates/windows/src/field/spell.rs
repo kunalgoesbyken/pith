@@ -14,8 +14,8 @@ use windows::core::{PCWSTR, PWSTR};
 
 use crate::field::faults::Faults;
 use crate::field::language::input_language;
-use crate::system::com::Apartment;
-use crate::system::wide::wide;
+use crate::host::com::Apartment;
+use crate::host::wide::wide;
 
 const WARM_UP_WORD: &str = "teh";
 const SLOW_CHECK: Duration = Duration::from_millis(300);
@@ -147,7 +147,7 @@ fn serve(queue: Receiver<Check>, faults: &Faults, on_result: impl Fn(u64, Spelli
     }
     while let Ok(request) = queue.recv() {
         let started = Instant::now();
-        std::thread::sleep(faults.spell_delay());
+        faults.pause_spelling();
         let spelling = match apartment {
             Some(_) => checkers.spelling(&request.language, &request.word),
             None => Spelling::Correct,

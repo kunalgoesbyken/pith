@@ -9,7 +9,7 @@ use windows::Win32::System::Ole::GetActiveObject;
 use windows::core::{IUnknown, Interface, PCWSTR, w};
 
 use super::dispatch::{Obj, Val, enter_apartment};
-use crate::system::clock::{DAY, systemtime_of};
+use crate::host::clock::{DAY, systemtime_of};
 
 const CALENDAR_FOLDER: i32 = 9;
 const INBOX_FOLDER: i32 = 6;

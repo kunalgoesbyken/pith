@@ -18,7 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HRESULT, PCWSTR};
 
-use crate::system::wide::wide;
+use crate::host::wide::wide;
 
 pub fn confirm_warning(owner: Option<HWND>, title: PCWSTR, text: PCWSTR) -> bool {
     let answer = unsafe {
@@ -110,7 +110,7 @@ fn show_save(owner: HWND, save: SaveAs) -> windows::core::Result<Option<PathBuf>
 }
 
 fn choose(show: impl FnOnce() -> windows::core::Result<Option<PathBuf>>) -> Option<PathBuf> {
-    let _apartment = crate::system::com::Apartment::single_threaded().ok();
+    let _apartment = crate::host::com::Apartment::single_threaded().ok();
     let chosen = show();
     chosen.unwrap_or_else(|error| {
         log(&format!("file dialog failed: {error}"));

@@ -4,7 +4,7 @@ use windows::Win32::Globalization::{
 };
 use windows::core::{PCWSTR, PWSTR};
 
-use crate::system::wide::wide;
+use crate::host::wide::wide;
 
 const LOCALE_TEXT: usize = 80;
 const USER_DEFAULT: PCWSTR = PCWSTR::null();

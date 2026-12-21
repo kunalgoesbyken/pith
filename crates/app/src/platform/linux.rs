@@ -3,11 +3,12 @@ use std::process::ExitCode;
 
 use pith_core::{Config, Diagnostics, init_log, log, log_panics};
 use pith_linux::{
-    APPS, Autostart, Consent, Inbound, Inbox, Options, Start, hardware, install_gnome_extension,
-    os_name, run, single_instance, unsupported_session,
+    APPS, Autostart, Consent, Options, hardware, install_gnome_extension, os_name, run,
+    single_instance, unsupported_session,
 };
+use pith_shell::{Inbound, Inbox, Start};
 
-use crate::hooks;
+use crate::e2e_flags;
 use crate::setup::{Cli, Extra, Paths, Roots, WorkerMessage, load_config, recommend, spawn_worker};
 
 const ALLOW_ACCESSIBILITY: &str = "--allow-accessibility";
@@ -85,7 +86,7 @@ fn gnome_extension() -> Result<(), String> {
 
 fn start() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
-    let cli = Cli::parse(&args, &[FLAGS, hooks::FLAGS])?;
+    let cli = Cli::parse(&args, &[FLAGS, e2e_flags::FLAGS])?;
     if cli.has(DIAGNOSTICS) {
         return diagnostics();
     }
@@ -115,7 +116,7 @@ fn start() -> Result<(), String> {
         recommended,
     );
     options.data_dir = Some(roots.data.clone());
-    hooks::apply(&cli, &mut options)?;
+    e2e_flags::apply(&cli, &mut options)?;
     options.autostart = if roots.portable {
         None
     } else {

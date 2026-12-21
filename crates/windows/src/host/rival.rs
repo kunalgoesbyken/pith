@@ -3,8 +3,8 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
 
-use crate::system::registry;
-use crate::system::wide::until_nul;
+use crate::host::registry;
+use crate::host::wide::until_nul;
 
 pub const TYPING_SETTINGS_PAGE: &str = "ms-settings:typing";
 const INPUT_SETTINGS_KEY: &str = r"Software\Microsoft\Input\Settings";

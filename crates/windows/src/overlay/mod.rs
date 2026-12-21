@@ -5,6 +5,7 @@ mod fade;
 mod hint;
 mod inline;
 mod pill;
+#[cfg(feature = "testing")]
 mod preview;
 mod raster;
 mod scene;
@@ -21,11 +22,12 @@ use scene::Frame;
 use screen::{Monitor, ScreenDc, focused_field, sample_background};
 use window::{LISTENING_CLASS, Layered, SOURCE_CLASS};
 
+#[cfg(feature = "testing")]
 pub use preview::{Picture, Sample, preview};
 pub(crate) use window::set_capture_exclusion;
 pub use window::{LISTENING_CLASS as INDICATOR_CLASS, OVERLAY_CLASS};
 
-use crate::system::appearance::Appearance;
+use crate::host::appearance::Appearance;
 
 fn show_label(
     window: &mut Layered,

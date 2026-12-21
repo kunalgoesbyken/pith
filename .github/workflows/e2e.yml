@@ -51,7 +51,7 @@ jobs:
           path: ${{ runner.temp }}\pith-model
           key: model-${{ hashFiles('crates/core/src/config/catalog.rs') }}
       - name: Build the harness
-        run: cargo build --locked --release -p pith-windows --example e2e
+        run: cargo build --locked --release -p pith-windows --example e2e --features testing
       - name: Prepare the machine
         shell: pwsh
         run: |

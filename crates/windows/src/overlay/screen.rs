@@ -7,7 +7,7 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
 
 use crate::field::caret::gui_thread_info;
-use crate::system::monitor::{dpi_of, rect_of};
+use crate::host::monitor::{dpi_of, rect_of};
 use crate::ui::Scale;
 
 const CLR_INVALID: u32 = 0xFFFF_FFFF;

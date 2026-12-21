@@ -29,7 +29,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: ./.github/scripts/full-hd.ps1
-      - run: cargo run --locked --release -p pith-windows --example ui_shots
+      - run: cargo run --locked --release -p pith-windows --example ui_shots --features testing
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

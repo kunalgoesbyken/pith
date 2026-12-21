@@ -19,7 +19,7 @@ use super::shape::Corner;
 use super::skin;
 use super::theme::{HOVER_ALPHA, PRESSED_ALPHA, Palette, Rgb, Theme, mix};
 use super::widgets;
-use crate::system::wide::wide;
+use crate::host::wide::wide;
 
 pub const TOGGLE_WIDTH: i32 = 40;
 pub const TOGGLE_HEIGHT: i32 = 22;

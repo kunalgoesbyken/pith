@@ -2669,14 +2669,11 @@ dependencies = [
  "directories",
  "futures-lite",
  "ksni",
- "libc",
  "pith-core",
- "pith-infer",
  "pith-shell",
  "rustix",
  "serde",
  "serde_json",
- "signal-hook",
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-misc",
@@ -2700,7 +2697,6 @@ dependencies = [
  "objc2-foundation",
  "pith-core",
  "pith-shell",
- "signal-hook",
 ]
 
 [[package]]
@@ -2708,8 +2704,10 @@ name = "pith-shell"
 version = "0.4.4"
 dependencies = [
  "cosmic-text",
+ "libc",
  "pith-core",
  "pith-infer",
+ "signal-hook",
 ]
 
 [[package]]

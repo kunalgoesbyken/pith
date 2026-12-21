@@ -20,7 +20,7 @@ use windows::core::PCWSTR;
 use super::layout::{Class, Face, Field, PAGE_ID, Placed};
 use super::model::{Live, read, update};
 use super::{Page, recorder, slider};
-use crate::system::wide::wide;
+use crate::host::wide::wide;
 use crate::ui::field;
 use crate::ui::{Canvas, Parent, Rgb, height, request_draw, width};
 

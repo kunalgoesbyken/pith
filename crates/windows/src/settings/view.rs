@@ -7,7 +7,7 @@ use super::layout::{
     tile_rects,
 };
 use super::model::Model;
-use crate::text::format::number;
+use crate::ui::number;
 use crate::ui::{
     self, Align, Canvas, Corner, KeyColumn, Look, Rgb, Role, STROKE, Text, height, key_labels,
     keycaps, measure, paint_backdrop, paint_key_columns, paint_mark, rect,

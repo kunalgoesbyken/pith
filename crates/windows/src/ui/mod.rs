@@ -8,6 +8,7 @@ mod control;
 mod dialog;
 pub mod field;
 mod font;
+mod format;
 mod hover;
 mod keycap;
 mod mark;
@@ -34,6 +35,7 @@ pub use control::{
     TOGGLE_HEIGHT, Tone, button_width, draw, expand, paint_backdrop, segment_width, toggle_width,
 };
 pub use dialog::{FileKind, SaveAs, choose_file, choose_folder, choose_save_path, confirm_warning};
+pub use format::number;
 pub use hover::attach as track_hover;
 pub use keycap::{
     KEYCAP_HEIGHT, KeyColumn, KeyHint, key_columns_height, key_hints, key_labels, keycaps,

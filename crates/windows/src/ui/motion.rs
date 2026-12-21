@@ -7,7 +7,7 @@ use windows::Win32::Graphics::Gdi::InvalidateRect;
 use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SetTimer};
 
 use super::theme::Theme;
-use crate::system::appearance::animations_enabled;
+use crate::host::appearance::animations_enabled;
 
 pub const MOTION_TIMER: usize = 0x4D4F_5449;
 const FRAME_MS: u32 = 16;

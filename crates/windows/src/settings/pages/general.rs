@@ -9,8 +9,8 @@ use super::super::layout::{Item, Row, Sample, Sheet, Voice};
 use super::super::model::Model;
 use super::super::{DictationView, UiEvent};
 use super::{choice, notice, switch};
-use crate::text::format::number;
 use crate::ui::Tone;
+use crate::ui::number;
 
 const MEGABYTE: u64 = 1_000_000;
 

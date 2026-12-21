@@ -68,7 +68,7 @@ jobs:
           if ($wantsValue) { throw "option needs a value" }
           if ($env:PROBE_STRICT -eq "true") { $extra += "--strict" }
           $extra += "--layout-strict"
-          cargo run --locked --release -p pith-windows --example flicker -- @extra
+          cargo run --locked --release -p pith-windows --example flicker --features testing -- @extra
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -97,7 +97,7 @@ jobs:
       - name: Build the app and the probe
         run: |
           cargo build --locked --release -p pith
-          cargo build --locked --release -p pith-windows --example flicker
+          cargo build --locked --release -p pith-windows --example flicker --features testing
       - name: Prepare the machine
         shell: pwsh
         run: |
@@ -141,7 +141,7 @@ jobs:
       - name: Build the app and the probe
         run: |
           cargo build --locked --release -p pith
-          cargo build --locked --release -p pith-windows --example flicker
+          cargo build --locked --release -p pith-windows --example flicker --features testing
       - name: Find ffmpeg and the Python packages
         shell: pwsh
         run: |
@@ -211,7 +211,7 @@ jobs:
       - name: Build the app and the probe
         run: |
           cargo build --locked --release -p pith
-          cargo build --locked --release -p pith-windows --example flicker
+          cargo build --locked --release -p pith-windows --example flicker --features testing
       - name: Prepare the machine
         shell: pwsh
         run: |
@@ -262,7 +262,7 @@ jobs:
       - name: Build the app and the probe
         run: |
           cargo build --locked --release -p pith
-          cargo build --locked --release -p pith-windows --example flicker
+          cargo build --locked --release -p pith-windows --example flicker --features testing
       - name: Prepare the machine
         shell: pwsh
         run: |

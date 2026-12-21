@@ -31,10 +31,10 @@ Needs Rust (MSVC toolchain), CMake and libclang. Without system installs: `pip i
 ```
 cargo build --release
 cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets --features pith-windows/testing -- -D warnings
 cargo run --release -p pith-infer --example typing_bench -- path\to\model.gguf 4
-cargo run --release -p pith-windows --example e2e -- path\to\model.gguf .
-cargo run --release -p pith-windows --example ui_shots
+cargo run --release -p pith-windows --example e2e --features testing -- path\to\model.gguf .
+cargo run --release -p pith-windows --example ui_shots --features testing
 ```
 
 - `typing_bench` replays realistic typing keystroke by keystroke and reports latency, cache reuse and how often the suggestion matches what was typed next. The MID-LINE row replays text typed before closing punctuation and is kept out of TOTAL.

@@ -12,8 +12,8 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{Error, Interface, PCWSTR, Result, w};
 
-use crate::system::com::Apartment;
-use crate::system::wide::until_nul;
+use crate::host::com::Apartment;
+use crate::host::wide::until_nul;
 
 const LINK_NAME: &str = "Pith.lnk";
 

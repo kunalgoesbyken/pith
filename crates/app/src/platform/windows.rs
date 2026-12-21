@@ -9,14 +9,14 @@ use pith_windows::{
     single_instance,
 };
 
-use super::updates::{self, Installed};
+use super::installer::{self, Installed};
 use crate::setup::{Cli, Extra, Paths, Roots, WorkerMessage, load_config, recommend, spawn_worker};
 
 const SINGLE_INSTANCE_NAME: &str = "Local\\PithSingleInstance";
 const POLL_MS: u32 = 250;
 
 fn start() -> Result<(), String> {
-    let roots = Roots::resolve(updates::replaced_on_update)?;
+    let roots = Roots::resolve(installer::replaced_on_update)?;
     let paths = Paths::of(&roots);
     if !single_instance(SINGLE_INSTANCE_NAME) {
         eprintln!("another instance is running, asking it to show its window");
@@ -36,7 +36,7 @@ fn start() -> Result<(), String> {
     if let Some(installed) = &installed {
         installed.apply_pending(config.check_updates);
         if config.check_updates {
-            updates::switch_to_avx_build();
+            installer::switch_to_avx_build();
         }
     }
     if !roots.portable {
@@ -85,7 +85,7 @@ fn start() -> Result<(), String> {
 }
 
 pub fn launch() -> ExitCode {
-    updates::run_hooks();
+    installer::run_hooks();
     match start() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

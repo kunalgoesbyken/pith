@@ -49,7 +49,7 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms
           "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
       - name: Build the e2e harness
-        run: cargo build --locked --release -p pith-windows --example e2e
+        run: cargo build --locked --release -p pith-windows --example e2e --features testing
       - name: Run the connected sources scenario
         shell: pwsh
         env:

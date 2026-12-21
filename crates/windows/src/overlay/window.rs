@@ -15,7 +15,7 @@ use windows::core::{PCWSTR, w};
 use super::fade;
 use super::raster::Raster;
 use super::screen::ScreenDc;
-use crate::system::os;
+use crate::host::os;
 use crate::ui;
 
 pub const OVERLAY_CLASS: PCWSTR = w!("PithGhostText");

@@ -14,7 +14,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 pub use pith_core::Rgb;
 use pith_core::{CHANNEL_MAX, Scheme, blend};
 
-use crate::system::registry::{apps_use_dark_theme, system_uses_dark_theme};
+use crate::host::registry::{apps_use_dark_theme, system_uses_dark_theme};
 
 pub const HOVER_ALPHA: u32 = 14;
 pub const SELECTED_ALPHA: u32 = 26;

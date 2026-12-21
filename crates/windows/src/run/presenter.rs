@@ -13,15 +13,15 @@ use windows::Win32::UI::WindowsAndMessaging::{IsDialogMessageW, MSG};
 use super::stats::Records;
 use super::{App, Options, Start};
 use crate::field::foreground::Foreground;
+use crate::host::appearance::Appearance;
+use crate::host::registry;
+use crate::host::rival;
 use crate::onboarding::{Event as OnboardingEvent, Onboarding, Outcome};
 use crate::settings::{
     AboutView, ConfigProblem, DictationView, MemoryView, ModelsView, Overview, PersonLine,
     SettingsWindow, SourcesView, StyleLine,
 };
-use crate::system::appearance::Appearance;
-use crate::system::registry;
-use crate::system::rival;
-use crate::system::update::Update;
+use crate::tray::update::Update;
 use crate::tray::{Tray, TrayEvent, TrayFace};
 
 const DISK_FRESH: Duration = Duration::from_secs(2);

@@ -13,7 +13,7 @@ use windows::Win32::Media::Audio::{
 };
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
 
-use crate::system::com::Apartment;
+use crate::host::com::Apartment;
 
 const BUFFER_100NS: i64 = 1_000_000;
 const POLL: Duration = Duration::from_millis(20);

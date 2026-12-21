@@ -1,6 +1,8 @@
 mod calendar;
 mod dispatch;
 mod outlook;
+#[cfg(feature = "testing")]
+mod selftest;
 mod thunderbird;
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -8,10 +10,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use pith_core::{MAX_ICS_BYTES, SourceEntry, SourceKind, Zone};
 use pith_infer::{Feed, fetch_feed};
 
-use crate::system::clock::utc_offset_at;
+use crate::host::clock::utc_offset_at;
 
-pub use dispatch::com_selftest;
+#[cfg(feature = "testing")]
 pub use outlook::outlook_restrict_text;
+#[cfg(feature = "testing")]
+pub use selftest::com_selftest;
 
 const READ_DEADLINE: Duration = Duration::from_secs(90);
 const HUNG_FOR: Duration = Duration::from_secs(10 * 60);

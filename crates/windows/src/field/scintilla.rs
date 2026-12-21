@@ -9,7 +9,7 @@ use windows::core::PCSTR;
 
 use crate::field::caret::gui_thread_info;
 use crate::field::foreground::class_name;
-use crate::system::monitor::rect_of;
+use crate::host::monitor::rect_of;
 
 const SCI_GETLENGTH: u32 = 2006;
 const SCI_GETCURRENTPOS: u32 = 2008;

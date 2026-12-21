@@ -42,7 +42,7 @@ jobs:
         with:
           key: ${{ steps.image.outputs.version }}
       - name: Build the dictation test
-        run: cargo build --locked --release -p pith-windows --example dictation
+        run: cargo build --locked --release -p pith-windows --example dictation --features testing
       - name: Make the test sounds
         shell: pwsh
         run: |

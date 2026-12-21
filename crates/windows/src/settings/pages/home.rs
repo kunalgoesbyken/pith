@@ -9,8 +9,8 @@ use super::super::model::Model;
 use super::super::page::Page;
 use super::super::{ConfigProblem, StatsView, UiEvent};
 use super::{backend_name, switch};
-use crate::system::rival::Rival;
-use crate::text::format::number;
+use crate::host::rival::Rival;
+use crate::ui::number;
 use crate::ui::{Tone, key_hints};
 
 fn command(command: TrayCommand) -> Action {

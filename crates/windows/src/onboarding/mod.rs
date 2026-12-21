@@ -17,8 +17,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::PCWSTR;
 
 use crate::field::reader;
+use crate::host::wide::wide;
 use crate::overlay::set_capture_exclusion;
-use crate::system::wide::wide;
 
 pub(crate) use layout::KEYS_NOTE;
 pub use step::{Event, Step};

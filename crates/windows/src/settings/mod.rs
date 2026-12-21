@@ -28,8 +28,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DestroyWindow, IsIconic, IsWindow, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
 };
 
+use crate::host::rival::Rival;
 use crate::overlay::set_capture_exclusion;
-use crate::system::rival::Rival;
 
 pub use page::Page;
 

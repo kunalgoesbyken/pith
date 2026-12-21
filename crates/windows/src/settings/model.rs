@@ -7,7 +7,7 @@ use super::controls::Spec;
 use super::layout::{Bar, Class, Grip, Hit, Layout};
 use super::page::Page;
 use super::{Overview, UiEvent};
-use crate::system::rival::Rival;
+use crate::host::rival::Rival;
 use crate::ui::{Rgb, Scale, Slot, Surface, Theme};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

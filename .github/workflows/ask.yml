@@ -41,7 +41,7 @@ jobs:
           key: ${{ steps.image.outputs.version }}
       - uses: ./.github/actions/test-model
       - name: Build the e2e
-        run: cargo build --locked --release -p pith-windows --example e2e
+        run: cargo build --locked --release -p pith-windows --example e2e --features testing
       - name: Block the network for the e2e program
         shell: pwsh
         run: |

@@ -4,14 +4,14 @@ use std::sync::Arc;
 use pith_core::{Event, Recipient, Sample, StyleMemory, StyleStore, log};
 
 use super::App;
-use super::slot::Slot;
+use super::store_slot::StoreSlot;
 use crate::apps::APPS;
+use crate::host::vault::DpapiVault;
 use crate::settings::{PersonLine, StyleLine};
-use crate::system::vault::DpapiVault;
 
 const STYLE_FILE: &str = "style.bin";
 
-pub struct Style(Slot<StyleStore>);
+pub struct Style(StoreSlot<StyleStore>);
 
 fn open_store(path: &Path) -> Result<StyleStore, String> {
     StyleStore::open(path.to_path_buf(), Box::new(DpapiVault), &APPS)
@@ -19,7 +19,7 @@ fn open_store(path: &Path) -> Result<StyleStore, String> {
 
 impl Style {
     pub fn open(data_dir: Option<&Path>) -> Self {
-        Self(Slot::open(
+        Self(StoreSlot::open(
             data_dir.map(|dir| dir.join(STYLE_FILE)),
             "style",
             open_store,
