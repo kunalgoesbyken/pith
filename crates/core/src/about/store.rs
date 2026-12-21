@@ -55,8 +55,15 @@ impl ProfileStore {
             return self.erase();
         }
         save_sealed(&self.path, self.vault.as_ref(), &render(&profile)?)?;
+        let dropped = self
+            .profile
+            .lines()
+            .iter()
+            .any(|line| !profile.lines().contains(line));
         self.profile = profile;
-        remove_asides(&self.path);
+        if dropped {
+            remove_asides(&self.path);
+        }
         Ok(())
     }
 

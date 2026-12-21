@@ -209,7 +209,7 @@ impl MemoryStore {
     fn trim(&mut self, now: u64) {
         let oldest = now.saturating_sub(RETENTION.as_secs());
         let before = self.items.len();
-        self.items.retain(|item| !item.stale(now));
+        self.items.retain(|item| item.fresh(now));
         let expired = before - self.items.len();
         self.gone.retain(|gone| gone.at >= oldest);
         let surplus = self.gone.len().saturating_sub(MAX_ITEMS);

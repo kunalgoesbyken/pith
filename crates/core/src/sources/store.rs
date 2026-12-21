@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use super::link::MAX_LINK_CHARS;
 use super::{DAY, Entry, Kind, MAX_ENTRIES, RETENTION_DAYS};
 use crate::files::{
-    ASIDE_KEPT, check_version, erase_owned, expire_asides, lenient, open_sealed, remove_asides,
-    remove_live, save_sealed,
+    ASIDE_KEPT, FUTURE_SLACK, check_version, erase_owned, expire_asides, lenient, open_sealed,
+    remove_asides, remove_live, save_sealed,
 };
 use crate::vault::Vault;
 
@@ -167,8 +167,9 @@ impl SourceStore {
     }
 
     fn trim(&mut self, now: u64) {
-        let oldest = now.saturating_sub((RETENTION_DAYS * DAY).unsigned_abs());
-        let current = |at: u64| at >= oldest;
+        let stale = now.saturating_sub((RETENTION_DAYS * DAY).unsigned_abs());
+        let ahead = now.saturating_add(FUTURE_SLACK.as_secs());
+        let current = |at: u64| (stale..=ahead).contains(&at);
         let kinds: Vec<Kind> = self
             .synced
             .iter()
@@ -177,7 +178,7 @@ impl SourceStore {
             .collect();
         let before = (self.entries.len(), self.synced.len());
         self.entries
-            .retain(|entry| !entry.stale(now) && !kinds.contains(&entry.kind));
+            .retain(|entry| !entry.expired(now) && !kinds.contains(&entry.kind));
         self.synced.retain(|known| current(known.at));
         self.entries.truncate(MAX_ENTRIES * Kind::ALL.len());
         let mut bytes: usize = self.entries.iter().map(Entry::bytes).sum();
