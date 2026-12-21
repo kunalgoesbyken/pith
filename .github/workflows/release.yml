@@ -106,7 +106,11 @@ jobs:
   macos:
     if: ${{ vars.PITH_MACOS_RELEASE == 'true' }}
     uses: ./.github/workflows/macos-package.yml
-    secrets: inherit
+    with:
+      cache: false
+    secrets:
+      MACOS_SIGNING_P12: ${{ secrets.MACOS_SIGNING_P12 }}
+      MACOS_SIGNING_PASSWORD: ${{ secrets.MACOS_SIGNING_PASSWORD }}
 
   aur:
     needs: [build, linux]
