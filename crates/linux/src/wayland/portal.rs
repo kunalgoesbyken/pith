@@ -1,4 +1,8 @@
 use std::collections::HashMap;
+use std::fs::{DirBuilder, OpenOptions};
+use std::io::Write;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -144,12 +148,28 @@ fn saved_token() -> Option<String> {
     Some(text.trim().to_string()).filter(|text| !text.is_empty())
 }
 
+fn write_private(path: &Path, token: &str) -> std::io::Result<()> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| std::io::Error::other("the token file has no directory"))?;
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(parent)?;
+    let staged = path.with_extension("new");
+    let _ = std::fs::remove_file(&staged);
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&staged)?;
+    file.write_all(token.as_bytes())?;
+    std::fs::rename(staged, path)
+}
+
 fn save_token(token: &str) {
     let Some(path) = token_file() else { return };
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    if let Err(error) = std::fs::write(path, token) {
+    if let Err(error) = write_private(&path, token) {
         log(&format!("remote desktop token not saved: {error}"));
     }
 }

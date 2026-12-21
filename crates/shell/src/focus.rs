@@ -24,6 +24,9 @@ pub trait Focused {
     fn pid(&self) -> u32;
     fn role(&self) -> Role;
     fn position(&self) -> Option<(i32, i32)>;
+    fn position_without_text(&self) -> Option<(i32, i32)> {
+        self.position()
+    }
     fn text(&self, start: i32, end: i32) -> Option<String>;
     fn glyph(&self, offset: i32) -> Option<Rect>;
     fn element(&self) -> Option<Rect>;
@@ -68,11 +71,18 @@ fn around_caret(
     Some((surrounding, field.position()))
 }
 
+fn position_of(field: &impl Focused, redacted: bool) -> Option<(i32, i32)> {
+    let (caret, count) = if redacted {
+        field.position_without_text()
+    } else {
+        field.position()
+    }
+    .filter(|(caret, count)| *caret >= 0 && *count >= 0)?;
+    Some((caret.min(count), count))
+}
+
 fn view(field: &impl Focused, redacted: bool, lookback: usize) -> Option<View> {
-    let (mut caret, mut count) = field
-        .position()
-        .filter(|(caret, count)| *caret >= 0 && *count >= 0)?;
-    caret = caret.min(count);
+    let (mut caret, mut count) = position_of(field, redacted)?;
     if redacted {
         return Some(View {
             caret,
@@ -94,8 +104,7 @@ fn view(field: &impl Focused, redacted: bool, lookback: usize) -> Option<View> {
             return None;
         }
         retries += 1;
-        (caret, count) = field.position()?;
-        caret = caret.min(count);
+        (caret, count) = position_of(field, redacted)?;
     }
 }
 
@@ -123,6 +132,13 @@ pub fn caret_rect(
         });
     }
     None
+}
+
+pub fn is_readable(field: &impl Focused, config: &Config) -> bool {
+    let is_password = field.role() == Role::Password;
+    field
+        .app()
+        .is_some_and(|app| !is_redacted(config, Some(&app), is_password))
 }
 
 pub fn read_focused(

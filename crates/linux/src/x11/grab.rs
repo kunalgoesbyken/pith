@@ -10,7 +10,7 @@ use x11rb::protocol::xproto::{
 use x11rb::protocol::xtest::{ConnectionExt as _, X11_EXTENSION_NAME as XTEST};
 
 use super::display::{Display, DisplayError};
-use super::keymap::Keyboard;
+use super::keymap::{Keyboard, is_down};
 
 const XKB_MAJOR: u16 = 1;
 const XKB_MINOR: u16 = 0;
@@ -72,15 +72,6 @@ impl Grabs {
             .map(|grabbed| grabbed.id)
     }
 
-    fn down(&self, keycode: u8) -> bool {
-        self.display
-            .connection
-            .query_keymap()
-            .ok()
-            .and_then(|cookie| cookie.reply().ok())
-            .is_some_and(|reply| (reply.keys[usize::from(keycode / 8)] >> (keycode % 8)) & 1 == 1)
-    }
-
     fn finish(&self, verdict: Verdict, time: u32) {
         let connection = &self.display.connection;
         let _ = match verdict {
@@ -101,11 +92,10 @@ impl Grabs {
                 .keycode(Key::Tab)
                 .ok_or(DisplayError::Missing("a Tab key"))?;
             let mask = keyboard.chord_mask(chord).unwrap_or_default();
-            (tab, keyboard.modifier_keycodes(mask))
+            (tab, keyboard.held(&self.display, mask))
         };
         let releases = lifted
             .into_iter()
-            .filter(|keycode| self.down(*keycode))
             .map(|keycode| (KEY_RELEASE_EVENT, keycode));
         for (event, keycode) in releases.chain([(KEY_PRESS_EVENT, tab), (KEY_RELEASE_EVENT, tab)]) {
             connection.xtest_fake_input(event, keycode, NO_TIME, self.display.root, 0, 0, 0)?;
@@ -200,7 +190,7 @@ impl KeyCapture for Grabs {
     }
 
     fn is_down(&self, keycode: u32) -> bool {
-        u8::try_from(keycode).is_ok_and(|keycode| self.down(keycode))
+        u8::try_from(keycode).is_ok_and(|keycode| is_down(&self.display, keycode))
     }
 
     fn release(&self, verdict: Verdict, stroke: Stroke) {

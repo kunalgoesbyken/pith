@@ -50,6 +50,9 @@ fn unit_chunks(text: &str) -> Vec<Vec<u16>> {
 }
 
 pub(crate) fn type_text(text: &str) -> Result<(), String> {
+    if text.chars().any(char::is_control) {
+        return Err("text with a line break or a tab cannot be typed key by key".into());
+    }
     let source = source();
     for chunk in unit_chunks(text) {
         for down in [true, false] {

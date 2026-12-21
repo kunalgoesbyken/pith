@@ -5,12 +5,12 @@ use std::sync::mpsc::Receiver;
 
 use pith_core::{Config, ModelPreset, log};
 use pith_infer::Worker;
-use pith_shell::{Current, Fault, Held, Inbound, Inbox, Ports, Quit, TrayPanel};
+use pith_shell::{Current, Fault, Held, Inbound, Inbox, Ports, Quit, Reading, Report, TrayPanel};
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 
 use crate::accessibility::{Consent, Reader};
-use crate::apps::APPS;
+use crate::apps::{APPS, inserts_by_paste};
 use crate::error::ReaderError;
 use crate::host::{Autostart, System, Tray, on_wayland, wayland_socket};
 use crate::x11::DisplayError;
@@ -103,6 +103,15 @@ fn forward_signals(inbox: &Inbox, quit: &Quit) -> io::Result<()> {
     Ok(())
 }
 
+fn withhold_paste_only(report: Report) -> Report {
+    match report {
+        Report::Reading(Reading::Field(field), served) if inserts_by_paste(&field.app) => {
+            Report::Reading(Reading::Nothing, served)
+        }
+        other => other,
+    }
+}
+
 pub fn run(
     config: Config,
     worker: Worker,
@@ -120,6 +129,7 @@ pub fn run(
     let quit = Quit::default();
     forward_signals(&inbox, &quit)?;
     let reports = inbox.clone();
+    let cannot_paste = backend.paster.is_none();
     let fields = match Reader::spawn(
         config.clone(),
         options.consent,
@@ -127,7 +137,16 @@ pub fn run(
         backend.frames,
         held.clone(),
         &quit,
-        Box::new(move |report| reports.post(Inbound::Report(report))),
+        Box::new(move |report| {
+            let report = report.map(|report| {
+                if cannot_paste {
+                    withhold_paste_only(report)
+                } else {
+                    report
+                }
+            });
+            reports.post(Inbound::Report(report));
+        }),
     ) {
         Err(ReaderError::Stopped) if quit.is_requested() => return Ok(()),
         outcome => outcome?,

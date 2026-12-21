@@ -60,6 +60,15 @@ fn modifier_mask(keycodes: &[u8], keyboard: &Keyboard, wanted: &[u32]) -> Option
         .map(|slot| 1 << slot)
 }
 
+pub(crate) fn is_down(display: &Display, keycode: u8) -> bool {
+    display
+        .connection
+        .query_keymap()
+        .ok()
+        .and_then(|cookie| cookie.reply().ok())
+        .is_some_and(|reply| (reply.keys[usize::from(keycode / 8)] >> (keycode % 8)) & 1 == 1)
+}
+
 impl Keyboard {
     pub(crate) fn read(display: &Display) -> Result<Self, DisplayError> {
         let setup = display.connection.setup();
@@ -145,6 +154,13 @@ impl Keyboard {
                 self.modifier_keycodes[slot * per_modifier..(slot + 1) * per_modifier].to_vec()
             })
             .filter(|keycode| *keycode != 0)
+            .collect()
+    }
+
+    pub(crate) fn held(&self, display: &Display, mask: u16) -> Vec<u8> {
+        self.modifier_keycodes(mask)
+            .into_iter()
+            .filter(|keycode| is_down(display, *keycode))
             .collect()
     }
 

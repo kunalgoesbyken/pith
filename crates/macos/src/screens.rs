@@ -7,7 +7,7 @@ use pith_shell::{Area, Geometry, ScreenInfo, Space};
 
 use crate::main_thread::later;
 
-const REFRESH: Duration = Duration::from_secs(5);
+const REFRESH: Duration = Duration::from_secs(1);
 
 fn area(rect: CGRect) -> Area {
     Area {

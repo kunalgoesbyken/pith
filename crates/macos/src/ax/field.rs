@@ -30,6 +30,10 @@ impl AxField {
         })
     }
 
+    fn character_count(&self) -> Option<i64> {
+        attr::number(&self.element, attr::CHARACTER_COUNT)
+    }
+
     fn selection(&self) -> Option<(i64, i64)> {
         attr::range(&self.element, attr::SELECTED_RANGE)
     }
@@ -60,10 +64,16 @@ impl Focused for AxField {
 
     fn position(&self) -> Option<(i32, i32)> {
         let (location, _) = self.selection()?;
-        let count = attr::number(&self.element, attr::CHARACTER_COUNT).or_else(|| {
+        let count = self.character_count().or_else(|| {
             attr::string(&self.element, attr::VALUE)
                 .map(|value| value.encode_utf16().count() as i64)
         })?;
+        Some((i32::try_from(location).ok()?, i32::try_from(count).ok()?))
+    }
+
+    fn position_without_text(&self) -> Option<(i32, i32)> {
+        let (location, _) = self.selection()?;
+        let count = self.character_count().unwrap_or(location);
         Some((i32::try_from(location).ok()?, i32::try_from(count).ok()?))
     }
 

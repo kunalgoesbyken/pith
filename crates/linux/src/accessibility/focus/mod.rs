@@ -66,13 +66,23 @@ impl Tracker {
         self.lost.is_some()
     }
 
-    pub(crate) async fn settle_loss(&mut self, connection: &Connection, held: bool) {
+    pub(crate) async fn settle_loss(
+        &mut self,
+        connection: &Connection,
+        stopped: &Receiver<()>,
+        held: bool,
+    ) -> Effect {
         let Some(lost) = self.lost.take_if(|_| !held) else {
-            return;
+            return Effect::Unchanged;
         };
-        if self.is_focused(&lost) && !holds_focus(connection, &lost).await {
-            self.focus = None;
+        if self.is_focused(&lost) {
+            match bounded(stopped, holds_focus(connection, &lost)).await {
+                Bounded::Done(true) => {}
+                Bounded::Done(false) | Bounded::TimedOut => self.focus = None,
+                Bounded::Stopped => return Effect::Stopped,
+            }
         }
+        Effect::Unchanged
     }
 
     pub(crate) async fn apply(
@@ -121,6 +131,31 @@ impl Tracker {
         } else {
             Effect::Unchanged
         }
+    }
+}
+
+pub(crate) fn coalesce(batch: Vec<Event>) -> Vec<Event> {
+    let mut seen: Vec<ObjectRefOwned> = Vec::new();
+    let mut kept: Vec<Event> = batch
+        .into_iter()
+        .rev()
+        .filter(|event| match caret_item(event) {
+            Some(item) if seen.contains(item) => false,
+            Some(item) => {
+                seen.push(item.clone());
+                true
+            }
+            None => true,
+        })
+        .collect();
+    kept.reverse();
+    kept
+}
+
+fn caret_item(event: &Event) -> Option<&ObjectRefOwned> {
+    match event {
+        Event::Object(ObjectEvents::TextCaretMoved(moved)) => Some(&moved.item),
+        _ => None,
     }
 }
 

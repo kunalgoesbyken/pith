@@ -106,6 +106,9 @@ impl Pane {
     }
 
     fn draw(&mut self, at: Point, size: Size, pixels: &[u32]) -> Result<(), DisplayError> {
+        if size.width <= 0 || size.height <= 0 {
+            return Ok(());
+        }
         let connection = &self.display.connection;
         let width = size.width as usize;
         connection.configure_window(

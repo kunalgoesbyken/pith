@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use futures_lite::future::block_on;
 use pith_core::{Chord, Key, Rect};
@@ -7,7 +7,7 @@ use zbus::Connection;
 
 use super::keys::Keystrokes;
 use crate::bounded::{DEADLINE, within};
-use crate::host::{NAME, PATH, PRESS};
+use crate::host::{NAME, PATH, PRESS, session_bus};
 
 mod gnome;
 mod hyprland;
@@ -32,6 +32,7 @@ pub trait Compositor: Send + Sync {
     }
 }
 
+#[derive(Clone, Copy)]
 enum Kind {
     Sway,
     Hyprland,
@@ -40,6 +41,11 @@ enum Kind {
 }
 
 fn kind() -> Option<Kind> {
+    static KIND: OnceLock<Option<Kind>> = OnceLock::new();
+    *KIND.get_or_init(probe)
+}
+
+fn probe() -> Option<Kind> {
     if sway::Sway::detect().is_some() {
         Some(Kind::Sway)
     } else if hyprland::Hyprland::detect().is_some() {
@@ -76,7 +82,7 @@ async fn owned(connection: &Connection, name: &str) -> zbus::Result<bool> {
 }
 
 async fn running(name: &str) -> zbus::Result<bool> {
-    let connection = Connection::session().await?;
+    let connection = session_bus().await?;
     owned(&connection, name).await
 }
 

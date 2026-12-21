@@ -23,7 +23,7 @@ const CONFIRM_WAIT: Duration = Duration::from_millis(25);
 pub(crate) struct Ax {
     system: CFRetained<AXUIElement>,
     geometry: Geometry,
-    prepared: HashSet<u32>,
+    prepared: HashSet<(u32, Option<String>)>,
 }
 
 impl Ax {
@@ -45,13 +45,6 @@ impl Ax {
             let application = unsafe { AXUIElement::new_application(pid) };
             attr::element(&application, attr::FOCUSED_ELEMENT)
         })
-    }
-
-    fn prepare(&mut self, pid: u32) {
-        if self.prepared.insert(pid) {
-            let application = unsafe { AXUIElement::new_application(pid as libc::pid_t) };
-            attr::set_true(&application, attr::MANUAL_ACCESSIBILITY);
-        }
     }
 
     fn confirmed(&mut self, expected: i32) -> bool {
@@ -90,13 +83,19 @@ impl Accessibility for Ax {
             return None;
         }
         let pid = u32::try_from(pid).ok()?;
-        self.prepare(pid);
         Some(AxField {
             element,
             pid,
             app: bundle_id(pid),
             space: self.geometry.get(),
         })
+    }
+
+    fn prepare(&mut self, field: &AxField) {
+        if self.prepared.insert((field.pid, field.app.clone())) {
+            let application = unsafe { AXUIElement::new_application(field.pid as libc::pid_t) };
+            attr::set_true(&application, attr::MANUAL_ACCESSIBILITY);
+        }
     }
 
     fn works(&mut self) -> Vec<Rect> {

@@ -59,6 +59,7 @@ fn ports(
         std::process::id(),
         move |report| reports.post(Inbound::Report(report)),
     )?;
+    let current = Current::default();
     Ok(Ports {
         apps: &APPS,
         host: Box::new(MacHost),
@@ -71,10 +72,10 @@ fn ports(
         )),
         fields: Box::new(fields),
         capture: Capture::new(MacKeys::start(inbox.clone())),
-        paster: Some(Box::new(MacPaster)),
+        paster: Some(Box::new(MacPaster::new(current.clone(), inbox.clone()))),
         tray: Some(Box::new(MacTray)),
         held: Held::default(),
-        current: Current::default(),
+        current,
     })
 }
 

@@ -4,9 +4,9 @@ use std::sync::mpsc::{SyncSender, sync_channel};
 
 use futures_lite::future::block_on;
 use pith_core::log;
-use zbus::Connection;
 use zbus::zvariant::Value;
 
+use super::session_bus;
 use crate::bounded::{STARTUP_DEADLINE, within};
 
 const APP: &str = "Pith";
@@ -26,7 +26,7 @@ fn escaped(body: &str) -> String {
 }
 
 async fn send(body: &str) -> zbus::Result<()> {
-    let connection = Connection::session().await?;
+    let connection = session_bus().await?;
     let message = (
         APP,
         NEW_NOTICE,

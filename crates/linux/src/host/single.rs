@@ -23,6 +23,13 @@ pub(crate) fn owned_connection() -> Option<Connection> {
     OWNED.get().cloned()
 }
 
+pub(crate) async fn session_bus() -> zbus::Result<Connection> {
+    match owned_connection() {
+        Some(connection) => Ok(connection),
+        None => Connection::session().await,
+    }
+}
+
 struct Remote {
     inbox: Inbox,
 }

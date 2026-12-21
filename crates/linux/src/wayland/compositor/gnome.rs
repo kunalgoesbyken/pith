@@ -11,7 +11,7 @@ use zbus::{Connection, Message};
 
 use super::{Compositor, held, keysym, on_bus, owned};
 use crate::bounded::{DEADLINE, STARTUP_DEADLINE, within};
-use crate::host::owned_connection;
+use crate::host::{owned_connection, session_bus};
 use crate::wayland::keys::Keystrokes;
 
 mod install;
@@ -68,7 +68,7 @@ fn accelerator(chord: &Chord) -> Option<String> {
 }
 
 async fn appears() -> zbus::Result<()> {
-    let connection = Connection::session().await?;
+    let connection = session_bus().await?;
     while !owned(&connection, SHELL).await? {
         Timer::after(APPEARANCE_POLL).await;
     }

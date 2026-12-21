@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicPtr, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use objc2_core_foundation::{CFMachPort, CFRunLoop, kCFRunLoopCommonModes};
+use objc2_core_foundation::{CFMachPort, CFRetained, CFRunLoop, kCFRunLoopCommonModes};
 use objc2_core_graphics::{
     CGEvent, CGEventField, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement,
     CGEventTapProxy, CGEventType,
@@ -153,13 +153,14 @@ fn install(state: &'static State) -> bool {
         return false;
     };
     run_loop.add_source(Some(&source), unsafe { kCFRunLoopCommonModes });
-    state
-        .port
-        .store(std::ptr::from_ref(&*port).cast_mut(), Ordering::SeqCst);
-    CGEvent::tap_enable(&port, true);
+    let raw = CFRetained::into_raw(port);
+    let port = unsafe { raw.as_ref() };
+    state.port.store(raw.as_ptr(), Ordering::SeqCst);
+    CGEvent::tap_enable(port, true);
     log("key tap installed");
     CFRunLoop::run();
     state.port.store(std::ptr::null_mut(), Ordering::SeqCst);
+    port.invalidate();
     false
 }
 

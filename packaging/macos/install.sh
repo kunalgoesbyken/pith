@@ -6,6 +6,7 @@ base=${PITH_RELEASE:-$repo/releases/latest/download}
 archive=pith-macos-arm64.zip
 apps_dir=${PITH_APPLICATIONS:-$HOME/Applications}
 app=$apps_dir/Pith.app
+staged=$app.new
 agent=$HOME/Library/LaunchAgents/com.pithtype.pith.plist
 
 say() { printf '%s\n' "$*"; }
@@ -43,11 +44,14 @@ install_pith() {
     pkill -x pith || true
   fi
   mkdir -p "$apps_dir"
+  rm -rf "$staged"
+  mv "$work/unpacked/Pith.app" "$staged"
+  xattr -dr com.apple.quarantine "$staged" 2>/dev/null || true
   rm -rf "$app"
-  mv "$work/unpacked/Pith.app" "$app"
-  xattr -dr com.apple.quarantine "$app" 2>/dev/null || true
+  mv "$staged" "$app"
 
   say "Pith is installed in $app"
+  say "Pith is not notarized by Apple. This script checked the download against SHA256SUMS and cleared its quarantine flag, so macOS does not run its own Gatekeeper check on it."
   say "Opening it now. Allow Accessibility for Pith in System Settings > Privacy & Security when macOS asks."
   say "To remove it later, run this script again with --uninstall."
   open "$app"

@@ -75,7 +75,7 @@ pub(crate) fn install(marker: MainThreadMarker) {
     PANEL.with(|cell| *cell.borrow_mut() = Some(Panel { window, image }));
 }
 
-fn draw(marker: MainThreadMarker, frame: Area, size: Size, pixels: &[u32]) {
+fn draw(frame: Area, size: Size, pixels: &[u32]) {
     let Some(picture) = picture(size.width as usize, size.height as usize, pixels) else {
         return;
     };
@@ -94,7 +94,6 @@ fn draw(marker: MainThreadMarker, frame: Area, size: Size, pixels: &[u32]) {
         panel.window.setFrame_display(ns_rect(frame), true);
         panel.window.orderFrontRegardless();
     });
-    let _ = marker;
 }
 
 pub(crate) struct MacCanvas {
@@ -124,7 +123,7 @@ impl Canvas for MacCanvas {
         let frame = self.geometry.get().cocoa_frame(at, size);
         let pixels = pixels.to_vec();
         self.visible = true;
-        later(move |marker| draw(marker, frame, size, &pixels));
+        later(move |_| draw(frame, size, &pixels));
         Ok(())
     }
 

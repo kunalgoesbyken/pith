@@ -15,7 +15,7 @@ use zbus::Connection;
 
 use super::consent::{Consent, Lease};
 use super::field::{Space, read};
-use super::focus::{Effect, Focus, Tracker};
+use super::focus::{Effect, Focus, Tracker, coalesce};
 use super::insert::insert;
 use super::settle::Settling;
 use crate::bounded::{Bounded, STARTUP_DEADLINE, bounded, stop_requested, within};
@@ -152,10 +152,12 @@ impl Reader {
                 Err(RecvTimeoutError::Disconnected) => return Err(ReaderError::Stopped),
                 Err(RecvTimeoutError::Timeout) if quit.is_requested() => {
                     stop.close();
+                    let _ = thread.join();
                     return Err(ReaderError::Stopped);
                 }
                 Err(RecvTimeoutError::Timeout) if Instant::now() >= deadline => {
                     stop.close();
+                    let _ = thread.join();
                     return Err(ReaderError::StartupTimedOut);
                 }
                 Err(RecvTimeoutError::Timeout) => {}
@@ -266,7 +268,7 @@ impl Session {
                 config = replacement;
                 pending.changed = true;
             }
-            for event in batch {
+            for event in coalesce(batch) {
                 match tracker.apply(bus, &control.stopped, event).await {
                     Effect::Changed => pending.changed = true,
                     Effect::Unchanged => {}
@@ -298,14 +300,19 @@ impl Session {
             if !pending.changed {
                 continue;
             }
-            tracker.settle_loss(bus, self.held.is_held()).await;
-            let works = self.desktop.work_areas();
-            let space = match &self.frames {
-                Some(frames) => Space::Window(frames.focused()),
-                None => Space::Screen,
-            };
+            if let Effect::Stopped = tracker
+                .settle_loss(bus, &control.stopped, self.held.is_held())
+                .await
+            {
+                return Exit::Stopped;
+            }
             let reading = match tracker.focus_mut() {
                 Some(focus) if config.enabled => {
+                    let works = self.desktop.work_areas();
+                    let space = match &self.frames {
+                        Some(frames) => Space::Window(frames.focused()),
+                        None => Space::Screen,
+                    };
                     match snapshot(bus, &control.stopped, focus, &config, &works, space).await {
                         Some(reading) => reading,
                         None => return Exit::Stopped,

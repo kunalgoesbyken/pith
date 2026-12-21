@@ -6,11 +6,14 @@ use pith_core::{Config, Rect};
 
 use crate::fault::Fault;
 use crate::field::{Fields, InsertError, Inserted, Reading, Report, Target};
-use crate::focus::{Focused, read_focused};
+use crate::focus::{Focused, is_readable, read_focused};
 
 const ACTIVE_POLL: Duration = Duration::from_millis(40);
 const IDLE_POLL: Duration = Duration::from_millis(200);
+const DORMANT_POLL: Duration = Duration::from_secs(1);
 const ACTIVE_FOR: Duration = Duration::from_millis(1500);
+const DORMANT_AFTER: Duration = Duration::from_secs(30);
+const JOIN_LIMIT: Duration = Duration::from_secs(2);
 const NO_PRESS: u64 = 0;
 
 enum Command {
@@ -23,6 +26,7 @@ pub trait Accessibility {
     type Focus: Focused;
 
     fn focused(&mut self) -> Option<Self::Focus>;
+    fn prepare(&mut self, _field: &Self::Focus) {}
     fn works(&mut self) -> Vec<Rect>;
     fn insert(&mut self, text: &str, target: &Target) -> Result<Inserted, InsertError>;
 }
@@ -30,6 +34,7 @@ pub trait Accessibility {
 pub struct PollingFields {
     commands: Sender<Command>,
     thread: Option<JoinHandle<()>>,
+    finished: Receiver<()>,
 }
 
 #[derive(Default)]
@@ -64,10 +69,13 @@ fn serve<A: Accessibility>(
     let mut active_until = Instant::now();
     let mut disconnected = false;
     while !disconnected {
-        let interval = if Instant::now() < active_until {
+        let now = Instant::now();
+        let interval = if now < active_until {
             ACTIVE_POLL
-        } else {
+        } else if now < active_until + DORMANT_AFTER {
             IDLE_POLL
+        } else {
+            DORMANT_POLL
         };
         let mut pending = Pending::default();
         match commands.recv_timeout(interval) {
@@ -95,6 +103,9 @@ fn serve<A: Accessibility>(
         }
         let reading = match accessibility.focused() {
             Some(field) => {
+                if is_readable(&field, &config) {
+                    accessibility.prepare(&field);
+                }
                 let works = accessibility.works();
                 read_focused(&field, &config, &works, own_pid)
             }
@@ -119,13 +130,18 @@ impl PollingFields {
         on_report: impl Fn(Result<Report, Fault>) + Send + 'static,
     ) -> Result<Self, Fault> {
         let (commands, received) = channel();
+        let (done, finished) = channel();
         let thread = std::thread::Builder::new()
             .name("pith-reader".into())
-            .spawn(move || serve(make(), config, own_pid, received, on_report))
+            .spawn(move || {
+                serve(make(), config, own_pid, received, on_report);
+                let _ = done.send(());
+            })
             .map_err(|error| Fault::new(format!("reader thread: {error}")))?;
         Ok(Self {
             commands,
             thread: Some(thread),
+            finished,
         })
     }
 }
@@ -154,7 +170,12 @@ impl Drop for PollingFields {
     fn drop(&mut self) {
         let (closed, _) = channel();
         self.commands = closed;
-        if let Some(thread) = self.thread.take() {
+        if let Some(thread) = self.thread.take()
+            && !matches!(
+                self.finished.recv_timeout(JOIN_LIMIT),
+                Err(RecvTimeoutError::Timeout)
+            )
+        {
             let _ = thread.join();
         }
     }

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use futures_lite::StreamExt;
@@ -16,7 +16,7 @@ const KWIN: &str = "org.kde.KWin";
 const SCRIPTING_PATH: &str = "/Scripting";
 const SCRIPTING: &str = "org.kde.kwin.Scripting";
 const SCRIPT: &str = "org.kde.kwin.Script";
-const SCRIPT_PREFIX: &str = "pith-frame";
+const SCRIPT_NAME: &str = "pith-frame";
 const SCRIPT_SOURCE: &str = include_str!("kwin.js");
 const FRAME_SERVICE: &str = "org.pith.Pith.Frame";
 const FRAME_PATH: &str = "/org/pith/Frame";
@@ -59,7 +59,6 @@ impl Receiver {
 pub struct Kwin {
     connection: Connection,
     frame: Frame,
-    script: String,
 }
 
 fn parse_area(area: &str) -> Option<Rect> {
@@ -122,18 +121,13 @@ fn pressed(message: &Message) -> Option<u32> {
     name.strip_prefix(ACTION_PREFIX)?.parse().ok()
 }
 
-fn script_name() -> String {
-    format!("{SCRIPT_PREFIX}-{}", std::process::id())
-}
-
 fn service_name() -> String {
     format!("{FRAME_SERVICE}.p{}", std::process::id())
 }
 
-fn script_path(name: &str) -> PathBuf {
-    std::env::var_os("XDG_RUNTIME_DIR")
-        .map_or_else(std::env::temp_dir, PathBuf::from)
-        .join(format!("{name}.js"))
+fn script_path() -> Option<PathBuf> {
+    let directory = std::env::var_os("XDG_RUNTIME_DIR").filter(|path| !path.is_empty())?;
+    Some(PathBuf::from(directory).join(format!("{SCRIPT_NAME}.js")))
 }
 
 fn script() -> String {
@@ -202,13 +196,15 @@ where
         .await
 }
 
-async fn load(connection: &Connection, name: &str) -> zbus::Result<()> {
-    let path = script_path(name);
-    std::fs::write(&path, script())?;
+async fn unload(connection: &Connection) {
+    let _ = scripting(connection, "unloadScript", &(SCRIPT_NAME,)).await;
+}
+
+async fn run_script(connection: &Connection, path: &Path) -> zbus::Result<()> {
     let loaded = scripting(
         connection,
         "loadScript",
-        &(path.to_string_lossy().as_ref(), name),
+        &(path.to_string_lossy().as_ref(), SCRIPT_NAME),
     )
     .await?;
     let id: i32 = loaded.body().deserialize()?;
@@ -228,6 +224,19 @@ async fn load(connection: &Connection, name: &str) -> zbus::Result<()> {
     Err(last.unwrap_or_else(|| zbus::Error::Failure("no script object".into())))
 }
 
+async fn load(connection: &Connection) -> zbus::Result<()> {
+    let path =
+        script_path().ok_or_else(|| zbus::Error::Failure("XDG_RUNTIME_DIR is not set".into()))?;
+    unload(connection).await;
+    std::fs::write(&path, script())?;
+    let outcome = run_script(connection, &path).await;
+    if outcome.is_err() {
+        unload(connection).await;
+        let _ = std::fs::remove_file(&path);
+    }
+    outcome
+}
+
 async fn connect(inbox: &Inbox) -> zbus::Result<Kwin> {
     let frame = Frame::default();
     let connection = Builder::session()?
@@ -242,13 +251,8 @@ async fn connect(inbox: &Inbox) -> zbus::Result<Kwin> {
         .await?;
     sweep(&connection).await;
     listen(&connection, inbox.clone()).await?;
-    let script = script_name();
-    load(&connection, &script).await?;
-    Ok(Kwin {
-        connection,
-        frame,
-        script,
-    })
+    load(&connection).await?;
+    Ok(Kwin { connection, frame })
 }
 
 impl Kwin {
@@ -314,11 +318,10 @@ impl Compositor for Kwin {
 
 impl Drop for Kwin {
     fn drop(&mut self) {
-        block_on(within(
-            DEADLINE,
-            scripting(&self.connection, "unloadScript", &(self.script.as_str(),)),
-        ));
-        let _ = std::fs::remove_file(script_path(&self.script));
+        block_on(within(DEADLINE, unload(&self.connection)));
+        if let Some(path) = script_path() {
+            let _ = std::fs::remove_file(path);
+        }
     }
 }
 

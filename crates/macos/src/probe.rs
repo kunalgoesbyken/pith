@@ -20,8 +20,8 @@ pub fn probe() -> String {
             let _ = writeln!(report, "focused field: caret {:?}", field.position());
             let _ = writeln!(
                 report,
-                "focused field: text {:?}",
-                field.text(0, field.position().map_or(0, |(caret, _)| caret))
+                "focused field: characters before the caret {:?}",
+                field.position().map(|(caret, _)| caret)
             );
         }
         None => {

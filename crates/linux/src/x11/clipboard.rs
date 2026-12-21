@@ -330,12 +330,16 @@ fn press_paste(shared: &Shared) -> Result<(), DisplayError> {
     else {
         return Err(DisplayError::Missing("a Control or V key"));
     };
-    for (event, keycode) in [
+    let lifted = keyboard
+        .held(&shared.display, keyboard.chord_bits())
+        .into_iter()
+        .map(|keycode| (KEY_RELEASE_EVENT, keycode));
+    for (event, keycode) in lifted.chain([
         (KEY_PRESS_EVENT, control),
         (KEY_PRESS_EVENT, letter),
         (KEY_RELEASE_EVENT, letter),
         (KEY_RELEASE_EVENT, control),
-    ] {
+    ]) {
         connection.xtest_fake_input(event, keycode, NO_TIME, shared.display.root, 0, 0, 0)?;
     }
     connection.flush()?;
