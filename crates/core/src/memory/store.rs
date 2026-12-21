@@ -4,12 +4,12 @@ use serde::{Deserialize, Serialize};
 
 use super::{Item, Kind, MAX_BYTES, MAX_ITEMS, Note, RETENTION, SAVED_PER_WINDOW};
 use crate::Config;
-use crate::config::stored::{
+use crate::files::{
     ASIDE_KEPT, check_version, erase_owned, expire_asides, lenient, open_sealed, owns,
     remove_asides, save_sealed,
 };
 use crate::log::log;
-use crate::style::Vault;
+use crate::vault::Vault;
 
 const VERSION: u32 = 1;
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;

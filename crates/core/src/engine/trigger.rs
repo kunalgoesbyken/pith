@@ -63,6 +63,10 @@ impl Engine {
             && !self.ignores.is_paused(&field.app)
     }
 
+    pub(super) fn autosuggestible_by_check(&self, field: &FieldSnapshot) -> bool {
+        self.autosuggestible(field) && check(field, &self.config).is_ok()
+    }
+
     pub(super) fn suppressed(&self, field: &FieldSnapshot) -> bool {
         self.eligible(field).is_err()
             || (!self.is_forced(field) && self.ignores.is_paused(&field.app))

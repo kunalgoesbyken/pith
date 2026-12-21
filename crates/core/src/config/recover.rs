@@ -2,9 +2,10 @@ use std::path::Path;
 
 use toml_edit::{Array, DocumentMut, Item, Value, value};
 
-use super::stored::{expire_copies, read, remove_if_present, reserve_aside, write_atomically};
+use super::patch::read;
 use super::{Config, MODEL_FILE_MISSING};
 use crate::apps::AppCatalog;
+use crate::files::{expire_copies, remove_if_present, reserve_aside, write_atomically};
 use crate::log::log;
 
 const PRIVACY_LISTS: [&str; 3] = ["blocked_apps", "memory_skip_apps", "memory_unused_apps"];

@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::stored::write_atomically;
+use crate::files::write_atomically;
 use crate::log;
 
 const FILE: &str = "updates.toml";

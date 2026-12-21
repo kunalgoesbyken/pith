@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use crate::config::stored::read;
+use crate::config::patch::read;
 use crate::{
     Backend, Config, ForegroundApp, Model, ModelPreset, Notice, Pause, Pauses, Setting, SkipReason,
     Status, log,

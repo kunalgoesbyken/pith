@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use super::lines::Tidied;
 use super::profile::Profile;
-use crate::config::stored::{check_version, erase_owned, open_sealed, remove_asides, save_sealed};
-use crate::style::Vault;
+use crate::files::{check_version, erase_owned, open_sealed, remove_asides, save_sealed};
+use crate::vault::Vault;
 
 const VERSION: u32 = 1;
 

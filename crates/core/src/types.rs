@@ -1,8 +1,8 @@
-use crate::Rgb;
 use crate::context::nearby::Nearby;
 use crate::render::placement::Placement;
 use crate::style::Recipient;
 use crate::text::suffix::After;
+use crate::{CompletionRequest, Rgb};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Rect {
@@ -94,4 +94,14 @@ impl Completion {
 
 pub fn average_logprob(sum: f32, scored: usize) -> Option<f32> {
     (scored > 0).then(|| sum / scored as f32)
+}
+
+pub trait Completer {
+    fn complete(
+        &mut self,
+        request: &CompletionRequest,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Completion, String>;
+
+    fn warm(&mut self, _request: &CompletionRequest, _cancelled: &dyn Fn() -> bool) {}
 }

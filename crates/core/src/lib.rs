@@ -5,6 +5,7 @@ mod config;
 mod context;
 mod engine;
 mod facts;
+mod files;
 mod input;
 mod log;
 mod memory;
@@ -16,6 +17,7 @@ mod sources;
 mod style;
 mod text;
 mod types;
+mod vault;
 
 pub use about::{
     MAX_LINE_CHARS, MAX_LINES, Profile, ProfileStore, SOURCE as ABOUT_SOURCE, SignOff, Tidied,
@@ -31,18 +33,18 @@ pub use config::recover::{Ignored, Recovered};
 pub use config::setting::{
     Backend, IDLE_UNLOAD_CHOICES, Length, Setting, Suggestions, thread_choices,
 };
-pub use config::stored::{erase_owned, expire_copies};
 pub use config::{
     Config, InferenceRuntime, Keymap, MAX_GHOST_OPACITY, MIN_GHOST_OPACITY, TabAccepts, TriggerMode,
 };
+pub use context::after_caret::only_closers_after;
 pub use context::budget::estimate_tokens;
 pub use context::field::{AFTER_CHARS, FieldParts, Surrounding, is_redacted, normalize};
 pub use context::nearby::{CueKind, Nearby, NearbyCache, RawCue, WALK};
-pub use context::other::only_closers_after;
 pub use context::policy::{SkipReason, check};
 pub use context::prompt::{CompletionRequest, Gate, build, suggestion};
 pub use context::reply::{build_reply, reply_suggestion};
 pub use engine::{Action, AskReport, Engine, Event, MAX_ASK_HITS, SelectOutcome};
+pub use files::{erase_owned, expire_copies};
 pub use input::chord::{Chord, Key};
 pub use input::keys::{Binding, KeyAction, Keys, Press, PressQueue, Registrar};
 pub use log::{current_log, init_log, log, log_completion, log_once, log_panics, log_tail};
@@ -69,8 +71,8 @@ pub use render::scene::{
     fit_cuts, inline_anchor, inline_font_px, keycap_label_origin,
 };
 pub use render::shading::{Pill, PillStyle, Scheme, Shading};
-pub use session::copy::duration;
 pub use session::diagnostics::Diagnostics;
+pub use session::download::duration;
 pub use session::download::{Meter, Transfer};
 pub use session::observer::Observer;
 pub use session::pause::{APP_PAUSE_MINUTES, Pause, PauseSpan, Pauses};
@@ -92,8 +94,8 @@ pub use sources::{
     Zone, appointment_entry, letter_entry, parse_link, read_calendar, read_mbox,
 };
 pub use style::{
-    PEOPLE_CAPACITY, PERSON_CAPACITY, Person, PlainVault, Primer, Recipient, Sample, Sentence,
-    StyleMemory, StyleStore, Vault, VaultError,
+    PEOPLE_CAPACITY, PERSON_CAPACITY, Person, Primer, Recipient, Sample, Sentence, StyleMemory,
+    StyleStore,
 };
 pub use text::suffix::{After, Suffix};
 pub use text::typo::{Correction, Label, Spelling};
@@ -101,14 +103,7 @@ pub use text::{
     LINE_BREAKS, SentenceEnd, clean_completion, exceeds_words, next_phrase, next_word, one_line,
     sentence_end, split_partial, tail_chars, whole_sentences,
 };
-pub use types::{Completion, Drawn, FieldSnapshot, Rect, StopReason, TextStyle, average_logprob};
-
-pub trait Completer {
-    fn complete(
-        &mut self,
-        request: &CompletionRequest,
-        cancelled: &dyn Fn() -> bool,
-    ) -> Result<Completion, String>;
-
-    fn warm(&mut self, _request: &CompletionRequest, _cancelled: &dyn Fn() -> bool) {}
-}
+pub use types::{
+    Completer, Completion, Drawn, FieldSnapshot, Rect, StopReason, TextStyle, average_logprob,
+};
+pub use vault::{PlainVault, Vault, VaultError};

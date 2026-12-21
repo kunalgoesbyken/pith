@@ -6,7 +6,7 @@ use crate::context::expand::build_expansion;
 use crate::context::policy::enough_context;
 use crate::{
     Completion, CompletionRequest, FieldSnapshot, Gate, Primer, Recalled, build, build_reply,
-    check, reply_suggestion, suggestion,
+    reply_suggestion, suggestion,
 };
 
 impl Engine {
@@ -17,8 +17,7 @@ impl Engine {
             .as_ref()
             .is_some_and(|dismissal| dismissal.holds(field));
         if dismissed
-            || !self.autosuggestible(field)
-            || check(field, &self.config).is_err()
+            || !self.autosuggestible_by_check(field)
             || !enough_context(field, &self.config)
         {
             return;

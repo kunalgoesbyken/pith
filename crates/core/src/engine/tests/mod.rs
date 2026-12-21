@@ -1,8 +1,8 @@
 mod about;
 mod accept;
+mod after_caret;
 mod auto_pause;
 mod memory;
-mod other;
 mod recent;
 mod reply;
 mod trigger;

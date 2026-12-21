@@ -7,7 +7,7 @@ pub fn only_closers_after(after: &str) -> bool {
     matches!(After::from(after).suffix(), Suffix::Closing(_))
 }
 
-pub fn other_suggestion(field: &FieldSnapshot) -> bool {
+pub fn foreign_suggestion(field: &FieldSnapshot) -> bool {
     let (Some(typed), Some(ahead)) = (field.style.color, field.after_color) else {
         return false;
     };
@@ -93,7 +93,7 @@ mod tests {
             ),
         ];
         for (name, field, expected) in rows {
-            assert_eq!(other_suggestion(&field), expected, "{name}");
+            assert_eq!(foreign_suggestion(&field), expected, "{name}");
         }
     }
 

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::civil::days_from_civil;
-use crate::config::stored::{file_label, set_aside, write_atomically};
+use crate::files::{file_label, set_aside, write_atomically};
 use crate::log::log;
 
 const CHARS_PER_WORD: u64 = 5;

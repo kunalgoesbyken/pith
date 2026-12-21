@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::config::stored::FUTURE_SLACK;
+use crate::files::FUTURE_SLACK;
 
 const MINUTE: u64 = 60;
 const HOUR: u64 = 60 * MINUTE;

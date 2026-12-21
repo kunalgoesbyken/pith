@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::recipient::Recipient;
 use super::sentence::Sentence;
-use crate::config::stored::{check_version, lenient};
+use crate::files::{check_version, lenient};
 use crate::{AppCatalog, Config, app_name};
 
 pub const CAPACITY: usize = 200;

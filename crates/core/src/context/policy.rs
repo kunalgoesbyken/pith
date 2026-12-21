@@ -1,4 +1,4 @@
-use super::other::other_suggestion;
+use super::after_caret::foreign_suggestion;
 use crate::{Config, FieldSnapshot, LINE_BREAKS, Suffix};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,7 +43,7 @@ fn evaluate(field: &FieldSnapshot, config: &Config, forced: bool) -> Result<(), 
     if field.has_selection {
         return Err(SkipReason::Selection);
     }
-    if other_suggestion(field) {
+    if foreign_suggestion(field) {
         return Err(SkipReason::OtherSuggestion);
     }
     if matches!(field.after.suffix(), Suffix::Text) {

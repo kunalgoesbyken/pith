@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use super::stored::{exclusive, patch, read, write_atomically_held};
+use super::patch::{patch, read};
 use super::{MAX_GHOST_OPACITY, MIN_GHOST_OPACITY};
+use crate::files::{exclusive, write_atomically_held};
 use crate::input::keybind::ensure_bindable;
 use crate::sources::Kind;
 use crate::{
@@ -316,7 +317,7 @@ impl Config {
 mod tests {
     use super::*;
     use crate::Chord;
-    use crate::config::stored::write_atomically;
+    use crate::files::write_atomically;
 
     #[test]
     fn inference_runtime_round_trips_and_changes_the_local_backend() {

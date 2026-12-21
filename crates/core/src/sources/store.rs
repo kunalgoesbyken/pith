@@ -4,11 +4,11 @@ use serde::{Deserialize, Serialize};
 
 use super::link::MAX_LINK_CHARS;
 use super::{DAY, Entry, Kind, MAX_ENTRIES, RETENTION_DAYS};
-use crate::config::stored::{
+use crate::files::{
     ASIDE_KEPT, check_version, erase_owned, expire_asides, lenient, open_sealed, remove_asides,
     remove_live, save_sealed,
 };
-use crate::style::Vault;
+use crate::vault::Vault;
 
 const VERSION: u32 = 1;
 const MAX_BYTES: usize = 384 * 1024;

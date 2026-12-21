@@ -1,8 +1,6 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use crate::duration;
-
 const MEGABYTE: u64 = 1_000_000;
 const PERMILLE: u128 = 1000;
 const MILLIS_PER_SECOND: u128 = 1000;
@@ -10,6 +8,7 @@ const SPEED_WINDOW: Duration = Duration::from_secs(5);
 const MIN_SPEED_SPAN: Duration = Duration::from_millis(500);
 const MIN_UPDATE_GAP: Duration = Duration::from_millis(250);
 const SECONDS_PER_MINUTE: u64 = 60;
+const MINUTES_PER_HOUR: u64 = 60;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Transfer {
@@ -77,6 +76,17 @@ fn time_text(left: Duration) -> String {
     }
     let whole_minutes = seconds.div_ceil(SECONDS_PER_MINUTE) * SECONDS_PER_MINUTE;
     duration(whole_minutes, |number| number.to_string())
+}
+
+pub fn duration(seconds: u64, number: impl Fn(u64) -> String) -> String {
+    let minutes = seconds / SECONDS_PER_MINUTE;
+    match (minutes / MINUTES_PER_HOUR, minutes % MINUTES_PER_HOUR) {
+        (0, 0) if seconds == 0 => format!("{} min", number(0)),
+        (0, 0) => format!("< {} min", number(1)),
+        (0, minutes) => format!("{} min", number(minutes)),
+        (hours, 0) => format!("{} h", number(hours)),
+        (hours, minutes) => format!("{} h {} min", number(hours), number(minutes)),
+    }
 }
 
 pub struct Meter {
@@ -252,5 +262,22 @@ mod tests {
         let huge = Transfer::new(u64::MAX - 1, u64::MAX);
         assert_eq!(huge.permille(), 999);
         assert_eq!(Transfer::new(5, 0).permille(), 0);
+    }
+
+    #[test]
+    fn durations_round_down_to_whole_minutes() {
+        let plain = |value: u64| value.to_string();
+        for (seconds, label) in [
+            (0, "0 min"),
+            (1, "< 1 min"),
+            (59, "< 1 min"),
+            (60, "1 min"),
+            (3_599, "59 min"),
+            (3_600, "1 h"),
+            (3_660, "1 h 1 min"),
+            (90_000, "25 h"),
+        ] {
+            assert_eq!(duration(seconds, plain), label, "{seconds}");
+        }
     }
 }

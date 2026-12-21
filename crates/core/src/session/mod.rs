@@ -1,4 +1,3 @@
-pub(crate) mod copy;
 pub(crate) mod diagnostics;
 pub(crate) mod download;
 pub(crate) mod observer;
