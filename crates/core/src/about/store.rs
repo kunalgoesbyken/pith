@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::lines::Tidied;
 use super::profile::Profile;
-use crate::config::stored::{erase_owned, open_sealed, save_sealed};
+use crate::config::stored::{check_version, erase_owned, open_sealed, remove_asides, save_sealed};
 use crate::style::Vault;
 
 const VERSION: u32 = 1;
@@ -24,9 +24,7 @@ pub struct ProfileStore {
 
 fn parse(source: &str) -> Result<Profile, String> {
     let document: Document = toml_edit::de::from_str(source).map_err(|error| error.to_string())?;
-    if document.version != VERSION {
-        return Err(format!("unknown profile version {}", document.version));
-    }
+    check_version(document.version, VERSION, "profile")?;
     Ok(Profile::new(Tidied::typed(&document.line.join("\n")).lines))
 }
 
@@ -58,6 +56,7 @@ impl ProfileStore {
         }
         save_sealed(&self.path, self.vault.as_ref(), &render(&profile)?)?;
         self.profile = profile;
+        remove_asides(&self.path);
         Ok(())
     }
 

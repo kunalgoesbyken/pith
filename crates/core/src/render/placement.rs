@@ -1,8 +1,6 @@
-use serde::Serialize;
-
 use crate::types::Rect;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Placement {
     Inline(Rect),
     Anchored(Rect),

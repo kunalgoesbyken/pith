@@ -30,7 +30,12 @@ impl Emphasis {
     }
 
     pub fn covers(&self, column: i32, row: i32) -> bool {
-        self.0[row as usize].is_some_and(|(from, to)| (from..to).contains(&column))
+        usize::try_from(row)
+            .ok()
+            .and_then(|row| self.0.get(row))
+            .copied()
+            .flatten()
+            .is_some_and(|(from, to)| (from..to).contains(&column))
     }
 }
 
@@ -41,14 +46,15 @@ fn row_spans(
     line_height: i32,
     height: i32,
 ) -> Emphasis {
-    let mut rows = vec![None; height as usize];
+    let mut rows = vec![None; usize::try_from(height).unwrap_or_default()];
     for (line, span) in lines.iter().zip(spans) {
         let Some((from, to)) = span else {
             continue;
         };
         let start = line.x - origin.x;
-        let top = (line.y - origin.y) as usize;
-        for row in rows.iter_mut().skip(top).take(line_height as usize) {
+        let top = usize::try_from(line.y - origin.y).unwrap_or_default();
+        let rows_high = usize::try_from(line_height).unwrap_or_default();
+        for row in rows.iter_mut().skip(top).take(rows_high) {
             *row = Some((start + from, start + to));
         }
     }

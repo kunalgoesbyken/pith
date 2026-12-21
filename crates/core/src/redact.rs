@@ -5,7 +5,7 @@ const BACKSLASH: char = '\\';
 const DOUBLED: &str = "\\\\";
 const VERBATIM: &str = "\\\\?\\";
 
-pub fn hide_ignoring_case(text: &str, needle: &str, with: &str) -> String {
+fn hide_ignoring_case(text: &str, needle: &str, with: &str) -> String {
     if needle.is_empty() {
         return text.to_string();
     }
@@ -31,9 +31,7 @@ fn hide_all(text: &str, needles: Vec<String>, with: &str) -> String {
 
 fn url_parts(url: &str) -> Vec<String> {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
-    let (authority, path) = rest
-        .find('/')
-        .map_or((rest, ""), |slash| rest.split_at(slash));
+    let authority = rest.find('/').map_or(rest, |slash| &rest[..slash]);
     let (userinfo, host_port) = authority
         .rsplit_once('@')
         .map_or(("", authority), |(userinfo, host)| (userinfo, host));
@@ -42,13 +40,11 @@ fn url_parts(url: &str) -> Vec<String> {
         Some((host, port)) if port.chars().all(|c| c.is_ascii_digit()) => host,
         _ => host_port,
     };
-    let path = path.trim_matches('/');
     [
-        url, rest, authority, userinfo, user, password, host_port, host, path,
+        url, rest, authority, userinfo, user, password, host_port, host,
     ]
     .iter()
     .map(|part| part.to_string())
-    .chain(path.split('/').map(str::to_string))
     .collect()
 }
 

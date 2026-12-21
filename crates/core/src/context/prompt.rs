@@ -58,7 +58,11 @@ pub fn build(
 ) -> CompletionRequest {
     let context = tail_chars(&field.before, config.context_chars);
     let (head, partial) = split_partial(context);
-    let title = field.window_title.trim();
+    let title = if config.uses_title() {
+        field.window_title.trim()
+    } else {
+        ""
+    };
     let used_tokens = estimate_tokens(title) + estimate_tokens(head);
     let preface = preface(title, cues(field, config, used_tokens));
     let used_tokens = estimate_tokens(&preface) + estimate_tokens(head);

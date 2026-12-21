@@ -13,10 +13,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::apps::AppCatalog;
 use crate::input::chord::{Chord, Key};
+use crate::input::keybind::ensure_bindable;
+use crate::input::keys::KeyAction;
 use crate::sources::Kind;
 use preset::ModelPreset;
 use reach::{Reach, is_private_remote};
-use stored::{read, write_atomically};
+use stored::read;
 
 #[cfg(test)]
 mod tests {
@@ -151,7 +153,7 @@ mod tests {
         let custom = Config::from_toml(
             "accept_keys = [\" ctrl + J \", \"F9\"]
 accept_word_keys = [\"alt+right\"]
-force_trigger_key = \"WIN+shift+Space\"",
+force_trigger_key = \"ALT+shift+Space\"",
             &AppCatalog::EMPTY,
         )
         .unwrap();
@@ -163,7 +165,7 @@ force_trigger_key = \"WIN+shift+Space\"",
             custom.accept_word_keys,
             [Chord::parse("Alt+Right").unwrap()]
         );
-        let trigger = Chord::parse("Shift+Win+Space").unwrap();
+        let trigger = Chord::parse("Shift+Alt+Space").unwrap();
         assert_eq!(custom.force_trigger_key, trigger);
         let keymap = custom.keymap();
         assert_eq!(keymap.accept_all.len(), 2);
@@ -367,6 +369,7 @@ max_words = 4",
 }
 
 const MIN_CONTEXT_HEADROOM: u32 = 64;
+pub(crate) const MODEL_FILE_MISSING: &str = "model_path does not point to a file";
 const DEFAULT_REPLY_TOKENS: usize = 80;
 const LOOKBACK_WINDOWS: usize = 16;
 const MAX_DEBOUNCE_MS: u64 = 5_000;
@@ -433,6 +436,7 @@ pub struct Config {
     pub min_continue_logprob: f32,
     #[serde(serialize_with = "shortest_decimal")]
     pub min_first_word_logprob: f32,
+    #[serde(serialize_with = "shortest_decimal")]
     pub min_word_end_logprob: f32,
     pub context_chars: usize,
     pub min_context_chars: usize,
@@ -578,25 +582,18 @@ impl Config {
     };
 
     pub fn from_toml(source: &str, apps: &'static AppCatalog) -> Result<Self, String> {
+        Self::parsed(source, apps)?.ensure_model_file()
+    }
+
+    pub(crate) fn parsed(source: &str, apps: &'static AppCatalog) -> Result<Self, String> {
         let config = toml_edit::de::from_str::<Self>(source).map_err(|e| e.to_string())?;
-        Self { apps, ..config }.validate()
+        Self { apps, ..config }.valid()
     }
 
     pub fn with_apps(apps: &'static AppCatalog) -> Self {
         Self {
             apps,
             ..Self::default()
-        }
-    }
-
-    pub fn load(path: &Path, apps: &'static AppCatalog) -> Result<Self, String> {
-        match read(path)? {
-            Some(source) => Self::from_toml(&source, apps),
-            None => {
-                let config = Self::with_apps(apps);
-                let _ = write_atomically(path, &config.to_toml());
-                Ok(config)
-            }
         }
     }
 
@@ -628,19 +625,12 @@ impl Config {
         if self.trigger_mode == TriggerMode::Manual && !self.force_trigger {
             return Err("Suggest now needs a key while Pith only suggests when you ask.".into());
         }
+        for action in KeyAction::REBINDABLE {
+            for chord in (0..).map_while(|slot| self.chord(action, slot)) {
+                ensure_bindable(action, Some(chord))?;
+            }
+        }
         let keymap = self.keymap();
-        if let Some(chord) = keymap.toggle {
-            chord.ensure_global()?;
-        }
-        if let Some(chord) = keymap.tab_through {
-            chord.ensure_tab_through()?;
-        }
-        if let Some(chord) = keymap.dictate {
-            chord.ensure_global()?;
-        }
-        if let Some(chord) = keymap.ask {
-            chord.ensure_global()?;
-        }
         let mut taken = vec![Chord::ESCAPE];
         for chord in keymap
             .accept_all
@@ -663,7 +653,18 @@ impl Config {
         Ok(())
     }
 
-    pub fn validate(mut self) -> Result<Self, String> {
+    pub fn validate(self) -> Result<Self, String> {
+        self.valid()?.ensure_model_file()
+    }
+
+    pub(crate) fn ensure_model_file(self) -> Result<Self, String> {
+        match self.model_path.as_deref() {
+            Some(path) if !path.is_file() => Err(MODEL_FILE_MISSING.into()),
+            _ => Ok(self),
+        }
+    }
+
+    pub(crate) fn valid(mut self) -> Result<Self, String> {
         self.ensure_keys()?;
         let blocked = &self.blocked_apps;
         self.allowed_apps = self
@@ -719,10 +720,6 @@ impl Config {
                 "remote_url must use https, or http to this computer".into(),
             ),
             (
-                self.model_path.as_deref().is_none_or(Path::is_file),
-                "model_path does not point to a file".into(),
-            ),
-            (
                 (1..=MAX_TYPING_WPM).contains(&self.typing_wpm),
                 format!("typing_wpm must be from 1 to {MAX_TYPING_WPM}").into(),
             ),
@@ -761,11 +758,15 @@ impl Config {
     }
 
     pub fn uses_nearby(&self) -> bool {
-        self.nearby_context && self.reach() == Reach::ThisPc
+        self.local(self.nearby_context)
     }
 
     pub fn uses_style(&self) -> bool {
-        self.style_memory && self.reach() == Reach::ThisPc
+        self.local(self.style_memory)
+    }
+
+    pub fn uses_title(&self) -> bool {
+        self.local(true)
     }
 
     fn local(&self, on: bool) -> bool {

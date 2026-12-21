@@ -1,12 +1,10 @@
-use serde::Serialize;
-
 use crate::Rgb;
 use crate::context::nearby::Nearby;
 use crate::render::placement::Placement;
 use crate::style::Recipient;
 use crate::text::suffix::After;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Rect {
     pub x: i32,
     pub y: i32,
@@ -14,35 +12,30 @@ pub struct Rect {
     pub height: i32,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct TextStyle {
     pub family: Option<String>,
     pub px: Option<f32>,
     pub color: Option<Rgb>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct FieldSnapshot {
     pub field_id: u64,
     pub app: String,
     pub window_title: String,
-    #[serde(skip)]
     pub window_key: String,
     pub before: String,
     pub after: After,
     pub has_selection: bool,
     pub is_password: bool,
     pub composing: bool,
-    #[serde(skip)]
     pub private_window: bool,
     pub language: Option<String>,
     pub placement: Option<Placement>,
     pub style: TextStyle,
-    #[serde(skip)]
     pub after_color: Option<Rgb>,
-    #[serde(skip)]
     pub nearby: Nearby,
-    #[serde(skip)]
     pub chat_with: Option<Recipient>,
 }
 

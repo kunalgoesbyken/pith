@@ -8,6 +8,7 @@ use super::calendar::{Appointment, appointment_entry};
 use super::clock::Zone;
 use super::{CALENDAR_AHEAD_DAYS, CALENDAR_BACK_DAYS, DAY, Entry, Kind, MAX_ENTRIES, weekday};
 use crate::civil::{civil_from_days, days_from_civil};
+use crate::log::log;
 
 pub const MAX_ICS_BYTES: usize = 16 * 1024 * 1024;
 const MAX_LINE: usize = 8 * 1024;
@@ -19,7 +20,9 @@ const MAX_EXDATES: usize = 500;
 const WEEK: i64 = 7;
 const ZONE_REACH_DAYS: i64 = 3;
 const MAX_INTERVAL: i64 = 10_000;
-const MAX_SET_POS: i64 = 366;
+const MAX_SET_POS: u64 = 366;
+const MAX_RULE_LIST: usize = 64;
+const MAX_LENGTH: i64 = 100 * 366 * DAY;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Clock {
@@ -111,13 +114,11 @@ fn stamp(value: &str, params: &str, zones: &Zones) -> Option<Stamp> {
     if at.all_day || at.clock == Clock::Utc {
         return Some(at);
     }
-    match param(params, "TZID") {
-        Some(name) => Some(Stamp {
-            clock: Clock::Zoned(zones.find(&name)?),
-            ..at
-        }),
-        None => Some(at),
-    }
+    let zoned = param(params, "TZID").and_then(|name| zones.find(&name));
+    Some(Stamp {
+        clock: zoned.map_or(Clock::Floating, Clock::Zoned),
+        ..at
+    })
 }
 
 fn duration(value: &str) -> Option<i64> {
@@ -315,11 +316,20 @@ fn rule(text: &str, zone: bool) -> Option<Rule> {
     let positions = rule
         .by_set_pos
         .iter()
-        .all(|at| (1..=MAX_SET_POS).contains(&at.abs()))
+        .all(|at| (1..=MAX_SET_POS).contains(&at.unsigned_abs()))
         && matches!(rule.freq, Freq::Monthly | Freq::Yearly)
         && !(rule.by_day.is_empty() && rule.by_month_day.is_empty() && rule.by_month.is_empty());
     let set_ok = rule.by_set_pos.is_empty() || positions;
-    (!(ordinals && plain_only) && !loose_year && set_ok).then_some(rule)
+    let bounded = [
+        rule.by_day.len(),
+        rule.by_month_day.len(),
+        rule.by_month.len(),
+        rule.by_set_pos.len(),
+    ]
+    .iter()
+    .all(|size| *size <= MAX_RULE_LIST);
+    let usable = (!ordinals || !plain_only) && !loose_year && set_ok && bounded;
+    usable.then_some(rule)
 }
 
 fn picked(rule: &Rule, days: Vec<i64>) -> Vec<i64> {
@@ -450,7 +460,7 @@ fn period(rule: &Rule, base: &Base, index: i64) -> (i64, Vec<i64>) {
             let mut days: Vec<i64> = wanted
                 .into_iter()
                 .map(|wd| start + (wd as i64 + 6) % 7)
-                .filter(|day| *day >= base.day)
+                .filter(|day| *day >= base.day && limits_ok(rule, *day))
                 .collect();
             days.sort_unstable();
             days.dedup();
@@ -618,6 +628,7 @@ struct Reader<'a> {
     zones: Zones,
     window: (i64, i64),
     work: Work,
+    dropped: usize,
     series: Vec<Series>,
     replaced: HashMap<String, Vec<Stamp>>,
 }
@@ -685,13 +696,10 @@ impl Reader<'_> {
             (_, Some(length)) if length > 0 => length,
             _ if start.all_day => DAY,
             _ => 0,
-        };
+        }
+        .min(MAX_LENGTH);
         let (from, to) = self.window;
-        let rule = match raw.rule.as_deref().map(|text| rule(text, false)) {
-            Some(Some(rule)) => Some(rule),
-            Some(None) => return Ok(()),
-            None => None,
-        };
+        let rule = raw.rule.as_deref().and_then(|text| rule(text, false));
         let starts = match &rule {
             Some(rule) => {
                 let bound = |local: i64| {
@@ -706,13 +714,8 @@ impl Reader<'_> {
                     self.in_clock(until, start.clock) + if until.all_day { DAY - 1 } else { 0 }
                 });
                 let window = (bound(from - length) - DAY, bound(to) + DAY);
-                match expand(rule, start, window, until, &mut self.work) {
-                    Ok(found) => found,
-                    Err(Over::Event) => vec![start.secs],
-                    Err(Over::Budget) => {
-                        return Err("The calendar has too many repeating events to read.".into());
-                    }
-                }
+                expand(rule, start, window, until, &mut self.work)
+                    .unwrap_or_else(|_| vec![start.secs])
             }
             None => vec![start.secs],
         };
@@ -728,7 +731,8 @@ impl Reader<'_> {
             return Ok(());
         }
         if self.series.len() >= MAX_SERIES {
-            return Err("The calendar has too many events in the next two weeks.".into());
+            self.dropped += 1;
+            return Ok(());
         }
         self.series.push(Series {
             raw,
@@ -774,6 +778,7 @@ pub fn read_calendar(text: &str, now: i64, zone: Zone<'_>) -> Result<Vec<Entry>,
         zones: Zones::read(text, to + ZONE_REACH_DAYS * DAY),
         window: (from, to),
         work: Work { steps: 0, own: 0 },
+        dropped: 0,
         series: Vec::new(),
         replaced: HashMap::new(),
     };
@@ -808,6 +813,12 @@ pub fn read_calendar(text: &str, now: i64, zone: Zone<'_>) -> Result<Vec<Entry>,
     })?;
     if !saw_calendar {
         return Err("That file is not a calendar. Choose a .ics file.".into());
+    }
+    if reader.dropped > 0 {
+        log(&format!(
+            "calendar: {} events skipped, too many in the next two weeks",
+            reader.dropped
+        ));
     }
     let mut spans: Vec<(i64, i64, usize)> = Vec::new();
     for (index, series) in reader.series.iter().enumerate() {

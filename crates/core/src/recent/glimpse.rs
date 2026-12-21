@@ -5,6 +5,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use super::RAW_CHARS;
 use crate::context::nearby::plain;
+use crate::style::is_personal;
 use crate::{Config, FieldSnapshot, LINE_BREAKS};
 
 pub(super) const MAX_WINDOW_CHARS: usize = 3000;
@@ -12,6 +13,7 @@ pub(super) const MAX_SNIPPETS: usize = 40;
 const MIN_SNIPPET_GRAPHEMES: usize = 24;
 const MAX_SNIPPET_GRAPHEMES: usize = 200;
 const MAX_DIGIT_RUN: usize = 12;
+const MIN_CODE_DIGITS: usize = 4;
 const LETTERS_PER_SYMBOL: usize = 3;
 const OPAQUE_WORD_CHARS: usize = 40;
 const OPAQUE_MIXED_CHARS: usize = 24;
@@ -39,7 +41,11 @@ const SECRET_CUES: &[&str] = &[
     "api key",
     "private key",
     "verification code",
+    "security code",
+    "one-time",
 ];
+const SECRET_WORDS: &[&str] = &["otp", "pin", "cvv", "cvc"];
+const CODE_WORD: &str = "code";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Glimpse {
@@ -105,12 +111,32 @@ fn is_opaque(word: &str) -> bool {
     length >= OPAQUE_WORD_CHARS || (length >= OPAQUE_MIXED_CHARS && digits && letters)
 }
 
+fn is_address(word: &str) -> bool {
+    word.trim_matches('@').contains('@')
+}
+
 pub(crate) fn looks_secret(text: &str) -> bool {
     let lowered = text.to_lowercase();
     text.contains("://")
         || longest_digit_run(text) > MAX_DIGIT_RUN
         || text.split_whitespace().any(is_opaque)
         || SECRET_CUES.iter().any(|cue| lowered.contains(cue))
+        || lowered
+            .unicode_words()
+            .any(|word| SECRET_WORDS.contains(&word))
+}
+
+fn looks_credential(text: &str) -> bool {
+    text.split_whitespace().any(is_address)
+        || (longest_digit_run(text) >= MIN_CODE_DIGITS
+            && text
+                .to_lowercase()
+                .unicode_words()
+                .any(|word| word == CODE_WORD))
+}
+
+pub(crate) fn is_sensitive(text: &str) -> bool {
+    looks_secret(text) || looks_credential(text) || is_personal(text)
 }
 
 fn clip(text: &str) -> &str {
@@ -163,6 +189,7 @@ impl Builder {
         let sound = graphemes(&snippet) >= MIN_SNIPPET_GRAPHEMES
             && is_wordy(&snippet)
             && !looks_secret(&snippet)
+            && !looks_credential(&snippet)
             && self.seen.insert(snippet.to_lowercase());
         if sound {
             self.chars += snippet.chars().count();

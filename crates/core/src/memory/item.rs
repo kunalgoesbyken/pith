@@ -39,6 +39,10 @@ impl Item {
         (oldest..=newest).contains(&self.at)
     }
 
+    pub(crate) fn stale(&self, now: u64) -> bool {
+        self.at < now.saturating_sub(super::RETENTION.as_secs())
+    }
+
     pub(crate) fn bytes(&self) -> usize {
         self.text.len() + self.app.len() + self.title.len()
     }

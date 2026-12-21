@@ -1,5 +1,8 @@
 use super::clock::Zone;
-use super::{Entry, Kind, MAX_TEXT_CHARS, MAX_TITLE_CHARS, day_label, strip_tags, tidy};
+use super::{
+    Entry, Kind, MAX_TEXT_CHARS, MAX_TITLE_CHARS, day_label, public_only, strip_tags, tidy,
+};
+use crate::recent::is_sensitive;
 
 const NAME_CHARS: usize = 40;
 const PREVIEW_CHARS: usize = 500;
@@ -38,7 +41,7 @@ fn preview(body: &str, html: bool) -> String {
         if is_quote_start(line) {
             break;
         }
-        if !line.starts_with('>') && !line.is_empty() {
+        if !line.starts_with('>') && !line.is_empty() && !is_sensitive(line) {
             kept.push(line);
         }
     }
@@ -46,7 +49,7 @@ fn preview(body: &str, html: bool) -> String {
 }
 
 pub fn letter_entry(kind: Kind, letter: &Letter, zone: Zone<'_>) -> Entry {
-    let subject = tidy(&letter.subject, MAX_TITLE_CHARS);
+    let subject = public_only(tidy(&letter.subject, MAX_TITLE_CHARS));
     let subject = if subject.is_empty() {
         "No subject".to_string()
     } else {

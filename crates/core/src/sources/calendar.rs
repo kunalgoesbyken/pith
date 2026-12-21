@@ -1,7 +1,9 @@
 use super::clock::Zone;
 use super::{
-    Entry, Kind, MAX_TEXT_CHARS, MAX_TITLE_CHARS, clock_label, day_label, plain_text, tidy,
+    Entry, Kind, MAX_TEXT_CHARS, MAX_TITLE_CHARS, clock_label, day_label, plain_text, public_only,
+    tidy,
 };
+use crate::recent::is_sensitive;
 
 const MAX_PEOPLE: usize = 5;
 const MAX_NOTE_LINES: usize = 6;
@@ -42,13 +44,13 @@ fn note_lines(notes: &str) -> Vec<String> {
     plain_text(notes)
         .lines()
         .map(|line| tidy(line, NOTE_LINE_CHARS))
-        .filter(|line| !line.is_empty())
+        .filter(|line| !line.is_empty() && !is_sensitive(line))
         .take(MAX_NOTE_LINES)
         .collect()
 }
 
 pub fn appointment_entry(kind: Kind, appointment: &Appointment, zone: Zone<'_>) -> Entry {
-    let title = tidy(&appointment.title, MAX_TITLE_CHARS);
+    let title = public_only(tidy(&appointment.title, MAX_TITLE_CHARS));
     let title = if title.is_empty() {
         "Event".to_string()
     } else {
@@ -60,7 +62,7 @@ pub fn appointment_entry(kind: Kind, appointment: &Appointment, zone: Zone<'_>) 
         when.push_str(&clock_label(appointment.start));
     }
     let mut lines = vec![title.clone(), when];
-    let place = tidy(&appointment.place, PLACE_CHARS);
+    let place = public_only(tidy(&appointment.place, PLACE_CHARS));
     if !place.is_empty() {
         lines.push(format!("At {place}"));
     }

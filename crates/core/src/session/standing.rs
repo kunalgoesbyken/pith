@@ -101,7 +101,13 @@ impl Standing {
         self.app.as_deref()
     }
 
+    pub fn clear_recollection(&mut self) {
+        self.recollection = None;
+    }
+
     pub fn note_source(&mut self, source: Option<&Attribution>, now: Instant) {
+        self.recollection
+            .take_if(|held| now.saturating_duration_since(held.at) > FORGET_WITHIN);
         let Some(source) = source else { return };
         if let Some(item) = &source.item {
             self.recollection = Some(Recollection {

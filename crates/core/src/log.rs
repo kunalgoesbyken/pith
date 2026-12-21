@@ -8,7 +8,12 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use crate::Completion;
 use crate::redact::HIDDEN;
 
-static SINK: OnceLock<Mutex<File>> = OnceLock::new();
+struct Sink {
+    file: File,
+    written: u64,
+}
+
+static SINK: OnceLock<Mutex<Sink>> = OnceLock::new();
 static PATH: OnceLock<PathBuf> = OnceLock::new();
 static SEEN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 const MAX_DISTINCT_LINES: usize = 256;
@@ -19,16 +24,37 @@ pub fn init_log(path: &Path) {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let keep = std::fs::metadata(path).is_ok_and(|m| m.len() < MAX_LOG_BYTES);
-    let file = OpenOptions::new()
+    let known = std::fs::metadata(path).map_or(0, |m| m.len());
+    let keep = known < MAX_LOG_BYTES;
+    if let Ok(file) = open_sink(path, keep) {
+        let written = if keep { known } else { 0 };
+        let _ = PATH.set(path.to_path_buf());
+        let _ = SINK.set(Mutex::new(Sink { file, written }));
+    }
+}
+
+fn open_sink(path: &Path, keep: bool) -> std::io::Result<File> {
+    OpenOptions::new()
         .create(true)
         .write(true)
         .append(keep)
         .truncate(!keep)
-        .open(path);
-    if let Ok(file) = file {
-        let _ = SINK.set(Mutex::new(file));
-        let _ = PATH.set(path.to_path_buf());
+        .open(path)
+}
+
+impl Sink {
+    fn write(&mut self, bytes: &[u8]) {
+        let size = bytes.len() as u64;
+        if self.written + size > MAX_LOG_BYTES
+            && let Some(path) = PATH.get()
+            && let Ok(file) = open_sink(path, false)
+        {
+            self.file = file;
+            self.written = 0;
+        }
+        if self.file.write_all(bytes).is_ok() {
+            self.written += size;
+        }
     }
 }
 
@@ -79,11 +105,11 @@ pub fn log(line: &str) {
         .map(|d| d.as_millis())
         .unwrap_or_default();
     let entry = format!("{millis} {line}\n");
-    eprint!("{entry}");
+    let _ = std::io::stderr().write_all(entry.as_bytes());
     if let Some(sink) = SINK.get()
-        && let Ok(mut file) = sink.lock()
+        && let Ok(mut sink) = sink.lock()
     {
-        let _ = file.write_all(entry.as_bytes());
+        sink.write(entry.as_bytes());
     }
 }
 

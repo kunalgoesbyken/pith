@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::recipient::Recipient;
 use super::sentence::Sentence;
+use crate::config::stored::{check_version, lenient};
 use crate::{AppCatalog, Config, app_name};
 
 pub const CAPACITY: usize = 200;
@@ -61,16 +62,20 @@ struct Record {
 #[derive(Serialize, Deserialize)]
 struct PersonRecord {
     key: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     entry: Vec<Record>,
 }
 
 #[derive(Serialize, Deserialize)]
 struct Document {
     version: u32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     entry: Vec<Record>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "lenient"
+    )]
     person: Vec<PersonRecord>,
 }
 
@@ -193,9 +198,7 @@ impl StyleMemory {
 
     pub fn parse(source: &str, apps: &AppCatalog) -> Result<Self, String> {
         let document: Document = toml_edit::de::from_str(source).map_err(|e| e.to_string())?;
-        if document.version != VERSION {
-            return Err(format!("unknown style memory version {}", document.version));
-        }
+        check_version(document.version, VERSION, "style memory")?;
         let mut memory = Self::default();
         for record in document.entry {
             if let Some(sentence) = Sentence::learnable(&record.text) {

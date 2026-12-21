@@ -13,10 +13,9 @@ fn scratch(name: &str) -> PathBuf {
 fn loading_a_missing_file_writes_the_defaults() {
     let dir = scratch("missing");
     let path = dir.join("nested").join("config.toml");
-    assert_eq!(
-        Config::load(&path, &AppCatalog::EMPTY).unwrap(),
-        Config::default()
-    );
+    let loaded = Config::load_recovering(&path, &AppCatalog::EMPTY);
+    assert!(loaded.is_clean());
+    assert_eq!(loaded.config, Config::default());
     assert_eq!(
         Config::from_toml(&std::fs::read_to_string(&path).unwrap(), &AppCatalog::EMPTY).unwrap(),
         Config::default()
@@ -34,7 +33,7 @@ fn loading_never_replaces_a_file_it_cannot_read() {
         .collect();
     for broken in [utf16, b"max_words = 0".to_vec(), b"= [".to_vec()] {
         std::fs::write(&path, &broken).unwrap();
-        assert!(Config::load(&path, &AppCatalog::EMPTY).is_err());
+        assert!(!Config::load_recovering(&path, &AppCatalog::EMPTY).is_clean());
         assert_eq!(std::fs::read(&path).unwrap(), broken);
     }
     let _ = std::fs::remove_dir_all(&dir);
@@ -49,7 +48,7 @@ fn a_byte_order_mark_and_windows_line_endings_load() {
         "\u{feff}max_words = 3\r\n# note\r\ndebounce_ms = 90\r\n",
     )
     .unwrap();
-    let config = Config::load(&path, &AppCatalog::EMPTY).unwrap();
+    let config = Config::load_recovering(&path, &AppCatalog::EMPTY).config;
     assert_eq!((config.max_words, config.debounce_ms), (3, 90));
     let _ = std::fs::remove_dir_all(&dir);
 }

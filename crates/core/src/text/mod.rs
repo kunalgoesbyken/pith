@@ -146,21 +146,50 @@ pub fn continue_window(previous: &str, current: &str, lookback: usize) -> String
     joined[cut..].to_string()
 }
 
+fn overlap(previous: &str, current: &str) -> usize {
+    let wanted: Vec<char> = current.chars().collect();
+    if wanted.is_empty() {
+        return 0;
+    }
+    let mut fallback = vec![0usize; wanted.len()];
+    let mut matched = 0;
+    for (at, c) in wanted.iter().enumerate().skip(1) {
+        while matched > 0 && wanted[matched] != *c {
+            matched = fallback[matched - 1];
+        }
+        if wanted[matched] == *c {
+            matched += 1;
+        }
+        fallback[at] = matched;
+    }
+    matched = 0;
+    for c in previous.chars() {
+        if matched == wanted.len() {
+            matched = fallback[matched - 1];
+        }
+        while matched > 0 && wanted[matched] != c {
+            matched = fallback[matched - 1];
+        }
+        if wanted[matched] == c {
+            matched += 1;
+        }
+    }
+    matched
+}
+
 fn join_window(previous: &str, current: &str, min_overlap: usize) -> String {
     if current.starts_with(previous) {
         return current.to_string();
     }
-    let mut remaining = previous.chars().count();
-    for (start, _) in previous.char_indices() {
-        if remaining < min_overlap {
-            break;
-        }
-        if current.starts_with(&previous[start..]) {
-            return format!("{previous}{}", &current[previous.len() - start..]);
-        }
-        remaining -= 1;
+    let shared = overlap(previous, current);
+    if shared == 0 || shared < min_overlap {
+        return current.to_string();
     }
-    current.to_string()
+    let skip = current
+        .char_indices()
+        .nth(shared)
+        .map_or(current.len(), |(index, _)| index);
+    format!("{previous}{}", &current[skip..])
 }
 
 pub fn split_partial(before: &str) -> (&str, &str) {

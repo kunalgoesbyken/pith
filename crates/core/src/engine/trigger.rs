@@ -2,7 +2,7 @@ use super::{Action, Engine, Phase};
 use crate::context::field::FieldKey;
 use crate::context::policy::{check_forced, enough_context};
 use crate::text::shorthand::{RoughNote, rough_note};
-use crate::{FieldSnapshot, SkipReason, check};
+use crate::{FieldSnapshot, SkipReason, TriggerMode, check};
 
 pub(super) struct Asked {
     key: FieldKey,
@@ -54,6 +54,13 @@ impl Engine {
             Err(SkipReason::TooShort) if reply => Ok(()),
             verdict => verdict,
         }
+    }
+
+    pub(super) fn autosuggestible(&self, field: &FieldSnapshot) -> bool {
+        self.config.trigger_mode == TriggerMode::Auto
+            && self.replacing.is_none()
+            && field.placement.is_some()
+            && !self.ignores.is_paused(&field.app)
     }
 
     pub(super) fn suppressed(&self, field: &FieldSnapshot) -> bool {

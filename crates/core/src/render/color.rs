@@ -1,10 +1,8 @@
-use serde::Serialize;
-
 const CHANNEL_SHIFTS: [u32; 3] = [16, 8, 0];
 const BGR_SHIFTS: [u32; 3] = [0, 8, 16];
 pub const CHANNEL_MAX: u32 = 255;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Rgb(pub u32);
 
 impl Rgb {

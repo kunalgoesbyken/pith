@@ -2,7 +2,7 @@ use std::path::Path;
 
 use toml_edit::{Array, DocumentMut, Item, Value, value};
 
-use super::Config;
+use super::{Config, MODEL_FILE_MISSING};
 use super::stored::{expire_copies, read, remove_if_present, reserve_aside, write_atomically};
 use crate::apps::AppCatalog;
 use crate::log::log;
@@ -51,6 +51,17 @@ fn joined(entries: &[(String, Item)]) -> String {
 }
 
 impl Recovered {
+    fn with_model_file_checked(mut self) -> Self {
+        if self.config.model_path.as_deref().is_some_and(|path| !path.is_file()) {
+            self.config.model_path = None;
+            self.ignored.push(Ignored {
+                key: "model_path".to_string(),
+                reason: MODEL_FILE_MISSING.to_string(),
+            });
+        }
+        self
+    }
+
     pub fn is_clean(&self) -> bool {
         self.ignored.is_empty() && self.unreadable.is_none()
     }
@@ -98,7 +109,11 @@ impl Recovered {
 
 impl Config {
     pub fn recover(source: &str, apps: &'static AppCatalog) -> Recovered {
-        if let Ok(config) = Self::from_toml(source, apps) {
+        Self::recover_unchecked(source, apps).with_model_file_checked()
+    }
+
+    pub(crate) fn recover_unchecked(source: &str, apps: &'static AppCatalog) -> Recovered {
+        if let Ok(config) = Self::parsed(source, apps) {
             return Recovered {
                 config,
                 ignored: Vec::new(),
@@ -121,7 +136,7 @@ impl Config {
             }
         }
         let config = loop {
-            match Self::from_toml(&joined(&kept), apps) {
+            match Self::parsed(&joined(&kept), apps) {
                 Ok(config) => break config,
                 Err(_) if kept.is_empty() => break Self::with_apps(apps),
                 Err(error) => {
@@ -152,11 +167,11 @@ impl Config {
                 .filter(|(index, _)| index != skipped)
                 .map(|(_, entry)| entry.clone())
                 .collect();
-            Self::from_toml(&joined(&rest), apps).is_ok()
+            Self::parsed(&joined(&rest), apps).is_ok()
         };
         let wrong_alone = |index: &usize| {
             let (key, item) = &kept[*index];
-            Self::from_toml(&single(key, item), apps).is_err()
+            Self::parsed(&single(key, item), apps).is_err()
         };
         (0..kept.len())
             .rev()
@@ -207,7 +222,7 @@ impl Config {
             _ => (Array::new(), false),
         };
         let list = Item::Value(Value::Array(kept));
-        if Self::from_toml(&single(key, &list), apps).is_ok() {
+        if Self::parsed(&single(key, &list), apps).is_ok() {
             document.insert(key, list);
             whole
         } else {

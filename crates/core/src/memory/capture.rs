@@ -3,8 +3,8 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::{Kind, NOTES_PER_LOOK, Note};
 use crate::context::title;
 use crate::context::typed::TypedRun;
-use crate::recent::{Glimpse, is_guarded, looks_secret, may_keep, snippets};
-use crate::style::{Sentence, is_personal};
+use crate::recent::{Glimpse, is_guarded, is_sensitive, may_keep, snippets};
+use crate::style::Sentence;
 use crate::text::{is_finished, open_sentence};
 use crate::{Config, FieldSnapshot, app_name};
 
@@ -23,10 +23,6 @@ fn may_write(field: &FieldSnapshot, config: &Config) -> bool {
         && !field.composing
         && !field.private_window
         && !config.is_blocked(&field.app)
-}
-
-fn keepable(text: &str) -> bool {
-    !is_personal(text) && !looks_secret(text)
 }
 
 fn note(text: &str, field: &FieldSnapshot) -> Option<Note> {
@@ -124,7 +120,7 @@ pub(crate) fn seen(glimpse: &Glimpse, config: &Config) -> Vec<Note> {
     let title = title::key(&glimpse.title);
     snippets(&glimpse.text)
         .into_iter()
-        .filter(|snippet| keepable(snippet))
+        .filter(|snippet| !is_sensitive(snippet))
         .take(NOTES_PER_LOOK)
         .map(|text| Note {
             kind: Kind::Saw,

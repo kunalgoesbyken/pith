@@ -1,12 +1,51 @@
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
+use serde::de::IgnoredAny;
+use serde::{Deserialize, Deserializer};
 use toml_edit::{Array, DocumentMut, Item, Table, Value};
 
 use crate::config::Config;
 use crate::log::log;
 use crate::style::{Vault, VaultError};
+
+static WRITES: Mutex<()> = Mutex::new(());
+
+pub(crate) fn exclusive<T>(work: impl FnOnce() -> T) -> T {
+    let _held = WRITES.lock().unwrap_or_else(PoisonError::into_inner);
+    work()
+}
+
+pub(crate) fn check_version(found: u32, current: u32, what: &str) -> Result<(), String> {
+    if found > current {
+        return Err(format!("unknown {what} version {found}"));
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Record<T> {
+    Kept(T),
+    Skipped(IgnoredAny),
+}
+
+pub(crate) fn lenient<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    let records = Vec::<Record<T>>::deserialize(deserializer)?;
+    Ok(records
+        .into_iter()
+        .filter_map(|record| match record {
+            Record::Kept(kept) => Some(kept),
+            Record::Skipped(_) => None,
+        })
+        .collect())
+}
 
 fn describe(value: &Value) -> String {
     value.clone().decorated("", "").to_string()
@@ -198,8 +237,9 @@ fn stamp_now(path: &Path) {
 
 pub(crate) fn set_aside(path: &Path) -> Result<PathBuf, String> {
     let target = reserve_aside(path);
-    std::fs::rename(path, &target).map_err(|error| error.to_string())?;
-    stamp_now(&target);
+    let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+    write_private(&target, &bytes).map_err(|error| error.to_string())?;
+    remove_if_present(path)?;
     Ok(target)
 }
 
@@ -298,6 +338,10 @@ fn stage(file: io::Result<std::fs::File>, bytes: &[u8], temporary: &Path) -> io:
 }
 
 pub fn write_atomically(path: &Path, text: &str) -> io::Result<()> {
+    exclusive(|| write_atomically_held(path, text))
+}
+
+pub(crate) fn write_atomically_held(path: &Path, text: &str) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -349,10 +393,12 @@ pub(crate) fn remove_if_present(path: &Path) -> Result<(), String> {
 }
 
 pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
-        private_directory(parent)?;
-    }
-    let temporary = beside(path, STAGING);
-    stage(private_file(&temporary), bytes, &temporary)?;
-    publish(&temporary, path)
+    exclusive(|| {
+        if let Some(parent) = path.parent() {
+            private_directory(parent)?;
+        }
+        let temporary = beside(path, STAGING);
+        stage(private_file(&temporary), bytes, &temporary)?;
+        publish(&temporary, path)
+    })
 }

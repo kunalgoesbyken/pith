@@ -5,26 +5,21 @@ use super::{Action, Engine, Phase};
 use crate::context::expand::build_expansion;
 use crate::context::policy::enough_context;
 use crate::{
-    Completion, CompletionRequest, FieldSnapshot, Gate, Primer, Recalled, TriggerMode, build,
+    Completion, CompletionRequest, FieldSnapshot, Gate, Primer, Recalled, build,
     build_reply, check, reply_suggestion, suggestion,
 };
 
 impl Engine {
     pub(super) fn schedule(&mut self, out: &mut Vec<Action>) {
         let Some(field) = &self.field else { return };
-        if self.replacing.is_some() {
-            return;
-        }
         let dismissed = self
             .dismissed
             .as_ref()
             .is_some_and(|dismissal| dismissal.holds(field));
         if dismissed
-            || self.config.trigger_mode == TriggerMode::Manual
-            || field.placement.is_none()
+            || !self.autosuggestible(field)
             || check(field, &self.config).is_err()
             || !enough_context(field, &self.config)
-            || self.ignores.is_paused(&field.app)
         {
             return;
         }

@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 use super::{Item, Kind, MAX_BYTES, MAX_ITEMS, Note, RETENTION, SAVED_PER_WINDOW};
 use crate::Config;
 use crate::config::stored::{
-    ASIDE_KEPT, erase_owned, expire_asides, open_sealed, owns, remove_asides, save_sealed,
+    ASIDE_KEPT, check_version, erase_owned, expire_asides, lenient, open_sealed, owns,
+    remove_asides, save_sealed,
 };
 use crate::log::log;
 use crate::style::Vault;
@@ -17,9 +18,9 @@ const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 #[derive(Serialize, Deserialize)]
 struct Document {
     version: u32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     item: Vec<Item>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     gone: Vec<Gone>,
 }
 
@@ -50,9 +51,7 @@ pub struct MemoryStore {
 
 fn parse(source: &str) -> Result<Document, String> {
     let document: Document = toml_edit::de::from_str(source).map_err(|error| error.to_string())?;
-    if document.version != VERSION {
-        return Err(format!("unknown memory version {}", document.version));
-    }
+    check_version(document.version, VERSION, "memory")?;
     Ok(document)
 }
 
@@ -210,7 +209,7 @@ impl MemoryStore {
     fn trim(&mut self, now: u64) {
         let oldest = now.saturating_sub(RETENTION.as_secs());
         let before = self.items.len();
-        self.items.retain(|item| item.fresh(now));
+        self.items.retain(|item| !item.stale(now));
         let expired = before - self.items.len();
         self.gone.retain(|gone| gone.at >= oldest);
         let surplus = self.gone.len().saturating_sub(MAX_ITEMS);

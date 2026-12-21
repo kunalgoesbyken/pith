@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Config;
 use crate::civil::civil_from_days;
-use crate::recent::Window;
+use crate::recent::{Window, looks_secret};
 
 pub use calendar::{Appointment, appointment_entry};
 pub use clock::Zone;
@@ -77,11 +77,14 @@ impl Entry {
         self.title.len() + self.text.len()
     }
 
-    pub(crate) fn expired(&self, now: u64) -> bool {
+    pub(crate) fn stale(&self, now: u64) -> bool {
         let keep = self.kind.keep_days() * DAY;
-        let ahead = self.kind.ahead_days() * DAY;
         self.at < now.saturating_sub(keep.unsigned_abs())
-            || self.at > now.saturating_add(ahead.unsigned_abs())
+    }
+
+    pub(crate) fn expired(&self, now: u64) -> bool {
+        let ahead = self.kind.ahead_days() * DAY;
+        self.stale(now) || self.at > now.saturating_add(ahead.unsigned_abs())
     }
 }
 
@@ -131,6 +134,14 @@ impl Sources {
                 config.uses_source(entry.kind) && !entry.expired(now)
             })
             .map(|(_, window)| window)
+    }
+}
+
+pub(crate) fn public_only(text: String) -> String {
+    if looks_secret(&text) {
+        String::new()
+    } else {
+        text
     }
 }
 

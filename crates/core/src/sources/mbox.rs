@@ -6,6 +6,7 @@ use crate::civil::days_from_civil;
 pub const MAX_MBOX_BYTES: usize = 2 * 1024 * 1024;
 const MAX_MESSAGES: usize = 300;
 const MAX_HEADER_BYTES: usize = 64 * 1024;
+const MAX_ENCODED_WORD: usize = 256;
 const MAX_DEPTH: usize = 3;
 const DELETED: u32 = 0x0008;
 
@@ -14,7 +15,7 @@ struct Headers(Vec<(String, String)>);
 impl Headers {
     fn parse(block: &str) -> Self {
         let mut pairs: Vec<(String, String)> = Vec::new();
-        for line in block.lines().take(MAX_HEADER_BYTES) {
+        for line in block.lines() {
             if line.starts_with([' ', '\t']) {
                 if let Some((_, value)) = pairs.last_mut() {
                     value.push(' ');
@@ -47,10 +48,10 @@ fn split_head(text: &str) -> (&str, &str) {
         if line.trim_end_matches(['\r', '\n']).is_empty() {
             return (&text[..offset], &text[offset + line.len()..]);
         }
-        offset += line.len();
-        if offset > MAX_HEADER_BYTES {
-            break;
+        if offset + line.len() > MAX_HEADER_BYTES {
+            return (&text[..offset], "");
         }
+        offset += line.len();
     }
     (text, "")
 }
@@ -133,6 +134,12 @@ fn text_of_bytes(bytes: &[u8], charset: &str) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
+fn encoded_word(remainder: &str) -> Option<(&str, &str)> {
+    let window = remainder.as_bytes().get(..MAX_ENCODED_WORD + 2).unwrap_or(remainder.as_bytes());
+    let end = window.windows(2).position(|pair| pair == b"?=")?;
+    Some((&remainder[..end], &remainder[end + 2..]))
+}
+
 fn decode_words(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
@@ -144,7 +151,7 @@ fn decode_words(text: &str) -> String {
         let decoded = match (
             charset,
             kind,
-            remainder.and_then(|text| text.split_once("?=")),
+            remainder.and_then(encoded_word),
         ) {
             (Some(charset), Some(kind), Some((data, after))) => {
                 let bytes = match kind {

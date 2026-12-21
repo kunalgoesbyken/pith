@@ -1,19 +1,12 @@
 use std::ops::Range;
 
+use icu_properties::props::BidiClass;
+use icu_properties::{CodePointMapData, CodePointMapDataBorrowed};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::types::Rect;
 
-const RTL_RANGES: [(u32, u32); 8] = [
-    (0x0590, 0x08FF),
-    (0xFB1D, 0xFDFF),
-    (0xFE70, 0xFEFF),
-    (0x10800, 0x10FFF),
-    (0x1E800, 0x1EFFF),
-    (0x200F, 0x200F),
-    (0x202B, 0x202B),
-    (0x202E, 0x202E),
-];
+const BIDI: CodePointMapDataBorrowed<'static, BidiClass> = CodePointMapData::new();
 
 #[derive(Clone, Copy, Debug)]
 pub struct Flow {
@@ -35,16 +28,22 @@ pub struct Line {
 }
 
 pub fn is_rtl(text: &str) -> bool {
-    text.chars()
-        .find(|c| c.is_alphabetic() || is_rtl_char(*c))
-        .is_some_and(is_rtl_char)
+    text.chars().find_map(strong_direction).unwrap_or(false)
 }
 
-fn is_rtl_char(c: char) -> bool {
-    let code = c as u32;
-    RTL_RANGES
-        .iter()
-        .any(|(low, high)| (*low..=*high).contains(&code))
+fn strong_direction(c: char) -> Option<bool> {
+    match BIDI.get(c) {
+        BidiClass::RightToLeft
+        | BidiClass::ArabicLetter
+        | BidiClass::RightToLeftEmbedding
+        | BidiClass::RightToLeftOverride
+        | BidiClass::RightToLeftIsolate => Some(true),
+        BidiClass::LeftToRight
+        | BidiClass::LeftToRightEmbedding
+        | BidiClass::LeftToRightOverride
+        | BidiClass::LeftToRightIsolate => Some(false),
+        _ => None,
+    }
 }
 
 pub fn intersect(a: Rect, b: Rect) -> Option<Rect> {

@@ -2,12 +2,13 @@ use std::collections::HashMap;
 
 use crate::AppCatalog;
 
-pub struct IgnoreTracker {
+pub(super) struct IgnoreTracker {
     apps: &'static AppCatalog,
     counts: HashMap<String, u32>,
     paused: Vec<(String, String)>,
 }
 
+#[cfg(test)]
 impl Default for IgnoreTracker {
     fn default() -> Self {
         Self::new(&AppCatalog::EMPTY)
@@ -15,7 +16,7 @@ impl Default for IgnoreTracker {
 }
 
 impl IgnoreTracker {
-    pub fn new(apps: &'static AppCatalog) -> Self {
+    pub(super) fn new(apps: &'static AppCatalog) -> Self {
         Self {
             apps,
             counts: HashMap::new(),
@@ -27,7 +28,7 @@ impl IgnoreTracker {
         self.apps.id_of(app)
     }
 
-    pub fn ignored(&mut self, app: &str, limit: u32) -> bool {
+    pub(super) fn ignored(&mut self, app: &str, limit: u32) -> bool {
         let key = self.key(app);
         if self.paused.iter().any(|(paused, _)| *paused == key) {
             return false;
@@ -42,11 +43,11 @@ impl IgnoreTracker {
         true
     }
 
-    pub fn accepted(&mut self, app: &str) {
+    pub(super) fn accepted(&mut self, app: &str) {
         self.counts.remove(&self.key(app));
     }
 
-    pub fn resume(&mut self, app: &str) -> bool {
+    pub(super) fn resume(&mut self, app: &str) -> bool {
         let key = self.key(app);
         self.counts.remove(&key);
         let before = self.paused.len();
@@ -54,16 +55,16 @@ impl IgnoreTracker {
         self.paused.len() != before
     }
 
-    pub fn in_a_row(&self, app: &str) -> u32 {
+    pub(super) fn in_a_row(&self, app: &str) -> u32 {
         self.counts.get(&self.key(app)).copied().unwrap_or_default()
     }
 
-    pub fn is_paused(&self, app: &str) -> bool {
+    pub(super) fn is_paused(&self, app: &str) -> bool {
         let key = self.key(app);
         self.paused.iter().any(|(paused, _)| *paused == key)
     }
 
-    pub fn paused(&self) -> Vec<String> {
+    pub(super) fn paused(&self) -> Vec<String> {
         self.paused.iter().map(|(_, name)| name.clone()).collect()
     }
 }

@@ -4,7 +4,7 @@ use super::correction::Offer;
 use super::{Action, Engine, Phase};
 use crate::context::field::FieldKey;
 use crate::facts::Typed;
-use crate::{Attribution, Correction, FieldSnapshot, TriggerMode, check};
+use crate::{Attribution, Correction, FieldSnapshot, check};
 
 const BOUNDARIES: [char; 5] = [' ', '.', ',', ';', '!'];
 const NUMBER_JOINERS: [char; 2] = ['.', ','];
@@ -12,12 +12,9 @@ const NUMBER_JOINERS: [char; 2] = ['.', ','];
 impl Engine {
     pub(super) fn fact_cue(&self, field: &FieldSnapshot) -> Option<Correction> {
         let wanted = self.config.uses_fact_check()
-            && self.replacing.is_none()
-            && self.config.trigger_mode == TriggerMode::Auto
-            && field.placement.is_some()
+            && self.autosuggestible(field)
             && !field.private_window
-            && check(field, &self.config).is_ok()
-            && !self.ignores.is_paused(&field.app);
+            && check(field, &self.config).is_ok();
         if !wanted {
             return None;
         }
