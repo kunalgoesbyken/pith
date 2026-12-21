@@ -122,11 +122,8 @@ pub fn remove_model(dir: &Path, spec: &ModelSpec) -> io::Result<()> {
 }
 
 pub fn partial_path(spec: &ModelSpec, dir: &Path) -> PathBuf {
-    dir.join(format!(
-        "{}.{}.part",
-        spec.file,
-        &spec.sha256[..PARTIAL_TAG_CHARS]
-    ))
+    let tag = spec.sha256.get(..PARTIAL_TAG_CHARS).unwrap_or(spec.sha256);
+    dir.join(format!("{}.{}.part", spec.file, tag))
 }
 
 struct Fault {
@@ -215,6 +212,16 @@ fn network_fault(error: ureq::Error) -> Fault {
         | ureq::Error::ConnectionFailed => Fault::resumable(OFFLINE),
         other => Fault::resumable(format!("The download failed: {other}")),
     }
+}
+
+pub(crate) fn is_intact(
+    path: &Path,
+    spec: &ModelSpec,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<bool, Failure> {
+    let mut hasher = Sha256::new();
+    hash_saved(path, &mut hasher, cancelled)?;
+    Ok(verify(spec, spec.bytes, hasher).is_ok())
 }
 
 pub fn files_ready(dir: &Path, files: &[ModelSpec]) -> bool {

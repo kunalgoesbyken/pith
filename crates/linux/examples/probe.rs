@@ -3,7 +3,7 @@ mod probe {
     use std::process::ExitCode;
     use std::sync::mpsc::channel;
 
-    use pith_core::{Config, FieldSnapshot};
+    use pith_core::{Config, FieldSnapshot, Placement, Rect};
     use pith_linux::{APPS, Consent, Held, Quit, Reader, Reading, Report, sources};
 
     const ALLOW_ACCESSIBILITY: &str = "--allow-accessibility";
@@ -33,10 +33,38 @@ mod probe {
         Ok(Options { consent, config })
     }
 
-    fn describe(field: &FieldSnapshot) -> serde_json::Result<String> {
-        let mut value = serde_json::to_value(field)?;
-        value["nearby"] = serde_json::json!(field.nearby.fit(usize::MAX));
-        serde_json::to_string(&value)
+    fn rect(rect: Rect) -> serde_json::Value {
+        serde_json::json!({
+            "x": rect.x,
+            "y": rect.y,
+            "width": rect.width,
+            "height": rect.height,
+        })
+    }
+
+    fn placement(placement: Placement) -> serde_json::Value {
+        match placement {
+            Placement::Inline(at) => serde_json::json!({ "Inline": rect(at) }),
+            Placement::Anchored(at) => serde_json::json!({ "Anchored": rect(at) }),
+            Placement::BelowCaret(at) => serde_json::json!({ "BelowCaret": rect(at) }),
+        }
+    }
+
+    fn describe(field: &FieldSnapshot) -> String {
+        serde_json::json!({
+            "field_id": field.field_id,
+            "app": field.app,
+            "before": field.before,
+            "after": field.after.text(),
+            "has_selection": field.has_selection,
+            "is_password": field.is_password,
+            "composing": field.composing,
+            "private_window": field.private_window,
+            "language": field.language,
+            "placement": field.placement.map(placement),
+            "nearby": field.nearby.fit(usize::MAX),
+        })
+        .to_string()
     }
 
     pub fn run() -> ExitCode {
@@ -77,13 +105,7 @@ mod probe {
         for reading in received {
             match reading {
                 Ok(Report::Inserted(_)) => {}
-                Ok(Report::Reading(Reading::Field(field), _)) => match describe(&field) {
-                    Ok(line) => println!("{line}"),
-                    Err(error) => {
-                        eprintln!("{error}");
-                        return ExitCode::FAILURE;
-                    }
-                },
+                Ok(Report::Reading(Reading::Field(field), _)) => println!("{}", describe(&field)),
                 Ok(Report::Reading(Reading::Nothing, _)) => println!("null"),
                 Err(error) => {
                     eprintln!("{error}");

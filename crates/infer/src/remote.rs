@@ -6,6 +6,7 @@ use pith_core::{
 use serde::Deserialize;
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(3);
+const API_VERSION: &str = "/v1";
 
 pub struct RemoteCompleter {
     url: String,
@@ -34,10 +35,16 @@ impl RemoteCompleter {
     pub fn new(url: &str, model: Option<String>) -> Self {
         let agent = ureq::Agent::config_builder()
             .timeout_global(Some(REQUEST_TIMEOUT))
+            .max_redirects(0)
             .build()
             .into();
+        let base = url.trim_end_matches('/');
         Self {
-            url: url.trim_end_matches('/').to_string(),
+            url: base
+                .strip_suffix(API_VERSION)
+                .unwrap_or(base)
+                .trim_end_matches('/')
+                .to_string(),
             model,
             agent,
         }
@@ -62,7 +69,7 @@ impl Completer for RemoteCompleter {
         }
         let response: Response = self
             .agent
-            .post(&format!("{}/v1/completions", self.url))
+            .post(&format!("{}{API_VERSION}/completions", self.url))
             .send_json(&body)
             .map_err(|e| hide_remote(&e.to_string(), &self.url))?
             .body_mut()

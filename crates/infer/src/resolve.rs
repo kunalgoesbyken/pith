@@ -1,10 +1,27 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
-use pith_core::{Config, Model, ModelPreset, Transfer, available_cores};
+use pith_core::{Config, Model, ModelPreset, ModelSpec, Transfer, available_cores};
 
 use crate::Failure;
-use crate::models::{download, find_local};
+use crate::models::{download, find_local, is_intact, remove_model};
 use crate::worker::{Backend, avx_build_would_run, cpu_supported};
+
+static LOAD_FAILURE: Mutex<Option<(PathBuf, String)>> = Mutex::new(None);
+
+#[cfg(feature = "llama")]
+pub(crate) fn note_load_failure(path: &Path, error: &str) {
+    *LOAD_FAILURE.lock().unwrap_or_else(PoisonError::into_inner) =
+        Some((path.to_path_buf(), error.to_string()));
+}
+
+fn take_load_failure(path: &Path) -> Option<String> {
+    LOAD_FAILURE
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take_if(|(failed, _)| failed == path)
+        .map(|(_, error)| error)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Stage {
@@ -19,6 +36,26 @@ impl From<&Stage> for Model {
             Stage::Loading { .. } => Self::Loading,
         }
     }
+}
+
+fn catalog_file(
+    spec: &ModelSpec,
+    models: &Path,
+    superseded: &dyn Fn() -> bool,
+    on_stage: &dyn Fn(Stage),
+) -> Result<PathBuf, Failure> {
+    if let Some(path) = find_local(models, spec) {
+        let Some(error) = take_load_failure(&path) else {
+            return Ok(path);
+        };
+        if is_intact(&path, spec, superseded)? {
+            return Err(Failure::once(error));
+        }
+        remove_model(models, spec).map_err(|error| Failure::from(error.to_string()))?;
+    }
+    download(spec, models, superseded, &|transfer| {
+        on_stage(Stage::Downloading(transfer))
+    })
 }
 
 pub fn resolve_backend(
@@ -43,15 +80,9 @@ pub fn resolve_backend(
         Failure::once(format!("this CPU lacks {missing}, which the built-in model needs; {instead}"))
     })?;
     let spec = config.preset(recommended).spec();
-    let model_path = match config
-        .model_path
-        .clone()
-        .or_else(|| find_local(models, spec))
-    {
+    let model_path = match config.model_path.clone() {
         Some(path) => path,
-        None => download(spec, models, superseded, &|transfer| {
-            on_stage(Stage::Downloading(transfer))
-        })?,
+        None => catalog_file(spec, models, superseded, on_stage)?,
     };
     on_stage(Stage::Loading {
         file: model_path

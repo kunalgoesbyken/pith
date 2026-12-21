@@ -1,7 +1,7 @@
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use pith_core::{Completer, Completion, CompletionRequest, Config, InferenceRuntime};
@@ -39,6 +39,7 @@ pub struct Worker {
     jobs: Sender<Message>,
     latest: Arc<AtomicU64>,
     reloads: Arc<AtomicU64>,
+    gate: Arc<Gate>,
     exited: Receiver<()>,
 }
 
@@ -52,9 +53,11 @@ impl Worker {
         let (jobs, rx) = channel();
         let latest = Arc::new(AtomicU64::new(0));
         let reloads = Arc::new(AtomicU64::new(0));
+        let gate = Arc::new(Gate::default());
         let signals = Signals {
             latest: latest.clone(),
             reloads: reloads.clone(),
+            gate: gate.clone(),
         };
         let (alive, exited) = channel::<()>();
         std::thread::Builder::new()
@@ -68,19 +71,31 @@ impl Worker {
             jobs,
             latest,
             reloads,
+            gate,
             exited,
         }
     }
 
     pub fn submit(&self, generation: u64, request: CompletionRequest) {
         self.latest.store(generation, Ordering::SeqCst);
-        let _ = self
-            .jobs
-            .send(Message::Job(Job::Complete(generation, request)));
+        self.send(Job::Complete(generation, request));
     }
 
     pub fn warm(&self, request: CompletionRequest) {
-        let _ = self.jobs.send(Message::Job(Job::Warm(request)));
+        self.send(Job::Warm(request));
+    }
+
+    fn send(&self, job: Job) {
+        let mut parking = self.gate.held();
+        if !parking.loading {
+            let _ = self.jobs.send(Message::Job(job));
+            return;
+        }
+        let latest = self.latest.load(Ordering::SeqCst);
+        parking.parked = Some(match parking.parked.take() {
+            Some(held) => held.or_newer(job, latest),
+            None => job,
+        });
     }
 
     pub fn reload(&self, config: Config) {
@@ -117,10 +132,50 @@ enum Job {
 }
 
 impl Job {
-    fn or_newer(self, newer: Self) -> Self {
+    fn or_newer(self, newer: Self, latest: u64) -> Self {
         match (self, newer) {
-            (complete @ Self::Complete(..), Self::Warm(_)) => complete,
+            (complete @ Self::Complete(generation, _), Self::Warm(_)) if generation == latest => {
+                complete
+            }
             (_, newer) => newer,
+        }
+    }
+}
+
+struct Parking {
+    loading: bool,
+    parked: Option<Job>,
+}
+
+struct Gate(Mutex<Parking>);
+
+impl Default for Gate {
+    fn default() -> Self {
+        Self(Mutex::new(Parking {
+            loading: true,
+            parked: None,
+        }))
+    }
+}
+
+impl Gate {
+    fn held(&self) -> MutexGuard<'_, Parking> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn close(&self) {
+        self.held().loading = true;
+    }
+
+    fn open(&self, pending: &mut Option<Job>, latest: &AtomicU64) {
+        let mut parking = self.held();
+        parking.loading = false;
+        if let Some(parked) = parking.parked.take() {
+            let latest = latest.load(Ordering::SeqCst);
+            *pending = Some(match pending.take() {
+                Some(held) => held.or_newer(parked, latest),
+                None => parked,
+            });
         }
     }
 }
@@ -139,6 +194,7 @@ enum Message {
 struct Signals {
     latest: Arc<AtomicU64>,
     reloads: Arc<AtomicU64>,
+    gate: Arc<Gate>,
 }
 
 enum Exit {
@@ -200,7 +256,7 @@ fn serve(
         let mut unload = false;
         while let Ok(newer) = rx.try_recv() {
             match newer {
-                Message::Job(newer) => job = job.or_newer(newer),
+                Message::Job(newer) => job = job.or_newer(newer, latest.load(Ordering::SeqCst)),
                 Message::Unload => unload = true,
                 Message::Reload(reload) => return Exit::Reload(reload),
             }
@@ -245,16 +301,9 @@ fn work(
     loop {
         let superseded = || signals.reloads.load(Ordering::SeqCst) != active.epoch;
         let mut retry_automatically = true;
-        let outcome = prepare(&active.config, &superseded).and_then(|backend| {
-            run(
-                backend,
-                &rx,
-                &signals.latest,
-                &on_ready,
-                &on_done,
-                &mut pending,
-            )
-        });
+        signals.gate.close();
+        let outcome = prepare(&active.config, &superseded)
+            .and_then(|backend| run(backend, &rx, &signals, &on_ready, &on_done, &mut pending));
         match outcome {
             Ok(None) => return,
             Ok(Some(reload)) => {
@@ -263,9 +312,10 @@ fn work(
             }
             Err(failure) if !superseded() => {
                 retry_automatically = failure.retry_automatically;
+                signals.gate.open(&mut pending, &signals.latest);
                 on_ready(Err(failure));
             }
-            Err(_) => {}
+            Err(_) => signals.gate.open(&mut pending, &signals.latest),
         }
         let failed_at = Instant::now();
         loop {
@@ -288,20 +338,28 @@ fn work(
 fn run(
     backend: Backend,
     rx: &Receiver<Message>,
-    latest: &AtomicU64,
+    signals: &Signals,
     on_ready: &ReadyCallback,
     on_done: &DoneCallback,
     pending: &mut Option<Job>,
 ) -> Result<Option<Reload>, Failure> {
     match backend {
         Backend::Remote { url, model } => {
+            signals.gate.open(pending, &signals.latest);
             on_ready(Ok(Ready {
                 name: "remote server".into(),
                 local_runtime: None,
             }));
             let mut completer = RemoteCompleter::new(&url, model);
             loop {
-                match serve(&mut completer, rx, latest, on_done, None, pending.take()) {
+                match serve(
+                    &mut completer,
+                    rx,
+                    &signals.latest,
+                    on_done,
+                    None,
+                    pending.take(),
+                ) {
                     Exit::Unload => {}
                     exit => return Ok(exit.reload()),
                 }
@@ -322,6 +380,7 @@ fn run(
             let idle = (idle_unload_secs > 0).then(|| Duration::from_secs(idle_unload_secs));
             let mut active_runtime = runtime;
             loop {
+                signals.gate.close();
                 let mut serve_local = |active| -> Result<Exit, String> {
                     let handle = crate::LlamaModelHandle::load_with_runtime(&model_path, active)?;
                     let mut session = handle.session(threads, context_tokens)?;
@@ -330,6 +389,7 @@ fn run(
                         InferenceRuntime::Cpu => "CPU",
                         InferenceRuntime::Gpu => "GPU",
                     };
+                    signals.gate.open(pending, &signals.latest);
                     on_ready(Ok(Ready {
                         name: format!("{name}, {runtime_name}"),
                         local_runtime: Some(active),
@@ -337,23 +397,25 @@ fn run(
                     Ok(serve(
                         &mut session,
                         rx,
-                        latest,
+                        &signals.latest,
                         on_done,
                         idle,
                         pending.take(),
                     ))
                 };
-                let exit = match serve_local(active_runtime) {
+                let outcome = match serve_local(active_runtime) {
                     Err(gpu_error) if active_runtime == InferenceRuntime::Gpu => {
                         pith_core::log(&format!(
                             "GPU inference could not start: {gpu_error}; trying CPU"
                         ));
                         active_runtime = InferenceRuntime::Cpu;
                         serve_local(active_runtime)
-                            .map_err(|cpu_error| format!("GPU: {gpu_error}. CPU: {cpu_error}"))?
+                            .map_err(|cpu_error| format!("GPU: {gpu_error}. CPU: {cpu_error}"))
                     }
-                    result => result?,
+                    result => result,
                 };
+                let exit = outcome
+                    .inspect_err(|error| crate::resolve::note_load_failure(&model_path, error))?;
                 match exit {
                     Exit::Unload => {}
                     exit => return Ok(exit.reload()),

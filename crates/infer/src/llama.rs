@@ -1,4 +1,5 @@
 use std::num::NonZeroU32;
+use std::ops::Range;
 use std::path::Path;
 
 use llama_cpp_2::context::LlamaContext;
@@ -23,6 +24,9 @@ const DEFAULT_FIELD: u64 = 0;
 const MIN_CONTEXT_TOKENS: u32 = 256;
 const PROMPT_HEADROOM_TOKENS: usize = 16;
 const GENERATION_SLACK_TOKENS: usize = 8;
+const WORKING_SEQ: i32 = 0;
+const CHECKPOINT_SEQ: i32 = 1;
+const CHECKPOINT_TAIL_TOKENS: usize = 4;
 
 pub struct LlamaModelHandle {
     model: LlamaModel,
@@ -106,6 +110,12 @@ impl LlamaModelHandle {
             .with_type_v(KvCacheType::Q8_0)
             .with_n_threads(threads)
             .with_n_threads_batch(threads);
+        let checkpoints = self.model.is_recurrent() || self.model.is_hybrid();
+        let params = if checkpoints {
+            params.with_n_seq_max(2).with_kv_unified(true)
+        } else {
+            params
+        };
         let ctx = self
             .model
             .new_context(&self.backend, params)
@@ -113,6 +123,8 @@ impl LlamaModelHandle {
         Ok(Slot {
             ctx,
             cached: Vec::new(),
+            cursor: 0,
+            checkpoints,
         })
     }
 
@@ -145,7 +157,8 @@ impl LlamaModelHandle {
         if tokens.len() > budget {
             let step = (budget / 2).max(1);
             let excess = tokens.len() - budget;
-            tokens.drain(..excess.div_ceil(step) * step);
+            let start = usize::from(tokens.first() == Some(&self.model.vocab().bos()));
+            tokens.drain(start..start + excess.div_ceil(step) * step);
         }
         tokens.extend(typed);
         (tokens, healed)
@@ -182,52 +195,123 @@ impl LlamaModelHandle {
 struct Slot<'a> {
     ctx: LlamaContext<'a>,
     cached: Vec<LlamaToken>,
+    cursor: usize,
+    checkpoints: bool,
 }
 
 impl Slot<'_> {
-    fn evaluate(
-        &mut self,
-        batch: &mut LlamaBatch<'static>,
-        tokens: &[LlamaToken],
-        cancelled: &dyn Fn() -> bool,
-    ) -> Result<Option<usize>, String> {
+    fn trim(&mut self, tokens: &[LlamaToken]) -> Result<usize, String> {
         let mut keep = reusable_prefix(&self.cached, tokens);
         let trimmed = self
             .ctx
-            .clear_kv_cache_seq(Some(0), Some(keep as u32), None)
+            .clear_kv_cache_seq(Some(WORKING_SEQ.cast_unsigned()), Some(keep as u32), None)
             .map_err(|e| e.to_string())?;
         if !trimmed {
             self.ctx.clear_kv_cache();
             keep = 0;
         }
         self.cached.truncate(keep);
-        let evaluated = tokens.len() - keep;
-        for chunk_start in (keep..tokens.len()).step_by(BATCH) {
+        Ok(keep)
+    }
+
+    fn restore(&mut self, tokens: &[LlamaToken]) -> Result<usize, String> {
+        let keep = reusable_prefix(&self.cached, tokens);
+        if keep == 0 || keep < self.cached.len() {
+            self.ctx.clear_kv_cache();
+            self.cached.clear();
+            return Ok(0);
+        }
+        self.ctx
+            .clear_kv_cache_seq(Some(WORKING_SEQ.cast_unsigned()), None, None)
+            .map_err(|e| e.to_string())?;
+        self.ctx
+            .copy_kv_cache_seq(CHECKPOINT_SEQ, WORKING_SEQ, None, None)
+            .map_err(|e| e.to_string())?;
+        Ok(keep)
+    }
+
+    fn checkpoint(&mut self, prefix: &[LlamaToken]) -> Result<(), String> {
+        self.cached.clear();
+        self.ctx
+            .clear_kv_cache_seq(Some(CHECKPOINT_SEQ.cast_unsigned()), None, None)
+            .map_err(|e| e.to_string())?;
+        self.ctx
+            .copy_kv_cache_seq(WORKING_SEQ, CHECKPOINT_SEQ, None, None)
+            .map_err(|e| e.to_string())?;
+        self.cached.extend_from_slice(prefix);
+        Ok(())
+    }
+
+    fn decode(
+        &mut self,
+        batch: &mut LlamaBatch<'static>,
+        tokens: &[LlamaToken],
+        range: Range<usize>,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<bool, String> {
+        for chunk_start in range.clone().step_by(BATCH) {
             if cancelled() {
-                return Ok(None);
+                return Ok(false);
             }
-            let chunk_end = (chunk_start + BATCH).min(tokens.len());
+            let chunk_end = (chunk_start + BATCH).min(range.end);
             batch.clear();
             for (position, token) in tokens.iter().enumerate().take(chunk_end).skip(chunk_start) {
                 let last = position + 1 == tokens.len();
                 batch
-                    .add(*token, position as i32, &[0], last)
+                    .add(*token, position as i32, &[WORKING_SEQ], last)
                     .map_err(|e| e.to_string())?;
             }
             self.ctx.decode(batch).map_err(|e| e.to_string())?;
-            self.cached
-                .extend_from_slice(&tokens[chunk_start..chunk_end]);
+            if !self.checkpoints {
+                self.cached
+                    .extend_from_slice(&tokens[chunk_start..chunk_end]);
+            }
         }
-        Ok(Some(evaluated))
+        Ok(true)
+    }
+
+    fn evaluate(
+        &mut self,
+        batch: &mut LlamaBatch<'static>,
+        tokens: &[LlamaToken],
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Option<usize>, String> {
+        let keep = if self.checkpoints {
+            self.restore(tokens)?
+        } else {
+            self.trim(tokens)?
+        };
+        let split = if self.checkpoints {
+            tokens
+                .len()
+                .saturating_sub(CHECKPOINT_TAIL_TOKENS)
+                .max(keep)
+        } else {
+            keep
+        };
+        if split > keep {
+            if !self.decode(batch, tokens, keep..split, cancelled)? {
+                return Ok(None);
+            }
+            self.checkpoint(&tokens[..split])?;
+        }
+        if !self.decode(batch, tokens, split..tokens.len(), cancelled)? {
+            return Ok(None);
+        }
+        self.cursor = tokens.len();
+        Ok(Some(tokens.len() - keep))
     }
 
     fn append(&mut self, batch: &mut LlamaBatch<'static>, token: LlamaToken) -> Result<(), String> {
         batch.clear();
         batch
-            .add(token, self.cached.len() as i32, &[0], true)
+            .add(token, self.cursor as i32, &[WORKING_SEQ], true)
             .map_err(|e| e.to_string())?;
         self.ctx.decode(batch).map_err(|e| e.to_string())?;
-        self.cached.push(token);
+        self.cursor += 1;
+        if !self.checkpoints {
+            self.cached.push(token);
+        }
         Ok(())
     }
 }

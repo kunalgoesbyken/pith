@@ -18,6 +18,11 @@ const POLL_MS: u32 = 250;
 fn start() -> Result<(), String> {
     let roots = Roots::resolve(updates::replaced_on_update)?;
     let paths = Paths::of(&roots);
+    if !single_instance(SINGLE_INSTANCE_NAME) {
+        eprintln!("another instance is running, asking it to show its window");
+        reveal_running_instance();
+        return Ok(());
+    }
     init_log(&paths.log);
     log_panics();
     let args: Vec<String> = std::env::args().collect();
@@ -27,11 +32,6 @@ fn start() -> Result<(), String> {
     };
     let cli = Cli::parse(&args, &[&[background]])?;
     let config = load_config(&paths.config, &cli, &APPS)?;
-    if !single_instance(SINGLE_INSTANCE_NAME) {
-        log("another instance is running, asking it to show its window");
-        reveal_running_instance();
-        return Ok(());
-    }
     let installed = Installed::open();
     if let Some(installed) = &installed {
         installed.apply_pending(config.check_updates);
@@ -39,13 +39,13 @@ fn start() -> Result<(), String> {
             updates::switch_to_avx_build();
         }
     }
-    if !roots.portable
-        && let Err(error) = ensure_start_menu_shortcut()
-    {
-        log(&format!("start menu shortcut not created: {error}"));
-    }
-    if let Err(error) = refresh_start_with_windows() {
-        log(&format!("start with Windows not refreshed: {error}"));
+    if !roots.portable {
+        if let Err(error) = ensure_start_menu_shortcut() {
+            log(&format!("start menu shortcut not created: {error}"));
+        }
+        if let Err(error) = refresh_start_with_windows() {
+            log(&format!("start with Windows not refreshed: {error}"));
+        }
     }
     let (inbox, receiver) = Inbox::channel();
     let recommended = recommend(hardware());
