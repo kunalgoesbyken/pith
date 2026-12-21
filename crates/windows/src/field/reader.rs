@@ -557,7 +557,12 @@ fn read(
             .filter(|text| only_closers_after(&text.after))
             .and_then(|_| after_color(&caret, bounds.as_ref()));
         let title = window_title(root);
-        let private_window = config.uses_memory() && is_private_title(&title);
+        let private_window = config.uses_memory()
+            && (is_private_title(&title)
+                || automation
+                    .ElementFromHandle(root)
+                    .and_then(|window| window.CurrentName())
+                    .is_ok_and(|name| is_private_title(&name.to_string())));
         let own_window = matches!(source, Source::Focused) && pid == own_pid;
         let cues = if redacted || own_window || pid != owner || !config.uses_nearby() {
             nearby.clear();
