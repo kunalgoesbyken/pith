@@ -97,7 +97,13 @@ fn mail_files(profile: &Path) -> Vec<PathBuf> {
             }));
         }
     }
-    files.sort();
+    files.sort_by_cached_key(|path| {
+        std::cmp::Reverse(
+            std::fs::metadata(path)
+                .and_then(|meta| meta.modified())
+                .ok(),
+        )
+    });
     files.truncate(MAX_FILES);
     files
 }

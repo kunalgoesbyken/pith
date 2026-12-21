@@ -8,9 +8,7 @@ use pith_core::{
     TextStyle, is_private_title, is_redacted, is_rtl, log_once, only_closers_after, place,
 };
 use windows::Win32::Foundation::{E_FAIL, HWND};
-use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
-};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::UI::Accessibility::{
     CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationElement, IUIAutomationTextRange,
     UIA_EditControlTypeId,
@@ -28,6 +26,7 @@ use crate::field::faults::Faults;
 use crate::field::language::input_language;
 use crate::field::nearby;
 use crate::field::scintilla;
+use crate::system::com::Apartment;
 use crate::system::instance::blocked_by_rights;
 use crate::system::monitor::{monitor_dpi, rect_of, work_areas};
 use crate::system::process::{process_name, window_pid, window_title};
@@ -185,7 +184,6 @@ impl Reader {
 
 pub(crate) fn automation() -> Result<IUIAutomation> {
     unsafe {
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         let automation: IUIAutomation =
             CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)?;
         if let Ok(tuned) = automation.cast::<IUIAutomation2>() {
@@ -204,6 +202,7 @@ fn serve(
     rx: Receiver<Poke>,
     on_snapshot: SnapshotCallback,
 ) {
+    let _apartment = Apartment::multithreaded().ok();
     let automation = match automation() {
         Ok(automation) => automation,
         Err(error) => return pith_core::log(&format!("uia unavailable: {error}")),
@@ -558,11 +557,7 @@ fn read(
             .filter(|text| only_closers_after(&text.after))
             .and_then(|_| after_color(&caret, bounds.as_ref()));
         let title = window_title(root);
-        let private_window = config.uses_memory()
-            && automation
-                .ElementFromHandle(root)
-                .and_then(|window| window.CurrentName())
-                .is_ok_and(|name| is_private_title(&name.to_string()));
+        let private_window = config.uses_memory() && is_private_title(&title);
         let own_window = matches!(source, Source::Focused) && pid == own_pid;
         let cues = if redacted || own_window || pid != owner || !config.uses_nearby() {
             nearby.clear();
@@ -584,7 +579,7 @@ fn read(
             .and_then(|text| text.before.rsplit(['\r', '\n']).next())
             .filter(|line| !line.trim().is_empty())
             .map(is_rtl);
-        let caret_area = caret_rect(&caret, bounds.as_ref(), foreground, trailing_edge);
+        let caret_area = caret_rect(&caret, bounds.as_ref(), foreground, trailing_edge, redacted);
         let style = font(
             &caret,
             bounds.as_ref(),
@@ -600,7 +595,7 @@ fn read(
                 surrounding,
                 has_selection: has_selection(&element),
                 is_password,
-                composing: composing(&element),
+                composing: !redacted && composing(&element),
                 private_window,
                 language: input_language(root),
                 placement: place(caret_area, element_rect, &work_areas()),

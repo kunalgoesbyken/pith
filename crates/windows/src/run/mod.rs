@@ -40,6 +40,7 @@ use crate::field::faults::Faults;
 use crate::field::glance::Glance;
 use crate::field::reader::{Reader, Source};
 use crate::field::spell::Speller;
+use crate::input::clipboard::finish as finish_pastes;
 use crate::overlay::Overlay;
 use crate::sources::Gateway;
 use crate::system::appearance::Appearance;
@@ -61,6 +62,7 @@ use sources::Linked;
 use style::Style;
 
 const STORES_EVERY: Duration = Duration::from_secs(10);
+const CLIPBOARD_WAIT: Duration = Duration::from_secs(2);
 const TIMER_POLL: usize = 1;
 const TIMER_DEBOUNCE: usize = 2;
 const TIMER_REARM: usize = 3;
@@ -68,6 +70,7 @@ const TIMER_REPLACE: usize = 4;
 const TIMER_DICTATE: usize = 5;
 const TIMER_DICTATE_IDLE: usize = 6;
 const TIMER_ASK_FOCUS: usize = 7;
+const TIMER_KEYS: usize = 8;
 const MIN_POLL_MS: u32 = 16;
 
 pub enum InsertMode {
@@ -241,6 +244,7 @@ impl App {
             Signal::Timer(TIMER_DICTATE) => self.dictation_tick(),
             Signal::Timer(TIMER_DICTATE_IDLE) => self.dictation_idle(),
             Signal::Timer(TIMER_ASK_FOCUS) => self.ask_focus(),
+            Signal::Timer(TIMER_KEYS) => self.keys_unanswered(),
             Signal::Timer(_) => {}
             Signal::Power => self.power_changed(),
             Signal::Locked => self.session_ended(),
@@ -342,6 +346,7 @@ impl App {
     }
 
     fn shutdown(mut self) {
+        finish_pastes(CLIPBOARD_WAIT);
         self.collect_stats();
         self.persist_everything();
         self.overlay.hide();

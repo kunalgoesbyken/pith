@@ -96,8 +96,7 @@ impl App {
         );
         let pressed_on = if target.is_some() { 0 } else { front };
         let started = std::thread::Builder::new().spawn(move || {
-            let read = std::panic::catch_unwind(|| look_now(source, &config, target));
-            let (look, window) = read.unwrap_or((Look::Failed, 0));
+            let (look, window) = look_now(source, &config, target);
             inbox.post(super::Inbound::AskRead(look, window, pressed_on));
         });
         if started.is_err() {

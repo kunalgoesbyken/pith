@@ -1,13 +1,9 @@
-use std::cell::Cell;
-
 use unicode_segmentation::UnicodeSegmentation;
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     EndPaint, HDC, InvalidateRect, PAINTSTRUCT, RDW_ALLCHILDREN, RDW_INVALIDATE, RedrawWindow,
 };
-use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
-};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::UI::Accessibility::{CAccPropServices, IAccPropServices, PROPID_ACC_NAME};
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -19,6 +15,7 @@ use windows::core::{PCWSTR, w};
 use super::layout::{COPY_LABEL, FOOTER, HINT, LINE_SLACK, Layout, OPEN_LABEL, build};
 use super::{AskEvent, MAX_ROWS, Model, Row, clear, emit, install, read, update};
 use crate::overlay::set_capture_exclusion;
+use crate::system::com::Apartment;
 use crate::system::wide::wide;
 use crate::ui::{
     self, BASE_DPI, Canvas, Look, Parent, Rgb, Role, Scale, Surface, Text, Theme, Tone, height,
@@ -470,15 +467,13 @@ fn centre_on(window: HWND, anchor: HWND) {
 }
 
 thread_local! {
-    static COM_READY: Cell<bool> = const { Cell::new(false) };
+    static COM: Option<Apartment> = Apartment::single_threaded().ok();
 }
 
 fn name_edit(edit: HWND, name: &str) {
     let name = wide(name);
     unsafe {
-        if !COM_READY.with(|ready| ready.replace(true)) {
-            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        }
+        COM.with(|_| ());
         if let Ok(services) =
             CoCreateInstance::<_, IAccPropServices>(&CAccPropServices, None, CLSCTX_INPROC_SERVER)
         {

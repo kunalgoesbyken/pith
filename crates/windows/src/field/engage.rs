@@ -4,13 +4,13 @@ use pith_core::log;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor};
 
+use crate::apps::is_chromium_browser;
 use crate::field::events;
 use crate::field::foreground::class_name;
 use crate::system::process::{process_name, window_pid};
 
 const CHROMIUM_CLASS: &str = "Chrome_WidgetWin";
 const WEB_CONTENT_CLASS: &str = "Chrome_RenderWidgetHostHWND";
-const BROWSERS: [&str; 3] = ["chrome", "msedge", "brave"];
 const REMEMBERED: usize = 64;
 
 struct Process {
@@ -28,11 +28,7 @@ fn entry(processes: &mut MutexGuard<'_, Vec<Process>>, pid: u32) -> usize {
     if processes.len() >= REMEMBERED {
         processes.remove(0);
     }
-    let browser = process_name(pid).is_some_and(|name| {
-        BROWSERS
-            .iter()
-            .any(|known| name.eq_ignore_ascii_case(known))
-    });
+    let browser = process_name(pid).is_some_and(|name| is_chromium_browser(&name));
     processes.push(Process {
         pid,
         browser,

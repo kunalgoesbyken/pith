@@ -1,5 +1,6 @@
 pub(crate) mod appearance;
 pub(crate) mod clock;
+pub(crate) mod com;
 pub(crate) mod erase;
 pub(crate) mod hardware;
 pub(crate) mod instance;

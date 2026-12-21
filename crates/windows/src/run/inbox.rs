@@ -180,6 +180,7 @@ impl App {
         match status {
             Ok(ready) => {
                 log(&format!("ready ({})", ready.name));
+                self.presenter.forget_disk();
                 self.presenter.local_runtime = ready.local_runtime;
                 self.prefs.settled();
                 self.model_changed(Model::Ready, OnboardingEvent::Ready);

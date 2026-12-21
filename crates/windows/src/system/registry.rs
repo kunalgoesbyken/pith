@@ -156,8 +156,14 @@ fn registered_exe(command: &str) -> Option<&Path> {
     Some(Path::new(exe))
 }
 
+fn lowered_parts(path: &Path) -> Vec<String> {
+    path.components()
+        .map(|part| part.as_os_str().to_string_lossy().to_lowercase())
+        .collect()
+}
+
 fn registered_under(command: &str, root: &Path) -> bool {
-    registered_exe(command).is_some_and(|exe| exe.starts_with(root))
+    registered_exe(command).is_some_and(|exe| lowered_parts(exe).starts_with(&lowered_parts(root)))
 }
 
 pub fn forget_start_with_windows_under(root: &Path) -> Result<()> {

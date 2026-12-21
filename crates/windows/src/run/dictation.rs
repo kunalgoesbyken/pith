@@ -372,6 +372,13 @@ impl App {
         }
     }
 
+    pub(super) fn dictation_read_timed_out(&mut self) {
+        if matches!(self.dictation.phase, Phase::Reading { .. }) {
+            self.dictation.phase = Phase::Idle;
+            self.presenter.notify(NO_FIELD);
+        }
+    }
+
     pub(super) fn dictation_field_read(&mut self) {
         let Phase::Reading { since, chord } =
             std::mem::replace(&mut self.dictation.phase, Phase::Idle)

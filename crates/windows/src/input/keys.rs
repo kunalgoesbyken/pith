@@ -123,30 +123,31 @@ fn unicode(unit: u16, up: bool) -> INPUT {
     }
 }
 
-pub fn send_chord(modifiers: &[VIRTUAL_KEY], vk: VIRTUAL_KEY) {
+pub fn send_chord(modifiers: &[VIRTUAL_KEY], vk: VIRTUAL_KEY) -> bool {
     let mut inputs: Vec<INPUT> = modifiers.iter().map(|m| key(*m, false)).collect();
     inputs.push(key(vk, false));
     inputs.push(key(vk, true));
     inputs.extend(modifiers.iter().rev().map(|m| key(*m, true)));
-    send(&inputs);
+    send(&inputs)
 }
 
-pub fn send_typed_then_chord(typed: &str, modifiers: &[VIRTUAL_KEY], vk: VIRTUAL_KEY) {
+pub fn send_typed_then_chord(typed: &str, modifiers: &[VIRTUAL_KEY], vk: VIRTUAL_KEY) -> bool {
     if !typed.is_empty() {
         let inputs: Vec<INPUT> = typed
             .encode_utf16()
             .flat_map(|unit| [unicode(unit, false), unicode(unit, true)])
             .collect();
-        send(&inputs);
+        if !send(&inputs) {
+            return false;
+        }
         std::thread::sleep(TYPED_SETTLE);
     }
-    send_chord(modifiers, vk);
+    send_chord(modifiers, vk)
 }
 
-fn send(inputs: &[INPUT]) {
-    unsafe {
-        SendInput(inputs, std::mem::size_of::<INPUT>() as i32);
-    }
+fn send(inputs: &[INPUT]) -> bool {
+    let sent = unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) };
+    sent as usize == inputs.len()
 }
 
 fn is_down(vk: VIRTUAL_KEY) -> bool {
@@ -158,12 +159,12 @@ pub fn key_down(key: Key) -> bool {
     is_down(VIRTUAL_KEY(virtual_key(key)))
 }
 
-pub fn replay(chord: &Chord) {
+pub fn replay(chord: &Chord) -> bool {
     let to_press: Vec<VIRTUAL_KEY> = held_modifiers(chord)
         .into_iter()
         .filter(|vk| !is_down(*vk))
         .collect();
-    send_chord(&to_press, VIRTUAL_KEY(virtual_key(chord.key)));
+    send_chord(&to_press, VIRTUAL_KEY(virtual_key(chord.key)))
 }
 
 fn held_sides(chord: &Chord) -> Vec<VIRTUAL_KEY> {
@@ -178,14 +179,14 @@ fn held_sides(chord: &Chord) -> Vec<VIRTUAL_KEY> {
     .collect()
 }
 
-pub fn send_tab_instead(chord: &Chord) {
+pub fn send_tab_instead(chord: &Chord) -> bool {
     let mut inputs: Vec<INPUT> = held_sides(chord)
         .into_iter()
         .map(|vk| key(vk, true))
         .collect();
     inputs.push(key(VK_TAB, false));
     inputs.push(key(VK_TAB, true));
-    send(&inputs);
+    send(&inputs)
 }
 
 pub fn modifiers_released() -> bool {

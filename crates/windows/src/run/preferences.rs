@@ -137,6 +137,7 @@ impl App {
                 ));
             }
         }
+        self.presenter.forget_disk();
         self.presenter.refresh_settings(&self.prefs);
     }
 

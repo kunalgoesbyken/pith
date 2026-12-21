@@ -19,6 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{BOOL, Interface, Result};
 
 const POINTS_PER_INCH: f64 = 72.0;
+const UNITS_PER_CHARACTER: i32 = 16;
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x100_0000_01b3;
 
@@ -67,9 +68,17 @@ pub fn has_selection(element: &IUIAutomationElement) -> bool {
     }
 }
 
-fn selected_text(element: &IUIAutomationElement) -> Result<String> {
+fn expected_cap(text: &str) -> i32 {
+    i32::try_from(text.encode_utf16().count() * 2 + 1).unwrap_or(i32::MAX)
+}
+
+fn selected_text(element: &IUIAutomationElement, expected: &str) -> Result<String> {
     let range = selection_range(element)?;
-    unsafe { Ok(normalize(range.GetText(-1)?.to_string())) }
+    unsafe {
+        Ok(normalize(
+            range.GetText(expected_cap(expected))?.to_string(),
+        ))
+    }
 }
 
 fn unit_counts(text: &str) -> BTreeSet<i32> {
@@ -97,7 +106,8 @@ fn range_covering(
         let moved = range
             .MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -units)
             .ok()?;
-        (moved == -units && normalize(range.GetText(-1).ok()?.to_string()) == text).then_some(range)
+        (moved == -units && normalize(range.GetText(expected_cap(text)).ok()?.to_string()) == text)
+            .then_some(range)
     }
 }
 
@@ -115,7 +125,7 @@ pub fn select_before_caret(element: &IUIAutomationElement, text: &str) -> Select
                 continue;
             };
             matched = true;
-            if range.Select().is_ok() && selected_text(element).is_ok_and(|now| now == text) {
+            if range.Select().is_ok() && selected_text(element, text).is_ok_and(|now| now == text) {
                 return SelectOutcome::Selected {
                     field_id: runtime_id(element),
                     text: text.to_string(),
@@ -133,7 +143,7 @@ pub fn select_before_caret(element: &IUIAutomationElement, text: &str) -> Select
 
 pub fn collapse_selection(element: &IUIAutomationElement, text: &str) -> Result<()> {
     unsafe {
-        if selected_text(element)? != text {
+        if selected_text(element, text)? != text {
             return Err(E_FAIL.into());
         }
         caret_range(element)?.Select()
@@ -220,8 +230,11 @@ pub fn text_around(
             keep_inside(&right, bounds);
         }
         Ok((
-            left.GetText(-1)?.to_string(),
-            right.GetText(-1)?.to_string(),
+            left.GetText(before.saturating_mul(UNITS_PER_CHARACTER))?
+                .to_string(),
+            right
+                .GetText(after.saturating_mul(UNITS_PER_CHARACTER))?
+                .to_string(),
         ))
     }
 }
@@ -248,6 +261,7 @@ fn rects(range: &IUIAutomationTextRange) -> Vec<Rect> {
 fn uia_caret(
     caret: &IUIAutomationTextRange,
     bounds: Option<&IUIAutomationTextRange>,
+    redacted: bool,
 ) -> Option<Rect> {
     if let Some(rect) = rects(caret)
         .into_iter()
@@ -256,9 +270,11 @@ fn uia_caret(
         return Some(rect);
     }
     unsafe {
-        if let Some(previous) = neighbour(caret, bounds, TextPatternRangeEndpoint_Start, -1) {
+        if !redacted
+            && let Some(previous) = neighbour(caret, bounds, TextPatternRangeEndpoint_Start, -1)
+        {
             let text = previous
-                .GetText(-1)
+                .GetText(UNITS_PER_CHARACTER)
                 .map(|s| s.to_string())
                 .unwrap_or_default();
             if !text.ends_with(['\r', '\n'])
@@ -384,6 +400,7 @@ pub fn caret_rect(
     bounds: Option<&IUIAutomationTextRange>,
     foreground: Option<HWND>,
     trailing_edge: Option<bool>,
+    redacted: bool,
 ) -> Option<Rect> {
     if let Some(rtl) = trailing_edge {
         let last = neighbour(caret, bounds, TextPatternRangeEndpoint_Start, -1)?;
@@ -397,7 +414,7 @@ pub fn caret_rect(
                 ..rect
             });
     }
-    let uia = uia_caret(caret, bounds);
+    let uia = uia_caret(caret, bounds, redacted);
     let system = foreground.and_then(system_caret);
     match (uia, system) {
         (Some(u), Some(s)) if (u.x - s.x).abs() <= 6 && s.height < u.height => Some(s),
@@ -462,7 +479,7 @@ pub fn composing(element: &IUIAutomationElement) -> bool {
         let Ok(range) = pattern.GetActiveComposition() else {
             return false;
         };
-        range.GetText(-1).map(|t| !t.is_empty()).unwrap_or(false)
+        range.GetText(1).map(|t| !t.is_empty()).unwrap_or(false)
     }
 }
 

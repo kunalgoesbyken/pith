@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -17,6 +17,7 @@ const CALENDAR_EVERY: Duration = Duration::from_secs(30 * 60);
 const MAIL_EVERY: Duration = Duration::from_secs(15 * 60);
 const RETRY_AFTER: Duration = Duration::from_secs(5 * 60);
 const AGE_CHECK_EVERY: Duration = Duration::from_secs(30);
+const MAX_STRANDED: usize = 3;
 const READING: &str = "Reading now.";
 const NOT_SAVED: &str = "Connected sources could not be saved.";
 
@@ -41,6 +42,7 @@ pub struct Linked {
     notes: HashMap<SourceKind, String>,
     busy: HashMap<SourceKind, Flight>,
     hung: HashMap<SourceKind, Hung>,
+    stranded: HashMap<SourceKind, HashSet<u64>>,
     started: u64,
     due: HashMap<SourceKind, Instant>,
     armed: Vec<SourceKind>,
@@ -88,6 +90,7 @@ impl Linked {
             notes: HashMap::new(),
             busy: HashMap::new(),
             hung: HashMap::new(),
+            stranded: HashMap::new(),
             started: 0,
             due: HashMap::new(),
             armed: Vec::new(),
@@ -107,6 +110,12 @@ impl Linked {
             Some(store) => store.clear(kind),
             None => self.store.erase(SourceStore::erase),
         }
+    }
+
+    fn has_room(&self, kind: SourceKind) -> bool {
+        self.stranded
+            .get(&kind)
+            .is_none_or(|ids| ids.len() < MAX_STRANDED)
     }
 
     fn sources(&self) -> Arc<Sources> {
@@ -239,8 +248,9 @@ impl App {
             }
             let due = self.linked.due.get(&kind).is_some_and(|at| *at <= now);
             let usable = self.engine.config().uses_source(kind) && self.linked.store.is_some();
-            let free =
-                !self.linked.busy.contains_key(&kind) && !self.linked.hung.contains_key(&kind);
+            let free = !self.linked.busy.contains_key(&kind)
+                && !self.linked.hung.contains_key(&kind)
+                && self.linked.has_room(kind);
             if due && usable && free {
                 self.start_read(kind);
             }
@@ -272,7 +282,13 @@ impl App {
     }
 
     fn stop_waiting(&mut self, kind: SourceKind) {
-        self.linked.hung.remove(&kind);
+        if let Some(hung) = self.linked.hung.remove(&kind) {
+            self.linked
+                .stranded
+                .entry(kind)
+                .or_default()
+                .insert(hung.id);
+        }
         log(&format!(
             "{} never answered, so Pith stopped waiting and reads it again",
             kind.label()
@@ -334,6 +350,9 @@ impl App {
                 .is_some_and(|hung| hung.id == id)
             {
                 self.linked.hung.remove(&kind);
+            }
+            if let Some(ids) = self.linked.stranded.get_mut(&kind) {
+                ids.remove(&id);
             }
             return;
         }

@@ -3,7 +3,6 @@ use std::time::{Duration, Instant};
 
 use pith_core::{Config, Glimpse, RAW_CHARS, log, may_ask, may_look};
 use windows::Win32::Foundation::{E_FAIL, HWND};
-use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetForegroundWindow};
@@ -12,6 +11,7 @@ use windows::core::Result;
 use crate::field::engage;
 use crate::field::foreground::is_shell;
 use crate::field::reader::{Source, automation};
+use crate::system::com::Apartment;
 use crate::system::instance::blocked_by_rights;
 use crate::system::process::{process_name, window_pid, window_title};
 
@@ -23,6 +23,8 @@ const QUIET: Duration = Duration::from_millis(1000);
 const BUDGET: Duration = Duration::from_millis(400);
 const MAX_NODES: usize = 400;
 const MAX_DEPTH: usize = 10;
+const MAX_SCAN_NODES: usize = 4000;
+const MAX_SCAN_DEPTH: usize = 64;
 
 pub type SeenCallback = Box<dyn Fn(Glimpse) + Send>;
 
@@ -126,6 +128,7 @@ fn quiet() -> bool {
 }
 
 fn serve(configs: Receiver<Config>, on_seen: SeenCallback) {
+    let _apartment = Apartment::multithreaded().ok();
     let automation = match automation() {
         Ok(automation) => automation,
         Err(error) => return log(&format!("recent work unavailable: {error}")),
@@ -170,6 +173,7 @@ fn serve(configs: Receiver<Config>, on_seen: SeenCallback) {
 }
 
 pub(crate) fn look_now(source: Source, config: &Config, target: Option<isize>) -> (Look, isize) {
+    let _apartment = Apartment::multithreaded().ok();
     let Ok(automation) = automation() else {
         return (Look::Failed, 0);
     };
@@ -240,12 +244,9 @@ fn look(
     }
 }
 
-fn first(
-    root: &IUIAutomationElement,
-    condition: &IUIAutomationCondition,
-) -> Result<Option<IUIAutomationElement>> {
-    match unsafe { root.FindFirst(TreeScope_Descendants, condition) } {
-        Ok(found) => Ok(Some(found)),
+fn step(found: Result<IUIAutomationElement>) -> Result<Option<IUIAutomationElement>> {
+    match found {
+        Ok(element) => Ok(Some(element)),
         Err(error) if error.code().is_ok() => Ok(None),
         Err(error) => Err(error),
     }
@@ -261,11 +262,78 @@ fn focused_is_password(automation: &IUIAutomation) -> bool {
     }
 }
 
-fn has_password(automation: &IUIAutomation, root: &IUIAutomationElement) -> Result<bool> {
+enum Survey {
+    Password,
+    Clear(Option<IUIAutomationElement>),
+}
+
+struct Scan<'a> {
+    walker: IUIAutomationTreeWalker,
+    request: IUIAutomationCacheRequest,
+    budget: &'a Budget,
+    nodes: usize,
+    document: Option<IUIAutomationElement>,
+}
+
+fn survey(
+    automation: &IUIAutomation,
+    root: &IUIAutomationElement,
+    budget: &Budget,
+) -> Result<Survey> {
     unsafe {
-        let condition =
-            automation.CreatePropertyCondition(UIA_IsPasswordPropertyId, &VARIANT::from(true))?;
-        Ok(first(root, &condition)?.is_some())
+        let request = automation.CreateCacheRequest()?;
+        for property in [UIA_IsPasswordPropertyId, UIA_ControlTypePropertyId] {
+            request.AddProperty(property)?;
+        }
+        let mut scan = Scan {
+            walker: automation.ControlViewWalker()?,
+            request,
+            budget,
+            nodes: 0,
+            document: None,
+        };
+        Ok(if scan.find_password(root, 0)? {
+            Survey::Password
+        } else {
+            Survey::Clear(scan.document)
+        })
+    }
+}
+
+impl Scan<'_> {
+    fn find_password(&mut self, parent: &IUIAutomationElement, depth: usize) -> Result<bool> {
+        if depth >= MAX_SCAN_DEPTH {
+            return Err(E_FAIL.into());
+        }
+        let mut next = step(unsafe {
+            self.walker
+                .GetFirstChildElementBuildCache(parent, &self.request)
+        })?;
+        while let Some(element) = next {
+            self.budget.check()?;
+            self.nodes += 1;
+            if self.nodes > MAX_SCAN_NODES {
+                return Err(E_FAIL.into());
+            }
+            let password = unsafe { element.CachedIsPassword() }
+                .map(|password| password.as_bool())
+                .unwrap_or(true);
+            if password {
+                return Ok(true);
+            }
+            let kind = unsafe { element.CachedControlType() };
+            if self.document.is_none() && kind == Ok(UIA_DocumentControlTypeId) {
+                self.document = Some(element.clone());
+            }
+            if kind != Ok(UIA_TextControlTypeId) && self.find_password(&element, depth + 1)? {
+                return Ok(true);
+            }
+            next = step(unsafe {
+                self.walker
+                    .GetNextSiblingElementBuildCache(&element, &self.request)
+            })?;
+        }
+        Ok(false)
     }
 }
 
@@ -280,14 +348,19 @@ fn read(
     unsafe {
         let root = automation.ElementFromHandle(window)?;
         let accessible = root.CurrentName()?.to_string();
-        if !admit(config, app, &accessible)
-            || focused_is_password(automation)
-            || has_password(automation, &root)?
-        {
+        if !admit(config, app, &accessible) || focused_is_password(automation) {
             return Ok(None);
         }
+        let document = match survey(automation, &root, &budget)? {
+            Survey::Password => return Ok(None),
+            Survey::Clear(document) => document,
+        };
         budget.check()?;
-        if let Some(text) = visible_document_text(automation, &root, &budget)? {
+        if let Some(text) = document
+            .map(|document| visible_document_text(&document, &budget))
+            .transpose()?
+            .flatten()
+        {
             return Ok(Some(text));
         }
         gather_text(automation, &root, &budget)
@@ -295,16 +368,10 @@ fn read(
 }
 
 fn visible_document_text(
-    automation: &IUIAutomation,
-    root: &IUIAutomationElement,
+    document: &IUIAutomationElement,
     budget: &Budget,
 ) -> Result<Option<String>> {
     unsafe {
-        let kind = VARIANT::from(UIA_DocumentControlTypeId.0);
-        let condition = automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &kind)?;
-        let Some(document) = first(root, &condition)? else {
-            return Ok(None);
-        };
         let Ok(pattern) =
             document.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)
         else {

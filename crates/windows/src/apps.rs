@@ -3,6 +3,15 @@ use pith_core::AppCatalog;
 const TRIMS_PASTED_SPACE: &[&str] = &["teams"];
 const TRIMS_PASTED_SPACE_TITLE: &str = "Microsoft Teams";
 const CARET_AT_LINE_START: &[&str] = &["brave"];
+const CHROMIUM_BROWSERS: &[&str] = &[
+    "chrome", "msedge", "brave", "vivaldi", "opera", "arc", "chromium",
+];
+
+pub fn is_chromium_browser(app: &str) -> bool {
+    CHROMIUM_BROWSERS
+        .iter()
+        .any(|known| APPS.same_app(app, known))
+}
 
 pub fn reports_caret_at_line_start(app: &str) -> bool {
     CARET_AT_LINE_START

@@ -3,12 +3,12 @@ use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Globalization::{CP_UTF8, GetACP, WideCharToMultiByte};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetWindowRect, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_GETTEXT,
-    WM_GETTEXTLENGTH,
+    GetWindowRect, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_GETTEXT, WM_GETTEXTLENGTH,
 };
 use windows::core::PCSTR;
 
 use crate::field::caret::gui_thread_info;
+use crate::field::foreground::class_name;
 use crate::system::monitor::rect_of;
 
 const SCI_GETLENGTH: u32 = 2006;
@@ -34,12 +34,6 @@ pub struct Document {
     codepage: u32,
 }
 
-fn class_name(hwnd: HWND) -> Option<String> {
-    let mut name = [0u16; 128];
-    let length = unsafe { GetClassNameW(hwnd, &mut name) };
-    (length > 0).then(|| String::from_utf16_lossy(&name[..length as usize]))
-}
-
 fn send(hwnd: HWND, message: u32, wparam: usize, lparam: isize) -> Option<isize> {
     let mut result = 0usize;
     let sent = unsafe {
@@ -62,7 +56,7 @@ fn count(hwnd: HWND, message: u32) -> Option<usize> {
 
 pub fn focused(root: HWND) -> Option<HWND> {
     let focus = gui_thread_info(Some(root))?.hwndFocus;
-    (!focus.is_invalid() && class_name(focus).as_deref() == Some(CLASS_NAME)).then_some(focus)
+    (!focus.is_invalid() && class_name(focus) == CLASS_NAME).then_some(focus)
 }
 
 pub fn field_id(hwnd: HWND) -> u64 {

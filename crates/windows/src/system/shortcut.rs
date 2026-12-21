@@ -5,14 +5,14 @@ use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{E_FAIL, MAX_PATH};
 use windows::Win32::Storage::FileSystem::WIN32_FIND_DATAW;
 use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
-    CoTaskMemFree, CoUninitialize, IPersistFile, STGM_READ,
+    CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree, IPersistFile, STGM_READ,
 };
 use windows::Win32::UI::Shell::{
     FOLDERID_Programs, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellLink,
 };
 use windows::core::{Error, Interface, PCWSTR, Result, w};
 
+use crate::system::com::Apartment;
 use crate::system::wide::until_nul;
 
 const LINK_NAME: &str = "Pith.lnk";
@@ -53,10 +53,6 @@ fn write_link(exe: &Path, link: &Path) -> Result<()> {
 pub fn ensure_start_menu_shortcut() -> Result<()> {
     let link = programs_folder()?.join(LINK_NAME);
     let exe = std::env::current_exe().map_err(|error| Error::new(E_FAIL, error.to_string()))?;
-    let initialised = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
-    let written = write_link(&exe, &link);
-    if initialised {
-        unsafe { CoUninitialize() };
-    }
-    written
+    let _apartment = Apartment::single_threaded().ok();
+    write_link(&exe, &link)
 }

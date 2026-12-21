@@ -11,9 +11,9 @@ use windows::Win32::Media::Audio::{
     AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, IAudioCaptureClient, IAudioClient,
     IMMDeviceEnumerator, MMDeviceEnumerator, WAVE_FORMAT_PCM, WAVEFORMATEX, eCapture, eConsole,
 };
-use windows::Win32::System::Com::{
-    CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
-};
+use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
+
+use crate::system::com::Apartment;
 
 const BUFFER_100NS: i64 = 1_000_000;
 const POLL: Duration = Duration::from_millis(20);
@@ -118,9 +118,7 @@ fn drain(reader: &IAudioCaptureClient, samples: &mut Vec<f32>, limit: usize) -> 
 fn record(flags: &Flags, ready: Sender<Result<(), CaptureError>>) -> Vec<f32> {
     let limit = MAX_SPEECH_SECONDS * SPEECH_RATE;
     let mut samples = Vec::new();
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-    }
+    let apartment = Apartment::multithreaded().ok();
     match open() {
         Ok((client, reader)) => {
             let _ = ready.send(Ok(()));
@@ -142,9 +140,7 @@ fn record(flags: &Flags, ready: Sender<Result<(), CaptureError>>) -> Vec<f32> {
             let _ = ready.send(Err(error));
         }
     }
-    unsafe {
-        CoUninitialize();
-    }
+    drop(apartment);
     if flags.discard.load(Ordering::SeqCst) {
         samples.fill(0.0);
         samples.clear();

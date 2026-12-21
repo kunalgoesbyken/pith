@@ -1,12 +1,14 @@
 use std::time::Instant;
 
-use pith_core::{Chord, KeyAction, Keymap, PressQueue};
+use pith_core::{Chord, KeyAction, Keymap, PressQueue, log_once};
 use windows::Win32::Foundation::HWND;
 
-use super::{App, TIMER_REARM};
+use super::{App, TIMER_KEYS, TIMER_REARM};
 use crate::input::keys::{Binding, Hotkeys, Keys, replay, send_tab_instead};
 
 const REARM_MS: u32 = 60;
+const KEYS_WAIT_MS: u32 = 400;
+const NOT_PASSED: &str = "could not pass a key to the app, which may be running as administrator";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Origin {
@@ -131,13 +133,12 @@ impl App {
     }
 
     pub(super) fn queue_dictation(&mut self, chord: Chord) {
-        let read = self.keyboard.queue.push(Press {
+        self.hold(Press {
             action: KeyAction::Dictate,
             chord,
             at: Instant::now(),
             origin: Origin::Hotkey,
         });
-        self.reader.request(read);
     }
 
     pub(super) fn suggest_now(&mut self) {
@@ -154,11 +155,28 @@ impl App {
             self.pass_through(press);
             return;
         }
+        self.hold(press);
+    }
+
+    fn hold(&mut self, press: Press) {
         let read = self.keyboard.queue.push(press);
         self.reader.request(read);
+        self.set_timer(TIMER_KEYS, KEYS_WAIT_MS);
+    }
+
+    pub(super) fn keys_unanswered(&mut self) {
+        self.kill_timer(TIMER_KEYS);
+        for press in self.keyboard.queue.take() {
+            match (press.action, press.origin) {
+                (_, Origin::Practice) => {}
+                (KeyAction::Dictate, Origin::Hotkey) => self.dictation_read_timed_out(),
+                (_, Origin::Hotkey) => self.pass_through(press),
+            }
+        }
     }
 
     pub(super) fn release_keys(&mut self) {
+        self.kill_timer(TIMER_KEYS);
         for press in self.keyboard.queue.take() {
             if press.action == KeyAction::Dictate {
                 self.dictation_field_read();
@@ -189,13 +207,15 @@ impl App {
         self.sent(|| send_tab_instead(&chord));
     }
 
-    fn sent(&mut self, send: impl FnOnce()) {
+    fn sent(&mut self, send: impl FnOnce() -> bool) {
         if !self.keyboard.global {
             return;
         }
         self.keyboard.disarm();
         self.keyboard.hold_trigger();
-        send();
+        if !send() {
+            log_once(NOT_PASSED);
+        }
         self.set_timer(TIMER_REARM, REARM_MS);
     }
 

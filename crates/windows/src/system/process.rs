@@ -2,11 +2,14 @@ use windows::Win32::Foundation::{CloseHandle, HWND};
 use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowTextW, GetWindowThreadProcessId};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
+};
 use windows::core::PWSTR;
 
 pub fn window_title(hwnd: HWND) -> String {
-    let mut buffer = [0u16; 512];
+    let capacity = unsafe { GetWindowTextLengthW(hwnd) }.max(0) as usize + 1;
+    let mut buffer = vec![0u16; capacity];
     let length = unsafe { GetWindowTextW(hwnd, &mut buffer) };
     String::from_utf16_lossy(&buffer[..length.max(0) as usize])
 }

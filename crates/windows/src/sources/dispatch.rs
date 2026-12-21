@@ -1,8 +1,7 @@
 use windows::Win32::Globalization::LOCALE_USER_DEFAULT;
 use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, CLSIDFromProgID, COINIT_APARTMENTTHREADED, CoCreateInstance,
-    CoInitializeEx, CoUninitialize, DISPATCH_FLAGS, DISPATCH_METHOD, DISPATCH_PROPERTYGET,
-    DISPATCH_PROPERTYPUT, DISPPARAMS, IDispatch,
+    CLSCTX_INPROC_SERVER, CLSIDFromProgID, CoCreateInstance, DISPATCH_FLAGS, DISPATCH_METHOD,
+    DISPATCH_PROPERTYGET, DISPATCH_PROPERTYPUT, DISPPARAMS, IDispatch,
 };
 use windows::Win32::System::Ole::DISPID_PROPERTYPUT;
 use windows::Win32::System::Variant::{
@@ -10,21 +9,10 @@ use windows::Win32::System::Variant::{
 };
 use windows::core::{GUID, HSTRING, PCWSTR, w};
 
-pub struct Apartment;
+use crate::system::com::Apartment;
 
-impl Apartment {
-    pub fn enter() -> Result<Self, String> {
-        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }
-            .ok()
-            .map_err(|error| error.to_string())?;
-        Ok(Self)
-    }
-}
-
-impl Drop for Apartment {
-    fn drop(&mut self) {
-        unsafe { CoUninitialize() };
-    }
+pub fn enter_apartment() -> Result<Apartment, String> {
+    Apartment::single_threaded().map_err(|error| error.to_string())
 }
 
 #[derive(Clone)]
@@ -168,7 +156,7 @@ pub fn create(program: PCWSTR) -> Result<Obj, String> {
 
 #[doc(hidden)]
 pub fn com_selftest() -> Result<String, String> {
-    let _apartment = Apartment::enter()?;
+    let _apartment = enter_apartment()?;
     let files = create(w!("Scripting.FileSystemObject"))?;
     let name = files
         .call("GetFileName", &[Val::Text("C:\\one\\two.txt".into())])?

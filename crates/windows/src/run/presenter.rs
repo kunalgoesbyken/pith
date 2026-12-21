@@ -1,6 +1,10 @@
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
 use pith_core::{
-    Config, Counts, InferenceRuntime, KeyAction, MODEL_READY_NOTICE, Preferences, Standing,
-    TrayView, log, model_failed_notice,
+    Config, Counts, InferenceRuntime, KeyAction, MODEL_READY_NOTICE, ModelPreset, Preferences,
+    Standing, TrayView, log, model_failed_notice,
 };
 use pith_infer::{Folders, downloaded, partly_downloaded};
 use windows::Win32::Foundation::HWND;
@@ -20,6 +24,17 @@ use crate::system::rival;
 use crate::system::update::Update;
 use crate::tray::{Tray, TrayEvent, TrayFace};
 
+const DISK_FRESH: Duration = Duration::from_secs(2);
+
+#[derive(Clone)]
+struct Disk {
+    folder: Option<PathBuf>,
+    downloaded: Vec<ModelPreset>,
+    partial: Vec<ModelPreset>,
+    start_with_windows: bool,
+    read_at: Instant,
+}
+
 pub struct Presenter {
     tray: Option<Tray>,
     settings: Option<SettingsWindow>,
@@ -37,6 +52,7 @@ pub struct Presenter {
     dictation: DictationView,
     people: Vec<PersonLine>,
     folders: Option<Folders>,
+    disk: RefCell<Option<Disk>>,
 }
 
 impl Presenter {
@@ -76,7 +92,31 @@ impl Presenter {
             dictation: DictationView::default(),
             people: Vec::new(),
             folders: options.folders(),
+            disk: RefCell::new(None),
         }
+    }
+
+    pub fn forget_disk(&self) {
+        self.disk.borrow_mut().take();
+    }
+
+    fn on_disk(&self, folder: Option<&Path>) -> Disk {
+        let mut cached = self.disk.borrow_mut();
+        if let Some(disk) = cached
+            .as_ref()
+            .filter(|disk| disk.folder.as_deref() == folder && disk.read_at.elapsed() < DISK_FRESH)
+        {
+            return disk.clone();
+        }
+        let fresh = Disk {
+            folder: folder.map(Path::to_path_buf),
+            downloaded: folder.map(downloaded).unwrap_or_default(),
+            partial: folder.map(partly_downloaded).unwrap_or_default(),
+            start_with_windows: registry::start_with_windows(),
+            read_at: Instant::now(),
+        };
+        *cached = Some(fresh.clone());
+        fresh
     }
 
     pub fn hide_from_capture(&self, hidden: bool) {
@@ -239,6 +279,7 @@ impl Presenter {
             .folders
             .as_ref()
             .map(|folders| folders.models(prefs.saved()));
+        let disk = self.on_disk(models.as_deref());
         Overview {
             status: view.status,
             config_problem: prefs.notice().map(|notice| ConfigProblem {
@@ -248,15 +289,15 @@ impl Presenter {
             stats: self.records.view(),
             pause: view.pause,
             app: view.foreground,
-            start_with_windows: registry::start_with_windows(),
+            start_with_windows: disk.start_with_windows,
             style: self.style.clone(),
             about: self.about.clone(),
             memory: self.memory.clone(),
             sources: self.sources.clone(),
             dictation: self.dictation.clone(),
             models: ModelsView {
-                downloaded: models.as_deref().map(downloaded).unwrap_or_default(),
-                partial: models.as_deref().map(partly_downloaded).unwrap_or_default(),
+                downloaded: disk.downloaded,
+                partial: disk.partial,
                 stage: self.standing.model().clone(),
                 local_runtime: self.local_runtime,
                 folder: models.unwrap_or_default(),

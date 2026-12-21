@@ -51,6 +51,7 @@ impl App {
                 if let Err(error) = registry::set_start_with_windows(enabled) {
                     log(&format!("start with Windows not changed: {error}"));
                 }
+                self.presenter.forget_disk();
                 self.presenter.refresh_settings(&self.prefs);
             }
             UiEvent::ResetStats => self.reset_stats(),
