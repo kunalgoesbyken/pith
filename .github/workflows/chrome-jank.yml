@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: Release tag whose pith.exe is the baseline
+        description: Release tag whose pith.exe is the baseline, empty for the latest release
         type: string
-        default: v0.4.3
+        default: ""
       config:
         description: Extra config.toml lines for Pith, with \n between lines
         type: string
@@ -55,9 +55,10 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.release || 'v0.4.3' }}
+          TAG: ${{ inputs.release }}
         run: |
           New-Item -ItemType Directory -Force bin | Out-Null
+          if (-not $env:TAG) { $env:TAG = gh release view --repo ${{ github.repository }} --json tagName --jq .tagName }
           gh release download $env:TAG --repo ${{ github.repository }} --pattern pith.exe --dir bin
           Rename-Item bin\pith.exe released.exe
       - name: Describe the session

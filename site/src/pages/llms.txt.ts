@@ -1,13 +1,6 @@
 import type { APIRoute } from 'astro';
 import { links } from '../content/links';
-
-const pages = [
-  ['/ai-autocomplete-for-windows', 'AI autocomplete for Windows', 'How Pith works, which apps it works in, model sizes and speed, install steps'],
-  ['/cotypist-for-windows', 'Cotypist alternative for Windows', 'Pith compared with Cotypist and Lightkey'],
-  ['/privacy', 'Privacy', 'What Pith reads, keeps and sends'],
-  ['/about', 'About', 'Who makes Pith, contact and licence'],
-  ['/code-signing', 'Code signing policy', 'How Windows releases are signed'],
-];
+import { pages } from '../content/pages';
 
 export const GET: APIRoute = ({ site }) => {
   const list = pages.map(([path, name, note]) => `- [${name}](${new URL(path, site).href}): ${note}`).join('\n');

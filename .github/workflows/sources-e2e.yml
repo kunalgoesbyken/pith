@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/sources-e2e.yml"
+      - ".github/actions/test-model/**"
       - "crates/core/src/sources/**"
       - "crates/core/src/recent/**"
       - "crates/core/src/memory/**"
@@ -16,12 +17,13 @@ on:
       - "crates/infer/src/feed.rs"
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   CARGO_TERM_COLOR: always
   LIBCLANG_PATH: C:\Program Files\LLVM\bin
-  MODEL_FILE: granite-4.0-350m-base-Q4_K_M.gguf
-  MODEL_URL: https://huggingface.co/ibm-granite/granite-4.0-350m-base-GGUF/resolve/b2628819fb4e3ee4a42988e532483124b3366bd2/granite-4.0-350m-base-Q4_K_M.gguf
-  MODEL_SHA256: 2c22ed74d6c11791eb017886e1356ae11a6b8207b1ab2c1dfee047370110389a
 
 jobs:
   sources:
@@ -38,21 +40,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ steps.image.outputs.version }}
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ${{ runner.temp }}\pith-sources-model
-          key: sources-model-${{ env.MODEL_SHA256 }}
-      - name: Fetch the test model
-        shell: pwsh
-        run: |
-          $dir = "$env:RUNNER_TEMP\pith-sources-model"
-          New-Item -ItemType Directory -Force $dir | Out-Null
-          $file = "$dir\$env:MODEL_FILE"
-          if (-not (Test-Path $file)) {
-            Invoke-WebRequest -Uri $env:MODEL_URL -OutFile $file
-          }
-          $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
-          if ($hash -ne $env:MODEL_SHA256) { throw "model checksum mismatch: $hash" }
+      - uses: ./.github/actions/test-model
       - name: Describe the session
         shell: pwsh
         run: |
@@ -68,7 +56,7 @@ jobs:
           PITH_E2E_ONLY: sources
         run: |
           New-Item -ItemType Directory -Force e2e-out | Out-Null
-          .\target\release\examples\e2e.exe "$env:RUNNER_TEMP\pith-sources-model\$env:MODEL_FILE" e2e-out *>&1 | Tee-Object -FilePath e2e-out\sources.log
+          .\target\release\examples\e2e.exe $env:PITH_TEST_MODEL e2e-out *>&1 | Tee-Object -FilePath e2e-out\sources.log
           $result = Select-String -Path e2e-out\sources.log -Pattern "^\[(PASS|FAIL)\]" | ForEach-Object { $_.Line }
           "## Connected sources e2e" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8

@@ -1,0 +1,23 @@
+name: Test model
+description: Cache the small granite test model, download it when missing and check its SHA-256. Sets PITH_TEST_MODEL to the file.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ${{ runner.temp }}\pith-test-model
+        key: test-model-${{ hashFiles('.github/actions/test-model/action.yml') }}
+    - shell: pwsh
+      env:
+        MODEL_FILE: granite-4.0-350m-base-Q4_K_M.gguf
+        MODEL_URL: https://huggingface.co/ibm-granite/granite-4.0-350m-base-GGUF/resolve/b2628819fb4e3ee4a42988e532483124b3366bd2/granite-4.0-350m-base-Q4_K_M.gguf
+        MODEL_SHA256: 2c22ed74d6c11791eb017886e1356ae11a6b8207b1ab2c1dfee047370110389a
+      run: |
+        $dir = "$env:RUNNER_TEMP\pith-test-model"
+        New-Item -ItemType Directory -Force $dir | Out-Null
+        $file = "$dir\$env:MODEL_FILE"
+        if (-not (Test-Path $file)) { Invoke-WebRequest -Uri $env:MODEL_URL -OutFile $file }
+        $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+        if ($hash -ne $env:MODEL_SHA256) { throw "model checksum mismatch: $hash" }
+        "PITH_TEST_MODEL=$file" >> $env:GITHUB_ENV

@@ -11,7 +11,7 @@ on:
         description: Release tag to install and test
         required: true
       run:
-        description: Test the pith-exe and velopack artifacts of this workflow run instead of a published release (leave empty for a release)
+        description: Run id of a Velopack workflow run whose pith-exe and velopack artifacts are tested instead of a published release (leave empty for a release)
         default: ""
         required: false
 

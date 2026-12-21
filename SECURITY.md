@@ -10,7 +10,7 @@ Pith is run by one person. I will try to answer within a week, and I will tell y
 
 ## Supported versions
 
-Only the latest release gets security fixes. Pith has no automatic update, so check the [Releases](https://github.com/kunalgoesbyken/pith/releases) page.
+Only the latest release gets security fixes. A copy installed with `pith-setup.exe` updates itself; every other copy shows a notice, so install the new release by hand from the [Releases](https://github.com/kunalgoesbyken/pith/releases) page.
 
 ## What is in scope
 

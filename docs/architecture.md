@@ -17,9 +17,11 @@
 ```
 crates/core      engine, config, policy, placement, stats (platform-free, unit-tested)
 crates/infer     llama.cpp session, worker thread, model download, remote backend, speech-to-text
+crates/shell     the app loop that Linux and macOS share (commands, effects, keyboard, style, frames), and the host seam they implement
 crates/windows   UI Automation, WinEvents, overlay, pill, hotkeys, tray, settings, onboarding
-crates/linux     AT-SPI reader, X11 overlay, key grabs, insertion, event loop (X11 only)
-crates/app       pith.exe on Windows, pith on Linux
+crates/linux     AT-SPI reader, X11 and Wayland overlays and key grabs, insertion, event loop
+crates/macos     Accessibility API reader, overlay, paste, event tap, menu bar item (Apple silicon)
+crates/app       pith.exe on Windows, pith on Linux and macOS
 ```
 
 ## Build and test
@@ -38,7 +40,10 @@ cargo run --release -p pith-windows --example ui_shots
 - `typing_bench` replays realistic typing keystroke by keystroke and reports latency, cache reuse and how often the suggestion matches what was typed next. The MID-LINE row replays text typed before closing punctuation and is kept out of TOTAL.
 - `e2e` drives the whole app against its own RichEdit windows through window messages, so it never sends keystrokes to other apps. It covers long documents, several scripts, accept chains, stale keys, Esc, typo fixes, selections, password fields, text and punctuation after the caret, pause, field switching, the fallback pill, overlay geometry and memory. `PITH_E2E_ONLY=<name>` runs matching scenarios, `PITH_IDLE_UNLOAD=<secs>` adds the unload and reload scenario, `PITH_E2E_INSERT_LAG_MS=<ms>` delays insertion like a real paste and `PITH_E2E_TRACE=1` prints every action.
 - `apps` runs the whole app against real Chrome, Edge, Electron and Notepad on a GitHub Actions Windows runner (workflow `Apps`, weekly or by hand) and reports, per app and field, whether Pith reads the text and caret, shows a suggestion and inserts it on Tab. It sends real keystrokes and mouse clicks, so it refuses to start unless it runs on a GitHub-hosted runner with `--ci-runner`, and is never meant for a desktop in use. Firefox is not covered: it shows no page under the limited token the harness has to use, and Pith skips elevated apps.
-- `dictation` runs the whole app with a WAV file instead of the microphone: it turns Dictation on, waits for the model download, posts the dictation key press to Pith's control window and checks the words that arrive in a fixture text box (word error rate, one undo step, a space after a word, nothing in a password box, the indicator hidden from capture, no audio or text on disk). The `Dictation` workflow runs it on a Windows runner, once with the network and once with the network blocked by the firewall, and builds `pith.exe` on the branch and on master to compare their sizes. It posts hotkey messages to a window of its own process, so it sends no keystrokes to other apps.
+- `dictation` runs the whole app with a WAV file instead of the microphone: it turns Dictation on, waits for the model download, posts the dictation key press to Pith's control window and checks the words that arrive in a fixture text box (word error rate, one undo step, a space after a word, nothing in a password box, the indicator hidden from capture, no audio or text on disk). The `Dictation` workflow runs it on a Windows runner, once with the network and once with the network blocked by the firewall, and builds `pith.exe` on the branch and on master, then writes both sizes and the difference to the run summary. It reports the change and does not fail on it. It posts hotkey messages to a window of its own process, so it sends no keystrokes to other apps.
+- `flicker` (the `Flicker` workflow, by hand) opens the settings and welcome windows, and live scenarios, while a sampler watches the screen, and reports flashes and repaint counts per scenario.
+- `fetch_check` (`pith-infer`) downloads one file with the model downloader from a URL, size and SHA-256 you give it, and prints the time. `speech` (`pith-infer`) transcribes a WAV file with the speech model; `dictation` above is the end-to-end version of it.
+- `brand_assets` renders the app and tray icons, at each size Windows asks for, to PNGs in `target/brand-shots`. `settings_host` opens the settings window on its own, without the app, and with `--time <rounds>` prints the cost of a full repaint of each page.
 - `ui_shots` renders the settings pages (top and end of each), the welcome window, the overlay with its source chip and the control states, light and dark, to PNGs in `target/ui-shots`. Run the `UI shots` workflow to get them as an artifact from a CI runner instead of your own desktop.
 
 ### GPU inference
@@ -57,5 +62,6 @@ To compare the runtimes with a local model, run `cargo run --locked --release -p
 - Suggestions before words in the middle of a line, which needs a model that reads what follows the caret
 - Snippets and per-site rules
 - Several candidates to choose from
-- Code signing and winget
-- macOS (Accessibility API) and Linux on Wayland (Linux on X11 is experimental)
+- Code signing, once a provider accepts Pith (see [code-signing.md](code-signing.md))
+- A tested, published macOS build (the app builds and runs in CI, but no release ships it yet)
+- Linux support that is no longer experimental

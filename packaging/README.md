@@ -7,8 +7,15 @@ Everything here is free to run and nothing publishes by itself. The release work
 | `winget/` | winget manifests, `KunalRoyChoudhury.Pith` | `build` job | `winget` |
 | `aur/PKGBUILD` | AUR `pith-bin` | `aur` job | `aur` |
 | `linux/pith.desktop` | desktop entry for the AppImage, the deb, the AUR package and the tarball | not templated | none |
+| `macos/` | `Info.plist.in`, `build-app.sh` (bundle and sign), `install.sh`, and the certificate helpers `make-cert.sh` and `import-cert.sh` | the `macOS package` workflow (`macos-package.yml`) | `pith-macos` |
 
 Placeholders are `{{version}}`, `{{sha256}}` and, for winget, `{{date}}`.
+
+## macOS
+
+`macos-package.yml` builds `Pith.app` with `macos/build-app.sh`, starts it, runs `macos/install.sh` against the zip it just built (install, then `--uninstall`), and uploads `pith-macos-arm64.zip` and its own `SHA256SUMS` as the `pith-macos` artifact. The `macOS` workflow runs it on every pull request and on master. The release workflow runs it only when the repository variable `PITH_MACOS_RELEASE` is `true`, and even then the `attest` and `publish` jobs do not take the artifact yet: the macOS zip is not attested, not in the release `SHA256SUMS` and not attached to the release, so `install.sh`, which downloads it from the latest release, has nothing to fetch until that is wired.
+
+The app is signed ad-hoc. To sign with a self-made certificate instead, make one with `macos/make-cert.sh`, store the `.p12` (base64) and its password as the repository secrets `MACOS_SIGNING_P12` and `MACOS_SIGNING_PASSWORD`, and the release workflow passes them to the package workflow (`secrets: inherit`). Pull request runs never get the secrets. A stable identity keeps the Accessibility grant across updates. The app is not notarized; see [docs/code-signing.md](../docs/code-signing.md).
 
 ## Windows installer and automatic updates (Velopack)
 
@@ -47,7 +54,7 @@ scoop bucket add pith https://github.com/kunalgoesbyken/pith
 scoop install pith
 ```
 
-`bucket/pith.json` carries `checkver` and `autoupdate` (GitHub releases, hash read from the release `SHA256SUMS`). After each release the `scoop` job of the release workflow sets the version, url and hash from the published `SHA256SUMS` and opens a pull request that squash-merges itself. That needs **Settings > Actions > General > Allow GitHub Actions to create and approve pull requests**. If the merge step is refused, merge the pull request by hand. Running Scoop's `checkver.ps1 -App pith -Dir bucket -Update` in a Scoop checkout gives the same result.
+`bucket/pith.json` carries `checkver` and `autoupdate` (GitHub releases, hash read from the release `SHA256SUMS`). After each release the `scoop` job of the release workflow sets the version, url and hash from the published `SHA256SUMS` and opens a pull request. That needs **Settings > Actions > General > Allow GitHub Actions to create and approve pull requests**. A pull request made with the workflow token runs no checks, so the job does not merge it: review it and squash-merge it by hand after each release. Running Scoop's `checkver.ps1 -App pith -Dir bucket -Update` in a Scoop checkout gives the same result.
 
 ## AUR
 

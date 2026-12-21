@@ -1,10 +1,8 @@
 import type { APIRoute } from 'astro';
-
-const pages = import.meta.glob('./**/*.astro');
+import { pages } from '../content/pages';
 
 export const GET: APIRoute = ({ site }) => {
-  const urls = Object.keys(pages)
-    .map((path) => path.replace(/^\.\//, '/').replace(/(index)?\.astro$/, ''))
+  const urls = ['/', ...pages.map(([path]) => path)]
     .map((path) => `  <url><loc>${new URL(path, site).href}</loc></url>`)
     .join('\n');
   return new Response(

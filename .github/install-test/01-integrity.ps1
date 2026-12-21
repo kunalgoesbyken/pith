@@ -30,7 +30,9 @@ Step '1' {
             gh attestation verify (Join-Path $Downloads $name) --repo $Repo --signer-workflow $signer
             Check "1.attestation.$name" ($LASTEXITCODE -eq 0) "gh attestation verify exit $LASTEXITCODE"
         }
-        foreach ($name in 'SHA256SUMS', "pith-$Version-x64-portable.zip", "PithApp-$Version-full.nupkg") {
+        $full = @(Get-ChildItem $Downloads -Filter "PithApp-$Version-*full.nupkg" | ForEach-Object { $_.Name })
+        Check '1.full-packages' ($full.Count -gt 0) "full update packages: $($full -join ', ')"
+        foreach ($name in @('SHA256SUMS', "pith-$Version-x64-portable.zip") + $full) {
             gh attestation verify (Join-Path $Downloads $name) --repo $Repo --signer-workflow $signer
             Check "1.attestation.$name" ($LASTEXITCODE -eq 0) "gh attestation verify exit $LASTEXITCODE"
         }

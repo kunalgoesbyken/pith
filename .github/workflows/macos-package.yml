@@ -2,6 +2,11 @@ name: macOS package
 
 on:
   workflow_call:
+    secrets:
+      MACOS_SIGNING_P12:
+        required: false
+      MACOS_SIGNING_PASSWORD:
+        required: false
 
 permissions:
   contents: read

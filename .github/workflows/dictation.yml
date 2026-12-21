@@ -15,6 +15,10 @@ on:
       - ".github/workflows/dictation.yml"
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   CARGO_TERM_COLOR: always
   LIBCLANG_PATH: C:\Program Files\LLVM\bin
@@ -136,10 +140,28 @@ jobs:
         shell: pwsh
         run: |
           $bytes = (Get-Item target/release/pith.exe).Length
-          "pith.exe ($('${{ matrix.side }}')): $bytes bytes, $([math]::Round($bytes / 1MB, 2)) MiB" | Tee-Object size.txt
+          Set-Content size.txt $bytes
           "## pith.exe size, ${{ matrix.side }}" >> $env:GITHUB_STEP_SUMMARY
-          Get-Content size.txt >> $env:GITHUB_STEP_SUMMARY
+          "pith.exe (${{ matrix.side }}): $bytes bytes, $([math]::Round($bytes / 1MB, 2)) MiB" >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: size-${{ matrix.side }}
           path: size.txt
+
+  compare:
+    needs: size
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: size-*
+          path: sizes
+      - name: Compare the sizes
+        run: |
+          branch=$(tr -d '[:space:]' < sizes/size-branch/size.txt)
+          master=$(tr -d '[:space:]' < sizes/size-master/size.txt)
+          {
+            echo "## pith.exe size, branch against master"
+            echo "master $master bytes, branch $branch bytes, difference $((branch - master)) bytes"
+          } | tee -a "$GITHUB_STEP_SUMMARY"

@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/ask.yml"
+      - ".github/actions/test-model/**"
       - "crates/core/src/facts/**"
       - "crates/core/src/engine/**"
       - "crates/core/src/recent/**"
@@ -22,9 +23,6 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   LIBCLANG_PATH: C:\Program Files\LLVM\bin
-  MODEL_FILE: granite-4.0-350m-base-Q4_K_M.gguf
-  MODEL_URL: https://huggingface.co/ibm-granite/granite-4.0-350m-base-GGUF/resolve/b2628819fb4e3ee4a42988e532483124b3366bd2/granite-4.0-350m-base-Q4_K_M.gguf
-  MODEL_SHA256: 2c22ed74d6c11791eb017886e1356ae11a6b8207b1ab2c1dfee047370110389a
 
 jobs:
   e2e:
@@ -41,21 +39,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ steps.image.outputs.version }}
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ${{ runner.temp }}\pith-ask-model
-          key: ask-model-${{ env.MODEL_SHA256 }}
+      - uses: ./.github/actions/test-model
       - name: Build the e2e
         run: cargo build --locked --release -p pith-windows --example e2e
-      - name: Get the model
-        shell: pwsh
-        run: |
-          $dir = "$env:RUNNER_TEMP\pith-ask-model"
-          New-Item -ItemType Directory -Force $dir | Out-Null
-          $file = "$dir\$env:MODEL_FILE"
-          if (-not (Test-Path $file)) { Invoke-WebRequest $env:MODEL_URL -OutFile $file }
-          $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
-          if ($hash -ne $env:MODEL_SHA256) { throw "model hash $hash" }
       - name: Block the network for the e2e program
         shell: pwsh
         run: |
@@ -76,7 +62,7 @@ jobs:
         env:
           PITH_E2E_ONLY: ask
         run: |
-          $model = "$env:RUNNER_TEMP\pith-ask-model\$env:MODEL_FILE"
+          $model = $env:PITH_TEST_MODEL
           New-Item -ItemType Directory -Force ask-out | Out-Null
           .\target\release\examples\e2e.exe $model ask-out *> ask-out\ask.log
           $code = $LASTEXITCODE
@@ -88,7 +74,7 @@ jobs:
         env:
           PITH_E2E_ONLY: cue
         run: |
-          $model = "$env:RUNNER_TEMP\pith-ask-model\$env:MODEL_FILE"
+          $model = $env:PITH_TEST_MODEL
           New-Item -ItemType Directory -Force cue-out | Out-Null
           .\target\release\examples\e2e.exe $model cue-out *> cue-out\cue.log
           $code = $LASTEXITCODE

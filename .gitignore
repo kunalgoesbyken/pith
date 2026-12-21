@@ -4,5 +4,3 @@
 /e2e-*.png
 .claude/
 /crates/windows/fixtures/apps/electron/node_modules
-/site/.hallmark
-/site/.vercel

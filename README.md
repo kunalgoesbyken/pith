@@ -18,7 +18,7 @@
 <p align="center">
   <a href="https://github.com/kunalgoesbyken/pith/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/kunalgoesbyken/pith?label=release&color=dd6528"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/github/license/kunalgoesbyken/pith?color=1c1814"></a>
-  <img alt="Windows 10 and 11, Linux X11" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20X11-1c1814">
+  <img alt="Windows 10 and 11, Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-1c1814">
   <img alt="No account, no telemetry" src="https://img.shields.io/badge/no_account-no_telemetry-1c1814">
 </p>
 
@@ -83,7 +83,7 @@ Pause while you type and Pith shows the rest of your sentence in grey at the car
 
 Download [`pith-setup.exe`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-setup.exe) and run it. It installs Pith for your account, without admin rights, and Pith then updates itself: it downloads each new version in the background and applies it the next time you start Pith (the tray says Update ready). Or download [`pith.exe`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith.exe) and run it: no install, and Pith only tells you about new versions. For a portable copy that keeps its settings and models next to it, unzip the `pith-<version>-x64-portable.zip` from the [latest release](https://github.com/kunalgoesbyken/pith/releases/latest) into a folder of your own and add a folder named `data` beside `pith.exe` ([how it works](docs/config.md)). On first start Pith downloads a model and shows a tray icon.
 
-The files are not code-signed yet, so Windows may say the publisher is unknown. Click **More info**, then **Run anyway**. You can [verify the download](docs/verify.md) first, and read the [code-signing plan](docs/code-signing.md).
+The files are not code-signed yet, so Windows may say the publisher is unknown. Click **More info**, then **Run anyway**. You can [verify the download](docs/verify.md) first, and read the [code signing page](docs/code-signing.md).
 
 With [Scoop](https://scoop.sh):
 
@@ -214,12 +214,7 @@ Found a bug or an app where Pith does not work? [Open an issue](https://github.c
 
 ## Code signing policy
 
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-Releases are not signed yet, so Windows may still warn you. This is the policy for when they are. Only `pith.exe`, built by GitHub Actions from this repository, is signed. Details are in [docs/code-signing.md](docs/code-signing.md).
-
-- Committers and reviewers: [Kunal Roy Choudhury](https://github.com/kunalgoesbyken)
-- Approvers: [Kunal Roy Choudhury](https://github.com/kunalgoesbyken)
+Pith's releases are not code-signed, so Windows may still warn you. The SignPath Foundation turned down my application for free open-source signing on 2026-12-09, and I will apply again when the project is older. Until then, every release file carries a GitHub build attestation and is listed in `SHA256SUMS`, which tell you which commit of this repository built it. Details are in [docs/code-signing.md](docs/code-signing.md), and [docs/verify.md](docs/verify.md) shows how to check a download.
 
 Privacy policy: [docs/privacy.md](https://github.com/kunalgoesbyken/pith/blob/master/docs/privacy.md). In short, Pith sends nothing about what you type anywhere. It only contacts Hugging Face to download the model, and GitHub to check for updates: when you click Check for updates, when Pith starts and once a day (on by default, switch it off in Settings, General).
 
