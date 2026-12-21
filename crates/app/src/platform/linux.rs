@@ -107,7 +107,12 @@ fn start() -> Result<(), String> {
     }
     init_log(&paths.log);
     log_panics();
-    let _instance = instance?;
+    let instance = instance?;
+    if let Some(reason) = instance.as_ref().and_then(|held| held.unchecked()) {
+        log(&format!(
+            "single instance not checked, running alone: {reason}"
+        ));
+    }
     let config = load_config(&paths.config, &cli, &APPS)?;
     let recommended = recommend(hardware());
     let mut options = Options::new(

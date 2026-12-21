@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use async_io::Timer;
 use futures_lite::future::block_on;
-use pith_core::{TrayCommand, log};
+use pith_core::TrayCommand;
 use zbus::Connection;
 use zbus::connection::Builder;
 
@@ -54,6 +54,13 @@ impl Remote {
 
 pub struct Instance {
     _connection: Option<Connection>,
+    unchecked: Option<String>,
+}
+
+impl Instance {
+    pub fn unchecked(&self) -> Option<&str> {
+        self.unchecked.as_deref()
+    }
 }
 
 async fn reveal() -> zbus::Result<()> {
@@ -78,8 +85,8 @@ async fn serve(inbox: Inbox) -> zbus::Result<Connection> {
 
 async fn claim(inbox: Inbox) -> zbus::Result<Option<Instance>> {
     for _ in 0..ATTEMPTS {
-        let connection = match serve(inbox.clone()).await {
-            Ok(connection) => Some(connection),
+        let (connection, unchecked) = match serve(inbox.clone()).await {
+            Ok(connection) => (Some(connection), None),
             Err(zbus::Error::NameTaken) => {
                 if let Some(Ok(())) = within(DEADLINE, reveal()).await {
                     return Ok(None);
@@ -87,15 +94,11 @@ async fn claim(inbox: Inbox) -> zbus::Result<Option<Instance>> {
                 Timer::after(RETRY_DELAY).await;
                 continue;
             }
-            Err(error) => {
-                log(&format!(
-                    "single instance not checked, running alone: {error}"
-                ));
-                None
-            }
+            Err(error) => (None, Some(error.to_string())),
         };
         return Ok(Some(Instance {
             _connection: connection,
+            unchecked,
         }));
     }
     Err(zbus::Error::NameTaken)
