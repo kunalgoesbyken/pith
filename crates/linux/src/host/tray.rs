@@ -3,14 +3,11 @@ use std::time::Duration;
 use ksni::blocking::{Handle, TrayMethods};
 use ksni::menu::{CheckmarkItem, StandardItem};
 use ksni::{Icon, MenuItem, ToolTip};
-use pith_core::{
-    Look, PAUSED_GREY, PauseSpan, QUIT_LABEL, RESUME_LABEL, RETRY_LABEL, TrayCommand,
-    auto_paused_label, log, menu_line, render_mark,
-};
+use pith_core::{Look, PAUSED_GREY, TrayCommand, log, render_mark};
 
 use super::autostart::Autostart;
 use crate::apps::APPS;
-use pith_shell::{Inbound, Inbox, Shown, TrayPanel};
+use pith_shell::{Inbound, Inbox, Item, Shown, TrayPanel, items};
 
 const NAME: &str = "Pith";
 const ICON_SIZES: [u32; 4] = [16, 24, 32, 48];
@@ -31,10 +28,6 @@ pub struct Tray(Handle<Menu>);
 
 fn escaped(text: &str) -> String {
     text.replace('_', "__")
-}
-
-fn label(text: &str) -> String {
-    escaped(&menu_line(text))
 }
 
 fn icon(size: u32, active: bool) -> Icon {
@@ -82,18 +75,29 @@ impl Menu {
             log(&format!("start at login not changed: {error}"));
         }
     }
+}
 
-    fn start_at_login(&self) -> Option<MenuItem<Self>> {
-        let autostart = self.autostart.as_ref()?;
-        Some(
-            CheckmarkItem {
-                label: "Start at login".to_string(),
-                checked: autostart.enabled().unwrap_or(false),
-                activate: Box::new(Self::toggle_autostart),
-                ..Default::default()
-            }
-            .into(),
-        )
+fn render(item: Item) -> MenuItem<Menu> {
+    match item {
+        Item::Command {
+            label,
+            enabled,
+            command: tray_command,
+        } => command(escaped(&label), enabled, tray_command),
+        Item::Info(text) => StandardItem {
+            label: escaped(&text),
+            enabled: false,
+            ..Default::default()
+        }
+        .into(),
+        Item::Separator => MenuItem::Separator,
+        Item::StartAtLogin(checked) => CheckmarkItem {
+            label: "Start at login".to_string(),
+            checked,
+            activate: Box::new(Menu::toggle_autostart),
+            ..Default::default()
+        }
+        .into(),
     }
 }
 
@@ -125,62 +129,14 @@ impl ksni::Tray for Menu {
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        let view = &self.shown.view;
-        let mut items: Vec<MenuItem<Self>> = self
-            .shown
-            .auto_paused
-            .iter()
-            .map(|app| {
-                command(
-                    escaped(&auto_paused_label(app, &APPS)),
-                    true,
-                    TrayCommand::ResumeApp(app.clone()),
-                )
-            })
-            .collect();
-        items.push(command(
-            "Open settings".to_string(),
-            true,
-            TrayCommand::Open,
-        ));
-        items.push(MenuItem::Separator);
-        items.push(
-            StandardItem {
-                label: label(&view.status),
-                enabled: false,
-                ..Default::default()
-            }
-            .into(),
-        );
-        items.push(command(
-            RETRY_LABEL.to_string(),
-            view.can_retry,
-            TrayCommand::Retry,
-        ));
-        items.push(MenuItem::Separator);
-        items.extend(
-            PauseSpan::CHOICES.map(|span| command(span.label(), true, TrayCommand::Pause(span))),
-        );
-        items.push(command(
-            RESUME_LABEL.to_string(),
-            view.resumable(),
-            TrayCommand::Resume,
-        ));
-        items.push(MenuItem::Separator);
-        items.push(command(
-            label(&view.app_label()),
-            view.can_change_app(),
-            TrayCommand::ChangeApp,
-        ));
-        items.push(command(
-            label(&view.timed_label()),
-            view.can_pause_app(),
-            TrayCommand::PauseApp,
-        ));
-        items.extend(self.start_at_login());
-        items.push(MenuItem::Separator);
-        items.push(command(QUIT_LABEL.to_string(), true, TrayCommand::Quit));
-        items
+        let start_at_login = self
+            .autostart
+            .as_ref()
+            .map(|autostart| autostart.enabled().unwrap_or(false));
+        items(&self.shown, &APPS, start_at_login)
+            .into_iter()
+            .map(render)
+            .collect()
     }
 }
 

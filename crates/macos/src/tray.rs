@@ -11,7 +11,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSObject, NSObjectProtocol, NSSize, NSString};
 use pith_core::{Look, ORANGE, PAUSED_GREY, TrayCommand, argb, log, render_mark};
-use pith_shell::mac::APPS;
+use pith_shell::macos::APPS;
 use pith_shell::{Inbound, Inbox, Item, LaunchAgent, Shown, TrayPanel, items};
 
 use crate::bitmap::picture;

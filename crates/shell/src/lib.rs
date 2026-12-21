@@ -1,3 +1,5 @@
+#[cfg(unix)]
+mod clock;
 mod config_file;
 mod current;
 mod fault;
@@ -10,20 +12,26 @@ mod inbox;
 mod input;
 mod keytable;
 mod launch;
-pub mod mac;
+pub mod macos;
 mod menu;
 mod overlay;
 mod poll;
 mod quit;
 mod run;
+#[cfg(unix)]
+mod signals;
 mod space;
 mod support;
 
+#[cfg(unix)]
+pub use clock::local_clock;
 pub use config_file::ensure_config;
 pub use current::Current;
 pub use fault::Fault;
 pub use field::{Fields, InsertError, Inserted, PasteTarget, Paster, Reading, Report, Target};
-pub use focus::{Focused, Role};
+pub use focus::{
+    Focused, Role, TEAR_RETRIES, around_bounds, leading_edge, trailing_edge, without_astral_fillers,
+};
 pub use frame::{Frames, on_screen};
 pub use held::Held;
 pub use host::{Host, Inference, Shown, TrayPanel};
@@ -33,8 +41,10 @@ pub use keytable::{Layout, Table};
 pub use launch::LaunchAgent;
 pub use menu::{Item, items};
 pub use overlay::{Backdrop, Canvas, Monitor, Monitors, Overlay, Presenter, nearest};
-pub use poll::{Accessibility, PollingFields};
+pub use poll::{Accessibility, Command, Pending, PollingFields};
 pub use quit::Quit;
 pub use run::{InsertPolicy, Options, Ports, Start, run};
+#[cfg(unix)]
+pub use signals::forward_signals;
 pub use space::{Area, Geometry, ScreenInfo, Space};
 pub use support::{Global, ISSUES, Requirement, refusal, unmet};

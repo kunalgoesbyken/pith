@@ -5,7 +5,7 @@ use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{NSPasteboard, NSPasteboardItem, NSPasteboardTypeString, NSPasteboardWriting};
 use objc2_foundation::{NSArray, NSData, NSString};
 use pith_core::{Chord, Key, log};
-use pith_shell::mac::MacLayout;
+use pith_shell::macos::MacLayout;
 use pith_shell::{Current, Inbound, Inbox, Layout, PasteTarget, Paster, Target};
 
 use crate::events::press;

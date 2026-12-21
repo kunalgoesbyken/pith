@@ -6,7 +6,7 @@ use pith_core::{
     Chord, Completion, CompletionRequest, Config, Drawn, ModelPreset, Placement, Rect, Registrar,
     StopReason, TextStyle,
 };
-use pith_shell::mac::{APPS, MacLayout};
+use pith_shell::macos::{APPS, MacLayout};
 use pith_shell::{
     Accessibility, Capture, Current, Fault, Focused, Held, Host, Inbound, Inbox, Inference,
     InsertError, Inserted, KeyCapture, Options, PollingFields, Ports, Presenter, Role, Stroke,
@@ -215,7 +215,7 @@ impl Host for Quiet {
     }
 
     fn inserts_by_paste(&self, app: &str) -> bool {
-        pith_shell::mac::inserts_by_paste(app)
+        APPS.inserts_by_paste(app)
     }
 }
 

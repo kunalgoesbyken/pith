@@ -8,6 +8,7 @@ mod bounded;
 mod e2e;
 mod error;
 mod host;
+mod keysym;
 mod run;
 mod wayland;
 mod x11;
@@ -22,5 +23,3 @@ pub use run::{Options, RunError, install_gnome_extension, run, unsupported_sessi
 pub use accessibility::Reader;
 #[cfg(feature = "e2e")]
 pub use e2e::{capture, presenter, sources};
-#[cfg(feature = "e2e")]
-pub use pith_shell::{Held, Presenter, Quit, Reading, Report, Verdict};

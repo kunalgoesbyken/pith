@@ -5,8 +5,8 @@ use std::path::Path;
 use std::process::Command;
 
 use pith_core::{Config, log};
-use pith_shell::mac::inserts_by_paste;
-use pith_shell::{Host, ensure_config};
+use pith_shell::macos::APPS;
+use pith_shell::{Host, ensure_config, local_clock};
 
 pub use hardware::{hardware, os_name};
 pub use single::{Instance, single_instance};
@@ -21,23 +21,9 @@ const NOTIFY_SCRIPT: [&str; 4] = [
 const OPENER: &str = "open";
 const OPEN_AS_TEXT: &str = "-t";
 
-pub struct MacHost;
+pub struct MacosHost;
 
-fn local_clock() -> Option<(u32, u32)> {
-    let now = unsafe { libc::time(std::ptr::null_mut()) };
-    let mut local = std::mem::MaybeUninit::<libc::tm>::uninit();
-    let converted = unsafe { libc::localtime_r(&now, local.as_mut_ptr()) };
-    if converted.is_null() {
-        return None;
-    }
-    let local = unsafe { local.assume_init() };
-    Some((
-        u32::try_from(local.tm_hour).ok()?,
-        u32::try_from(local.tm_min).ok()?,
-    ))
-}
-
-impl Host for MacHost {
+impl Host for MacosHost {
     fn notify(&self, text: String) {
         std::thread::spawn(move || {
             let mut command = Command::new(NOTIFIER);
@@ -69,6 +55,6 @@ impl Host for MacHost {
     }
 
     fn inserts_by_paste(&self, app: &str) -> bool {
-        inserts_by_paste(app)
+        APPS.inserts_by_paste(app)
     }
 }

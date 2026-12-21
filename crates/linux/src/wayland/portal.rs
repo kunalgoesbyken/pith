@@ -18,6 +18,7 @@ use zbus::{Connection, MatchRule, MessageStream};
 
 use super::keys::Keystrokes;
 use crate::bounded::within;
+use crate::keysym;
 
 const SERVICE: &str = "org.freedesktop.portal.Desktop";
 const PATH: &str = "/org/freedesktop/portal/desktop";
@@ -33,15 +34,6 @@ const CALL_WAIT: Duration = Duration::from_secs(5);
 const SETTLE: Duration = Duration::from_millis(40);
 const DIRECTORY: &str = "pith";
 const TOKEN_FILE: &str = "remote-desktop-token";
-const KEYSYM_TAB: i32 = 0xff09;
-const KEYSYM_RIGHT: i32 = 0xff53;
-const KEYSYM_ESCAPE: i32 = 0xff1b;
-const KEYSYM_SPACE: i32 = 0x20;
-const KEYSYM_F1: i32 = 0xffbe;
-const KEYSYM_CONTROL: i32 = 0xffe3;
-const KEYSYM_SHIFT: i32 = 0xffe1;
-const KEYSYM_ALT: i32 = 0xffe9;
-const KEYSYM_SUPER: i32 = 0xffeb;
 
 static TOKENS: AtomicU32 = AtomicU32::new(0);
 
@@ -55,27 +47,20 @@ pub struct Portal {
 }
 
 fn keysyms(chord: &Chord) -> Option<(Vec<i32>, i32)> {
-    let key = match chord.key {
-        Key::Tab => KEYSYM_TAB,
-        Key::Right => KEYSYM_RIGHT,
-        Key::Escape => KEYSYM_ESCAPE,
-        Key::Space => KEYSYM_SPACE,
-        Key::Function(number) => KEYSYM_F1 + i32::from(number) - 1,
-        Key::Char(letter) if letter.is_ascii_alphanumeric() => {
-            i32::from(u8::try_from(letter.to_ascii_lowercase()).ok()?)
-        }
-        Key::Char(_) => return None,
-    };
+    if matches!(chord.key, Key::Char(letter) if !letter.is_ascii_alphanumeric()) {
+        return None;
+    }
+    let key = i32::try_from(keysym::of(chord.key)).ok()?;
     let held = [
-        (chord.ctrl, KEYSYM_CONTROL),
-        (chord.shift, KEYSYM_SHIFT),
-        (chord.alt, KEYSYM_ALT),
-        (chord.win, KEYSYM_SUPER),
+        (chord.ctrl, keysym::CONTROL_LEFT),
+        (chord.shift, keysym::SHIFT_LEFT),
+        (chord.alt, keysym::ALT[0]),
+        (chord.win, keysym::SUPER[0]),
     ];
     let modifiers = held
         .into_iter()
         .filter(|(on, _)| *on)
-        .map(|(_, keysym)| keysym)
+        .filter_map(|(_, symbol)| i32::try_from(symbol).ok())
         .collect();
     Some((modifiers, key))
 }
@@ -290,7 +275,7 @@ mod tests {
     #[test]
     fn chords_become_keysyms() {
         let (modifiers, key) = keysyms(&Chord::parse("Ctrl+Shift+J").unwrap()).unwrap();
-        assert_eq!(modifiers, vec![KEYSYM_CONTROL, KEYSYM_SHIFT]);
+        assert_eq!(modifiers, vec![0xffe3, 0xffe1]);
         assert_eq!(key, 0x6a);
         let (modifiers, key) = keysyms(&Chord::plain(Key::Tab)).unwrap();
         assert!(modifiers.is_empty());

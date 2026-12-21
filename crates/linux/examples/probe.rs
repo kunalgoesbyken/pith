@@ -4,7 +4,8 @@ mod probe {
     use std::sync::mpsc::channel;
 
     use pith_core::{Config, FieldSnapshot, Placement, Rect};
-    use pith_linux::{APPS, Consent, Held, Quit, Reader, Reading, Report, sources};
+    use pith_linux::{APPS, Consent, Reader, sources};
+    use pith_shell::{Held, Quit, Reading, Report};
 
     const ALLOW_ACCESSIBILITY: &str = "--allow-accessibility";
     const BLOCK_APP: &str = "--block";

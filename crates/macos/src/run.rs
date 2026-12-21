@@ -4,18 +4,16 @@ use std::sync::mpsc::Receiver;
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
 use pith_core::{Config, ModelPreset, Observer, log};
-use pith_shell::mac::APPS;
+use pith_shell::macos::APPS;
 use pith_shell::{
     Capture, Current, Fault, Geometry, Held, Host, Inbound, Inbox, Inference, InsertPolicy,
-    LaunchAgent, Options, Overlay, PollingFields, Ports, Start, run as run_shell,
+    LaunchAgent, Options, Overlay, PollingFields, Ports, Start, forward_signals, run as run_shell,
 };
-use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
-use signal_hook::iterator::Signals;
 
 use crate::ax::Ax;
 use crate::consent;
 use crate::events::MacKeys;
-use crate::host::MacHost;
+use crate::host::MacosHost;
 use crate::overlay::{self, MacBackdrop, MacCanvas, MacMonitors};
 use crate::paste::MacPaster;
 use crate::screens;
@@ -32,17 +30,6 @@ pub struct Launch {
     pub insert: InsertPolicy,
     pub observer: Observer,
     pub launch_agent: Option<LaunchAgent>,
-}
-
-fn forward_signals(inbox: &Inbox) -> std::io::Result<()> {
-    let mut signals = Signals::new([SIGHUP, SIGINT, SIGTERM])?;
-    let inbox = inbox.clone();
-    std::thread::spawn(move || {
-        for _ in signals.forever() {
-            inbox.post(Inbound::Quit);
-        }
-    });
-    Ok(())
 }
 
 fn ports(
@@ -62,7 +49,7 @@ fn ports(
     let current = Current::default();
     Ok(Ports {
         apps: &APPS,
-        host: Box::new(MacHost),
+        host: Box::new(MacosHost),
         inference,
         presenter: Box::new(Overlay::new(
             Box::new(MacCanvas::new(geometry.clone())),
@@ -90,14 +77,14 @@ pub fn run(
     let application = NSApplication::sharedApplication(marker);
     application.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
     if !consent::request() {
-        MacHost.notify(ACCESSIBILITY_NOTICE.to_string());
+        MacosHost.notify(ACCESSIBILITY_NOTICE.to_string());
     }
     let geometry = Geometry::default();
     geometry.set(screens::measure(marker));
     screens::keep_fresh(geometry.clone());
     overlay::install(marker);
     tray::install(marker, inbox.clone(), launch.launch_agent);
-    forward_signals(&inbox).map_err(|error| format!("signal handlers: {error}"))?;
+    forward_signals(&inbox, None).map_err(|error| format!("signal handlers: {error}"))?;
     let mut options = Options::new(launch.config_path, launch.recommended);
     options.data_dir = launch.data_dir;
     options.start = launch.start;

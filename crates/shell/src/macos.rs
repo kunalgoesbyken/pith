@@ -212,9 +212,3 @@ const ALIASES: &[(&str, &str)] = &[
     ("com.apple.safari", "Safari"),
     ("com.apple.finder", "Finder"),
 ];
-
-const PASTE_ONLY: &[&str] = &["firefox", "thunderbird"];
-
-pub fn inserts_by_paste(app: &str) -> bool {
-    PASTE_ONLY.iter().any(|name| APPS.same_app(name, app))
-}

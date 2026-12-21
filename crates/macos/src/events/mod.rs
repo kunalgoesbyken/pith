@@ -2,7 +2,7 @@ mod post;
 pub(crate) mod tap;
 
 use pith_core::{Chord, Key, Registrar, log};
-use pith_shell::mac::MacLayout;
+use pith_shell::macos::MacLayout;
 use pith_shell::{Fault, Inbox, KeyCapture, Layout, Stroke, Table, Verdict};
 
 use crate::consent;

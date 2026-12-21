@@ -20,4 +20,3 @@ objc2-core-graphics.workspace = true
 objc2-application-services.workspace = true
 dispatch2.workspace = true
 libc.workspace = true
-signal-hook.workspace = true

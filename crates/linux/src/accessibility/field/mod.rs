@@ -2,7 +2,6 @@ mod caret;
 mod nearby;
 mod space;
 mod style;
-mod text;
 mod window;
 
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -12,18 +11,14 @@ use atspi::proxy::proxy_ext::ProxyExt;
 use atspi::proxy::text::TextProxy;
 use atspi::{AtspiError, ObjectRefOwned, Role, State};
 use pith_core::{
-    AFTER_CHARS, Config, FieldParts, FieldSnapshot, LINE_BREAKS, Rect, Surrounding, is_redacted,
-    place,
+    Config, FieldParts, FieldSnapshot, LINE_BREAKS, Rect, Surrounding, is_redacted, place,
 };
-use pith_shell::Reading;
+use pith_shell::{Reading, TEAR_RETRIES, around_bounds, without_astral_fillers};
 use zbus::Connection;
 
 use super::focus::Focus;
 
 pub(crate) use space::Space;
-use text::without_astral_fillers;
-
-const TEAR_RETRIES: usize = 2;
 
 struct View {
     caret: i32,
@@ -49,12 +44,7 @@ async fn around_caret(
     count: i32,
     lookback: usize,
 ) -> Result<(Surrounding, i32), AtspiError> {
-    let start = caret
-        .saturating_sub(i32::try_from(lookback).unwrap_or(i32::MAX))
-        .max(0);
-    let end = caret
-        .saturating_add(i32::try_from(AFTER_CHARS).unwrap_or(i32::MAX))
-        .min(count);
+    let (start, end) = around_bounds(caret, count, lookback);
     let surrounding = Surrounding {
         before: without_astral_fillers(&text.get_text(start, caret).await?),
         after: without_astral_fillers(&text.get_text(caret, end).await?),

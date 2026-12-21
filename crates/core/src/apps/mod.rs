@@ -2,6 +2,17 @@ mod names;
 #[cfg(test)]
 mod tests;
 
+const PASTE_ONLY: &[&str] = &[
+    "firefox",
+    "firefox-bin",
+    "firefox-esr",
+    "firefox.real",
+    "librewolf",
+    "thunderbird",
+    "thunderbird-bin",
+    "tor-browser",
+];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Surface {
     Secure,
@@ -66,6 +77,10 @@ impl AppCatalog {
 
     pub fn same_app(&self, a: &str, b: &str) -> bool {
         lowered(self.canonical(a)).eq(lowered(self.canonical(b)))
+    }
+
+    pub fn inserts_by_paste(&self, app: &str) -> bool {
+        PASTE_ONLY.iter().any(|name| self.same_app(name, app))
     }
 
     pub fn id_of(&self, app: &str) -> String {

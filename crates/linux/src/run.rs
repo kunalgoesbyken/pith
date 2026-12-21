@@ -4,15 +4,15 @@ use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
 use pith_core::{Config, ModelPreset, log};
-use pith_infer::Worker;
-use pith_shell::{Current, Fault, Held, Inbound, Inbox, Ports, Quit, Reading, Report, TrayPanel};
-use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
-use signal_hook::iterator::Signals;
+use pith_shell::{
+    Current, Fault, Held, Inbound, Inbox, Inference, Ports, Quit, Reading, Report, TrayPanel,
+    forward_signals,
+};
 
 use crate::accessibility::{Consent, Reader};
-use crate::apps::{APPS, inserts_by_paste};
+use crate::apps::APPS;
 use crate::error::ReaderError;
-use crate::host::{Autostart, System, Tray, on_wayland, wayland_socket};
+use crate::host::{Autostart, LinuxHost, Tray, on_wayland, wayland_socket};
 use crate::x11::DisplayError;
 use crate::{wayland, x11};
 
@@ -91,21 +91,9 @@ impl DerefMut for Options {
     }
 }
 
-fn forward_signals(inbox: &Inbox, quit: &Quit) -> io::Result<()> {
-    let mut signals = Signals::new([SIGHUP, SIGINT, SIGTERM])?;
-    let (inbox, quit) = (inbox.clone(), quit.clone());
-    std::thread::spawn(move || {
-        for _ in signals.forever() {
-            quit.request();
-            inbox.post(Inbound::Quit);
-        }
-    });
-    Ok(())
-}
-
 fn withhold_paste_only(report: Report) -> Report {
     match report {
-        Report::Reading(Reading::Field(field), served) if inserts_by_paste(&field.app) => {
+        Report::Reading(Reading::Field(field), served) if APPS.inserts_by_paste(&field.app) => {
             Report::Reading(Reading::Nothing, served)
         }
         other => other,
@@ -114,7 +102,7 @@ fn withhold_paste_only(report: Report) -> Report {
 
 pub fn run(
     config: Config,
-    worker: Worker,
+    inference: Box<dyn Inference + Send>,
     inbox: Inbox,
     inbound: Receiver<Inbound>,
     options: Options,
@@ -127,7 +115,7 @@ pub fn run(
         x11::backend(&inbox, &config, &held, &current)?
     };
     let quit = Quit::default();
-    forward_signals(&inbox, &quit)?;
+    forward_signals(&inbox, Some(&quit))?;
     let reports = inbox.clone();
     let cannot_paste = backend.paster.is_none();
     let fields = match Reader::spawn(
@@ -154,8 +142,8 @@ pub fn run(
     let tray = Tray::spawn(inbox.clone(), options.autostart);
     let ports = Ports {
         apps: &APPS,
-        host: Box::new(System),
-        inference: Box::new(worker),
+        host: Box::new(LinuxHost),
+        inference,
         presenter: backend.presenter,
         fields: Box::new(fields),
         capture: backend.capture,

@@ -3,10 +3,9 @@ use atspi::proxy::accessible::AccessibleProxy;
 use atspi::proxy::proxy_ext::ProxyExt;
 use atspi::proxy::text::TextProxy;
 use pith_core::Rect;
+use pith_shell::{leading_edge, trailing_edge};
 
 use super::Space;
-
-const CARET_WIDTH: i32 = 1;
 
 async fn glyph(text: &TextProxy<'_>, offset: i32, space: Space) -> Option<Rect> {
     let (x, y, width, height) = text
@@ -35,18 +34,10 @@ pub(crate) async fn rect(
         && !previous_breaks_line
         && let Some(last) = glyph(text, caret - 1, space).await
     {
-        return Some(Rect {
-            x: last.x.saturating_add(last.width),
-            width: CARET_WIDTH,
-            ..last
-        });
+        return Some(trailing_edge(last));
     }
     if caret < count {
-        let next = glyph(text, caret, space).await?;
-        return Some(Rect {
-            width: CARET_WIDTH,
-            ..next
-        });
+        return glyph(text, caret, space).await.map(leading_edge);
     }
     None
 }

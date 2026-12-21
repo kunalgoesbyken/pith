@@ -3,7 +3,8 @@ mod keys {
     use std::process::ExitCode;
 
     use pith_core::{Chord, Key, Registrar};
-    use pith_linux::{Inbound, Inbox, Verdict, capture, single_instance};
+    use pith_linux::{capture, single_instance};
+    use pith_shell::{Inbound, Inbox, Verdict};
 
     const READY_LINE: &str = "ready";
     const TAB_ID: i32 = 1;

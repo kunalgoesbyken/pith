@@ -6,7 +6,7 @@ use pith_core::{
 use crate::field::Reading;
 
 const CARET_WIDTH: i32 = 1;
-const TEAR_RETRIES: usize = 2;
+pub const TEAR_RETRIES: usize = 2;
 const ASTRAL_FILLER: char = '\u{feff}';
 const FIRST_ASTRAL: char = '\u{10000}';
 
@@ -41,7 +41,7 @@ struct View {
     surrounding: Option<Surrounding>,
 }
 
-fn without_astral_fillers(text: &str) -> String {
+pub fn without_astral_fillers(text: &str) -> String {
     let mut previous = None;
     text.chars()
         .filter(|&c| {
@@ -52,18 +52,38 @@ fn without_astral_fillers(text: &str) -> String {
         .collect()
 }
 
-fn around_caret(
-    field: &impl Focused,
-    caret: i32,
-    count: i32,
-    lookback: usize,
-) -> Option<(Surrounding, Option<(i32, i32)>)> {
+pub fn around_bounds(caret: i32, count: i32, lookback: usize) -> (i32, i32) {
     let start = caret
         .saturating_sub(i32::try_from(lookback).unwrap_or(i32::MAX))
         .max(0);
     let end = caret
         .saturating_add(i32::try_from(AFTER_CHARS).unwrap_or(i32::MAX))
         .min(count);
+    (start, end)
+}
+
+pub fn trailing_edge(glyph: Rect) -> Rect {
+    Rect {
+        x: glyph.x.saturating_add(glyph.width),
+        width: CARET_WIDTH,
+        ..glyph
+    }
+}
+
+pub fn leading_edge(glyph: Rect) -> Rect {
+    Rect {
+        width: CARET_WIDTH,
+        ..glyph
+    }
+}
+
+fn around_caret(
+    field: &impl Focused,
+    caret: i32,
+    count: i32,
+    lookback: usize,
+) -> Option<(Surrounding, Option<(i32, i32)>)> {
+    let (start, end) = around_bounds(caret, count, lookback);
     let surrounding = Surrounding {
         before: without_astral_fillers(&field.text(start, caret)?),
         after: without_astral_fillers(&field.text(caret, end)?),
@@ -118,18 +138,10 @@ pub fn caret_rect(
         && !previous_breaks_line
         && let Some(last) = field.glyph(caret - 1)
     {
-        return Some(Rect {
-            x: last.x.saturating_add(last.width),
-            width: CARET_WIDTH,
-            ..last
-        });
+        return Some(trailing_edge(last));
     }
     if caret < count {
-        let next = field.glyph(caret)?;
-        return Some(Rect {
-            width: CARET_WIDTH,
-            ..next
-        });
+        return field.glyph(caret).map(leading_edge);
     }
     None
 }

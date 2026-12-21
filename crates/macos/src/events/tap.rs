@@ -10,7 +10,7 @@ use objc2_core_graphics::{
     CGEventTapProxy, CGEventType,
 };
 use pith_core::log;
-use pith_shell::mac::MacLayout;
+use pith_shell::macos::MacLayout;
 use pith_shell::{Inbound, Inbox, Stroke, Table};
 
 use super::post::is_marked;

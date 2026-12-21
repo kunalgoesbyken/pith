@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use directories::BaseDirs;
 use pith_core::{Config, Diagnostics, Observer, init_log, log, log_panics};
 use pith_macos::{Launch, hardware, os_name, run, single_instance};
-use pith_shell::mac::APPS;
+use pith_shell::macos::APPS;
 use pith_shell::{Inbound, Inbox, InsertPolicy, LaunchAgent, Start};
 
 use crate::setup::{Cli, Extra, Paths, Roots, WorkerMessage, load_config, recommend, spawn_worker};

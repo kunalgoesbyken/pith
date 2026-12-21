@@ -11,5 +11,5 @@ export DISPLAY
 export PITH_E2E_DISPLAY="$DISPLAY"
 export GDK_BACKEND=x11
 status=0
-dbus-run-session -- sh crates/linux/e2e/desktop.sh "$@" || status=$?
+dbus-run-session -- sh crates/linux/e2e/x11-session.sh "$@" || status=$?
 exit "$status"

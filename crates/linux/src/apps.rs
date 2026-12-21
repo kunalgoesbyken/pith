@@ -103,17 +103,6 @@ pub static APPS: AppCatalog = AppCatalog {
     }),
 };
 
-const PASTE_ONLY: &[&str] = &[
-    "firefox",
-    "firefox-bin",
-    "firefox-esr",
-    "firefox.real",
-    "librewolf",
-    "thunderbird",
-    "thunderbird-bin",
-    "tor-browser",
-];
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Entry {
     FirstArgument,
@@ -339,8 +328,4 @@ pub(crate) fn is_generic_entry(stem: &str) -> bool {
     GENERIC_ENTRIES
         .iter()
         .any(|generic| generic.eq_ignore_ascii_case(stem))
-}
-
-pub(crate) fn inserts_by_paste(app: &str) -> bool {
-    PASTE_ONLY.iter().any(|name| APPS.same_app(name, app))
 }

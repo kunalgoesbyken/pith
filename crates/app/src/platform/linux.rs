@@ -141,7 +141,7 @@ fn start() -> Result<(), String> {
         });
     });
     log("pith starting");
-    run(config, worker, inbox, receiver, options).map_err(|error| error.to_string())
+    run(config, Box::new(worker), inbox, receiver, options).map_err(|error| error.to_string())
 }
 
 pub fn launch() -> ExitCode {

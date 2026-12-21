@@ -1,14 +1,14 @@
 use std::path::Path;
 
 use pith_core::Config;
-use pith_shell::Host;
+use pith_shell::{Host, local_clock};
 
-use super::{local_clock, notify, open_config};
-use crate::apps::inserts_by_paste;
+use super::{notify, open_config};
+use crate::apps::APPS;
 
-pub struct System;
+pub struct LinuxHost;
 
-impl Host for System {
+impl Host for LinuxHost {
     fn notify(&self, text: String) {
         notify(text);
     }
@@ -22,6 +22,6 @@ impl Host for System {
     }
 
     fn inserts_by_paste(&self, app: &str) -> bool {
-        inserts_by_paste(app)
+        APPS.inserts_by_paste(app)
     }
 }

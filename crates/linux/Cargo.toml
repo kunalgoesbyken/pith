@@ -37,7 +37,6 @@ name = "support"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 pith-core.workspace = true
-pith-infer.workspace = true
 pith-shell.workspace = true
 atspi.workspace = true
 zbus.workspace = true
@@ -45,9 +44,7 @@ futures-lite.workspace = true
 async-channel.workspace = true
 async-io.workspace = true
 x11rb.workspace = true
-signal-hook.workspace = true
 directories.workspace = true
-libc.workspace = true
 ksni.workspace = true
 serde.workspace = true
 serde_json.workspace = true

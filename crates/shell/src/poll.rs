@@ -16,10 +16,20 @@ const DORMANT_AFTER: Duration = Duration::from_secs(30);
 const JOIN_LIMIT: Duration = Duration::from_secs(2);
 const NO_PRESS: u64 = 0;
 
-enum Command {
+pub enum Command {
     Read(u64),
     Insert(String, Target),
     Config(Box<Config>),
+}
+
+impl Command {
+    pub fn refresh() -> Self {
+        Self::Read(NO_PRESS)
+    }
+
+    pub fn config(config: &Config) -> Self {
+        Self::Config(Box::new(config.clone()))
+    }
 }
 
 pub trait Accessibility {
@@ -38,15 +48,15 @@ pub struct PollingFields {
 }
 
 #[derive(Default)]
-struct Pending {
-    config: Option<Config>,
-    forced: bool,
-    served: Option<u64>,
-    inserts: Vec<(String, Target)>,
+pub struct Pending {
+    pub config: Option<Config>,
+    pub forced: bool,
+    pub served: Option<u64>,
+    pub inserts: Vec<(String, Target)>,
 }
 
 impl Pending {
-    fn command(&mut self, command: Command) {
+    pub fn command(&mut self, command: Command) {
         match command {
             Command::Read(id) => {
                 self.forced = true;
@@ -152,7 +162,7 @@ impl Fields for PollingFields {
     }
 
     fn refresh(&self) {
-        let _ = self.commands.send(Command::Read(NO_PRESS));
+        let _ = self.commands.send(Command::refresh());
     }
 
     fn insert(&self, text: String, target: Target) {
@@ -160,9 +170,7 @@ impl Fields for PollingFields {
     }
 
     fn set_config(&self, config: &Config) {
-        let _ = self
-            .commands
-            .send(Command::Config(Box::new(config.clone())));
+        let _ = self.commands.send(Command::config(config));
     }
 }
 

@@ -3,17 +3,10 @@ use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{ConnectionExt, ModMask};
 
 use super::display::{Display, DisplayError};
+use crate::keysym;
 
-const KEYSYM_TAB: u32 = 0xff09;
-const KEYSYM_RIGHT: u32 = 0xff53;
-const KEYSYM_ESCAPE: u32 = 0xff1b;
-const KEYSYM_SPACE: u32 = 0x20;
-const KEYSYM_FUNCTION_1: u32 = 0xffbe;
 const KEYSYM_NUM_LOCK: u32 = 0xff7f;
 const KEYSYM_SCROLL_LOCK: u32 = 0xff14;
-const KEYSYM_CONTROL_LEFT: u32 = 0xffe3;
-const KEYSYMS_ALT: [u32; 2] = [0xffe9, 0xffea];
-const KEYSYMS_SUPER: [u32; 2] = [0xffeb, 0xffec];
 const KEYSYM_PASTE_LETTER: u32 = 0x76;
 const MODIFIER_SLOTS: usize = 8;
 
@@ -25,17 +18,6 @@ pub(crate) struct Keyboard {
     modifier_keycodes: Vec<u8>,
     alt: Option<u16>,
     super_key: Option<u16>,
-}
-
-fn keysym(key: Key) -> u32 {
-    match key {
-        Key::Tab => KEYSYM_TAB,
-        Key::Right => KEYSYM_RIGHT,
-        Key::Escape => KEYSYM_ESCAPE,
-        Key::Space => KEYSYM_SPACE,
-        Key::Char(c) => c.to_ascii_lowercase() as u32,
-        Key::Function(n) => KEYSYM_FUNCTION_1 + u32::from(n) - 1,
-    }
 }
 
 fn subsets(masks: &[u16]) -> Vec<u16> {
@@ -92,8 +74,8 @@ impl Keyboard {
             .filter_map(|keysym| modifier_mask(&modifiers.keycodes, &keyboard, &[keysym]))
             .collect();
         keyboard.lock_masks.extend(extra);
-        keyboard.alt = modifier_mask(&modifiers.keycodes, &keyboard, &KEYSYMS_ALT);
-        keyboard.super_key = modifier_mask(&modifiers.keycodes, &keyboard, &KEYSYMS_SUPER);
+        keyboard.alt = modifier_mask(&modifiers.keycodes, &keyboard, &keysym::ALT);
+        keyboard.super_key = modifier_mask(&modifiers.keycodes, &keyboard, &keysym::SUPER);
         Ok(keyboard)
     }
 
@@ -106,11 +88,11 @@ impl Keyboard {
     }
 
     pub(crate) fn keycode(&self, key: Key) -> Option<u8> {
-        self.keycode_of(keysym(key))
+        self.keycode_of(keysym::of(key))
     }
 
     pub(crate) fn control_keycode(&self) -> Option<u8> {
-        self.keycode_of(KEYSYM_CONTROL_LEFT)
+        self.keycode_of(keysym::CONTROL_LEFT)
     }
 
     pub(crate) fn paste_keycode(&self) -> Option<u8> {
