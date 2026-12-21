@@ -152,7 +152,7 @@ The full table is in [docs/privacy.md](docs/privacy.md). To check it on your own
 | Granite 4.0 350M | `granite4-350m` | IBM | 237 MB | ~430 MB | Very fast | Fewer mistakes | Apache 2.0 |
 | Qwen3 0.6B | `standard` | Alibaba Qwen | 397 MB | ~590 MB | Very fast | Fewer mistakes | Apache 2.0 |
 | Qwen3 1.7B | `large` | Alibaba Qwen | 1107 MB | ~1270 MB | Fast | Fewer mistakes | Apache 2.0 |
-| Qwen3.5 2B | `qwen3.5-2b` | Alibaba Qwen | 1274 MB | ~1910 MB | Very slow | Fewest mistakes | Apache 2.0 |
+| Qwen3.5 2B | `qwen3.5-2b` | Alibaba Qwen | 1274 MB | ~1910 MB | Moderate | Fewest mistakes | Apache 2.0 |
 
 Dictation uses one more model, for speech only: Whisper tiny.en by OpenAI (MIT licence), 8-bit, 42 MB plus 2.4 MB of word lists, downloaded when you turn on Dictate with my voice. A 10 second clip is written in about 2 seconds on a GitHub Actions runner ([docs/benchmarks.md](docs/benchmarks.md#dictation)). Its voice detector is Earshot, and the trimming method follows Handy ([notices](THIRD-PARTY-NOTICES.md)).
 

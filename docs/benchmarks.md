@@ -175,18 +175,18 @@ The Speed and Accuracy bars in Settings, Model come from this table. The `Model 
 
 | `model` | Median / p90 per keystroke | Right | Keystrokes saved | Load | Speed | Accuracy |
 |---|---|---|---|---|---|---|
-| `granite4-350m` | 32 / 61 ms | 55% | 42% | 0.4 s | Very fast | Fewer mistakes |
+| `granite4-350m` | 30 / 53 ms | 55% | 42% | 0.3 s | Very fast | Fewer mistakes |
 | `small` | 44 / 91 ms | 51% | 40% | 0.2 s | Very fast | Some mistakes |
-| `standard` | 53 / 98 ms | 57% | 42% | 0.7 s | Very fast | Fewer mistakes |
-| `large` | 131 / 227 ms | 56% | 48% | 1.5 s | Fast | Fewer mistakes |
+| `standard` | 44 / 74 ms | 57% | 42% | 0.6 s | Very fast | Fewer mistakes |
+| `large` | 98 / 184 ms | 56% | 48% | 1.0 s | Fast | Fewer mistakes |
 | `lfm2.5-350m` | 185 / 643 ms | 43% | 43% | 0.4 s | Moderate | Most mistakes |
 | `qwen3.5-0.8b` | 377 / 1354 ms | 59% | 44% | 0.9 s | Slow | Fewer mistakes |
 | `lfm2.5-1.2b` | 593 / 1963 ms | 55% | 46% | 1.0 s | Slow | Fewer mistakes |
-| `qwen3.5-2b` | 837 / 2895 ms | 63% | 50% | 1.7 s | Very slow | Fewest mistakes |
+| `qwen3.5-2b` | 162 / 228 ms | 62% | 50% | 1.3 s | Moderate | Fewest mistakes |
 
 Bars, from `SPEED_CUTOFFS_MS` and `ACCURACY_CUTOFFS_PCT` in `crates/core/src/config/catalog.rs`: one Speed bar for each of 600, 300, 150 and 60 ms the median beats, and one Accuracy bar for each of 45, 50, 55 and 60% right it reaches. The Accuracy words compare the models with each other; even the best one is wrong about a third of the time.
 
-The run measured eight models, and Pith dropped four of them because a kept model does the job better: `granite4-350m` is faster, more accurate and saves more than `small` (SmolLM2 360M), and is 6 times faster and 12 points more accurate than `lfm2.5-350m`, which saves 1 point more. `large` is faster, more accurate and saves more than `lfm2.5-1.2b`, and is 3 times faster than `qwen3.5-0.8b` and saves 4 points more, though it is 3 points less accurate. Their ids still load: `small` and `lfm2.5-350m` as `granite4-350m`, `lfm2.5-1.2b` as `standard` and `qwen3.5-0.8b` as `large`, the kept model closest in memory. The LFM2.5 and Qwen3.5 models read a median of 43 to 50 tokens per keystroke where the others read 1, which is why they are slower at the same size. Run 47625493660, 2026-12-06.
+The run measured eight models, and Pith dropped four of them because a kept model does the job better: `granite4-350m` is faster, more accurate and saves more than `small` (SmolLM2 360M), and is 6 times faster and 12 points more accurate than `lfm2.5-350m`, which saves 1 point more. `large` is faster, more accurate and saves more than `lfm2.5-1.2b`, and is 3 times faster than `qwen3.5-0.8b` and saves 4 points more, though it is 3 points less accurate. Their ids still load: `small` and `lfm2.5-350m` as `granite4-350m`, `lfm2.5-1.2b` as `standard` and `qwen3.5-0.8b` as `large`, the kept model closest in memory. In that run the LFM2.5 and Qwen3.5 models read a median of 43 to 50 tokens per keystroke where the others read 1, which is why they were slower at the same size (run 47625493660, 2026-12-06). Pith now keeps a saved copy of their state a few words back, so `qwen3.5-2b` reads a median of 5 and went from 837 to 162 ms. The four kept models were measured again in run 50779914864, 2026-12-21, and the dropped rows are from the first run.
 
 Pith recommends only `granite4-350m`, `standard` or `large` on its own.
 

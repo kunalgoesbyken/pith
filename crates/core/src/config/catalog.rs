@@ -49,7 +49,7 @@ pub const STANDARD: ModelEntry = ModelEntry {
     about: "Many languages. A good all-round choice.",
     loaded_mib: 590,
     measured: Measured {
-        keystroke_ms: 53,
+        keystroke_ms: 44,
         right_pct: 57,
     },
     fit: Some(Fit {
@@ -70,7 +70,7 @@ pub const LARGE: ModelEntry = ModelEntry {
     about: "Many languages. Bigger and slower than Qwen3 0.6B.",
     loaded_mib: 1270,
     measured: Measured {
-        keystroke_ms: 131,
+        keystroke_ms: 98,
         right_pct: 56,
     },
     fit: Some(Fit {
@@ -91,7 +91,7 @@ pub const GRANITE4_350M: ModelEntry = ModelEntry {
     about: "Very small and quick to answer.",
     loaded_mib: 430,
     measured: Measured {
-        keystroke_ms: 32,
+        keystroke_ms: 30,
         right_pct: 55,
     },
     fit: Some(Fit {
@@ -112,8 +112,8 @@ pub const QWEN35_2B: ModelEntry = ModelEntry {
     about: "Newer Qwen, the biggest here. Needs the most memory and time.",
     loaded_mib: 1910,
     measured: Measured {
-        keystroke_ms: 837,
-        right_pct: 63,
+        keystroke_ms: 162,
+        right_pct: 62,
     },
     fit: None,
     spec: ModelSpec {
