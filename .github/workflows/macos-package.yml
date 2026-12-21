@@ -62,16 +62,18 @@ jobs:
           kill "$pid"
       - name: Install script on the built archive
         run: |
+          cp packaging/macos/install.sh "$DIST/install-macos.sh"
           mkdir -p "$RUNNER_TEMP/served" "$RUNNER_TEMP/apps"
           cp "$DIST/pith-macos-arm64.zip" "$DIST/SHA256SUMS" "$RUNNER_TEMP/served/"
-          PITH_RELEASE="file://$RUNNER_TEMP/served" PITH_APPLICATIONS="$RUNNER_TEMP/apps" sh packaging/macos/install.sh
+          PITH_RELEASE="file://$RUNNER_TEMP/served" PITH_APPLICATIONS="$RUNNER_TEMP/apps" sh "$DIST/install-macos.sh"
           test -x "$RUNNER_TEMP/apps/Pith.app/Contents/MacOS/pith"
           pkill -x pith || true
-          PITH_APPLICATIONS="$RUNNER_TEMP/apps" sh packaging/macos/install.sh --uninstall
+          PITH_APPLICATIONS="$RUNNER_TEMP/apps" sh "$DIST/install-macos.sh" --uninstall
           test ! -e "$RUNNER_TEMP/apps/Pith.app"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pith-macos
           path: |
             ${{ env.DIST }}/pith-macos-arm64.zip
+            ${{ env.DIST }}/install-macos.sh
             ${{ env.DIST }}/SHA256SUMS

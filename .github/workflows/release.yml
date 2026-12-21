@@ -17,7 +17,7 @@ env:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2025
     permissions:
       contents: read
     outputs:
@@ -76,7 +76,7 @@ jobs:
           path: winget
 
   build-avx:
-    runs-on: windows-latest
+    runs-on: windows-2025
     permissions:
       contents: read
     env:
@@ -114,7 +114,7 @@ jobs:
 
   aur:
     needs: [build, linux]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -157,9 +157,9 @@ jobs:
       artifact: velopack-avx
 
   attest:
-    needs: [build, linux, velopack, velopack-avx]
-    if: github.ref_type == 'tag'
-    runs-on: ubuntu-latest
+    needs: [build, linux, macos, velopack, velopack-avx]
+    if: github.ref_type == 'tag' && !cancelled() && !failure()
+    runs-on: ubuntu-24.04
     permissions:
       id-token: write
       attestations: write
@@ -184,8 +184,15 @@ jobs:
         with:
           name: velopack-avx
           path: ${{ env.DIST }}
+      - if: needs.macos.result == 'success'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: pith-macos
+          path: macos
+      - if: needs.macos.result == 'success'
+        run: mv macos/pith-macos-arm64.zip macos/install-macos.sh "$DIST/"
       - name: Sum every release file
-        run: cd "$DIST" && sha256sum pith.exe *.zip *.tar.gz *.AppImage *.deb install.sh pith-setup.exe *.nupkg *.json RELEASES-* | tee SHA256SUMS
+        run: cd "$DIST" && sha256sum pith.exe *.zip *.tar.gz *.AppImage *.deb install*.sh pith-setup.exe *.nupkg *.json RELEASES-* | tee SHA256SUMS
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: |
@@ -194,7 +201,7 @@ jobs:
             ${{ env.DIST }}/*.tar.gz
             ${{ env.DIST }}/*.AppImage
             ${{ env.DIST }}/*.deb
-            ${{ env.DIST }}/install.sh
+            ${{ env.DIST }}/install*.sh
             ${{ env.DIST }}/pith-setup.exe
             ${{ env.DIST }}/*.nupkg
             ${{ env.DIST }}/*.json
@@ -205,7 +212,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          for file in "$DIST/pith.exe" "$DIST"/*.zip "$DIST"/*.tar.gz "$DIST"/*.AppImage "$DIST"/*.deb "$DIST/install.sh" "$DIST/pith-setup.exe" "$DIST"/*.nupkg "$DIST"/*.json "$DIST"/RELEASES-* "$DIST/SHA256SUMS"; do
+          for file in "$DIST/pith.exe" "$DIST"/*.zip "$DIST"/*.tar.gz "$DIST"/*.AppImage "$DIST"/*.deb "$DIST"/install*.sh "$DIST/pith-setup.exe" "$DIST"/*.nupkg "$DIST"/*.json "$DIST"/RELEASES-* "$DIST/SHA256SUMS"; do
             gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-ref "refs/tags/v$VERSION"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -214,9 +221,9 @@ jobs:
           path: ${{ env.DIST }}/SHA256SUMS
 
   publish:
-    needs: [build, linux, velopack, velopack-avx, attest]
-    if: github.ref_type == 'tag'
-    runs-on: ubuntu-latest
+    needs: [build, linux, macos, velopack, velopack-avx, attest]
+    if: github.ref_type == 'tag' && !cancelled() && !failure()
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
@@ -240,12 +247,18 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: sums
+      - if: needs.macos.result == 'success'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: pith-macos
+          path: macos
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
           path: source
           sparse-checkout: |
             packaging/release-notes.md
+            packaging/release-notes-macos.md
             CHANGELOG.md
             .github/scripts/release-body.sh
           sparse-checkout-cone-mode: false
@@ -253,13 +266,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          bash source/.github/scripts/release-body.sh "$TAG" "$GITHUB_REPOSITORY" source/CHANGELOG.md source/packaging/release-notes.md > notes.md
-          gh release create "$TAG" pith.exe pith-*-portable.zip pith-linux-x86_64.tar.gz pith-x86_64.AppImage pith_amd64.deb install.sh velopack/* SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "Pith $TAG" --notes-file notes.md
+          files=(pith.exe pith-*-portable.zip pith-linux-x86_64.tar.gz pith-x86_64.AppImage pith_amd64.deb install.sh velopack/*)
+          templates=(source/packaging/release-notes.md)
+          if [ -d macos ]; then
+            files+=(macos/pith-macos-arm64.zip macos/install-macos.sh)
+            templates+=(source/packaging/release-notes-macos.md)
+          fi
+          bash source/.github/scripts/release-body.sh "$TAG" "$GITHUB_REPOSITORY" source/CHANGELOG.md "${templates[@]}" > notes.md
+          gh release create "$TAG" "${files[@]}" SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "Pith $TAG" --notes-file notes.md
 
   scoop:
     needs: [build, publish]
     if: github.ref_type == 'tag'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
       pull-requests: write

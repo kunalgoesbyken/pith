@@ -23,7 +23,7 @@ env:
 
 jobs:
   install:
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 90
     defaults:
       run:

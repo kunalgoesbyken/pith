@@ -12,7 +12,7 @@ Instead, every release file is built by GitHub Actions from a version tag of thi
 
 - **Windows.** Unsigned: `pith.exe`, the portable zip, `pith-setup.exe` and the update packages. Click **More info**, then **Run anyway** when SmartScreen asks. Smart App Control, when it is on, blocks unsigned programs; [docs/verify.md](verify.md) says what to do then.
 - **Linux.** The tarball, AppImage and deb are unsigned and carry a GitHub build attestation.
-- **macOS.** The app is built and tested by CI, but its zip is not attached to the releases yet. The app is signed ad-hoc, or with a self-made certificate when the maintainer has stored one as a repository secret. It is not signed by Apple and not notarized. `packaging/macos/install.sh` checks the download against `SHA256SUMS`, then clears the quarantine flag, so macOS does not run its own Gatekeeper check on it, and it says so when it runs. Because the signature is not tied to an Apple developer identity, macOS may ask you to allow Accessibility again after an update.
+- **macOS.** The app is built and tested by CI. Its zip and `install-macos.sh` are attached to a release, attested and listed in `SHA256SUMS` once the maintainer turns macOS releases on. The app is signed ad-hoc, or with a self-made certificate when the maintainer has stored one as a repository secret. It is not signed by Apple and not notarized. `install-macos.sh` (`packaging/macos/install.sh` in this repository) checks the download against `SHA256SUMS`, then clears the quarantine flag, so macOS does not run its own Gatekeeper check on it, and it says so when it runs. Because the signature is not tied to an Apple developer identity, macOS may ask you to allow Accessibility again after an update.
 
 ## How it is built
 

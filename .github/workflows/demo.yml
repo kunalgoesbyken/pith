@@ -37,7 +37,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
-            choco install ffmpeg --yes --no-progress
+            choco install ffmpeg --version 9.1.0 --require-checksums --yes --no-progress
             $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine")
           }
           $ffmpeg = (Get-Command ffmpeg).Source

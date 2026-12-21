@@ -14,7 +14,7 @@ permissions:
 jobs:
   submit:
     if: vars.WINGET_PKGS_SEEDED == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2

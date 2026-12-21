@@ -4,7 +4,7 @@ set -euo pipefail
 tag=$1
 repo=$2
 changelog=$3
-template=$4
+shift 3
 version=${tag#v}
 
 lines=$(tr -d '\r' < "$changelog")
@@ -34,5 +34,5 @@ case "$compare" in
 esac
 
 printf "## What's new\n\n%s\n\n" "$notes"
-tr -d '\r' < "$template" | sed -e "s|{{repo}}|$repo|g" -e "s|{{tag}}|$tag|g" -e "s|{{version}}|$version|g"
+awk 1 "$@" | tr -d '\r' | sed -e "s|{{repo}}|$repo|g" -e "s|{{tag}}|$tag|g" -e "s|{{version}}|$version|g"
 printf "\n**Full changelog**: %s\n" "$compare"
