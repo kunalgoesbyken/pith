@@ -6,9 +6,7 @@ use super::correction::Offer;
 use super::{Action, Engine, Phase};
 use crate::context::field::FieldKey;
 use crate::text::continue_window;
-use crate::{
-    Correction, FieldSnapshot, SignOff, SkipReason, check, next_word, split_partial,
-};
+use crate::{Correction, FieldSnapshot, SignOff, SkipReason, check, next_word, split_partial};
 
 fn is_grapheme_boundary(text: &str, index: usize) -> bool {
     index == text.len() || text.grapheme_indices(true).any(|(start, _)| start == index)

@@ -2,8 +2,8 @@ use std::path::Path;
 
 use toml_edit::{Array, DocumentMut, Item, Value, value};
 
-use super::{Config, MODEL_FILE_MISSING};
 use super::stored::{expire_copies, read, remove_if_present, reserve_aside, write_atomically};
+use super::{Config, MODEL_FILE_MISSING};
 use crate::apps::AppCatalog;
 use crate::log::log;
 
@@ -52,7 +52,12 @@ fn joined(entries: &[(String, Item)]) -> String {
 
 impl Recovered {
     fn with_model_file_checked(mut self) -> Self {
-        if self.config.model_path.as_deref().is_some_and(|path| !path.is_file()) {
+        if self
+            .config
+            .model_path
+            .as_deref()
+            .is_some_and(|path| !path.is_file())
+        {
             self.config.model_path = None;
             self.ignored.push(Ignored {
                 key: "model_path".to_string(),

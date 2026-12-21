@@ -135,7 +135,10 @@ fn text_of_bytes(bytes: &[u8], charset: &str) -> String {
 }
 
 fn encoded_word(remainder: &str) -> Option<(&str, &str)> {
-    let window = remainder.as_bytes().get(..MAX_ENCODED_WORD + 2).unwrap_or(remainder.as_bytes());
+    let window = remainder
+        .as_bytes()
+        .get(..MAX_ENCODED_WORD + 2)
+        .unwrap_or(remainder.as_bytes());
     let end = window.windows(2).position(|pair| pair == b"?=")?;
     Some((&remainder[..end], &remainder[end + 2..]))
 }
@@ -148,11 +151,7 @@ fn decode_words(text: &str) -> String {
         let (before, tail) = rest.split_at(at);
         let mut parts = tail[2..].splitn(3, '?');
         let (charset, kind, remainder) = (parts.next(), parts.next(), parts.next());
-        let decoded = match (
-            charset,
-            kind,
-            remainder.and_then(encoded_word),
-        ) {
+        let decoded = match (charset, kind, remainder.and_then(encoded_word)) {
             (Some(charset), Some(kind), Some((data, after))) => {
                 let bytes = match kind {
                     "b" | "B" => Some(base64(data)),

@@ -5,8 +5,8 @@ use super::{Action, Engine, Phase};
 use crate::context::expand::build_expansion;
 use crate::context::policy::enough_context;
 use crate::{
-    Completion, CompletionRequest, FieldSnapshot, Gate, Primer, Recalled, build,
-    build_reply, check, reply_suggestion, suggestion,
+    Completion, CompletionRequest, FieldSnapshot, Gate, Primer, Recalled, build, build_reply,
+    check, reply_suggestion, suggestion,
 };
 
 impl Engine {
