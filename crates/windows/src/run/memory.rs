@@ -203,6 +203,9 @@ impl App {
 
     pub(super) fn forget_excluded_memory(&mut self) {
         let config = self.prefs.saved().clone();
+        if !config.uses_memory() {
+            self.presenter.standing.clear_recollection();
+        }
         self.edit_memory(|store| store.forget_excluded(&config));
     }
 
@@ -228,6 +231,7 @@ impl App {
     }
 
     pub(super) fn forget_all_memory(&mut self) {
+        self.presenter.standing.clear_recollection();
         if let Err(error) = self.memories.store.erase(MemoryStore::erase) {
             log(&format!("memory not erased: {error}"));
             self.presenter.notify("Memory could not be fully erased.");

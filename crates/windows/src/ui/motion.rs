@@ -6,6 +6,9 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::InvalidateRect;
 use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SetTimer};
 
+use super::theme::Theme;
+use crate::system::appearance::animations_enabled;
+
 pub const MOTION_TIMER: usize = 0x4D4F_5449;
 const FRAME_MS: u32 = 16;
 const HOVER_IN_MS: u64 = 120;
@@ -112,7 +115,7 @@ impl Tracks {
 #[derive(Default)]
 struct Motion {
     enabled: bool,
-    owner: isize,
+    owners: Vec<isize>,
     timer: bool,
     tracks: HashMap<isize, Tracks>,
     active: HashSet<isize>,
@@ -124,9 +127,9 @@ impl Motion {
             return;
         }
         self.timer = true;
-        if self.owner != 0 {
+        if let Some(owner) = self.owners.first() {
             unsafe {
-                SetTimer(Some(HWND(self.owner as _)), MOTION_TIMER, FRAME_MS, None);
+                SetTimer(Some(HWND(*owner as _)), MOTION_TIMER, FRAME_MS, None);
             }
         }
     }
@@ -136,9 +139,9 @@ impl Motion {
             return;
         }
         self.timer = false;
-        if self.owner != 0 {
+        if let Some(owner) = self.owners.first() {
             unsafe {
-                let _ = KillTimer(Some(HWND(self.owner as _)), MOTION_TIMER);
+                let _ = KillTimer(Some(HWND(*owner as _)), MOTION_TIMER);
             }
         }
     }
@@ -182,16 +185,24 @@ fn key(hwnd: HWND) -> isize {
 pub fn attach(owner: HWND) {
     MOTION.with_borrow_mut(|motion| {
         motion.clear();
-        motion.owner = key(owner);
+        if !motion.owners.contains(&key(owner)) {
+            motion.owners.push(key(owner));
+        }
     });
 }
 
-pub fn detach() {
+pub fn detach(owner: HWND) {
     MOTION.with_borrow_mut(|motion| {
         motion.clear();
-        motion.owner = 0;
-        motion.enabled = false;
+        motion.owners.retain(|attached| *attached != key(owner));
+        if motion.owners.is_empty() {
+            motion.enabled = false;
+        }
     });
+}
+
+pub fn follow(theme: &Theme) {
+    set_enabled(animations_enabled() && !theme.is_contrast());
 }
 
 pub fn set_enabled(enabled: bool) {

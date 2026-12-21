@@ -29,7 +29,7 @@ impl Typeface {
     pub const ALL: [Self; 4] = [Self::Sans, Self::Small, Self::Serif, Self::Icons];
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Role {
     Wordmark,
     Title,

@@ -1,9 +1,10 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::Once;
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::HFONT;
-use windows::Win32::System::LibraryLoader::LoadLibraryW;
+use windows::Win32::System::LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows::Win32::UI::Controls::RichEdit::{
     CFM_COLOR, CHARFORMAT2W, CHARFORMATW, EM_EXLIMITTEXT, EM_SETBKGNDCOLOR, EM_SETCHARFORMAT,
     EM_SETEVENTMASK, EM_SETTEXTMODE, ENM_CHANGE, SCF_ALL, SCF_DEFAULT, TM_PLAINTEXT,
@@ -28,6 +29,7 @@ const BOX_STYLE: u32 = (ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN) as u32 | 
 const LINE_STYLE: u32 = ES_AUTOHSCROLL as u32 | WS_TABSTOP.0;
 const MAX_CHARS: usize = 20_000;
 const SUBCLASS_ID: usize = 0x5748_4C53;
+static RICH_EDIT: Once = Once::new();
 
 thread_local! {
     static FONTS: RefCell<HashMap<u32, HFONT>> = RefCell::new(HashMap::new());
@@ -94,9 +96,9 @@ pub fn create(
     bounds: windows::Win32::Foundation::RECT,
     (single_line, hint): (bool, Option<&str>),
 ) -> windows::core::Result<HWND> {
-    unsafe {
-        let _ = LoadLibraryW(w!("Msftedit.dll"));
-    }
+    RICH_EDIT.call_once(|| unsafe {
+        let _ = LoadLibraryExW(w!("Msftedit.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    });
     let style = if single_line { LINE_STYLE } else { BOX_STYLE };
     let edit = parent.child(w!("RICHEDIT50W"), "", style, id, bounds)?;
     make_opaque(edit);

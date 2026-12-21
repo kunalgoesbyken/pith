@@ -20,6 +20,7 @@ use crate::harness::fixtures::rig_config;
 use crate::harness::rig::Rig;
 
 const DAY: i64 = 86_400;
+const CALENDAR_ENTRY_CAP: usize = pith_core::MAX_ENTRIES;
 const OFFSITE_TEXT: &str =
     "I will bring the vendor shortlist and the travel budget to the offsite planning meeting, and ";
 const INVOICE_TEXT: &str =
@@ -495,7 +496,7 @@ fn hostile_rows(rig: &mut Rig, dir: &Path, store: &Path) {
         spent < Duration::from_secs(20)
             && parsed
                 .as_ref()
-                .is_ok_and(|entries| !entries.is_empty() && entries.len() <= 400),
+                .is_ok_and(|entries| !entries.is_empty() && entries.len() <= CALENDAR_ENTRY_CAP),
         format!(
             "{:?} in {spent:?} ({} bytes)",
             parsed.as_ref().map(Vec::len),
@@ -512,9 +513,10 @@ fn hostile_rows(rig: &mut Rig, dir: &Path, store: &Path) {
             ics
         });
     rig.check(
-        "a file over the size cap, or with too many events in the window, is refused whole",
+        "a file over the size cap is refused whole, and too many events in the window are capped",
         read_calendar(&oversize, now, offset).is_err()
-            && read_calendar(&too_many, now, offset).is_err(),
+            && read_calendar(&too_many, now, offset)
+                .is_ok_and(|entries| !entries.is_empty() && entries.len() <= CALENDAR_ENTRY_CAP),
         String::new(),
     );
     let grid = [

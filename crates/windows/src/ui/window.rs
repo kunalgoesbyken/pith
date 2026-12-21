@@ -1,15 +1,40 @@
-use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, RECT, WPARAM};
+use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MapWindowPoints, MonitorFromWindow,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetClientRect, HCURSOR, IDC_ARROW, LoadCursorW, RegisterClassW, SWP_NOACTIVATE, SWP_NOSIZE,
-    SWP_NOZORDER, SetWindowPos, WNDCLASSW, WNDPROC,
+    GetClientRect, GetWindowRect, HCURSOR, IDC_ARROW, LoadCursorW, RegisterClassW, SWP_NOACTIVATE,
+    SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, WNDCLASSW, WNDPROC,
 };
 use windows::core::PCWSTR;
 
 use super::metrics::{BASE_DPI, Scale, height, width};
+
+pub const SCREEN_SHARE_PERCENT: i32 = 90;
+const WHEEL_STEP: i32 = 120;
+const PAGE_STEP: i32 = 96;
+
+pub fn wheel_to_pixels(scale: Scale, wheel: i32) -> i32 {
+    -wheel * scale.px(PAGE_STEP) / WHEEL_STEP
+}
+
+pub fn reveal_in(window: HWND, control: HWND, margin: i32) -> Option<i32> {
+    let mut bounds = RECT::default();
+    unsafe {
+        let _ = GetWindowRect(control, &mut bounds);
+        let corners = std::slice::from_raw_parts_mut(&mut bounds as *mut RECT as *mut POINT, 2);
+        MapWindowPoints(None, Some(window), corners);
+    }
+    let area = client_rect(window);
+    if bounds.top < margin {
+        Some(bounds.top - margin)
+    } else if bounds.bottom > area.bottom - margin {
+        Some(bounds.bottom - area.bottom + margin)
+    } else {
+        None
+    }
+}
 
 pub fn instance() -> windows::core::Result<HINSTANCE> {
     unsafe { GetModuleHandleW(None) }.map(Into::into)

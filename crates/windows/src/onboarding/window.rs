@@ -1,16 +1,12 @@
 use std::cell::Cell;
 
 use pith_core::Keymap;
-use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    DeleteObject, EndPaint, HDC, HFONT, InvalidateRect, MapWindowPoints, PAINTSTRUCT,
-    RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow,
+    EndPaint, HDC, InvalidateRect, PAINTSTRUCT, RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW,
+    RedrawWindow,
 };
-use windows::Win32::System::LibraryLoader::LoadLibraryW;
-use windows::Win32::UI::Controls::RichEdit::{
-    CFM_COLOR, CHARFORMAT2W, CHARFORMATW, EM_GETTEXTLENGTHEX, EM_SETBKGNDCOLOR, EM_SETCHARFORMAT,
-    GETTEXTLENGTHEX, GTL_DEFAULT, SCF_ALL, SCF_DEFAULT,
-};
+use windows::Win32::UI::Controls::RichEdit::{EM_GETTEXTLENGTHEX, GETTEXTLENGTHEX, GTL_DEFAULT};
 use windows::Win32::UI::Controls::{DRAWITEMSTRUCT, EM_GETSEL};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, VK_RETURN, VK_TAB};
@@ -23,16 +19,13 @@ use super::model::{self, Model, read, update};
 use super::step::{Event, Step};
 use super::view::{draw_item, paint_page};
 use super::{Controls, DONE_ID, HINT_ID, KEYS_ID, PRACTICE_ID, PROGRESS_ID, STATUS_ID};
-use crate::ui::{self, BASE_DPI, Parent, Role, S4, Scale, Theme, height, key_hints, rect, width};
+use crate::system::appearance::is_animation_change;
+use crate::ui::{self, BASE_DPI, Parent, S4, Scale, Theme, height, key_hints, rect, width};
 
 const WINDOW: WINDOW_STYLE =
     WINDOW_STYLE(WS_CAPTION.0 | WS_SYSMENU.0 | WS_CLIPCHILDREN.0 | WS_CLIPSIBLINGS.0);
 const CLASS: PCWSTR = w!("PithOnboarding");
-const EDIT_STYLE: u32 = (ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN) as u32 | WS_TABSTOP.0;
 const SCREEN_TOP_DIVISOR: i32 = 3;
-pub(super) const SCREEN_SHARE_PERCENT: i32 = 90;
-const WHEEL_STEP: i32 = 120;
-const PAGE_STEP: i32 = 96;
 const PRACTICE_SUBCLASS_ID: usize = 0x5052_4143;
 const UNICODE_CODEPAGE: u32 = 1200;
 const BN_CLICKED_CODE: usize = 0;
@@ -43,7 +36,6 @@ const BN_SETFOCUS_CODE: usize = 6;
 thread_local! {
     static COMMAND: Cell<Option<Event>> = const { Cell::new(None) };
     static SUGGEST: Cell<bool> = const { Cell::new(false) };
-    static FONT: Cell<Option<HFONT>> = const { Cell::new(None) };
     static PLACED: Cell<Option<Placed>> = const { Cell::new(None) };
 }
 
@@ -146,14 +138,6 @@ pub fn paint_now(window: HWND) {
     }
 }
 
-pub fn release_font() {
-    if let Some(font) = FONT.with(Cell::take) {
-        unsafe {
-            let _ = DeleteObject(font.into());
-        }
-    }
-}
-
 fn place(window: HWND, id: usize, bounds: RECT, visible: bool) {
     let control = unsafe { GetDlgItem(Some(window), id as i32) }.unwrap_or_default();
     let flags = if visible {
@@ -243,7 +227,7 @@ fn refresh_limit(window: HWND) -> bool {
     let Some(work) = ui::work_area(window) else {
         return false;
     };
-    let limit = height(work) * SCREEN_SHARE_PERCENT / 100;
+    let limit = height(work) * ui::SCREEN_SHARE_PERCENT / 100;
     update(|model| std::mem::replace(&mut model.limit, limit) != limit).unwrap_or(false)
 }
 
@@ -272,28 +256,17 @@ fn scroll(window: HWND, wheel: i32) {
     let Some(scale) = read(|model| model.scale) else {
         return;
     };
-    let by = -wheel * scale.px(PAGE_STEP) / WHEEL_STEP;
+    let by = ui::wheel_to_pixels(scale, wheel);
     if update(|model| model.scroll_by(by)) == Some(true) {
         relayout(window);
     }
 }
 
 fn reveal(window: HWND, control: HWND) {
-    let mut bounds = RECT::default();
-    unsafe {
-        let _ = GetWindowRect(control, &mut bounds);
-        let corners = std::slice::from_raw_parts_mut(&mut bounds as *mut RECT as *mut POINT, 2);
-        MapWindowPoints(None, Some(window), corners);
-    }
-    let area = ui::client_rect(window);
     let Some(margin) = read(|model| model.scale.px(S4)) else {
         return;
     };
-    let by = if bounds.top < margin {
-        bounds.top - margin
-    } else if bounds.bottom > area.bottom - margin {
-        bounds.bottom - area.bottom + margin
-    } else {
+    let Some(by) = ui::reveal_in(window, control, margin) else {
         return;
     };
     if update(|model| model.scroll_by(by)) == Some(true) {
@@ -319,46 +292,7 @@ fn focus_changed(window: HWND, (id, code): (usize, usize), control: HWND) {
 
 fn style_practice(window: HWND, model: &Model) {
     let edit = unsafe { GetDlgItem(Some(window), PRACTICE_ID as i32) }.unwrap_or_default();
-    let palette = &model.theme.palette;
-    let format = CHARFORMAT2W {
-        Base: CHARFORMATW {
-            cbSize: size_of::<CHARFORMAT2W>() as u32,
-            dwMask: CFM_COLOR,
-            crTextColor: ui::colorref(palette.text),
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    let font = ui::gdi_font(Role::Body, model.scale);
-    unsafe {
-        if let Some(font) = font {
-            SendMessageW(
-                edit,
-                WM_SETFONT,
-                Some(WPARAM(font.0 as usize)),
-                Some(LPARAM(1)),
-            );
-        }
-        SendMessageW(
-            edit,
-            EM_SETBKGNDCOLOR,
-            Some(WPARAM(0)),
-            Some(LPARAM(ui::colorref(palette.field).0 as isize)),
-        );
-        for scope in [SCF_DEFAULT, SCF_ALL] {
-            SendMessageW(
-                edit,
-                EM_SETCHARFORMAT,
-                Some(WPARAM(scope as usize)),
-                Some(LPARAM(&format as *const CHARFORMAT2W as isize)),
-            );
-        }
-    }
-    if let Some(old) = FONT.with(|cell| cell.replace(font)) {
-        unsafe {
-            let _ = DeleteObject(old.into());
-        }
-    }
+    ui::field::style(edit, &model.theme, model.scale);
 }
 
 fn refresh_icons(window: HWND) {
@@ -368,15 +302,16 @@ fn refresh_icons(window: HWND) {
 }
 
 fn activated(window: HWND, wparam: WPARAM) {
-    let active = wparam.0 & 0xFFFF != WA_INACTIVE as usize;
     if let Some(theme) = read(|model| model.theme) {
-        ui::set_caption_active(window, &theme, active);
+        ui::set_caption_for(window, &theme, wparam);
     }
 }
 
 fn retheme(window: HWND) {
     let theme = Theme::detect();
     ui::apply_chrome(window, &theme);
+    ui::motion::reset();
+    ui::motion::follow(&theme);
     update(|model| model.theme = theme);
     refresh_icons(window);
     read(|model| style_practice(window, model));
@@ -500,6 +435,13 @@ unsafe extern "system" fn procedure(
             dpi_changed(window, wparam, lparam);
             return LRESULT(0);
         }
+        WM_TIMER if wparam.0 == ui::motion::MOTION_TIMER => ui::motion::tick(),
+        WM_SETTINGCHANGE if is_animation_change(message, wparam, lparam) => {
+            if let Some(theme) = read(|model| model.theme) {
+                ui::motion::follow(&theme);
+            }
+        }
+        WM_DESTROY => ui::motion::detach(window),
         WM_NCDESTROY => {
             model::clear();
             PLACED.with(|cell| cell.set(None));
@@ -545,7 +487,6 @@ fn center(window: HWND) {
 
 pub fn create(promise: String, keymap: &Keymap) -> windows::core::Result<Controls> {
     unsafe {
-        let _ = LoadLibraryW(w!("Msftedit.dll"));
         let instance = ui::instance()?;
         register(instance)?;
         let window = CreateWindowExW(
@@ -593,6 +534,8 @@ fn populate(
         let layout = build(&model);
         let keys_name = keys_name(&model.hints, model.tab);
         model::install(model);
+        ui::motion::attach(window);
+        ui::motion::follow(&theme);
         refresh_icons(window);
         let parent = Parent {
             hwnd: window,
@@ -601,14 +544,8 @@ fn populate(
         let status = parent.label(STATUS_ID as i32, "", layout.status)?;
         let progress = parent.label(PROGRESS_ID as i32, "", layout.progress)?;
         let hint = parent.label(HINT_ID as i32, HINT, layout.hint)?;
-        let practice = parent.child(
-            w!("RICHEDIT50W"),
-            "",
-            EDIT_STYLE,
-            PRACTICE_ID as i32,
-            layout.practice,
-        )?;
-        ui::make_opaque(practice);
+        let practice =
+            ui::field::create(&parent, PRACTICE_ID as i32, layout.practice, (false, None))?;
         let _ = SetWindowSubclass(practice, Some(practice_procedure), PRACTICE_SUBCLASS_ID, 0);
         let keys = parent.label(KEYS_ID as i32, &keys_name, layout.keys)?;
         let done = parent.button(DONE_ID as i32, Step::Preparing.action_label(), layout.done)?;

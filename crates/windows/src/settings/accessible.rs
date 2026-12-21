@@ -1,4 +1,4 @@
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{E_INVALIDARG, HWND, LPARAM, WPARAM};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
     IRangeValueProvider, IRangeValueProvider_Impl, IRawElementProviderSimple,
@@ -66,11 +66,16 @@ impl IRawElementProviderSimple_Impl for Slider_Impl {
 
 impl IRangeValueProvider_Impl for Slider_Impl {
     fn SetValue(&self, value: f64) -> Result<()> {
+        let (low, high, _) = self.range()?;
+        let value = value.round();
+        if !(f64::from(low)..=f64::from(high)).contains(&value) {
+            return Err(Error::from_hresult(E_INVALIDARG));
+        }
         unsafe {
             PostMessageW(
                 Some(self.hwnd()),
                 WM_SLIDE_TO,
-                WPARAM(value.round() as usize),
+                WPARAM(value as i32 as usize),
                 LPARAM(0),
             )
         }

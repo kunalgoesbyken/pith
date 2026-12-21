@@ -210,7 +210,6 @@ impl Drop for Onboarding {
         unsafe {
             let _ = DestroyWindow(self.controls.window);
         }
-        window::release_font();
     }
 }
 
@@ -400,7 +399,7 @@ mod tests {
         for dpi in [96, 144, 192] {
             let scale = Scale(dpi);
             let limit =
-                scale.px(SCREEN_HEIGHT - TASKBAR_HEIGHT) * window::SCREEN_SHARE_PERCENT / 100;
+                scale.px(SCREEN_HEIGHT - TASKBAR_HEIGHT) * crate::ui::SCREEN_SHARE_PERCENT / 100;
             for step in steps() {
                 let model = Model {
                     theme: Theme::detect(),

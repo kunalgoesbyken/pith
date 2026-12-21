@@ -1,11 +1,11 @@
-use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::Foundation::{HWND, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
     DWM_WINDOW_CORNER_PREFERENCE, DWMWA_CAPTION_COLOR, DWMWA_COLOR_DEFAULT, DWMWA_TEXT_COLOR,
     DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
     DwmSetWindowAttribute,
 };
 use windows::Win32::UI::HiDpi::AdjustWindowRectExForDpi;
-use windows::Win32::UI::WindowsAndMessaging::{WINDOW_EX_STYLE, WINDOW_STYLE};
+use windows::Win32::UI::WindowsAndMessaging::{WA_INACTIVE, WINDOW_EX_STYLE, WINDOW_STYLE};
 use windows::core::Result;
 
 use super::metrics::{height, width};
@@ -36,6 +36,11 @@ fn caption_text(theme: &Theme, active: bool) -> u32 {
 
 pub fn set_caption_active(hwnd: HWND, theme: &Theme, active: bool) {
     let _ = set_attribute(hwnd, DWMWA_TEXT_COLOR, &caption_text(theme, active));
+}
+
+pub fn set_caption_for(hwnd: HWND, theme: &Theme, activation: WPARAM) {
+    let active = activation.0 & 0xFFFF != WA_INACTIVE as usize;
+    set_caption_active(hwnd, theme, active);
 }
 
 pub fn apply(hwnd: HWND, theme: &Theme) {

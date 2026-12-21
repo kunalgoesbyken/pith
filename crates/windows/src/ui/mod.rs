@@ -28,13 +28,12 @@ pub use backdrop::{begin_paint, brush_reply, erase, erase_as_parent_says, painti
 #[cfg(test)]
 pub use buffer::Buffer;
 pub use canvas::{Align, Canvas, Text, measure, paint, paint_then, release_resources};
-pub use chrome::{apply as apply_chrome, frame_size, set_caption_active};
+pub use chrome::{apply as apply_chrome, frame_size, set_caption_active, set_caption_for};
 pub use control::{
     BUTTON_HEIGHT, ChipState, FOCUS_MARGIN, Look, Parent, QUIET_PAD, SLIDER_WIDTH, Seam, Surface,
     TOGGLE_HEIGHT, Tone, button_width, draw, expand, paint_backdrop, segment_width, toggle_width,
 };
 pub use dialog::{FileKind, SaveAs, choose_file, choose_folder, choose_save_path, confirm_warning};
-pub use font::gdi_font;
 pub use hover::attach as track_hover;
 pub use keycap::{
     KEYCAP_HEIGHT, KeyColumn, KeyHint, key_columns_height, key_hints, key_labels, keycaps,
@@ -42,17 +41,19 @@ pub use keycap::{
 };
 pub use mark::{class_icon, paint_mark, set_window_icons};
 pub use metrics::{BASE_DPI, Role, S1, S2, S3, S4, S5, S6, S7, STROKE, Scale, height, rect, width};
-pub use opaque::make_opaque;
 pub use shape::Corner;
 pub use skin::{focus_quietly, request_draw};
 pub use slot::Slot;
-pub use theme::{Mode, Rgb, Taskbar, Theme, colorref, force_dark_theme};
+#[cfg(test)]
+pub use theme::colorref;
+pub use theme::{Mode, Rgb, Taskbar, Theme, force_dark_theme};
 pub use widgets::{NAV_PAD, chip_width, slider_fraction_at};
 #[cfg(test)]
 pub use window::one_window_at_a_time;
 pub use window::{
-    arrow_cursor, client_rect, dpi_scale, follow_suggested_position, follow_suggested_rect,
-    instance, register_class, window_class, work_area,
+    SCREEN_SHARE_PERCENT, arrow_cursor, client_rect, dpi_scale, follow_suggested_position,
+    follow_suggested_rect, instance, register_class, reveal_in, wheel_to_pixels, window_class,
+    work_area,
 };
 
 use windows::Win32::Foundation::{LPARAM, WPARAM};

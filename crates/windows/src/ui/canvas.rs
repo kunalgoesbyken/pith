@@ -1,4 +1,6 @@
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use pith_core::log;
@@ -23,7 +25,7 @@ use windows::Win32::Graphics::DirectWrite::{
     DWRITE_WORD_WRAPPING_WRAP, DWriteCreateFactory, IDWriteFactory, IDWriteTextFormat,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
-use windows::Win32::Graphics::Gdi::{HDC, InvalidateRect, WindowFromDC};
+use windows::Win32::Graphics::Gdi::{HDC, IntersectRect, InvalidateRect, WindowFromDC};
 use windows::core::{BOOL, PCWSTR, w};
 use windows_numerics::Matrix3x2;
 
@@ -41,12 +43,15 @@ const TRANSPARENT: D2D1_COLOR_F = D2D1_COLOR_F {
 const UNBOUNDED: f32 = 1.0e6;
 const DASH_MITER_LIMIT: f32 = 10.0;
 
+type FormatKey = (Role, u32, Align, bool);
+
 #[derive(Clone)]
 struct Resources {
     dwrite: IDWriteFactory,
     target: ID2D1DCRenderTarget,
     dash: ID2D1StrokeStyle,
     families: [PCWSTR; Typeface::ALL.len()],
+    formats: Rc<RefCell<HashMap<FormatKey, IDWriteTextFormat>>>,
 }
 
 impl Resources {
@@ -128,18 +133,23 @@ fn create_resources() -> windows::core::Result<Resources> {
             target,
             dash,
             families,
+            formats: Rc::default(),
         })
     }
 }
 
-fn resources() -> Option<Resources> {
+fn with_resources<R>(work: impl FnOnce(&Resources) -> R) -> Option<R> {
     RESOURCES.with(|cell| {
         let mut slot = cell.borrow_mut();
         if slot.is_none() {
             *slot = create_resources().ok();
         }
-        slot.clone()
+        slot.as_ref().map(work)
     })
+}
+
+fn resources() -> Option<Resources> {
+    with_resources(Clone::clone)
 }
 
 pub fn release_resources() {
@@ -147,12 +157,11 @@ pub fn release_resources() {
 }
 
 pub fn family_name(typeface: Typeface) -> Vec<u16> {
-    resources()
-        .map(|resources| unsafe { resources.family(typeface).as_wide().to_vec() })
+    with_resources(|resources| unsafe { resources.family(typeface).as_wide().to_vec() })
         .unwrap_or_default()
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Align {
     Start,
     Center,
@@ -287,7 +296,14 @@ impl Canvas {
     }
 
     pub fn pixels(&self, bounds: RECT, rgba: &[u8]) {
-        let side = width(bounds) as u32;
+        let (across, down) = (
+            width(bounds).max(0) as usize,
+            height(bounds).max(0) as usize,
+        );
+        if rgba.len() != across * down * 4 {
+            return;
+        }
+        let (across, down) = (across as u32, down as u32);
         let premultiplied: Vec<u8> = rgba
             .as_chunks::<4>()
             .0
@@ -310,11 +326,11 @@ impl Canvas {
         unsafe {
             let Ok(bitmap) = target.CreateBitmap(
                 D2D_SIZE_U {
-                    width: side,
-                    height: side,
+                    width: across,
+                    height: down,
                 },
                 Some(premultiplied.as_ptr().cast()),
-                side * 4,
+                across * 4,
                 &properties,
             ) else {
                 return;
@@ -377,6 +393,17 @@ impl Canvas {
 }
 
 fn format(resources: &Resources, scale: Scale, style: Text) -> Option<IDWriteTextFormat> {
+    let size = scale.size(style.role.size());
+    let key = (style.role, size.to_bits(), style.align, style.wrap);
+    if let Some(cached) = resources.formats.borrow().get(&key) {
+        return Some(cached.clone());
+    }
+    let format = build_format(resources, size, style)?;
+    resources.formats.borrow_mut().insert(key, format.clone());
+    Some(format)
+}
+
+fn build_format(resources: &Resources, size: f32, style: Text) -> Option<IDWriteTextFormat> {
     unsafe {
         let format = resources
             .dwrite
@@ -386,7 +413,7 @@ fn format(resources: &Resources, scale: Scale, style: Text) -> Option<IDWriteTex
                 DWRITE_FONT_WEIGHT(style.role.weight()),
                 DWRITE_FONT_STYLE_NORMAL,
                 DWRITE_FONT_STRETCH_NORMAL,
-                scale.size(style.role.size()),
+                size,
                 w!(""),
             )
             .ok()?;
@@ -410,32 +437,32 @@ fn format(resources: &Resources, scale: Scale, style: Text) -> Option<IDWriteTex
 }
 
 pub fn measure(scale: Scale, text: &str, style: Text, max_width: i32) -> (i32, i32) {
-    let Some(resources) = resources() else {
-        return (0, 0);
-    };
-    let Some(format) = format(&resources, scale, style) else {
-        return (0, 0);
-    };
-    let content: Vec<u16> = text.encode_utf16().collect();
-    let limit = if style.wrap {
-        max_width as f32
-    } else {
-        UNBOUNDED
-    };
-    unsafe {
-        let Ok(layout) = resources
-            .dwrite
-            .CreateTextLayout(&content, &format, limit, UNBOUNDED)
-        else {
+    with_resources(|resources| {
+        let Some(format) = format(resources, scale, style) else {
             return (0, 0);
         };
-        let mut metrics = DWRITE_TEXT_METRICS::default();
-        let _ = layout.GetMetrics(&mut metrics);
-        (
-            metrics.widthIncludingTrailingWhitespace.ceil() as i32,
-            metrics.height.ceil() as i32,
-        )
-    }
+        let content: Vec<u16> = text.encode_utf16().collect();
+        let limit = if style.wrap {
+            max_width as f32
+        } else {
+            UNBOUNDED
+        };
+        unsafe {
+            let Ok(layout) = resources
+                .dwrite
+                .CreateTextLayout(&content, &format, limit, UNBOUNDED)
+            else {
+                return (0, 0);
+            };
+            let mut metrics = DWRITE_TEXT_METRICS::default();
+            let _ = layout.GetMetrics(&mut metrics);
+            (
+                metrics.widthIncludingTrailingWhitespace.ceil() as i32,
+                metrics.height.ceil() as i32,
+            )
+        }
+    })
+    .unwrap_or_default()
 }
 
 const MAX_RETRIES: u32 = 3;
@@ -448,7 +475,7 @@ thread_local! {
 
 fn try_paint(
     hdc: HDC,
-    bounds: RECT,
+    (bounds, damage): (RECT, RECT),
     scale: Scale,
     (draw, then): (impl FnOnce(&Canvas), impl FnOnce(HDC)),
 ) -> Result<(), &'static str> {
@@ -472,11 +499,12 @@ fn try_paint(
             .map_err(|_| "no brush")?;
         resources.target.BeginDraw();
         let target = resources.target.clone();
-        draw(&Canvas {
+        let canvas = Canvas {
             resources,
             brush,
             scale,
-        });
+        };
+        canvas.clipped(damage, || draw(&canvas));
         target
             .EndDraw(None, None)
             .map_err(|_| "the drawing did not finish")?;
@@ -496,12 +524,12 @@ pub fn paint(hdc: HDC, bounds: RECT, scale: Scale, backdrop: Rgb, draw: impl FnO
         canvas.placed(at, (width(bounds), height(bounds)), draw);
         return;
     }
-    paint_then(hdc, bounds, scale, backdrop, (draw, |_| {}));
+    paint_then(hdc, (bounds, bounds), scale, backdrop, (draw, |_| {}));
 }
 
 pub fn paint_then(
     hdc: HDC,
-    bounds: RECT,
+    (bounds, damage): (RECT, RECT),
     scale: Scale,
     backdrop: Rgb,
     drawing: (impl FnOnce(&Canvas), impl FnOnce(HDC)),
@@ -509,7 +537,17 @@ pub fn paint_then(
     if width(bounds) <= 0 || height(bounds) <= 0 {
         return;
     }
-    let Err(reason) = try_paint(hdc, bounds, scale, drawing) else {
+    let mut visible = RECT::default();
+    if !unsafe { IntersectRect(&mut visible, &damage, &bounds) }.as_bool() {
+        return;
+    }
+    let local = RECT {
+        left: visible.left - bounds.left,
+        top: visible.top - bounds.top,
+        right: visible.right - bounds.left,
+        bottom: visible.bottom - bounds.top,
+    };
+    let Err(reason) = try_paint(hdc, (bounds, local), scale, drawing) else {
         IN_A_ROW.set(0);
         return;
     };

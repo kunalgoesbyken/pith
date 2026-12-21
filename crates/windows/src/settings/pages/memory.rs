@@ -176,14 +176,17 @@ fn pager_row(page: usize, pages: usize) -> Row {
 
 fn remembered_rows(model: &Model) -> Vec<Row> {
     let lines = &model.overview.memory.lines;
+    let searching = model.memory_query.split_whitespace().next().is_some();
     let found: Vec<&MemoryLine> = lines
         .iter()
         .filter(|line| {
-            let name = model.config.apps.display_name(&line.app);
-            matches_query(
-                &model.memory_query,
-                &[&line.text, &line.app, &name, &line.title],
-            )
+            !searching || {
+                let name = model.config.apps.display_name(&line.app);
+                matches_query(
+                    &model.memory_query,
+                    &[&line.text, &line.app, &name, &line.title],
+                )
+            }
         })
         .collect();
     if lines.is_empty() {

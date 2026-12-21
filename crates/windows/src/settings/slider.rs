@@ -180,8 +180,11 @@ unsafe extern "system" fn procedure(
             notify(hwnd, RELEASED);
         }
         WM_SETTEXT => {
-            let name = unsafe { PCWSTR(lparam.0 as *const u16).to_string() }.unwrap_or_default();
-            store(hwnd, |track| track.name = name);
+            if lparam.0 != 0 {
+                let name =
+                    unsafe { PCWSTR(lparam.0 as *const u16).to_string() }.unwrap_or_default();
+                store(hwnd, |track| track.name = name);
+            }
             return unsafe { DefWindowProcW(hwnd, message, wparam, lparam) };
         }
         WM_LBUTTONDOWN => press(hwnd, lparam),

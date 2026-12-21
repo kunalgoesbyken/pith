@@ -1,8 +1,8 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use pith_core::{
     FORGET_ITEM_LABEL, FORGET_MENU_LABEL, PAUSE_MEMORY_LABEL, PauseSpan, QUIT_LABEL, RESUME_LABEL,
-    RETRY_LABEL, Reach, TrayCommand, TrayView, auto_paused_label, menu_line, render_mark,
+    RETRY_LABEL, Reach, TrayCommand, TrayView, auto_paused_label, log_once, menu_line, render_mark,
 };
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -39,8 +39,14 @@ pub enum TrayEvent {
 
 fn fill(target: &mut [u16], text: &str) {
     let room = target.len() - 1;
-    for (slot, unit) in target.iter_mut().take(room).zip(text.encode_utf16()) {
-        *slot = unit;
+    let mut used = 0;
+    for character in text.chars() {
+        let units = character.len_utf16();
+        if used + units > room {
+            break;
+        }
+        character.encode_utf16(&mut target[used..]);
+        used += units;
     }
 }
 
@@ -78,6 +84,7 @@ pub struct Tray {
     quit: MenuItem,
     resting_tooltip: String,
     shown: RefCell<Option<TrayFace>>,
+    shell_id: Cell<Option<u32>>,
 }
 
 fn tooltip_for<'a>(view: &'a TrayView, resting: &'a str) -> &'a str {
@@ -173,6 +180,7 @@ impl Tray {
             quit,
             resting_tooltip,
             shown: RefCell::new(None),
+            shell_id: Cell::new(None),
         })
     }
 
@@ -251,7 +259,11 @@ impl Tray {
 
     pub fn balloon(&self, title: &str, text: &str) {
         let hwnd = HWND(self.icon.window_handle());
-        let Some(id) = icon_id(hwnd) else { return };
+        let Some(id) = self.shell_id.get().or_else(|| icon_id(hwnd)) else {
+            log_once("could not find the tray icon, so a notice was not shown");
+            return;
+        };
+        self.shell_id.set(Some(id));
         let mut data = NOTIFYICONDATAW {
             cbSize: size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: hwnd,

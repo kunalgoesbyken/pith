@@ -88,8 +88,8 @@ pub use session::tray::{
 pub use session::updates::{CheckOrigin, CheckResult, UpdateWatch};
 pub use sources::{
     Appointment, CALENDAR_AHEAD_DAYS, CALENDAR_BACK_DAYS, Entry as SourceEntry, Kind as SourceKind,
-    Letter, Link, MAIL_DAYS, MAX_ICS_BYTES, MAX_MBOX_BYTES, SourceStore, Sources, Zone,
-    appointment_entry, letter_entry, parse_link, read_calendar, read_mbox,
+    Letter, Link, MAIL_DAYS, MAX_ENTRIES, MAX_ICS_BYTES, MAX_MBOX_BYTES, SourceStore, Sources,
+    Zone, appointment_entry, letter_entry, parse_link, read_calendar, read_mbox,
 };
 pub use style::{
     PEOPLE_CAPACITY, PERSON_CAPACITY, Person, PlainVault, Primer, Recipient, Sample, Sentence,

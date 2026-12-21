@@ -45,7 +45,7 @@ impl Choice {
         let length = unsafe { GetWindowTextLengthW(self.hwnd()) }.max(0) as usize;
         let mut text = vec![0u16; length + 1];
         let copied = unsafe { GetWindowTextW(self.hwnd(), &mut text) }.max(0) as usize;
-        String::from_utf16_lossy(&text[..copied])
+        String::from_utf16_lossy(&text[..copied]).replace("&&", "&")
     }
 }
 

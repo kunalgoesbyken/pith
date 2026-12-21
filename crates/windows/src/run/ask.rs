@@ -229,7 +229,7 @@ impl App {
             return;
         };
         let mut hits = match &asking.screen {
-            Screen::Read(glimpse) => self.engine.ask(question, Some(glimpse.clone())),
+            Screen::Read(glimpse) => self.engine.ask(question, glimpse.clone()),
             Screen::Unread | Screen::Withheld => Vec::new(),
         };
         hits.truncate(MAX_ROWS);

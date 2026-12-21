@@ -5,8 +5,7 @@ use std::path::{Path, PathBuf};
 use pith_core::log;
 use windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
 use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
-    CoTaskMemFree, CoUninitialize, IBindCtx,
+    CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree, IBindCtx,
 };
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
@@ -111,11 +110,8 @@ fn show_save(owner: HWND, save: SaveAs) -> windows::core::Result<Option<PathBuf>
 }
 
 fn choose(show: impl FnOnce() -> windows::core::Result<Option<PathBuf>>) -> Option<PathBuf> {
-    let initialised = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
+    let _apartment = crate::system::com::Apartment::single_threaded().ok();
     let chosen = show();
-    if initialised {
-        unsafe { CoUninitialize() };
-    }
     chosen.unwrap_or_else(|error| {
         log(&format!("file dialog failed: {error}"));
         None

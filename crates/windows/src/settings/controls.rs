@@ -1,5 +1,6 @@
 use std::cell::{Cell, RefCell};
 
+use pith_core::log_once;
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     CreateRectRgn, DeleteObject, GetUpdateRgn, HDC, HRGN, IntersectRect, InvalidateRect,
@@ -484,17 +485,24 @@ pub fn reconcile(
         }
     }
     let mut created = Vec::new();
+    let mut failed = Vec::new();
     for spec in specs {
         if !kept(spec.id, spec.face.class()) {
             rebuilt = true;
-            if let Ok(control) = create(&parent, spec)
-                && same_page
-                && spec.face.class() == Class::Push
-            {
-                hold_back(control, spec.bounds);
+            match create(&parent, spec) {
+                Ok(control) => {
+                    if same_page && spec.face.class() == Class::Push {
+                        hold_back(control, spec.bounds);
+                    }
+                    created.push(spec.id);
+                }
+                Err(_) => failed.push((spec.id, spec.face.class())),
             }
-            created.push(spec.id);
         }
+    }
+    if !failed.is_empty() {
+        log_once("a settings control could not be created and is retried on the next layout");
+        update(|model| model.live.controls.retain(|entry| !failed.contains(entry)));
     }
     let mut moves = Vec::new();
     let mut touched = Vec::new();
@@ -504,6 +512,9 @@ pub fn reconcile(
             .then(|| previous.specs.iter().find(|earlier| earlier.id == spec.id))
             .flatten();
         let control = item(window, spec.id);
+        if control.is_invalid() {
+            continue;
+        }
         if before.is_some_and(|earlier| earlier.bounds != spec.bounds) {
             moves.push((control, spec.bounds));
         }

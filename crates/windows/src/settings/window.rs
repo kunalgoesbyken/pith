@@ -1,8 +1,8 @@
 use pith_core::{KeyAction, Setting, Tidied};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    EndPaint, ExcludeClipRect, HDC, InvalidateRect, MapWindowPoints, PAINTSTRUCT, RDW_ALLCHILDREN,
-    RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow,
+    EndPaint, ExcludeClipRect, HDC, InvalidateRect, PAINTSTRUCT, RDW_ALLCHILDREN, RDW_INVALIDATE,
+    RDW_UPDATENOW, RedrawWindow,
 };
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -22,9 +22,8 @@ use super::recorder::{Recorded, interpret};
 use super::slider::{self, TBM_GETPOS};
 use super::view::{draw_item, paint_page};
 use super::{Overview, UiEvent, emit, picker, scrollbar};
-use crate::overlay::set_capture_exclusion;
 use crate::settings::messages::{WM_CLICKED, WM_RECORDED, WM_RELAYOUT};
-use crate::system::appearance::{animations_enabled, is_animation_change};
+use crate::system::appearance::is_animation_change;
 use crate::system::wide::wide;
 use crate::ui::field;
 use crate::ui::{self, BASE_DPI, Scale, Theme, height, rect, width};
@@ -32,10 +31,7 @@ use crate::ui::{self, BASE_DPI, Scale, Theme, height, rect, width};
 pub const WINDOW: WINDOW_STYLE = WINDOW_STYLE(WS_OVERLAPPEDWINDOW.0 | WS_CLIPSIBLINGS.0);
 const CLASS: PCWSTR = w!("PithHome");
 const TITLE: PCWSTR = w!("Pith");
-const WHEEL_STEP: i32 = 120;
-const PAGE_STEP: i32 = 96;
 const REVEAL_MARGIN: i32 = 16;
-const SCREEN_SHARE_PERCENT: i32 = 90;
 const TEXT_BLEED: i32 = 2;
 const MODEL_FILE_LABEL: &str = "Model files";
 const MODEL_FILE_PATTERN: &str = "*.gguf";
@@ -127,15 +123,15 @@ fn refresh_icons(window: HWND) {
 }
 
 fn activated(window: HWND, wparam: WPARAM) {
-    let active = wparam.0 & 0xFFFF != WA_INACTIVE as usize;
     if let Some(theme) = read(|model| model.theme) {
-        ui::set_caption_active(window, &theme, active);
+        ui::set_caption_for(window, &theme, wparam);
     }
 }
 
 fn refresh_motion() {
-    let contrast = read(|model| model.theme.is_contrast()).unwrap_or(false);
-    ui::motion::set_enabled(animations_enabled() && !contrast);
+    if let Some(theme) = read(|model| model.theme) {
+        ui::motion::follow(&theme);
+    }
 }
 
 fn retheme(window: HWND) {
@@ -151,18 +147,24 @@ fn retheme(window: HWND) {
 }
 
 fn paint_client(window: HWND, hdc: HDC) {
-    paint_with(window, hdc, (|_: &ui::Canvas| {}, |_| {}));
+    paint_with(
+        window,
+        hdc,
+        ui::client_rect(window),
+        (|_: &ui::Canvas| {}, |_| {}),
+    );
 }
 
 fn paint_with(
     window: HWND,
     hdc: HDC,
+    damage: RECT,
     (inline, then): (impl FnOnce(&ui::Canvas), impl FnOnce(HDC)),
 ) {
     read(|model| {
         ui::paint_then(
             hdc,
-            ui::client_rect(window),
+            (ui::client_rect(window), damage),
             model.scale,
             model.theme.palette.page,
             (
@@ -463,21 +465,10 @@ fn reveal(window: HWND, control: HWND) {
     if unsafe { GetDlgCtrlID(control) } < FIELD_ID {
         return;
     }
-    let mut bounds = RECT::default();
-    unsafe {
-        let _ = GetWindowRect(control, &mut bounds);
-        let corners = std::slice::from_raw_parts_mut(&mut bounds as *mut RECT as *mut POINT, 2);
-        MapWindowPoints(None, Some(window), corners);
-    }
-    let area = ui::client_rect(window);
     let Some(margin) = read(|model| model.scale.px(REVEAL_MARGIN)) else {
         return;
     };
-    let by = if bounds.top < margin {
-        bounds.top - margin
-    } else if bounds.bottom > area.bottom - margin {
-        bounds.bottom - area.bottom + margin
-    } else {
+    let Some(by) = ui::reveal_in(window, control, margin) else {
         return;
     };
     if update(|model| model.scroll_by(by)) == Some(true) {
@@ -489,7 +480,7 @@ fn scroll(window: HWND, wheel: i32) {
     let Some(scale) = read(|model| model.scale) else {
         return;
     };
-    let by = -wheel * scale.px(PAGE_STEP) / WHEEL_STEP;
+    let by = ui::wheel_to_pixels(scale, wheel);
     if update(|model| model.scroll_by(by)) == Some(true) {
         relayout(window);
     }
@@ -611,6 +602,7 @@ unsafe extern "system" fn procedure(
             paint_with(
                 window,
                 hdc,
+                area,
                 (
                     |canvas: &ui::Canvas| draw_controls(window, canvas, hdc, area),
                     |buffer| print_fields(window, buffer, area),
@@ -641,7 +633,7 @@ unsafe extern "system" fn procedure(
             let _ = DestroyWindow(window);
         },
         WM_DESTROY => {
-            ui::motion::detach();
+            ui::motion::detach(window);
             emit(UiEvent::Closed);
         }
         WM_NCDESTROY => model::clear(),
@@ -663,8 +655,8 @@ fn place(window: HWND, scale: Scale) {
     let (frame_width, frame_height, left, top) = match ui::work_area(window) {
         Some(work) => {
             let shown = (
-                frame_width.min(width(work) * SCREEN_SHARE_PERCENT / 100),
-                frame_height.min(height(work) * SCREEN_SHARE_PERCENT / 100),
+                frame_width.min(width(work) * ui::SCREEN_SHARE_PERCENT / 100),
+                frame_height.min(height(work) * ui::SCREEN_SHARE_PERCENT / 100),
             );
             (
                 shown.0,
@@ -712,7 +704,6 @@ pub fn create(
             None,
         )?
     };
-    set_capture_exclusion(window, config.hide_from_capture);
     let theme = Theme::detect();
     ui::apply_chrome(window, &theme);
     let scale = Scale(unsafe { GetDpiForWindow(window) }.max(BASE_DPI));

@@ -14,21 +14,16 @@ fn as_typed(question: &str) -> String {
 }
 
 impl Engine {
-    pub fn ask(&self, question: &str, screen: Option<Glimpse>) -> Vec<Hit> {
+    pub fn ask(&self, question: &str, screen: Glimpse) -> Vec<Hit> {
         if !self.config.uses_ask() {
             return Vec::new();
         }
-        let app = screen
-            .as_ref()
-            .map(|glimpse| glimpse.app.clone())
-            .unwrap_or_default();
+        let app = screen.app.clone();
         if self.config.is_blocked(&app) {
             return Vec::new();
         }
         let mut fresh = Recent::default();
-        if let Some(glimpse) = screen {
-            fresh.see_for_ask(glimpse, &self.config);
-        }
+        fresh.see_for_ask(screen, &self.config);
         let field = FieldSnapshot {
             app,
             before: as_typed(question),
