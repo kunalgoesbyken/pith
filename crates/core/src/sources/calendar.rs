@@ -3,7 +3,7 @@ use super::{
     Entry, Kind, MAX_TEXT_CHARS, MAX_TITLE_CHARS, clock_label, day_label, plain_text, public_only,
     tidy,
 };
-use crate::recent::is_sensitive;
+use crate::recent::looks_confidential;
 
 const MAX_PEOPLE: usize = 5;
 const MAX_NOTE_LINES: usize = 6;
@@ -44,7 +44,7 @@ fn note_lines(notes: &str) -> Vec<String> {
     plain_text(notes)
         .lines()
         .map(|line| tidy(line, NOTE_LINE_CHARS))
-        .filter(|line| !line.is_empty() && !is_sensitive(line))
+        .filter(|line| !line.is_empty() && !looks_confidential(line))
         .take(MAX_NOTE_LINES)
         .collect()
 }

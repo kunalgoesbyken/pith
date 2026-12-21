@@ -114,11 +114,13 @@ fn stamp(value: &str, params: &str, zones: &Zones) -> Option<Stamp> {
     if at.all_day || at.clock == Clock::Utc {
         return Some(at);
     }
-    let zoned = param(params, "TZID").and_then(|name| zones.find(&name));
-    Some(Stamp {
-        clock: zoned.map_or(Clock::Floating, Clock::Zoned),
-        ..at
-    })
+    match param(params, "TZID") {
+        Some(name) => Some(Stamp {
+            clock: Clock::Zoned(zones.find(&name)?),
+            ..at
+        }),
+        None => Some(at),
+    }
 }
 
 fn duration(value: &str) -> Option<i64> {
@@ -699,7 +701,11 @@ impl Reader<'_> {
         }
         .min(MAX_LENGTH);
         let (from, to) = self.window;
-        let rule = raw.rule.as_deref().and_then(|text| rule(text, false));
+        let rule = match raw.rule.as_deref().map(|text| rule(text, false)) {
+            Some(Some(rule)) => Some(rule),
+            Some(None) => return Ok(()),
+            None => None,
+        };
         let starts = match &rule {
             Some(rule) => {
                 let bound = |local: i64| {

@@ -135,8 +135,12 @@ fn looks_credential(text: &str) -> bool {
                 .any(|word| word == CODE_WORD))
 }
 
+pub(crate) fn looks_confidential(text: &str) -> bool {
+    looks_secret(text) || looks_credential(text)
+}
+
 pub(crate) fn is_sensitive(text: &str) -> bool {
-    looks_secret(text) || looks_credential(text) || is_personal(text)
+    looks_confidential(text) || is_personal(text)
 }
 
 fn clip(text: &str) -> &str {

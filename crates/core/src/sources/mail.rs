@@ -2,7 +2,7 @@ use super::clock::Zone;
 use super::{
     Entry, Kind, MAX_TEXT_CHARS, MAX_TITLE_CHARS, day_label, public_only, strip_tags, tidy,
 };
-use crate::recent::is_sensitive;
+use crate::recent::looks_confidential;
 
 const NAME_CHARS: usize = 40;
 const PREVIEW_CHARS: usize = 500;
@@ -41,7 +41,7 @@ fn preview(body: &str, html: bool) -> String {
         if is_quote_start(line) {
             break;
         }
-        if !line.starts_with('>') && !line.is_empty() && !is_sensitive(line) {
+        if !line.starts_with('>') && !line.is_empty() && !looks_confidential(line) {
             kept.push(line);
         }
     }

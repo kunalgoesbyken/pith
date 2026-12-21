@@ -10,7 +10,9 @@ mod tests;
 use std::time::Duration;
 
 pub use glimpse::{Glimpse, admits as may_recall, is_private_title, may_ask, may_look};
-pub(crate) use glimpse::{is_guarded, is_sensitive, looks_secret, may_keep, snippets};
+pub(crate) use glimpse::{
+    is_guarded, is_sensitive, looks_confidential, looks_secret, may_keep, snippets,
+};
 pub use hits::Hit;
 pub(crate) use rank::search;
 pub use recall::{Attribution, Recall, Recalled, Remembered};
