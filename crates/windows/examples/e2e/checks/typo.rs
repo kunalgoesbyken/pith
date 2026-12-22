@@ -348,7 +348,7 @@ pub(crate) fn skips(rig: &mut Rig) {
         offered(&seen).is_none(),
         format!("{seen:?}"),
     );
-    rig.use_field(rig.a);
+    rig.leave_password(field);
     finish_word(rig, field, &format!("I think {UNUSED_TYPO}"));
     let control = offer_after(rig, field);
     rig.check(

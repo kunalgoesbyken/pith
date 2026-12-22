@@ -141,20 +141,15 @@ pub(crate) fn clipboard_bytes(name: &str) -> Option<Vec<u8>> {
 }
 
 pub(crate) fn set_clipboard_object() -> bool {
-    use windows::Win32::Foundation::HANDLE;
-    use windows::Win32::Graphics::Gdi::CreateBitmap;
-    use windows::Win32::System::DataExchange::{EmptyClipboard, SetClipboardData};
+    use windows::Win32::System::DataExchange::EmptyClipboard;
 
     if !open_clipboard() {
         return false;
     }
-    let stored = unsafe {
-        let _ = EmptyClipboard();
-        let bitmap = CreateBitmap(1, 1, 1, 1, None);
-        SetClipboardData(GDI_OBJECT_FORMAT, Some(HANDLE(bitmap.0))).is_ok()
-    };
+    let _ = unsafe { EmptyClipboard() };
+    store(GDI_OBJECT_FORMAT, b"object");
     let _ = unsafe { CloseClipboard() };
-    stored
+    object_format_present()
 }
 
 pub(crate) fn object_format_present() -> bool {

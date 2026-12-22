@@ -42,5 +42,5 @@ pub(crate) fn password_field(rig: &mut Rig) {
         inserted(&seen).is_empty(),
         format!("{seen:?}"),
     );
-    rig.use_field(rig.a);
+    rig.leave_password(rig.a);
 }

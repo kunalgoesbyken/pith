@@ -20,6 +20,7 @@ PROMPT = (
 FOLLOW_UP = " Please let me know if you have any ques"
 TAB = "\t"
 LETTER = "x"
+SENTENCE_END = " "
 GHOST_NAME = "PithGhostText"
 READY_MARKER = "ready ("
 SHOW = "show"
@@ -281,7 +282,7 @@ def run_case(binary, probe_binary, case):
                     if fixture.tab_reaches_app:
                         passes_through(table, probe)
             if case.stores:
-                keeps_stores_private(table, session)
+                keeps_stores_private(table, probe, session)
             exit_code = session.stop()
             table.record("pith exits cleanly on SIGTERM", exit_code == 0, f"exit code {exit_code}")
             if any(ok is False for _, _, ok, _ in table.rows):
@@ -290,7 +291,24 @@ def run_case(binary, probe_binary, case):
             return table.rows
 
 
-def keeps_stores_private(table, session):
+def finishes_accepted_sentence(table, probe, session):
+    shows = len(session.events(SHOW))
+    inserts = len(session.events(INSERT))
+    table.reset()
+    harness.type_text(PROMPT)
+    if not wait_for(lambda: len(session.events(SHOW)) > shows and ghost(), GHOST_SECONDS):
+        return
+    time.sleep(RACE_SETTLE_SECONDS)
+    inject.press("Tab")
+    inserted = wait_for(lambda: session.events(INSERT)[inserts:], GONE_SECONDS)
+    if inserted:
+        finished = PROMPT + inserted[0]["text"]
+        probe.wait(lambda snapshot: snapshot["before"] == finished)
+        harness.type_text(SENTENCE_END)
+
+
+def keeps_stores_private(table, probe, session):
+    finishes_accepted_sentence(table, probe, session)
     store = session.data / STORE_FILE
     written = wait_for(store.exists, GONE_SECONDS)
     if not written:
