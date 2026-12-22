@@ -5,13 +5,13 @@ use std::time::{Duration, Instant};
 
 use pith_core::{
     AFTER_CHARS, Config, FieldParts, FieldSnapshot, NearbyCache, Rect, SelectOutcome, Surrounding,
-    TextStyle, is_private_title, is_redacted, is_rtl, log_once, only_closers_after, place,
+    TextStyle, is_private_title, is_redacted, is_rtl, log_app, log_once, only_closers_after, place,
 };
 use windows::Win32::Foundation::{E_FAIL, HWND};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::UI::Accessibility::{
     CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationElement, IUIAutomationTextRange,
-    UIA_EditControlTypeId,
+    UIA_EditControlTypeId, UIA_TextEditPatternId,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetForegroundWindow};
 use windows::core::{Interface, Result};
@@ -83,6 +83,7 @@ struct Flags {
     moved: AtomicBool,
     left: AtomicU64,
     blocked: AtomicBool,
+    unreadable: AtomicBool,
 }
 
 #[derive(Clone)]
@@ -205,6 +206,10 @@ impl Reader {
         self.changes.flags.blocked.load(Ordering::Acquire)
     }
 
+    pub fn unreadable(&self) -> bool {
+        self.changes.flags.unreadable.load(Ordering::Acquire)
+    }
+
     pub fn read_ms(&self) -> u64 {
         self.read_ms.load(Ordering::Relaxed)
     }
@@ -243,6 +248,7 @@ struct Held {
     nearby: NearbyCache,
     style: Option<Styled>,
     blocked: bool,
+    unreadable: bool,
 }
 
 #[derive(PartialEq)]
@@ -288,7 +294,9 @@ fn placement_probe(automation: &IUIAutomation, source: Source) -> Option<Rect> {
         return None;
     }
     let target = target(automation, source).ok()?;
-    let (_, caret) = text_target(automation, source, target).ok()??;
+    let Located::Text(_, caret) = text_target(automation, source, target).ok()? else {
+        return None;
+    };
     caret_probe(&caret)
 }
 
@@ -412,6 +420,7 @@ fn serve(
         for attempt in 1..=attempts {
             faults.counted_read();
             held.blocked = false;
+            held.unreadable = false;
             outcome = if !current.enabled {
                 Ok(None)
             } else if served.is_some() && faults.take_failed_read() {
@@ -460,7 +469,9 @@ fn serve(
         if snapshot.is_some() {
             settling = 0;
         }
-        let verdict_changed = flags.blocked.swap(held.blocked, Ordering::AcqRel) != held.blocked;
+        let verdict_changed = flags.blocked.swap(held.blocked, Ordering::AcqRel)
+            != held.blocked
+                | (flags.unreadable.swap(held.unreadable, Ordering::AcqRel) != held.unreadable);
         if first || served.is_some() || verdict_changed || snapshot != last {
             first = false;
             last = snapshot.clone();
@@ -551,22 +562,37 @@ fn target(automation: &IUIAutomation, source: Source) -> Result<Target> {
     }
 }
 
-fn text_target(
-    automation: &IUIAutomation,
-    source: Source,
-    mut target: Target,
-) -> Result<Option<(Target, IUIAutomationTextRange)>> {
-    if let Ok(caret) = caret_range(&target.element) {
-        return Ok(Some((target, caret)));
+enum Located {
+    Text(Target, IUIAutomationTextRange),
+    Unreadable { editable: bool },
+}
+
+fn takes_text(element: &IUIAutomationElement) -> bool {
+    unsafe {
+        !element
+            .CurrentIsPassword()
+            .is_ok_and(|password| password.as_bool())
+            && (element
+                .CurrentControlType()
+                .is_ok_and(|kind| kind == UIA_EditControlTypeId)
+                || element.GetCurrentPattern(UIA_TextEditPatternId).is_ok())
     }
+}
+
+fn text_target(automation: &IUIAutomation, source: Source, mut target: Target) -> Result<Located> {
+    if let Ok(caret) = caret_range(&target.element) {
+        return Ok(Located::Text(target, caret));
+    }
+    let mut editable = takes_text(&target.element);
     if !matches!(source, Source::Focused) {
-        return Ok(None);
+        return Ok(Located::Unreadable { editable });
     }
     unsafe {
         let pid = target.element.CurrentProcessId()?;
         let walker = automation.RawViewWalker()?;
         for _ in 0..3 {
             if target.element.CurrentIsPassword()?.as_bool() {
+                editable = false;
                 break;
             }
             let Ok(parent) = walker.GetParentElement(&target.element) else {
@@ -577,21 +603,24 @@ fn text_target(
             }
             target.element = parent;
             if target.element.CurrentControlType()? == UIA_EditControlTypeId {
-                if !target.element.CurrentIsPassword()?.as_bool()
-                    && let Ok(caret) = caret_range(&target.element)
-                {
-                    return Ok(Some((target, caret)));
+                if !target.element.CurrentIsPassword()?.as_bool() {
+                    if let Ok(caret) = caret_range(&target.element) {
+                        return Ok(Located::Text(target, caret));
+                    }
+                    editable = true;
                 }
                 break;
             }
         }
     }
-    Ok(None)
+    Ok(Located::Unreadable { editable })
 }
 
 fn field_target(automation: &IUIAutomation, source: Source, field_id: u64) -> Option<Target> {
     let target = target(automation, source).ok()?;
-    let (target, _) = text_target(automation, source, target).ok()??;
+    let Located::Text(target, _) = text_target(automation, source, target).ok()? else {
+        return None;
+    };
     (runtime_id(&target.element) == field_id).then_some(target)
 }
 
@@ -670,28 +699,37 @@ fn read(
         };
         if let Some(reason) = blocked {
             held.blocked = true;
-            log_once(&format!("not reading {label}: {reason}"));
+            log_app(&format!("not reading {label}: {reason}"));
             return Ok(None);
         }
-        let Some((
+        let (
             Target {
                 element,
                 root,
                 foreground,
             },
             caret,
-        )) = text_target(automation, source, focused.clone())?
-        else {
-            if matches!(source, Source::Focused)
-                && let Some(snapshot) =
-                    scintilla_snapshot(&focused, config, app.clone(), &mut held.nearby)
-            {
-                return Ok(Some(snapshot));
+        ) = match text_target(automation, source, focused.clone())? {
+            Located::Text(target, caret) => (target, caret),
+            Located::Unreadable { editable } => {
+                if matches!(source, Source::Focused)
+                    && let Some(snapshot) =
+                        scintilla_snapshot(&focused, config, app.clone(), &mut held.nearby)
+                {
+                    return Ok(Some(snapshot));
+                }
+                held.unreadable = editable && matches!(source, Source::Focused);
+                if editable {
+                    log_app(&format!(
+                        "not reading {label}: its text box gives Pith no text or caret through UI Automation"
+                    ));
+                } else {
+                    log_app(&format!(
+                        "not reading {label}: the focused control has no text caret in UI Automation (normal while focus is not in a text box)"
+                    ));
+                }
+                return Ok(None);
             }
-            log_once(&format!(
-                "not reading {label}: the focused control has no text caret in UI Automation (normal while focus is not in a text box)"
-            ));
-            return Ok(None);
         };
         let is_password = element
             .CurrentIsPassword()

@@ -294,6 +294,7 @@ impl Harness {
                     self.armed = false;
                 }
                 Action::AutoPaused(_)
+                | Action::Tell(_)
                 | Action::Learn(_)
                 | Action::Noticed(_)
                 | Action::Remember(_)

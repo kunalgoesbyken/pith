@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use pith_core::{Action, Config};
+use pith_core::{Action, Config, Setting};
 use pith_windows::KeyAction;
 
 use crate::common::overlay_visible;
@@ -23,6 +23,7 @@ pub(crate) fn auto_pause_on_ignore(rig: &mut Rig) {
     let mut ignored = 0;
     let mut accepted_once = false;
     let mut paused_after = None;
+    let mut told = false;
     for attempt in 0..(limit * 3) {
         let text = PROSE[attempt % PROSE.len()];
         let Some(_) = rig.type_and_wait(field, text, 10) else {
@@ -46,6 +47,9 @@ pub(crate) fn auto_pause_on_ignore(rig: &mut Rig) {
         let seen = rig.settle(Duration::from_millis(400));
         if seen.iter().any(is_auto_paused) {
             paused_after = Some(ignored);
+            told = seen
+                .iter()
+                .any(|a| matches!(a, Action::Tell(text) if text.contains(&app) || text.contains("Resume")));
             break;
         }
     }
@@ -53,6 +57,11 @@ pub(crate) fn auto_pause_on_ignore(rig: &mut Rig) {
         "the app pauses after exactly the configured run of ignored suggestions",
         paused_after == Some(limit),
         format!("paused after {paused_after:?}, limit {limit}"),
+    );
+    rig.check(
+        "the pause comes with one notice that says how to resume",
+        told,
+        format!("paused after {paused_after:?}"),
     );
     rig.fresh(field, "");
     rig.type_slowly(field.edit, PROSE[0], 10);
@@ -69,13 +78,19 @@ pub(crate) fn auto_pause_on_ignore(rig: &mut Rig) {
         !seen.iter().any(is_auto_paused) && !seen.iter().any(is_request),
         format!("{seen:?}"),
     );
+    let seen = rig.apply_seen(Setting::AutoPause(false));
+    rig.check(
+        "turning the setting off releases the paused app",
+        seen.iter()
+            .any(|a| matches!(a, Action::AutoPaused(apps) if apps.is_empty())),
+        format!("{seen:?}"),
+    );
+    rig.apply(Setting::AutoPause(true));
     rig.resume(app);
     let seen = rig.settle(Duration::from_millis(2000));
     rig.check(
-        "resume reports an empty pause list and asks the model again",
-        seen.iter()
-            .any(|a| matches!(a, Action::AutoPaused(apps) if apps.is_empty()))
-            && seen.iter().any(is_request),
+        "resume asks the model again",
+        seen.iter().any(is_request),
         format!("{seen:?}"),
     );
 }

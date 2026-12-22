@@ -36,6 +36,7 @@ const LONG_STATUS: &str = "Error: the model could not be loaded because the file
 fn sample_overview() -> Overview {
     Overview {
         status: "Ready".into(),
+        auto_paused: vec!["Slack".into()],
         about: AboutView {
             lines: vec!["I live in Bengaluru".into()],
             noticed: vec!["Sign-off: Best, Kunal".into()],

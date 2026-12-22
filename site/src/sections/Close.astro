@@ -2,7 +2,7 @@
 import Mark from '../components/Mark.astro';
 import windows from '../assets/apps/windows.svg?raw';
 import linux from '../assets/apps/linux.svg?raw';
-import { links } from '../content/links';
+import { links, smartAppControl } from '../content/links';
 import { linuxDesktops } from '../content/linux';
 ---
 
@@ -18,7 +18,7 @@ import { linuxDesktops } from '../content/linux';
         <div class="actions">
           <a class="btn" href={links.setup}>Download for Windows</a>
         </div>
-        <p>If Windows warns you, click More info, then Run anyway. Prefer one file and no install? <a href={links.download}>pith.exe</a> works too, but it does not update itself.</p>
+        <p>If Windows warns you, click More info, then Run anyway. {smartAppControl} Prefer one file and no install? <a href={links.download}>pith.exe</a> works too, but it does not update itself.</p>
       </div>
       <div class="get__os" data-os="linux" data-reveal data-rule style="--i:1">
         <h3><Mark svg={linux} class="os__mark" />Linux</h3>

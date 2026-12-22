@@ -1,6 +1,6 @@
 use pith_core::{
-    Access, AppsMode, Counts, ForegroundApp, HISTORY_DAYS, Pause, PauseSpan, RESUME_LABEL, Setting,
-    TrayCommand, duration,
+    AUTO_PAUSE_MINUTES, Access, AppsMode, Counts, ForegroundApp, HISTORY_DAYS, Pause, PauseSpan,
+    RESUME_LABEL, Setting, TrayCommand, duration,
 };
 
 use super::super::action::Action;
@@ -9,6 +9,7 @@ use super::super::model::Model;
 use super::super::page::Page;
 use super::super::{ConfigProblem, StatsView, UiEvent};
 use super::{backend_name, switch};
+use crate::apps::APPS;
 use crate::host::rival::Rival;
 use crate::ui::number;
 use crate::ui::{Tone, key_hints};
@@ -80,7 +81,9 @@ fn pause_row(model: &Model) -> Row {
             .caption("Pith starts again when battery saver turns off."),
         Some(pause) => Row::titled("Paused")
             .caption(match pause {
-                Pause::UntilResumed => "Suggestions stay off until you resume.",
+                Pause::UntilResumed => {
+                    "Suggestions stay off, even after you restart Pith, until you resume."
+                }
                 _ => "Suggestions start again when the pause ends.",
             })
             .control(Item::button(
@@ -89,6 +92,30 @@ fn pause_row(model: &Model) -> Row {
                 command(TrayCommand::Resume),
             )),
     }
+}
+
+fn auto_paused_rows(model: &Model) -> Vec<Row> {
+    model
+        .overview
+        .auto_paused
+        .iter()
+        .map(|app| {
+            let name = APPS.display_name(app);
+            Row::titled(&format!("Paused in {name}"))
+                .caption(&format!(
+                    "You ignored suggestions there several times in a row. Pith starts again by itself in {}.",
+                    PauseSpan::Minutes(AUTO_PAUSE_MINUTES).short_label()
+                ))
+                .control(
+                    Item::button(
+                        RESUME_LABEL,
+                        Tone::Primary,
+                        command(TrayCommand::ResumeApp(app.clone())),
+                    )
+                    .named(&format!("Resume in {name}")),
+                )
+        })
+        .collect()
 }
 
 fn app_caption(app: &ForegroundApp, mode: AppsMode) -> &'static str {
@@ -186,7 +213,9 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
     if let Some(problem) = &model.overview.config_problem {
         sheet.list(vec![problem_row(problem)]);
     }
-    sheet.list(vec![pause_row(model), app_row(model)]);
+    let mut rows = vec![pause_row(model), app_row(model)];
+    rows.extend(auto_paused_rows(model));
+    sheet.list(rows);
     if let Some(rival) = &model.rival {
         sheet.heading("Heads up");
         sheet.list(vec![rival_row(rival)]);

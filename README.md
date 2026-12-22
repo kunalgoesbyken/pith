@@ -83,7 +83,7 @@ Pause while you type and Pith shows the rest of your sentence in grey at the car
 
 Download [`pith-setup.exe`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith-setup.exe) and run it. It installs Pith for your account, without admin rights, and Pith then updates itself: it downloads each new version in the background and applies it the next time you start Pith (the tray says Update ready). Or download [`pith.exe`](https://github.com/kunalgoesbyken/pith/releases/latest/download/pith.exe) and run it: no install, and Pith only tells you about new versions. For a portable copy that keeps its settings and models next to it, unzip the `pith-<version>-x64-portable.zip` from the [latest release](https://github.com/kunalgoesbyken/pith/releases/latest) into a folder of your own and add a folder named `data` beside `pith.exe` ([how it works](docs/config.md)). On first start Pith downloads a model and shows a tray icon.
 
-The files are not code-signed yet, so Windows may say the publisher is unknown. Click **More info**, then **Run anyway**. You can [verify the download](docs/verify.md) first, and read the [code signing page](docs/code-signing.md).
+The files are not code-signed yet, so Windows may say the publisher is unknown. Click **More info**, then **Run anyway**. If Windows 11 says Smart App Control blocked it and offers no Run anyway button, Smart App Control only lets known programs run: turn it off in Windows Security, App and browser control, or build Pith from source (see [Smart App Control](docs/verify.md#smartscreen-and-smart-app-control)). You can [verify the download](docs/verify.md) first, and read the [code signing page](docs/code-signing.md).
 
 With [Scoop](https://scoop.sh):
 

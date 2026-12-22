@@ -19,7 +19,9 @@ certutil -hashfile pith-0.2.0-x64-portable.zip SHA256
 
 Each hash must equal that file's own line in `SHA256SUMS` from the same release (use your version in the zip's name). The checksum alone proves less than the attestation: `SHA256SUMS` sits on the same release page, so whoever could replace the exe could replace the list too. Check the list's own attestation too.
 
-**About SmartScreen and Smart App Control.** `pith.exe` is not code-signed. Signing certificates cost money every year, and Pith is a free project. SmartScreen judges an unsigned program by how many people have already run that exact file, so a new release shows "Windows protected your PC", and it can show again on the next release because each build is a new file. The warning means "not known yet", not "known bad". After the attestation or the hash checks out, choose More info, then Run anyway. Extracting the zip with Windows Explorer copies the download's mark of the web onto `pith.exe`, so the same prompt appears for the extracted file.
+## SmartScreen and Smart App Control
+
+`pith.exe` is not code-signed. Signing certificates cost money every year, and Pith is a free project. SmartScreen judges an unsigned program by how many people have already run that exact file, so a new release shows "Windows protected your PC", and it can show again on the next release because each build is a new file. The warning means "not known yet", not "known bad". After the attestation or the hash checks out, choose More info, then Run anyway. Extracting the zip with Windows Explorer copies the download's mark of the web onto `pith.exe`, so the same prompt appears for the extracted file.
 
 Windows 11 with Smart App Control turned on is stricter. For an unsigned program it asks Microsoft's cloud whether the file is known to be safe, and it blocks the file if not. It offers no Run anyway. Your choices are to build Pith from source (see [Build and test](architecture.md#build-and-test)), or to turn Smart App Control off. We have not verified how Smart App Control treats a binary you built yourself.
 

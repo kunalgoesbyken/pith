@@ -25,7 +25,9 @@ use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use pith_core::{
-    Config, Engine, Event, ModelPreset, Observer, Preferences, TrayCommand, UpdateWatch,
+    CRASH_NOTICE, Config, Engine, Event, ModelPreset, Observer, PAUSE_FILE, PAUSE_KEPT_NOTICE,
+    Preferences, RUNNING_MARKER, TrayCommand, UpdateWatch, begin_run, end_run, set_aside_notice,
+    take_set_aside,
 };
 use pith_infer::{Folders, Updater, Worker};
 use windows::Win32::Foundation::HWND;
@@ -140,6 +142,7 @@ struct App {
     updates: UpdateWatch,
     updater: Option<Arc<dyn Updater>>,
     stores_tended: Instant,
+    running_marker: Option<PathBuf>,
 }
 
 impl App {
@@ -167,6 +170,15 @@ impl App {
         )
         .with_text_replacing();
         preferences::read_power(&mut prefs);
+        let pause_restored = options
+            .data_dir
+            .as_deref()
+            .is_some_and(|dir| prefs.keep_pause_in(dir.join(PAUSE_FILE)));
+        let running_marker = options
+            .data_dir
+            .as_deref()
+            .map(|dir| dir.join(RUNNING_MARKER));
+        let crashed = running_marker.as_deref().is_some_and(begin_run);
         let mut app = Self {
             control,
             overlay: Overlay::create(config.ghost_opacity, appearance, config.hide_from_capture)?,
@@ -197,6 +209,7 @@ impl App {
             reading: false,
             stores_tended: Instant::now(),
             ask_key_reported: false,
+            running_marker,
         };
         app.keyboard.set_trigger(config.enabled);
         app.keyboard.set_toggle(true);
@@ -216,7 +229,31 @@ impl App {
         app.sources_changed();
         app.sync_meaning();
         app.sync_dictation();
+        app.say_what_happened(crashed, pause_restored);
         Ok(app)
+    }
+
+    fn say_what_happened(&self, crashed: bool, pause_restored: bool) {
+        if crashed {
+            self.presenter.notify(CRASH_NOTICE);
+        }
+        if pause_restored {
+            self.presenter.notify(PAUSE_KEPT_NOTICE);
+        }
+        self.announce_set_aside();
+        self.presenter.remind_autostart();
+    }
+
+    pub(super) fn announce_set_aside(&self) {
+        if let Some(notice) = set_aside_notice(&take_set_aside()) {
+            self.presenter.notify(&notice);
+        }
+    }
+
+    fn mark_stopped(&self) {
+        if let Some(marker) = &self.running_marker {
+            end_run(marker);
+        }
     }
 
     fn set_timer(&self, timer: usize, milliseconds: u32) {
@@ -251,6 +288,7 @@ impl App {
             Signal::Reveal => {
                 self.command(TrayCommand::Open);
             }
+            Signal::Quit => return true,
         }
         false
     }
@@ -272,6 +310,7 @@ impl App {
         self.collect_stats();
         self.expire_pause();
         self.engine.forget_stale(Instant::now());
+        self.lapse_auto_pauses();
         self.save_memory(false);
         self.refresh_memory_ages();
         self.tend_stores();
@@ -293,6 +332,7 @@ impl App {
         self.reopen_sources();
         self.reopen_about();
         self.reopen_style();
+        self.announce_set_aside();
         self.about.expire_copies();
         self.style.expire_copies();
         self.memories.expire_copies();
@@ -334,6 +374,7 @@ impl App {
     fn end_session(&mut self) {
         self.collect_stats();
         self.persist_everything();
+        self.mark_stopped();
     }
 
     fn persist_everything(&mut self) {
@@ -348,6 +389,7 @@ impl App {
         finish_pastes(CLIPBOARD_WAIT);
         self.collect_stats();
         self.persist_everything();
+        self.mark_stopped();
         self.overlay.hide();
         self.keyboard.stop();
         if self.erasing.is_some() {

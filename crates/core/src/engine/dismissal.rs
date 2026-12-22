@@ -44,6 +44,16 @@ impl Engine {
                 Err(SkipReason::TooShort)
             }
         });
+        let paused = self.ignores.is_paused(&field.app);
+        match verdict {
+            Err(reason)
+                if !(paused && matches!(reason, SkipReason::TooShort | SkipReason::NotProse)) =>
+            {
+                return Some(reason);
+            }
+            _ if paused => return Some(SkipReason::AutoPaused),
+            _ => {}
+        }
         verdict.err().or_else(|| {
             let crowded = self.dismissed.as_ref().is_some_and(|dismissal| {
                 !matches!(dismissal.release, Release::Edit) && dismissal.holds(field)

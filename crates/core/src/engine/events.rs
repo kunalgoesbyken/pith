@@ -91,6 +91,7 @@ pub enum Action {
     ArmKeys,
     DisarmKeys,
     AutoPaused(Vec<String>),
+    Tell(String),
     SkipWord(String),
     Learn(Sample),
     Noticed(SignOff),

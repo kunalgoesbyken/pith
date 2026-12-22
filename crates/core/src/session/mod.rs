@@ -1,3 +1,4 @@
+pub(crate) mod crash;
 pub(crate) mod diagnostics;
 pub(crate) mod download;
 pub(crate) mod observer;

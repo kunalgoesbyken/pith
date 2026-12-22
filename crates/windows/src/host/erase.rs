@@ -33,6 +33,16 @@ pub fn erase(dir: &Path, keep: &[PathBuf], worker: Worker) {
     }
 }
 
+pub fn erase_data_folder(dir: &Path) {
+    let left = remove_contents(dir, &[], DELETE_ATTEMPTS, DELETE_RETRY);
+    if left.is_empty() {
+        let _ = std::fs::remove_dir(dir);
+        if let Some(parent) = dir.parent() {
+            let _ = std::fs::remove_dir(parent);
+        }
+    }
+}
+
 fn remove_contents(dir: &Path, keep: &[PathBuf], attempts: u32, delay: Duration) -> Vec<PathBuf> {
     let mut remaining = leftovers(dir, keep);
     for _ in 1..attempts {

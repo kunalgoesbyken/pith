@@ -1,11 +1,18 @@
 use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 use crate::AppCatalog;
 
 pub(super) struct IgnoreTracker {
     apps: &'static AppCatalog,
     counts: HashMap<String, u32>,
-    paused: Vec<(String, String)>,
+    paused: Vec<Paused>,
+}
+
+struct Paused {
+    key: String,
+    name: String,
+    since: Instant,
 }
 
 #[cfg(test)]
@@ -30,7 +37,7 @@ impl IgnoreTracker {
 
     pub(super) fn ignored(&mut self, app: &str, limit: u32) -> bool {
         let key = self.key(app);
-        if self.paused.iter().any(|(paused, _)| *paused == key) {
+        if self.paused.iter().any(|paused| paused.key == key) {
             return false;
         }
         let count = self.counts.entry(key.clone()).or_default();
@@ -39,7 +46,11 @@ impl IgnoreTracker {
             return false;
         }
         self.counts.remove(&key);
-        self.paused.push((key, app.to_string()));
+        self.paused.push(Paused {
+            key,
+            name: app.to_string(),
+            since: Instant::now(),
+        });
         true
     }
 
@@ -51,7 +62,7 @@ impl IgnoreTracker {
         let key = self.key(app);
         self.counts.remove(&key);
         let before = self.paused.len();
-        self.paused.retain(|(paused, _)| *paused != key);
+        self.paused.retain(|paused| paused.key != key);
         self.paused.len() != before
     }
 
@@ -61,11 +72,28 @@ impl IgnoreTracker {
 
     pub(super) fn is_paused(&self, app: &str) -> bool {
         let key = self.key(app);
-        self.paused.iter().any(|(paused, _)| *paused == key)
+        self.paused.iter().any(|paused| paused.key == key)
     }
 
     pub(super) fn paused(&self) -> Vec<String> {
-        self.paused.iter().map(|(_, name)| name.clone()).collect()
+        self.paused
+            .iter()
+            .map(|paused| paused.name.clone())
+            .collect()
+    }
+
+    pub(super) fn lapse(&mut self, now: Instant, hold: Duration) -> bool {
+        let before = self.paused.len();
+        self.paused
+            .retain(|paused| now.saturating_duration_since(paused.since) < hold);
+        self.paused.len() != before
+    }
+
+    pub(super) fn release_all(&mut self) -> bool {
+        self.counts.clear();
+        let had = !self.paused.is_empty();
+        self.paused.clear();
+        had
     }
 }
 

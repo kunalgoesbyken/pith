@@ -12,6 +12,7 @@ pub struct Model {
     pub hints: Vec<KeyHint>,
     pub tried: Vec<KeyAction>,
     pub tab: bool,
+    pub start_offered: bool,
     pub scroll: i32,
     pub limit: i32,
     pub room: i32,

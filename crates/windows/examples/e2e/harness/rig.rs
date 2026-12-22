@@ -64,8 +64,12 @@ pub(crate) struct Rig {
 
 impl Rig {
     pub(crate) fn apply(&self, setting: Setting) {
+        self.apply_seen(setting);
+    }
+
+    pub(crate) fn apply_seen(&self, setting: Setting) -> Vec<Action> {
         self.inbox.post(Inbound::Ui(UiEvent::Apply(setting)));
-        self.settle(Duration::from_millis(400));
+        self.settle(Duration::from_millis(400))
     }
 
     pub(crate) fn key(&self, action: KeyAction) {

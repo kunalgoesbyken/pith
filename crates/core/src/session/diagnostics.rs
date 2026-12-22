@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use toml_edit::{DocumentMut, value};
 
 use crate::redact::HIDDEN;
-use crate::{Backend, Config, ModelPreset, hide_paths, hide_remote, log_tail};
+use crate::{Backend, Config, ModelPreset, app_notes, hide_paths, hide_remote, log_tail};
 
 const LOG_LINES: usize = 50;
 const MAX_LINE_CHARS: usize = 200;
@@ -92,16 +92,24 @@ impl Diagnostics<'_> {
         self.hide(&document.to_string())
     }
 
-    fn log_lines(&self) -> Vec<String> {
-        let lines = self
-            .log
-            .map(|path| log_tail(path, LOG_LINES))
-            .unwrap_or_default();
+    fn cleaned(&self, lines: &[String]) -> Vec<String> {
         lines
             .iter()
             .map(|line| line.chars().filter(|c| !c.is_control()).collect::<String>())
             .map(|line| clipped(&mask_quoted(&self.hide(&line))))
             .collect()
+    }
+
+    fn log_lines(&self) -> Vec<String> {
+        let lines = self
+            .log
+            .map(|path| log_tail(path, LOG_LINES))
+            .unwrap_or_default();
+        self.cleaned(&lines)
+    }
+
+    fn app_lines(&self) -> Vec<String> {
+        self.cleaned(&app_notes())
     }
 
     pub fn report(&self) -> String {
@@ -111,13 +119,20 @@ impl Diagnostics<'_> {
         } else {
             lines.join("\n")
         };
+        let apps = self.app_lines();
+        let apps = if apps.is_empty() {
+            "(none yet)".to_string()
+        } else {
+            apps.join("\n")
+        };
         format!(
-            "Pith {}\nSystem: {}\nModel: {}\nStatus: {}\n\nNo text you typed is included.\n\nSettings:\n{}\nLast {} log lines:\n{}\n",
+            "Pith {}\nSystem: {}\nModel: {}\nStatus: {}\n\nNo text you typed is included.\n\nSettings:\n{}\nApps Pith has seen, and why it does or does not suggest in them:\n{}\n\nLast {} log lines:\n{}\n",
             env!("CARGO_PKG_VERSION"),
             self.hide(self.os),
             self.hide(&self.model()),
             self.hide(&mask_quoted(self.status)),
             self.settings(),
+            apps,
             LOG_LINES,
             log
         )

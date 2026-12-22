@@ -3,8 +3,8 @@ use windows::Win32::Foundation::RECT;
 
 use super::model::Model;
 use crate::ui::{
-    BUTTON_HEIGHT, KeyHint, Role, S1, S2, S3, S4, S6, S7, STROKE, Text, expand, key_columns_height,
-    measure, rect,
+    BUTTON_HEIGHT, KeyHint, Role, S1, S2, S3, S4, S6, S7, STROKE, TOGGLE_HEIGHT, Text, expand,
+    key_columns_height, measure, rect, toggle_width,
 };
 
 pub const TITLE: &str = "Welcome to Pith";
@@ -13,6 +13,7 @@ pub const TRAY_NOTE: &str = "Pith lives in the tray. Windows may hide it under t
 pub const HINT: &str = "Click at the end of the sentence and pause for a second. The rest appears in grey. Then press the keys above.";
 pub const KEYS_NOTE: &str = "With no suggestion showing, Tab is a normal Tab.";
 pub const USE_FILE_LABEL: &str = "Use a model file";
+pub const START_LABEL: &str = "Start Pith when I sign in";
 pub const CLASH_NOTE: &str = "If another tool also suggests on Tab, turn it off:\nWord and Outlook: File > Options\nGmail: Settings > Smart Compose\nWindows: Settings > Time & language > Typing";
 
 pub fn uses_tab(keymap: &Keymap) -> bool {
@@ -69,6 +70,8 @@ pub struct Layout {
     pub field: RECT,
     pub practice: RECT,
     pub clash: RECT,
+    pub start: RECT,
+    pub start_label: RECT,
     pub rule_footer: RECT,
     pub tray_note: RECT,
     pub done: RECT,
@@ -182,6 +185,30 @@ pub fn build(model: &Model) -> Layout {
     };
     y = clash.bottom + px(SECTION_GAP);
 
+    let offered = model.start_offered && model.step.practice_enabled();
+    let (start, start_label) = if offered {
+        let toggle_height = px(TOGGLE_HEIGHT);
+        let line = px(Role::Body.line());
+        let row = toggle_height.max(line);
+        let visual = rect(
+            left,
+            y + (row - toggle_height) / 2,
+            toggle_width(scale),
+            toggle_height,
+        );
+        let label_left = visual.right + px(S3);
+        let label = rect(
+            label_left,
+            y + (row - line) / 2,
+            left + inner - label_left,
+            line,
+        );
+        y += row + px(SECTION_GAP);
+        (expand(visual, scale), label)
+    } else {
+        (rect(left, y, 0, 0), rect(left, y, 0, 0))
+    };
+
     let rule_footer = rect(0, y, px(WIDTH), stroke);
     let footer = rect(0, rule_footer.bottom, px(WIDTH), px(FOOTER));
     let button_height = px(BUTTON_HEIGHT);
@@ -231,6 +258,8 @@ pub fn build(model: &Model) -> Layout {
         field,
         practice,
         clash,
+        start,
+        start_label,
         rule_footer,
         tray_note,
         done,

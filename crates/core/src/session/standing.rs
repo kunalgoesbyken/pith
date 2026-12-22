@@ -19,6 +19,7 @@ pub struct Standing {
     reported: Option<String>,
     skip: Option<SkipReason>,
     elevated: bool,
+    unreadable: bool,
     app: Option<String>,
     recollection: Option<Recollection>,
 }
@@ -37,6 +38,7 @@ impl Standing {
             reported: None,
             skip: None,
             elevated: false,
+            unreadable: false,
             app: None,
             recollection: None,
         }
@@ -97,9 +99,14 @@ impl Standing {
         self.elevated = elevated;
     }
 
+    pub fn set_unreadable(&mut self, unreadable: bool) {
+        self.unreadable = unreadable;
+    }
+
     fn shown_skip(&self) -> Option<SkipReason> {
         self.skip
             .or_else(|| self.elevated.then_some(SkipReason::Elevated))
+            .or_else(|| self.unreadable.then_some(SkipReason::Unreadable))
     }
 
     pub fn set_app(&mut self, app: &str) {

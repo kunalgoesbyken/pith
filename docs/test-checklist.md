@@ -8,7 +8,7 @@ Never press Enter in a chat app while testing. Test in a chat with yourself (Tea
 
 ## 1. Install and first run
 
-- [ ] `pith-setup.exe` from the latest release runs. If Windows says the publisher is unknown, More info, then Run anyway works.
+- [ ] `pith-setup.exe` from the latest release runs. If Windows says the publisher is unknown, More info, then Run anyway works. On Windows 11 with Smart App Control on, there is no Run anyway: the release notes, the README and the site must say so.
 - [ ] The welcome window shows the model downloading, with MB done and time left, then `Model ready` with a green tick.
 - [ ] Unplug the network during the download: the window says why it failed and the button reads Retry. Plug it back in, press Retry, and the download carries on from where it stopped.
 - [ ] The practice box: grey text appears after a pause, and Tab, Shift+Tab and Esc each get a tick.
@@ -92,6 +92,13 @@ Only apps that pass every column go on the website and in the README's Works row
 - [ ] Light and dark Windows theme both look right.
 - [ ] Display scale 100%, 150% and 200%: no cut-off text or overlapping controls.
 - [ ] Start with Windows: turn it on, sign out and in, and Pith starts. Turn it off again.
+- [ ] Welcome window, last step, installed copy: Start Pith when I sign in is on and one click turns it off; the portable exe never shows it. An installed copy from before this choice shows one notice, once.
+- [ ] Auto-pause: ignore 12 suggestions in a row in one app. One notice names the app, the status reads paused here while it is in front, Home has a Resume row, it ends by itself after an hour, and turning off Pause after I ignore suggestions releases it. Backspacing or clicking away does not count.
+- [ ] Pause until I resume, then quit and start Pith: it is still paused, a notice says so, Home says it survives a restart.
+- [ ] Kill Pith in Task Manager, start it again: one notice says it did not close cleanly and points to Copy diagnostics.
+- [ ] Start a different version while one runs: a question names both versions and offers to switch; Yes quits the old one and starts the new one.
+- [ ] Focus a text box Pith cannot read: the status says it cannot read this text box; focus a button: it stays Ready. Copy diagnostics lists every app Pith has seen.
+- [ ] Uninstall the installed copy: the Pith data folder is gone, `config.toml` stays, a chosen Models folder stays. An update keeps the data.
 - [ ] Open data folder opens the right folder.
 - [ ] Copy diagnostics copies text with no words you typed in it.
 

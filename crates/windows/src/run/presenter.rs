@@ -25,6 +25,8 @@ use crate::tray::update::Update;
 use crate::tray::{Tray, TrayEvent, TrayFace};
 
 const DISK_FRESH: Duration = Duration::from_secs(2);
+const AUTOSTART_ASKED: &str = "autostart-asked";
+const AUTOSTART_NOTICE: &str = "Pith does not start when you sign in, so it is gone after a restart. Turn on Start with Windows in Settings, General, if you want it back each time.";
 
 #[derive(Clone)]
 struct Disk {
@@ -58,6 +60,9 @@ pub struct Presenter {
     people: Vec<PersonLine>,
     folders: Option<Folders>,
     disk: RefCell<Option<Disk>>,
+    autostart_asked: Option<PathBuf>,
+    installed: bool,
+    auto_paused: RefCell<Vec<String>>,
 }
 
 impl Presenter {
@@ -72,6 +77,9 @@ impl Presenter {
                 Onboarding::create(marker.clone(), false, &config.reach(), &config.keymap())
                     .map(|mut onboarding| {
                         onboarding.hide_from_capture(config.hide_from_capture);
+                        if options.updater.is_some() {
+                            onboarding.offer_start(true);
+                        }
                         onboarding.reveal();
                         onboarding
                     })
@@ -98,6 +106,44 @@ impl Presenter {
             people: Vec::new(),
             folders: options.folders(),
             disk: RefCell::new(None),
+            autostart_asked: options
+                .data_dir
+                .as_ref()
+                .map(|dir| dir.join(AUTOSTART_ASKED)),
+            installed: options.updater.is_some(),
+            auto_paused: RefCell::new(Vec::new()),
+        }
+    }
+
+    fn remember_autostart_asked(&self) {
+        let Some(marker) = &self.autostart_asked else {
+            return;
+        };
+        if let Some(parent) = marker.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Err(error) = std::fs::write(marker, "asked") {
+            log(&format!("start with Windows choice not saved: {error}"));
+        }
+    }
+
+    pub fn choose_autostart(&self, enabled: bool) {
+        if let Err(error) = registry::set_start_with_windows(enabled) {
+            log(&format!("start with Windows not changed: {error}"));
+        }
+        self.remember_autostart_asked();
+        self.forget_disk();
+    }
+
+    pub fn remind_autostart(&self) {
+        let unasked = self
+            .autostart_asked
+            .as_ref()
+            .is_some_and(|marker| !marker.exists());
+        if self.installed && self.onboarding.is_none() && unasked && !registry::start_with_windows()
+        {
+            self.notify(AUTOSTART_NOTICE);
+            self.remember_autostart_asked();
         }
     }
 
@@ -169,6 +215,7 @@ impl Presenter {
     }
 
     pub fn set_auto_paused(&self, apps: &[String]) {
+        *self.auto_paused.borrow_mut() = apps.to_vec();
         if let Some(tray) = &self.tray {
             tray.set_auto_paused(apps);
         }
@@ -213,13 +260,20 @@ impl Presenter {
 
     pub fn finish_onboarding(&mut self, prefs: &Preferences) -> Option<Wanted> {
         let onboarding = self.onboarding.as_mut()?;
-        match onboarding.poll() {
+        let outcome = onboarding.poll();
+        match outcome {
             Outcome::Pending => return None,
             Outcome::Retry => return Some(Wanted::Retry),
             Outcome::UseFile(file) => return Some(Wanted::File(file)),
             Outcome::Finished | Outcome::Closed => {}
         }
+        let chosen = onboarding
+            .start_choice()
+            .filter(|_| outcome == Outcome::Finished);
         self.onboarding = None;
+        if let Some(enabled) = chosen {
+            self.choose_autostart(enabled);
+        }
         self.notify(self.standing.model().welcome_closed_notice());
         self.open_settings(prefs);
         None
@@ -293,6 +347,7 @@ impl Presenter {
             stats: self.records.view(),
             pause: view.pause,
             app: view.foreground,
+            auto_paused: self.auto_paused.borrow().clone(),
             start_with_windows: disk.start_with_windows,
             style: self.style.clone(),
             about: self.about.clone(),

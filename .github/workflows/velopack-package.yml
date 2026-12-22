@@ -95,8 +95,12 @@ jobs:
           $data = Join-Path $env:LOCALAPPDATA "Pith\data"
           $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
           $shortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$env:PACK_TITLE.lnk"
-          New-Item -ItemType Directory -Force $data | Out-Null
-          Set-Content (Join-Path $data "sentinel") "keep"
+          $config = Join-Path $env:APPDATA "Pith\config"
+          New-Item -ItemType Directory -Force $data, $config | Out-Null
+          Set-Content (Join-Path $data "sentinel") "learned"
+          New-Item -ItemType Directory -Force (Join-Path $data "models") | Out-Null
+          Set-Content (Join-Path $data "models\model.gguf") "model"
+          Set-Content (Join-Path $config "config.toml") "max_words = 9"
           New-Item $runKey -Force | Out-Null
           Set-ItemProperty $runKey -Name Pith -Value "`"$root\current\pith.exe`" --background"
           $setup = Start-Process (Join-Path $env:OUTPUT_DIR $env:SETUP_NAME) -ArgumentList "--silent" -Wait -PassThru
@@ -105,10 +109,17 @@ jobs:
             if (-not (Test-Path $path)) { throw "not installed: $path" }
           }
           ./.github/scripts/smoke-start.ps1 -Exe "$root\current\pith.exe"
+          foreach ($hook in "--veloapp-obsolete", "--veloapp-updated", "--veloapp-install") {
+            Start-Process "$root\current\pith.exe" -ArgumentList $hook, "0.0.1" -Wait | Out-Null
+            if (-not (Test-Path (Join-Path $data "sentinel"))) { throw "$hook removed the data folder" }
+          }
           $uninstall = Start-Process "$root\Update.exe" -ArgumentList "--uninstall", "--silent" -Wait -PassThru
           if ($uninstall.ExitCode -ne 0) { throw "uninstall exited with $($uninstall.ExitCode)" }
           if (Test-Path "$root\current\pith.exe") { throw "the program was not removed" }
-          if (-not (Test-Path (Join-Path $data "sentinel"))) { throw "uninstall removed the data folder" }
+          if (Test-Path (Join-Path $data "sentinel")) { throw "uninstall left what Pith learned on disk" }
+          if (Test-Path (Join-Path $data "models")) { throw "uninstall left the models on disk" }
+          if (-not (Test-Path (Join-Path $config "config.toml"))) { throw "uninstall removed the settings" }
+          Remove-Item $config -Recurse -Force
           if (Get-ItemProperty $runKey -Name Pith -ErrorAction SilentlyContinue) { throw "start with Windows was not removed" }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

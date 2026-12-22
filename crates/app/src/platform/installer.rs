@@ -1,11 +1,12 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use directories::ProjectDirs;
 use pith_core::log;
 use pith_infer::{
     REPOSITORY, Release, UpdateCheck, UpdateFailure, Updater, avx_build_would_run, release_url,
 };
-use pith_windows::{BACKGROUND_FLAG, forget_start_with_windows_under};
+use pith_windows::{BACKGROUND_FLAG, erase_data_folder, forget_start_with_windows_under};
 use url::Url;
 use velopack::locator::{LocationContext, auto_locate_app_manifest};
 use velopack::sources::GithubSource;
@@ -26,6 +27,9 @@ pub fn run_hooks() {
         .on_before_uninstall_fast_callback(|_| {
             if let Ok(locator) = auto_locate_app_manifest(LocationContext::FromCurrentExe) {
                 let _ = forget_start_with_windows_under(&locator.get_root_dir());
+                if let Some(dirs) = ProjectDirs::from("", "", "Pith") {
+                    erase_data_folder(dirs.data_local_dir());
+                }
             }
         })
         .run();

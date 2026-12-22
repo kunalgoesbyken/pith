@@ -14,6 +14,8 @@ pub enum SkipReason {
     NotProse,
     NoRoom,
     Elevated,
+    AutoPaused,
+    Unreadable,
 }
 
 pub fn check(field: &FieldSnapshot, config: &Config) -> Result<(), SkipReason> {

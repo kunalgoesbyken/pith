@@ -71,6 +71,7 @@ pub fn sample_memory() -> MemoryView {
 pub fn sample_overview() -> Overview {
     Overview {
         memory: sample_memory(),
+        auto_paused: Vec::new(),
         style: Vec::new(),
         about: AboutView {
             lines: [

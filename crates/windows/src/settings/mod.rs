@@ -141,6 +141,7 @@ pub struct Overview {
     pub stats: StatsView,
     pub pause: Option<Pause>,
     pub app: Option<ForegroundApp>,
+    pub auto_paused: Vec<String>,
     pub start_with_windows: bool,
     pub style: Vec<StyleLine>,
     pub about: AboutView,

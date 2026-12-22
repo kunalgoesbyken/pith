@@ -7,19 +7,19 @@ use windows::Win32::Graphics::Gdi::{
     RedrawWindow,
 };
 use windows::Win32::UI::Controls::RichEdit::{EM_GETTEXTLENGTHEX, GETTEXTLENGTHEX, GTL_DEFAULT};
-use windows::Win32::UI::Controls::{DRAWITEMSTRUCT, EM_GETSEL};
+use windows::Win32::UI::Controls::{BST_CHECKED, BST_UNCHECKED, DRAWITEMSTRUCT, EM_GETSEL};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, VK_RETURN, VK_TAB};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::layout::{HINT, Layout, USE_FILE_LABEL, build, keys_name, uses_tab};
+use super::layout::{HINT, Layout, START_LABEL, USE_FILE_LABEL, build, keys_name, uses_tab};
 use super::model::{self, Model, read, update};
 use super::step::{Event, Step};
 use super::view::{draw_item, paint_page};
 use super::{
-    Controls, DONE_ID, HINT_ID, KEYS_ID, PRACTICE_ID, PROGRESS_ID, STATUS_ID, USE_FILE_ID,
+    Controls, DONE_ID, HINT_ID, KEYS_ID, PRACTICE_ID, PROGRESS_ID, START_ID, STATUS_ID, USE_FILE_ID,
 };
 use crate::host::appearance::is_animation_change;
 use crate::ui::{self, BASE_DPI, Parent, S4, Scale, Theme, height, key_hints, rect, width};
@@ -115,6 +115,29 @@ unsafe extern "system" fn practice_procedure(
     result
 }
 
+pub fn set_start_choice(control: HWND, on: bool) {
+    unsafe {
+        SendMessageW(
+            control,
+            BM_SETCHECK,
+            Some(WPARAM(
+                if on { BST_CHECKED.0 } else { BST_UNCHECKED.0 } as usize
+            )),
+            None,
+        );
+    }
+}
+
+pub fn start_choice(control: HWND) -> bool {
+    unsafe { SendMessageW(control, BM_GETCHECK, None, None) }.0 == BST_CHECKED.0 as isize
+}
+
+fn flip_start(window: HWND) {
+    if let Ok(control) = unsafe { GetDlgItem(Some(window), START_ID as i32) } {
+        set_start_choice(control, !start_choice(control));
+    }
+}
+
 fn redraw_status(window: HWND) {
     for id in [STATUS_ID, PROGRESS_ID] {
         if let Ok(control) = unsafe { GetDlgItem(Some(window), id as i32) } {
@@ -192,6 +215,7 @@ fn arrange(window: HWND, layout: &Layout, step: &Step, shown: i32, scale: Scale)
     place(window, KEYS_ID, layout.keys, true);
     place(window, DONE_ID, layout.done, true);
     place(window, USE_FILE_ID, layout.use_file, step.offers_file());
+    place(window, START_ID, layout.start, width(layout.start) > 0);
     let client = rect(0, 0, width(layout.client), shown);
     let (frame_width, frame_height) = ui::frame_size(client, WINDOW, scale.0);
     unsafe {
@@ -412,6 +436,10 @@ unsafe extern "system" fn procedure(
             paint_client(window, HDC(wparam.0 as _));
             return LRESULT(0);
         }
+        WM_COMMAND if id == START_ID && code == BN_CLICKED_CODE => {
+            flip_start(window);
+            return LRESULT(0);
+        }
         WM_COMMAND
             if matches!(
                 code,
@@ -531,6 +559,7 @@ fn populate(
             hints: key_hints(keymap),
             tried: Vec::new(),
             tab: uses_tab(keymap),
+            start_offered: false,
             scroll: 0,
             limit: i32::MAX,
             room: 0,
@@ -554,6 +583,7 @@ fn populate(
         let keys = parent.label(KEYS_ID as i32, &keys_name, layout.keys)?;
         let done = parent.button(DONE_ID as i32, Step::Preparing.action_label(), layout.done)?;
         let file = parent.button(USE_FILE_ID as i32, USE_FILE_LABEL, layout.use_file)?;
+        let start = parent.check(START_ID as i32, START_LABEL, layout.start)?;
         read(|model| style_practice(window, model));
         refresh_limit(window);
         relayout(window);
@@ -567,6 +597,7 @@ fn populate(
             keys,
             done,
             file,
+            start,
         })
     }
 }

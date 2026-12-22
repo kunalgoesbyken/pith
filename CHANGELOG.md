@@ -4,23 +4,6 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
-### Added
-
-- Windows: Settings, Apps has "Only in the apps I pick". Pith then stays off everywhere else, including in apps you install later.
-- Windows: pressing Esc on a spelling fix now keeps that word quiet after a restart too. Settings, General lists these words, each with a Forget button.
-- Windows: when the first download fails, the welcome window offers "Use a model file" next to Retry.
-- Windows: the suggestion follows the text when you move or resize the window or scroll, and hides at once when you switch or minimize the window.
-- Windows: when the app in front runs as administrator, the status says so instead of "Ready".
-
-### Changed
-
-- "Suggest as I type" is now called "Turn Pith on", because switching it off also stops Suggest now.
-- "Pause until tomorrow" is now called "Pause until midnight", which is when it ends.
-- Windows: a text box that nobody touches is read about once a second instead of four times, which cuts Pith's background work there by about 80 percent.
-- Windows: Notepad++ and other Scintilla editors are read up to the caret instead of copying the whole document each time.
-- Changing only the thread count or the context size reloads in about 0.2 seconds instead of 0.8, and changing only the idle unload time no longer reloads the model.
-- `context_chars` can be at most 20000.
-
 ### Fixed
 
 - Windows: Settings choice buttons now tell screen readers which setting they belong to, such as "How often: Fewer" instead of just "Fewer", so choices like "Normal", "Never" and "4" are clear on their own. The buttons look the same as before.
@@ -59,6 +42,34 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Changing the model no longer stops suggestions while the new one downloads. The old model keeps working until the new one is ready to load.
 - With your own server, a request that is out of date no longer holds up the next one.
 - Preparing one text box stops as soon as you move to another, so its first suggestion comes sooner.
+- Windows: the status says "cannot read this text box" instead of "Ready" when Pith cannot read a text box.
+- A saved file that cannot be opened now shows one notice and is kept, not dropped in silence.
+- Every "Run anyway" hint now also explains Smart App Control.
+
+### Changed
+
+- "Suggest as I type" is now called "Turn Pith on", because switching it off also stops Suggest now.
+- "Pause until tomorrow" is now called "Pause until midnight", which is when it ends.
+- Windows: a text box that nobody touches is read about once a second instead of four times, which cuts Pith's background work there by about 80 percent.
+- Windows: Notepad++ and other Scintilla editors are read up to the caret instead of copying the whole document each time.
+- Changing only the thread count or the context size reloads in about 0.2 seconds instead of 0.8, and changing only the idle unload time no longer reloads the model.
+- `context_chars` can be at most 20000.
+- Only typing something other than the suggestion counts as ignoring it, and so does Esc. Backspace, clicking and pasting do not.
+- "Pause until I resume" now lasts through a restart, and Home says so.
+- Copy diagnostics always lists the apps Pith has seen and why it stayed quiet there.
+- Windows: uninstalling the installed copy removes the downloaded models, the logs and what Pith learned. Your settings and a Models folder you chose stay. Updates never remove anything.
+
+### Added
+
+- Windows: Settings, Apps has "Only in the apps I pick". Pith then stays off everywhere else, including in apps you install later.
+- Windows: pressing Esc on a spelling fix now keeps that word quiet after a restart too. Settings, General lists these words, each with a Forget button.
+- Windows: when the first download fails, the welcome window offers "Use a model file" next to Retry.
+- Windows: the suggestion follows the text when you move or resize the window or scroll, and hides at once when you switch or minimize the window.
+- Windows: when the app in front runs as administrator, the status says so instead of "Ready".
+- Windows: the welcome window offers "Start Pith when I sign in", already on for the installed copy. Older installs get one notice about it.
+- Pith tells you once when it stops suggesting in an app because you ignored its suggestions. The status names the reason, Home has a Resume button, and the pause ends by itself after an hour.
+- Windows: after a crash Pith restarts once on its own, and the next start says so and points to Copy diagnostics.
+- Windows: starting a different version while Pith runs names both versions and offers to switch.
 
 ## [0.4.4] - 2026-12-14
 

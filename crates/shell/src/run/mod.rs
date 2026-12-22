@@ -11,7 +11,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use pith_core::{
-    AppCatalog, Config, Engine, ModelPreset, Observer, Preferences, Rect, StyleStore, UpdateWatch,
+    AppCatalog, Config, Engine, ModelPreset, Observer, PAUSE_FILE, PAUSE_KEPT_NOTICE, Preferences,
+    Rect, StyleStore, UpdateWatch, set_aside_notice, take_set_aside,
 };
 
 use crate::current::Current;
@@ -169,12 +170,16 @@ pub fn run(
     } = ports;
     let keyboard = Keyboard::new(&config.keymap(), capture, held);
     let style = style::open(options.data_dir.as_deref(), &config, apps);
-    let prefs = Preferences::new(
+    let mut prefs = Preferences::new(
         config,
         Some(options.config_path),
         options.recommended,
         false,
     );
+    let pause_restored = options
+        .data_dir
+        .as_deref()
+        .is_some_and(|dir| prefs.keep_pause_in(dir.join(PAUSE_FILE)));
     let effects = Effects::new(options.insert, options.observer, paster);
     let mut app = App {
         engine: Engine::new(prefs.effective()),
@@ -195,6 +200,12 @@ pub fn run(
         tray_place: options.tray_place,
     };
     app.share_style();
+    if let Some(notice) = set_aside_notice(&take_set_aside()) {
+        app.host.notify(notice);
+    }
+    if pause_restored {
+        app.host.notify(PAUSE_KEPT_NOTICE.to_string());
+    }
     app.timers.start_update_check(Duration::ZERO);
     app.begin(options.start);
     let outcome = app.serve(&inbound);

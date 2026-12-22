@@ -15,6 +15,7 @@ pub const RUN_VALUE: &str = "Pith";
 pub const THEME_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
 pub const BACKGROUND_FLAG: &str = "--background";
+pub const RESTARTED_FLAG: &str = "--restarted";
 
 pub fn run_command(exe: &Path) -> String {
     format!("\"{}\" {BACKGROUND_FLAG}", exe.display())

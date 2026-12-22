@@ -1,6 +1,6 @@
 ---
 import Article from '../layouts/Article.astro';
-import { links } from '../content/links';
+import { links, smartAppControl } from '../content/links';
 import { linuxDesktops } from '../content/linux';
 
 const title = 'AI autocomplete for Windows that runs offline | Pith';
@@ -10,7 +10,7 @@ const faq = [
   { q: 'Is it free?', a: 'Yes. Pith is GPL-3.0 open source, with no account and no word limit.' },
   { q: 'Does it need a GPU or internet?', a: 'No GPU needed, but you can use one: run a local llama.cpp server on it and point Pith at it with remote_url, and your text still stays on your PC. 8 GB of RAM is enough and the CPU needs AVX2, which most PCs since 2015 have; on an older PC with only AVX, the installer switches itself to a slower build that runs there. It needs the internet once, to download the model.' },
   { q: 'Does it work in Google Docs?', a: 'Not yet. Google Docs draws its own text, so Pith has nothing to read there.' },
-  { q: 'Will Windows warn me when I install it?', a: 'Probably. The files are not code-signed yet, so Windows may say the publisher is unknown. Click More info, then Run anyway. You can check the download against the checksums on the release page first.' },
+  { q: 'Will Windows warn me when I install it?', a: 'Probably. The files are not code-signed yet, so Windows may say the publisher is unknown. Click More info, then Run anyway. ' + smartAppControl + ' You can check the download against the checksums on the release page first.' },
   { q: 'Does it work on Linux?', a: `There is an experimental build. It runs on ${linuxDesktops}. On GNOME it needs a small extension that Pith installs when you ask it to.` },
 ];
 
@@ -79,7 +79,7 @@ const models = [
   <h2 id="install">Install</h2>
   <ol>
     <li>Download <a href={links.setup}>pith-setup.exe</a> and run it. It installs for your account without admin rights, and updates itself.</li>
-    <li>Windows may say the publisher is unknown, because the files are not code-signed yet. Click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+    <li>Windows may say the publisher is unknown, because the files are not code-signed yet. Click <strong>More info</strong>, then <strong>Run anyway</strong>. {smartAppControl}</li>
     <li>Pith downloads a model and shows a tray icon. A practice box opens: click at the end of the sentence, pause for a second and press <kbd>Tab</kbd>.</li>
   </ol>
   <p>Prefer no installer? Download <a href={links.download}>pith.exe</a> and run it. Or use <a href="https://scoop.sh">Scoop</a>:</p>

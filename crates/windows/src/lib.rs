@@ -16,17 +16,18 @@ mod ui;
 mod voice;
 
 pub use apps::APPS;
-pub use control::reveal_running_instance;
+pub use control::{hand_over, reveal_running_instance};
 #[doc(hidden)]
 pub use field::faults::Faults;
 pub use field::reader::{Reader, SnapshotCallback, Source};
+pub use host::erase::erase_data_folder;
 pub use host::hardware::hardware;
 pub use host::registry::{
-    BACKGROUND_FLAG, forget_start_with_windows_under, refresh_start_with_windows,
+    BACKGROUND_FLAG, RESTARTED_FLAG, forget_start_with_windows_under, refresh_start_with_windows,
 };
 pub use host::rival::Rival;
 pub use host::shortcut::ensure_start_menu_shortcut;
-pub use host::single::single_instance;
+pub use host::single::{single_instance, wait_for_instance};
 pub use host::vault::DpapiVault;
 #[cfg(feature = "testing")]
 pub use input::clipboard::fail_next_offer;

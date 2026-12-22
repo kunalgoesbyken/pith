@@ -75,6 +75,8 @@ pub fn skip_label(reason: SkipReason) -> &'static str {
         SkipReason::NotProse => "not prose",
         SkipReason::NoRoom => "no room for the suggestion",
         SkipReason::Elevated => "app runs as administrator",
+        SkipReason::AutoPaused => "paused here after ignored suggestions",
+        SkipReason::Unreadable => "cannot read this text box",
     }
 }
 

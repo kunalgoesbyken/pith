@@ -1,6 +1,6 @@
 ---
 import Article from '../layouts/Article.astro';
-import { links } from '../content/links';
+import { links, smartAppControl } from '../content/links';
 import { linuxDesktops } from '../content/linux';
 
 const title = 'Cotypist alternative for Windows, free and offline | Pith';
@@ -80,7 +80,7 @@ const rows = [
   <p>Confirmed: Gmail in Chrome, Windows Notepad, Discord, Teams, Slack, and text boxes, search boxes and rich text boxes in Chrome and Edge. Automated tests also cover an Electron app. Not yet: Google Docs. Never: password fields, password managers and sign-in screens.</p>
 
   <h2>Try it</h2>
-  <p>Download <a href={links.setup}>pith-setup.exe</a>, run it, and wait for the first model download. The files are not code-signed yet, so Windows may say the publisher is unknown. Click <strong>More info</strong>, then <strong>Run anyway</strong>. There is also a <a href={links.download}>single pith.exe</a> and a Scoop bucket. The full steps are on the <a href="/ai-autocomplete-for-windows#install">AI autocomplete for Windows</a> page.</p>
+  <p>Download <a href={links.setup}>pith-setup.exe</a>, run it, and wait for the first model download. The files are not code-signed yet, so Windows may say the publisher is unknown. Click <strong>More info</strong>, then <strong>Run anyway</strong>. {smartAppControl} There is also a <a href={links.download}>single pith.exe</a> and a Scoop bucket. The full steps are on the <a href="/ai-autocomplete-for-windows#install">AI autocomplete for Windows</a> page.</p>
 
   <h2>Questions</h2>
   <div class="faq-list">

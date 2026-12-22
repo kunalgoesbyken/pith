@@ -16,7 +16,10 @@ struct Sink {
 static SINK: OnceLock<Mutex<Sink>> = OnceLock::new();
 static PATH: OnceLock<PathBuf> = OnceLock::new();
 static SEEN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+static NOTES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+static ON_PANIC: OnceLock<fn()> = OnceLock::new();
 const MAX_DISTINCT_LINES: usize = 256;
+const MAX_APP_NOTES: usize = 128;
 const TAIL_BYTES: u64 = 64 * 1024;
 const MAX_LOG_BYTES: u64 = 1 << 20;
 
@@ -51,6 +54,12 @@ impl Sink {
         {
             self.file = file;
             self.written = 0;
+            for note in app_notes() {
+                let entry = stamped(&note);
+                if self.file.write_all(entry.as_bytes()).is_ok() {
+                    self.written += entry.len() as u64;
+                }
+            }
         }
         if self.file.write_all(bytes).is_ok() {
             self.written += size;
@@ -74,7 +83,14 @@ pub fn log_panics() {
             "panic on {name} at {place}: {}",
             message.replace('\n', " ")
         ));
+        if let Some(after) = ON_PANIC.get() {
+            after();
+        }
     }));
+}
+
+pub fn after_panic(handler: fn()) {
+    let _ = ON_PANIC.set(handler);
 }
 
 pub fn current_log() -> Option<&'static Path> {
@@ -99,12 +115,16 @@ pub fn log_tail(path: &Path, count: usize) -> Vec<String> {
     lines[from..].iter().map(|line| line.to_string()).collect()
 }
 
-pub fn log(line: &str) {
+fn stamped(line: &str) -> String {
     let millis = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or_default();
-    let entry = format!("{millis} {line}\n");
+    format!("{millis} {line}\n")
+}
+
+pub fn log(line: &str) {
+    let entry = stamped(line);
     let _ = std::io::stderr().write_all(entry.as_bytes());
     if let Some(sink) = SINK.get()
         && let Ok(mut sink) = sink.lock()
@@ -121,6 +141,20 @@ pub fn log_once(line: &str) {
     if fresh {
         log(line);
     }
+}
+
+pub fn log_app(line: &str) {
+    if let Ok(mut notes) = NOTES.lock()
+        && notes.len() < MAX_APP_NOTES
+        && !notes.iter().any(|known| known == line)
+    {
+        notes.push(line.to_string());
+    }
+    log_once(line);
+}
+
+pub fn app_notes() -> Vec<String> {
+    NOTES.lock().map(|notes| notes.clone()).unwrap_or_default()
 }
 
 pub fn log_completion(started: Option<Instant>, result: &Result<Completion, String>) {

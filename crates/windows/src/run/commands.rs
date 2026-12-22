@@ -4,7 +4,6 @@ use pith_infer::UpdateCheck;
 use super::App;
 use super::confirm::Confirm;
 use crate::host::open::{open_path, open_target};
-use crate::host::registry;
 use crate::host::rival;
 use crate::settings::{UiEvent, take_events};
 use crate::tray::TrayEvent;
@@ -35,7 +34,8 @@ impl App {
             }
             UiEvent::DeleteData => {
                 if let Some(dir) = self.data_dir.clone() {
-                    self.confirm(Confirm::DeleteData(dir));
+                    let chosen_folder = self.prefs.saved().models_dir.is_some();
+                    self.confirm(Confirm::DeleteData(dir, chosen_folder));
                 }
             }
             UiEvent::DeleteModel(preset) => self.delete_model(preset),
@@ -48,10 +48,7 @@ impl App {
             }
             UiEvent::RepairConfig => self.repair_config(),
             UiEvent::StartWithWindows(enabled) => {
-                if let Err(error) = registry::set_start_with_windows(enabled) {
-                    log(&format!("start with Windows not changed: {error}"));
-                }
-                self.presenter.forget_disk();
+                self.presenter.choose_autostart(enabled);
                 self.presenter.refresh_settings(&self.prefs);
             }
             UiEvent::ResetStats => self.reset_stats(),

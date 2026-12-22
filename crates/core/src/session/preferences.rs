@@ -85,6 +85,10 @@ impl Preferences {
         Ok(())
     }
 
+    pub fn keep_pause_in(&mut self, file: PathBuf) -> bool {
+        self.pauses.keep_in(file)
+    }
+
     pub fn with_text_replacing(mut self) -> Self {
         self.replacing = true;
         self

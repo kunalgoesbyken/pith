@@ -15,11 +15,17 @@ use windows::core::{PCWSTR, w};
 
 use crate::host::appearance::is_appearance_change;
 use crate::host::process::window_pid;
+use crate::host::single::wait_for_instance;
+use crate::host::wide::wide;
 use crate::ui;
 
 const REVEAL_ATTEMPTS: u32 = 50;
 const REVEAL_RETRY: Duration = Duration::from_millis(100);
 const CONTROL_CLASS: PCWSTR = w!("PithControl");
+const CONTROL_TITLE: &str = "pith-control";
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+const TITLE_CHARS: usize = 64;
+const SWITCH_WAIT: Duration = Duration::from_secs(20);
 const WM_WAKE: u32 = WM_APP + 1;
 const SESSION_ENDS: [u32; 4] = [
     WTS_SESSION_LOCK,
@@ -31,6 +37,19 @@ const SESSION_ENDS: [u32; 4] = [
 fn reveal_message() -> u32 {
     static MESSAGE: OnceLock<u32> = OnceLock::new();
     *MESSAGE.get_or_init(|| unsafe { RegisterWindowMessageW(w!("PithReveal")) })
+}
+
+fn quit_message() -> u32 {
+    static MESSAGE: OnceLock<u32> = OnceLock::new();
+    *MESSAGE.get_or_init(|| unsafe { RegisterWindowMessageW(w!("PithQuit")) })
+}
+
+fn running_version(control: HWND) -> Option<String> {
+    let mut title = [0u16; TITLE_CHARS];
+    let length = usize::try_from(unsafe { GetWindowTextW(control, &mut title) }).ok()?;
+    let title = String::from_utf16_lossy(&title[..length]);
+    let version = title.strip_prefix(CONTROL_TITLE)?.trim();
+    Some(version.to_string())
 }
 
 fn running_control() -> Option<HWND> {
@@ -54,6 +73,50 @@ pub fn reveal_running_instance() {
         let _ = AllowSetForegroundWindow(pid);
         let _ = PostMessageW(Some(control), reveal_message(), WPARAM(0), LPARAM(0));
     }
+}
+
+fn ask(text: &str, flags: MESSAGEBOX_STYLE) -> MESSAGEBOX_RESULT {
+    let text = wide(text);
+    unsafe { MessageBoxW(None, PCWSTR(text.as_ptr()), w!("Pith"), flags) }
+}
+
+pub fn hand_over(instance: &str) -> bool {
+    let Some(control) = running_control() else {
+        return false;
+    };
+    let running = running_version(control).filter(|version| !version.is_empty());
+    if running.as_deref() == Some(VERSION) {
+        reveal_running_instance();
+        return false;
+    }
+    let (named, other) = match &running {
+        Some(version) => (format!("Pith {version}"), format!("Pith {version}")),
+        None => ("An older Pith".to_string(), "the older Pith".to_string()),
+    };
+    let question = format!(
+        "{named} is already running in the tray, and this is Pith {VERSION}.\n\nQuit {other} and start Pith {VERSION}?"
+    );
+    if ask(&question, MB_YESNO | MB_ICONQUESTION) != IDYES {
+        reveal_running_instance();
+        return false;
+    }
+    let Some(pid) = window_pid(control) else {
+        return false;
+    };
+    unsafe {
+        let _ = AllowSetForegroundWindow(pid);
+        let _ = PostMessageW(Some(control), quit_message(), WPARAM(0), LPARAM(0));
+    }
+    if wait_for_instance(instance, SWITCH_WAIT) {
+        return true;
+    }
+    ask(
+        &format!(
+            "{named} did not quit. Quit it from the tray menu, then start Pith {VERSION} again."
+        ),
+        MB_OK | MB_ICONWARNING,
+    );
+    false
 }
 
 #[derive(Clone, Default)]
@@ -85,6 +148,7 @@ pub enum Signal {
     Locked,
     Appearance,
     Reveal,
+    Quit,
 }
 
 thread_local! {
@@ -130,6 +194,7 @@ unsafe extern "system" fn control_procedure(
     }
     let signal = match message {
         _ if message == reveal_message() => Some(Signal::Reveal),
+        _ if message == quit_message() => Some(Signal::Quit),
         WM_WAKE => Some(Signal::Wake),
         WM_TIMER => Some(Signal::Timer(wparam.0)),
         WM_HOTKEY => Some(Signal::Hotkey(wparam.0 as i32)),
@@ -154,10 +219,11 @@ pub fn control_window() -> windows::core::Result<HWND> {
             instance,
             CONTROL_CLASS,
         ));
+        let title = wide(&format!("{CONTROL_TITLE} {VERSION}"));
         let control = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             CONTROL_CLASS,
-            w!("pith-control"),
+            PCWSTR(title.as_ptr()),
             WS_POPUP,
             0,
             0,

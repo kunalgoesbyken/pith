@@ -42,9 +42,9 @@ impl App {
     pub(super) fn expire_pause(&mut self) {
         if self.prefs.pauses.expire(SystemTime::now()) {
             self.sync();
-        } else {
-            self.watch_pause();
         }
+        self.lapse_auto_pauses();
+        self.watch_pause();
     }
 
     fn welcome(&mut self, marker: &Path) {
@@ -179,8 +179,8 @@ impl App {
         self.watch_pause();
     }
 
-    fn watch_pause(&mut self) {
-        if self.prefs.pauses.runs_out() {
+    pub(super) fn watch_pause(&mut self) {
+        if self.prefs.pauses.runs_out() || !self.shell.auto_paused.is_empty() {
             self.timers.start_pause_check(PAUSE_CHECK);
         }
     }

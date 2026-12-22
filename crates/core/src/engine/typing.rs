@@ -112,7 +112,7 @@ impl Engine {
                 self.show_current(out);
                 return;
             }
-            if same_field && previous.before != field.before && self.was_readable() {
+            if same_field && Self::typed_past_ghost(previous, &field) && self.was_readable() {
                 ignored = self.unengaged_app();
             }
         }

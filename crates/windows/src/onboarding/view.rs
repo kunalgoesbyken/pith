@@ -1,11 +1,13 @@
 use windows::Win32::Foundation::RECT;
-use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
+use windows::Win32::UI::Controls::{BST_CHECKED, DRAWITEMSTRUCT};
+use windows::Win32::UI::WindowsAndMessaging::{BM_GETCHECK, SendMessageW};
 
 use super::layout::{
-    CLASH_NOTE, HINT, KEYS_NOTE, Layout, TITLE, TRAY_NOTE, TRY_LABEL, USE_FILE_LABEL, status_text,
+    CLASH_NOTE, HINT, KEYS_NOTE, Layout, START_LABEL, TITLE, TRAY_NOTE, TRY_LABEL, USE_FILE_LABEL,
+    status_text,
 };
 use super::model::Model;
-use super::{DONE_ID, HINT_ID, KEYS_ID, PROGRESS_ID, STATUS_ID, USE_FILE_ID};
+use super::{DONE_ID, HINT_ID, KEYS_ID, PROGRESS_ID, START_ID, STATUS_ID, USE_FILE_ID};
 use crate::ui::{
     self, Canvas, Corner, KeyColumn, Look, Role, Text, Tone, paint_backdrop, paint_key_columns,
     paint_mark, width,
@@ -40,6 +42,13 @@ pub fn paint_page(canvas: &Canvas, model: &Model, layout: &Layout, focused: bool
             Text::new(Role::BodyStrong, palette.text),
         );
         ui::field::paint_frame(canvas, &model.theme, model.scale, layout.field, focused);
+        if model.start_offered {
+            canvas.text(
+                layout.start_label,
+                START_LABEL,
+                Text::new(Role::Body, palette.text),
+            );
+        }
     }
     rule(canvas, model, layout.rule_footer);
     if !model.step.offers_file() {
@@ -126,6 +135,14 @@ pub fn draw_item(item: &DRAWITEMSTRUCT, model: &Model) {
             Look::Button {
                 tone: Tone::Standard,
                 label: USE_FILE_LABEL,
+            },
+        ),
+        START_ID => ui::draw(
+            item,
+            &surface,
+            Look::Toggle {
+                on: unsafe { SendMessageW(item.hwndItem, BM_GETCHECK, None, None) }.0
+                    == BST_CHECKED.0 as isize,
             },
         ),
         STATUS_ID => paint_backdrop(item, &surface, |canvas, local| {

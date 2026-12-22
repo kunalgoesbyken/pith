@@ -1,11 +1,16 @@
+use std::io::ErrorKind;
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
+use crate::files::write_atomically;
+use crate::log::log;
 use crate::{Config, app_name};
 
 const MINUTES_PER_DAY: u32 = 24 * 60;
 const MINUTES_PER_HOUR: u32 = 60;
 const SECONDS_PER_MINUTE: u64 = 60;
 pub const APP_PAUSE_MINUTES: u32 = 15;
+pub const AUTO_PAUSE_MINUTES: u32 = 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PauseSpan {
@@ -131,15 +136,53 @@ pub struct Pauses {
     apps: Vec<AppPause>,
     battery_saver: bool,
     model_released: bool,
+    kept: Option<PathBuf>,
 }
 
+const KEPT_CONTENT: &str = "paused until resumed";
+pub const PAUSE_FILE: &str = "paused";
+pub const PAUSE_KEPT_NOTICE: &str =
+    "Pith is still paused from last time. Choose Resume in Pith's menu to start suggesting again.";
+
 impl Pauses {
+    pub fn keep_in(&mut self, file: PathBuf) -> bool {
+        let restored = file.is_file();
+        if restored {
+            self.user = Some(UserPause {
+                shown: Pause::UntilResumed,
+                ends: None,
+            });
+        }
+        self.kept = Some(file);
+        restored
+    }
+
+    fn remember(&self) {
+        let Some(file) = &self.kept else { return };
+        let outcome = if self.user.as_ref().is_some_and(|pause| pause.ends.is_none()) {
+            write_atomically(file, KEPT_CONTENT)
+        } else {
+            match std::fs::remove_file(file) {
+                Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
+                _ => Ok(()),
+            }
+        };
+        if let Err(error) = outcome {
+            log(&format!("pause not saved: {error}"));
+        }
+    }
+
     pub fn start(&mut self, span: PauseSpan, clock: (u32, u32), now: SystemTime) {
         self.user = Some(UserPause::begin(span, clock, now));
+        self.remember();
     }
 
     pub fn resume(&mut self) -> bool {
-        self.user.take().is_some()
+        let resumed = self.user.take().is_some();
+        if resumed {
+            self.remember();
+        }
+        resumed
     }
 
     pub fn start_memory(&mut self, span: PauseSpan, clock: (u32, u32), now: SystemTime) {

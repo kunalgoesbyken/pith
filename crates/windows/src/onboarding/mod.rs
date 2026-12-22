@@ -35,6 +35,7 @@ const HINT_ID: usize = 1004;
 const PRACTICE_ID: usize = 1005;
 const KEYS_ID: usize = 1006;
 const USE_FILE_ID: usize = 1007;
+const START_ID: usize = 1008;
 
 #[derive(Clone, Copy)]
 pub struct Controls {
@@ -46,6 +47,7 @@ pub struct Controls {
     pub keys: HWND,
     pub done: HWND,
     pub file: HWND,
+    pub start: HWND,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,6 +83,19 @@ impl Onboarding {
             onboarding.show();
         }
         Ok(onboarding)
+    }
+
+    pub fn offer_start(&mut self, on: bool) {
+        window::set_start_choice(self.controls.start, on);
+        if model::update(|model| std::mem::replace(&mut model.start_offered, true)) == Some(false) {
+            self.render(false);
+        }
+    }
+
+    pub fn start_choice(&self) -> Option<bool> {
+        model::read(|model| model.start_offered)
+            .filter(|offered| *offered)
+            .map(|_| window::start_choice(self.controls.start))
     }
 
     pub fn hide_from_capture(&self, hidden: bool) {
@@ -426,6 +441,7 @@ mod tests {
                     hints: key_hints(&Config::default().keymap()),
                     tried: Vec::new(),
                     tab: true,
+                    start_offered: true,
                     scroll: 0,
                     limit: i32::MAX,
                     room: 0,
@@ -448,6 +464,7 @@ mod tests {
                 hints: key_hints(&Config::default().keymap()),
                 tried: Vec::new(),
                 tab: true,
+                start_offered: false,
                 scroll: 0,
                 limit: i32::MAX,
                 room: 0,

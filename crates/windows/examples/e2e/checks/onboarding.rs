@@ -93,6 +93,25 @@ fn onboarding_flow(marker: PathBuf) -> usize {
         window.poll() == Outcome::Pending && !marker.exists(),
         format!("{:?}", window.step()),
     );
+    report.check(
+        "a copy that is not installed is never offered start at sign-in",
+        window.start_choice().is_none() && !shown(controls.start),
+        format!("{:?}", window.start_choice()),
+    );
+    window.offer_start(true);
+    report.check(
+        "an installed copy is offered start at sign-in, already on",
+        window.start_choice() == Some(true) && shown(controls.start),
+        format!("{:?}", window.start_choice()),
+    );
+    unsafe {
+        SendMessageW(controls.start, BM_CLICK, None, None);
+    }
+    report.check(
+        "one click on the choice turns it off",
+        window.start_choice() == Some(false),
+        format!("{:?}", window.start_choice()),
+    );
     unsafe {
         SendMessageW(controls.done, BM_CLICK, None, None);
     }

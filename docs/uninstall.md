@@ -9,17 +9,21 @@ What Pith writes:
 | What | Where |
 |---|---|
 | Settings | `%APPDATA%\Pith\config\config.toml` |
-| Models, `pith.log`, `stats.toml`, `updates.toml`, a small `onboarded` file, and the files of Your style, About you and Memory if you turned them on | `%LOCALAPPDATA%\Pith\data\` (the models are in its `models` folder) |
+| Models, `pith.log`, `stats.toml`, `updates.toml`, small marker files (`onboarded`, `running`, `paused`, `autostart-asked`), and the files of Your style, About you, Memory and the calendar link if you turned them on (`*.bin`, and `*.bin.bad` or `*.bin.locked` copies of a file Pith could not open) | `%LOCALAPPDATA%\Pith\data\` (the models are in its `models` folder) |
 | Models, if you picked another Models folder | The folder you picked (`models_dir` in `config.toml`). Delete model and data leaves it alone. |
 | Everything above except the shortcut and the registry value, in a portable copy | The `data` folder next to `pith.exe` |
 | Start menu shortcut | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Pith.lnk`. Pith adds it each time it starts, if it is missing. |
-| Start at login | One value named `Pith` in `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. It exists only if you turned on Start with Windows in Settings. It is off by default. |
+| Start at login | One value named `Pith` in `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. The welcome window of a copy installed with `pith-setup.exe` offers it, already on. For any other copy it exists only if you turned on Start with Windows in Settings. |
 
 That is all for the single exe. Pith adds no other registry keys, no services and no scheduled tasks, writes nothing under `Program Files`, and does not need administrator rights. The installer adds the entries described below. It only reads a few Windows settings, such as the dark theme and the Windows text suggestions switch. The `pith.exe` file stays where you put it.
 
 ### If you installed it with pith-setup.exe
 
-The installer puts Pith in `%LOCALAPPDATA%\PithApp` (the program, a copy of each downloaded update in its `packages` folder, and `Update.exe`) and adds a Start menu shortcut and an entry in Settings, Apps, Installed apps. It does not use administrator rights and keeps its files apart from the folders in the table above. Remove it from Settings, Apps, Installed apps, Pith, Uninstall. That removes the program, the shortcut and the Start with Windows value when it starts this copy (one that starts another copy of Pith is left alone). It leaves your settings, the model and everything else in the table: do the **Delete model and data** step below first if you want those gone too, then delete `%APPDATA%\Pith` and `%LOCALAPPDATA%\Pith`.
+The installer puts Pith in `%LOCALAPPDATA%\PithApp` (the program, a copy of each downloaded update in its `packages` folder, and `Update.exe`) and adds a Start menu shortcut and an entry in Settings, Apps, Installed apps. It does not use administrator rights and keeps its files apart from the folders in the table above. Remove it from Settings, Apps, Installed apps, Pith, Uninstall. That removes the program, the shortcut and the Start with Windows value when it starts this copy (one that starts another copy of Pith is left alone). It also deletes `%LOCALAPPDATA%\Pith\data`: the downloaded models, `pith.log`, the stats and everything Pith learned about you (Memory, Your style, About you, the calendar link). Nothing else can open those files, because they are encrypted for your Windows account, so they would only take up space and keep your sentences on disk. It keeps your settings, `%APPDATA%\Pith\config\config.toml`, so a later install picks them up. Quit Pith before you uninstall, so that it is not writing while the folder is removed. If another program holds a file open, that file stays; delete it yourself.
+
+This happens only when you uninstall. An update never does it: the installer runs this step through Velopack's before-uninstall hook, which only `Update.exe uninstall` (the Uninstall button in Windows) triggers. An update runs the before-update and after-update hooks instead, and running `pith-setup.exe` again over an existing install does not run any uninstall hook. After an update your models and data are where they were.
+
+If you picked another Models folder (`models_dir` in `config.toml`, or Settings, Model), the uninstall leaves it alone, and so does Delete model and data. That folder may hold other files, and models you also use in other programs. Pith tells you so in the Delete model and data question. Delete that folder yourself if you want the space back.
 
 ### If you installed it with Scoop
 

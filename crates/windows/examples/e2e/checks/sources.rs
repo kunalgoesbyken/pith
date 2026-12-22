@@ -1268,6 +1268,7 @@ fn forget_rows(rig: &mut Rig, store: &Path) {
         gone,
         format!("{}", store.exists()),
     );
+    pith_core::take_set_aside();
     let broken = std::fs::write(store, b"not a sealed file");
     rig.apply(Setting::Source(SourceKind::Calendar, true));
     let alive = rig.read(rig.a).is_some();
@@ -1275,6 +1276,14 @@ fn forget_rows(rig: &mut Rig, store: &Path) {
         "a damaged store file is set aside and the app carries on",
         broken.is_ok() && alive,
         String::new(),
+    );
+    let notice = pith_core::set_aside_notice(&pith_core::take_set_aside());
+    rig.check(
+        "a file Pith cannot open produces one notice that names it and the kept copy",
+        notice
+            .as_deref()
+            .is_some_and(|text| text.contains("sources.bin") && text.contains(".locked")),
+        format!("{notice:?}"),
     );
     rig.apply(Setting::Source(SourceKind::Calendar, false));
 }

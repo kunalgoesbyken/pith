@@ -45,10 +45,13 @@ pub use context::policy::{SkipReason, check};
 pub use context::prompt::{CompletionRequest, Gate, build, suggestion};
 pub use context::reply::{build_reply, reply_suggestion};
 pub use engine::{Action, AskReport, Engine, Event, MAX_ASK_HITS, SelectOutcome};
-pub use files::{erase_owned, expire_copies};
+pub use files::{SetAside, erase_owned, expire_copies, set_aside_notice, take_set_aside};
 pub use input::chord::{Chord, Key};
 pub use input::keys::{Binding, KeyAction, Keys, Press, PressQueue, Registrar};
-pub use log::{current_log, init_log, log, log_completion, log_once, log_panics, log_tail};
+pub use log::{
+    after_panic, app_notes, current_log, init_log, log, log_app, log_completion, log_once,
+    log_panics, log_tail,
+};
 pub use memory::{
     Embed, Item as MemoryItem, Kind as MemoryKind, Memory, MemoryStore, Note, age_text,
     export_json, matches_query,
@@ -74,11 +77,14 @@ pub use render::scene::{
     fit_cuts, inline_anchor, inline_font_px, keycap_label_origin,
 };
 pub use render::shading::{Pill, PillStyle, Scheme, Shading};
+pub use session::crash::{CRASH_NOTICE, RUNNING_MARKER, begin_run, end_run};
 pub use session::diagnostics::Diagnostics;
 pub use session::download::duration;
 pub use session::download::{Meter, Transfer};
 pub use session::observer::Observer;
-pub use session::pause::{APP_PAUSE_MINUTES, Pause, PauseSpan, Pauses};
+pub use session::pause::{
+    APP_PAUSE_MINUTES, AUTO_PAUSE_MINUTES, PAUSE_FILE, PAUSE_KEPT_NOTICE, Pause, PauseSpan, Pauses,
+};
 pub use session::preferences::Preferences;
 pub use session::standing::Standing;
 pub use session::stats::{Counts, Day, HISTORY_DAYS, Ledger, Stats};

@@ -10,6 +10,49 @@ use crate::log::log;
 use crate::vault::{Vault, VaultError};
 
 static WRITES: Mutex<()> = Mutex::new(());
+static SET_ASIDE: Mutex<Vec<SetAside>> = Mutex::new(Vec::new());
+
+pub struct SetAside {
+    pub file: String,
+    pub kept: String,
+    pub locked: bool,
+}
+
+pub fn take_set_aside() -> Vec<SetAside> {
+    SET_ASIDE
+        .lock()
+        .map(|mut set| std::mem::take(&mut *set))
+        .unwrap_or_default()
+}
+
+fn names(list: &[&SetAside], pick: fn(&SetAside) -> &str) -> String {
+    list.iter()
+        .map(|aside| pick(aside))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+pub fn set_aside_notice(set: &[SetAside]) -> Option<String> {
+    let (locked, damaged): (Vec<&SetAside>, Vec<&SetAside>) =
+        set.iter().partition(|aside| aside.locked);
+    let mut parts = Vec::new();
+    if !locked.is_empty() {
+        parts.push(format!(
+            "Pith could not open {}. It was probably made by another account or on another PC. Pith started empty and kept the old file as {} in its data folder. It is never deleted unless you delete it or use Delete model and data.",
+            names(&locked, |aside| &aside.file),
+            names(&locked, |aside| &aside.kept),
+        ));
+    }
+    if !damaged.is_empty() {
+        parts.push(format!(
+            "Pith could not read {}. It is damaged or from another version. Pith started empty and kept the old file as {} in its data folder for {} days, then deletes it.",
+            names(&damaged, |aside| &aside.file),
+            names(&damaged, |aside| &aside.kept),
+            ASIDE_KEPT.as_secs() / (24 * 60 * 60),
+        ));
+    }
+    (!parts.is_empty()).then(|| parts.join(" "))
+}
 
 pub(crate) fn exclusive<T>(work: impl FnOnce() -> T) -> T {
     let _held = WRITES.lock().unwrap_or_else(PoisonError::into_inner);
@@ -52,21 +95,24 @@ fn beside(path: &Path, suffix: &str) -> PathBuf {
 }
 
 const ASIDE: &str = ".bad";
+const LOCKED: &str = ".locked";
 const STAGING: &str = ".tmp";
 pub(crate) const ASIDE_KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 pub(crate) const FUTURE_SLACK: Duration = Duration::from_secs(24 * 60 * 60);
 
-pub(crate) fn aside_path(path: &Path) -> PathBuf {
-    beside(path, ASIDE)
+fn numbered(rest: &str) -> bool {
+    rest.is_empty()
+        || rest
+            .strip_prefix('.')
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|byte| byte.is_ascii_digit()))
+}
+
+fn is_locked_suffix(rest: &str) -> bool {
+    rest.strip_prefix(LOCKED).is_some_and(numbered)
 }
 
 fn is_aside_suffix(rest: &str) -> bool {
-    rest.strip_prefix(ASIDE).is_some_and(|numbered| {
-        numbered.is_empty()
-            || numbered
-                .strip_prefix('.')
-                .is_some_and(|n| !n.is_empty() && n.bytes().all(|byte| byte.is_ascii_digit()))
-    })
+    rest.strip_prefix(ASIDE).is_some_and(numbered) || is_locked_suffix(rest)
 }
 
 fn resolved(path: &Path) -> PathBuf {
@@ -95,7 +141,7 @@ pub(crate) fn owns(path: &Path, target: &Path) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest == STAGING || is_aside_suffix(rest))
 }
 
-fn asides(path: &Path) -> Vec<PathBuf> {
+fn asides(path: &Path, with_locked: bool) -> Vec<PathBuf> {
     let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str()))
     else {
         return Vec::new();
@@ -110,7 +156,9 @@ fn asides(path: &Path) -> Vec<PathBuf> {
                 .file_name()
                 .to_str()
                 .and_then(|found| found.strip_prefix(name))
-                .is_some_and(is_aside_suffix)
+                .is_some_and(|rest| {
+                    is_aside_suffix(rest) && (with_locked || !is_locked_suffix(rest))
+                })
         })
         .map(|entry| entry.path())
         .collect()
@@ -121,14 +169,18 @@ pub(crate) fn file_label(path: &Path) -> String {
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
 }
 
-pub(crate) fn reserve_aside(path: &Path) -> PathBuf {
-    let mut target = aside_path(path);
+fn reserve_with(path: &Path, suffix: &str) -> PathBuf {
+    let mut target = beside(path, suffix);
     let mut copy = 0u32;
     while target.exists() {
         copy += 1;
-        target = beside(path, &format!("{ASIDE}.{copy}"));
+        target = beside(path, &format!("{suffix}.{copy}"));
     }
     target
+}
+
+pub(crate) fn reserve_aside(path: &Path) -> PathBuf {
+    reserve_with(path, ASIDE)
 }
 
 fn stamp_now(path: &Path) {
@@ -142,7 +194,11 @@ fn stamp_now(path: &Path) {
 }
 
 pub(crate) fn set_aside(path: &Path) -> Result<PathBuf, String> {
-    let target = reserve_aside(path);
+    set_aside_with(path, ASIDE)
+}
+
+fn set_aside_with(path: &Path, suffix: &str) -> Result<PathBuf, String> {
+    let target = reserve_with(path, suffix);
     let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
     write_private(&target, &bytes).map_err(|error| error.to_string())?;
     remove_if_present(path)?;
@@ -150,7 +206,7 @@ pub(crate) fn set_aside(path: &Path) -> Result<PathBuf, String> {
 }
 
 pub(crate) fn remove_asides(path: &Path) {
-    for aside in asides(path) {
+    for aside in asides(path, false) {
         if let Err(error) = remove_if_present(&aside) {
             log(&format!("old copy not removed: {error}"));
         }
@@ -159,7 +215,7 @@ pub(crate) fn remove_asides(path: &Path) {
 
 pub(crate) fn expire_asides(path: &Path, kept: Duration) {
     let now = SystemTime::now();
-    for aside in asides(path) {
+    for aside in asides(path, false) {
         let Ok(modified) = std::fs::metadata(&aside).and_then(|meta| meta.modified()) else {
             continue;
         };
@@ -185,7 +241,7 @@ pub(crate) fn remove_live(path: &Path) -> Result<(), String> {
 
 pub fn erase_owned(path: &Path) -> Result<(), String> {
     let mut result = remove_live(path);
-    for file in asides(path) {
+    for file in asides(path, true) {
         result = result.and(remove_if_present(&file));
     }
     result
@@ -207,23 +263,30 @@ pub(crate) fn open_sealed<T>(
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.to_string()),
     };
-    let reason = match vault.open(&bytes) {
+    let (reason, suffix) = match vault.open(&bytes) {
         Err(VaultError::Unavailable(message)) => return Err(message),
-        Err(VaultError::Damaged(_)) => "could not be decrypted",
+        Err(VaultError::Damaged(_)) => ("could not be decrypted", LOCKED),
         Ok(plain) => match std::str::from_utf8(&plain) {
-            Err(_) => "is not text",
+            Err(_) => ("is not text", ASIDE),
             Ok(text) => match parse(text) {
                 Ok(parsed) => return Ok(Some(parsed)),
-                Err(_) => "is damaged or from another version",
+                Err(_) => ("is damaged or from another version", ASIDE),
             },
         },
     };
-    let kept = set_aside(path)?;
+    let kept = set_aside_with(path, suffix)?;
     log(&format!(
         "{} {reason}; kept as {}",
         file_label(path),
         file_label(&kept)
     ));
+    if let Ok(mut set) = SET_ASIDE.lock() {
+        set.push(SetAside {
+            file: file_label(path),
+            kept: file_label(&kept),
+            locked: suffix == LOCKED,
+        });
+    }
     Ok(None)
 }
 

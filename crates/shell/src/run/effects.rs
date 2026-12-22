@@ -91,6 +91,15 @@ impl App {
         self.refresh();
     }
 
+    pub(super) fn lapse_auto_pauses(&mut self) {
+        let actions = self.engine.lapse_pauses(Instant::now());
+        if !actions.is_empty() {
+            self.apply(actions);
+            self.shell.standing.set_skip(self.engine.skip());
+            self.refresh();
+        }
+    }
+
     fn apply(&mut self, actions: Vec<Action>) {
         let mut drawn = None;
         for action in actions {
@@ -140,7 +149,9 @@ impl App {
                 Action::AutoPaused(apps) => {
                     log(&format!("auto-paused in {}", apps.join(", ")));
                     self.shell.auto_paused = apps;
+                    self.watch_pause();
                 }
+                Action::Tell(text) => self.host.notify(text),
                 Action::ArmKeys => self.keyboard.keys.arm(),
                 Action::DisarmKeys => self.keyboard.keys.disarm(),
             }

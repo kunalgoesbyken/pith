@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
 import Footer from '../sections/Footer.astro';
-import { links } from '../content/links';
+import { links, smartAppControl } from '../content/links';
 
 ---
 
@@ -13,6 +13,9 @@ import { links } from '../content/links';
       <h1>Code signing policy</h1>
       <p class="lead">Pith's releases are not code-signed, so Windows may still warn you.</p>
       <p>The SignPath Foundation turned down my application for free open-source signing on 2026-12-09, and I will apply again when the project is older. Until then, every release file is built by GitHub Actions from <a href={links.repo}>this repository</a> and carries a build attestation and a checksum, which tell you which commit built it. More in the <a href={`${links.repo}/blob/master/docs/code-signing.md`}>full policy</a>.</p>
+
+      <h2 id="smart-app-control">If Windows blocks it with Smart App Control</h2>
+      <p>{smartAppControl} The <a href={`${links.repo}/blob/master/docs/verify.md#smartscreen-and-smart-app-control`}>verify page</a> has the details, including how to check a download first.</p>
 
       <h2>Who</h2>
       <p>Pith has one maintainer, <a href="https://github.com/kunalgoesbyken">Kunal Roy Choudhury</a>, who writes the code, reviews changes from other people and starts each release.</p>
