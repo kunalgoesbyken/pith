@@ -129,7 +129,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ matrix.side == 'master' && (github.event.pull_request.base.sha || 'master') || '' }}
-      - uses: ./.github/actions/rust
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - id: image
         shell: pwsh
         run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
