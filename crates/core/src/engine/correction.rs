@@ -4,6 +4,7 @@ use super::replacing::{Replacing, SelectOutcome};
 use super::{Action, Engine, Phase};
 use crate::context::expand::expansion;
 use crate::context::field::FieldKey;
+use crate::recent::may_keep;
 use crate::text::shorthand::RoughNote;
 use crate::text::typo::Finished;
 use crate::{Completion, Correction, FieldSnapshot, Spelling, StopReason};
@@ -34,8 +35,15 @@ impl Engine {
             let app = self.field.as_ref().map_or("", |field| field.app.as_str());
             self.declined
                 .insert(&offer.correction.decline_key(), app, lasting);
-            if lasting && offer.spelled {
-                out.push(Action::SkipWord(offer.correction.word.clone()));
+            let word = &offer.correction.word;
+            if lasting
+                && offer.spelled
+                && self
+                    .field
+                    .as_ref()
+                    .is_some_and(|field| may_keep(field, word))
+            {
+                out.push(Action::SkipWord(word.clone()));
             }
         }
     }

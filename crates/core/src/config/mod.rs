@@ -470,6 +470,10 @@ impl Config {
         self.local(self.long_memory)
     }
 
+    pub fn keeps_typed_text(&self) -> bool {
+        self.uses_memory() || self.uses_style() || self.typo_fix
+    }
+
     pub fn uses_source(&self, kind: Kind) -> bool {
         self.local(match kind {
             Kind::Calendar => self.source_calendar,

@@ -69,10 +69,9 @@ impl App {
     }
 
     pub(super) fn skip_word(&mut self, word: String) {
-        self.change(Setting::TypoSkip(word.clone()));
-        self.presenter.notify(&format!(
-            "Pith will not fix \"{word}\" again. Forget it in Settings, General."
-        ));
+        self.change(Setting::TypoSkip(word));
+        self.presenter
+            .notify("Pith will leave that word alone. Forget it in Settings, General.");
     }
 
     fn applied(&mut self, before: &Config) {

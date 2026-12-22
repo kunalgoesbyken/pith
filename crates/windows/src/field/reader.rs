@@ -557,7 +557,7 @@ fn read(
             .filter(|text| only_closers_after(&text.after))
             .and_then(|_| after_color(&caret, bounds.as_ref()));
         let title = window_title(root);
-        let private_window = config.uses_memory()
+        let private_window = config.keeps_typed_text()
             && (is_private_title(&title)
                 || automation
                     .ElementFromHandle(root)

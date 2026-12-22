@@ -13,7 +13,7 @@ use crate::harness::fixtures::PROSE;
 use crate::harness::rig::Rig;
 use crate::harness::window::{Field, set_title};
 
-const TARGET_TITLE: &str = "Pith e2e target";
+pub(crate) const TARGET_TITLE: &str = "Pith e2e target";
 const SECRET_TEXTS: [&str; 2] = [
     "Please do not share the api key with anyone outside the",
     "Remember that the secret password should be rotated every",
@@ -82,7 +82,7 @@ pub(crate) fn learning_respects_privacy(rig: &mut Rig) {
     rig.use_field(rig.a);
 }
 
-const PRIVATE_TITLE: &str = "Pith e2e target - Incognito";
+pub(crate) const PRIVATE_TITLE: &str = "Pith e2e target - Incognito";
 const MESSAGE_BODY: &str = "the contract looks fine to me";
 const SIGN_OFF_GAP_MS: u64 = 80;
 const SIGN_OFFS: [(&str, &str); 2] = [("Best", "Kunal"), ("Cheers", "Maria")];
