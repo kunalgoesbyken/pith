@@ -212,18 +212,18 @@ fn clearing_a_blocker_reschedules_exactly_once() {
         ),
         (
             true,
-            Event::SetConfig(Config {
+            Event::SetConfig(Box::new(Config {
                 enabled: false,
                 ..Config::default()
-            }),
+            })),
             &["hide", "disarm"],
-            Event::SetConfig(Config::default()),
+            Event::SetConfig(Box::default()),
         ),
         (
             true,
-            Event::SetConfig(blocked),
+            Event::SetConfig(Box::new(blocked)),
             &["hide", "disarm"],
-            Event::SetConfig(Config::default()),
+            Event::SetConfig(Box::default()),
         ),
     ];
     for (visible, block, expected, clear) in rows {

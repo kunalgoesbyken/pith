@@ -85,6 +85,7 @@ fn failure(error: ureq::Error) -> UpdateFailure {
 fn releases() -> Result<Vec<Entry>, UpdateFailure> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(TIMEOUT))
+        .tls_config(crate::trust::tls())
         .user_agent(USER_AGENT)
         .build()
         .into();

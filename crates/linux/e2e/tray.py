@@ -359,7 +359,7 @@ def with_tray(binary, desktop):
             f"{len(icons)} icons",
         )
         labels = [entry["label"] for entry in desktop.menu(name)]
-        wanted = ["Open settings", PAUSE_LABEL, "Pause for 1 hour", "Pause until tomorrow", "Pause until I resume", "Resume", "Turn off in this app", "Start at login", "Quit"]
+        wanted = ["Open settings", PAUSE_LABEL, "Pause for 1 hour", "Pause until midnight", "Pause until I resume", "Resume", "Turn off in this app", "Start at login", "Quit"]
         record("the menu offers the pause choices, the app switch, autostart and quit", all(label in labels for label in wanted), labels)
         record(
             "the status line follows the model",

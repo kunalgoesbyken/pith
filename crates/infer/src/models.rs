@@ -32,6 +32,9 @@ const DROPPED: &str = "The connection dropped. Retry to continue where it stoppe
 const STALLED: &str = "The connection stopped sending data. Retry to continue where it stopped.";
 const DISK_FULL: &str =
     "There is not enough free disk space for the model. Free some space, then retry.";
+const UNTRUSTED: &str = "Pith could not verify the secure connection to Hugging Face. A work network that inspects traffic can cause this. Ask your IT team to allow it, or choose a model file you already have.";
+const SPARE_BYTES: u64 = 100_000_000;
+const BYTES_PER_MB: u64 = 1_000_000;
 const DAMAGED: &str =
     "The downloaded model is damaged (checksum mismatch). Retry to download it again.";
 const WRONG_SIZE: &str =
@@ -129,11 +132,12 @@ pub fn partial_path(spec: &ModelSpec, dir: &Path) -> PathBuf {
 struct Fault {
     message: String,
     keep_partial: bool,
+    retry_automatically: bool,
 }
 
 impl From<Fault> for Failure {
     fn from(fault: Fault) -> Self {
-        if fault.keep_partial {
+        if fault.retry_automatically {
             Failure::download(fault.message)
         } else {
             Failure::damaged(fault.message)
@@ -146,6 +150,15 @@ impl Fault {
         Self {
             message: message.into(),
             keep_partial: true,
+            retry_automatically: true,
+        }
+    }
+
+    fn halted(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            keep_partial: true,
+            retry_automatically: false,
         }
     }
 
@@ -153,6 +166,7 @@ impl Fault {
         Self {
             message: message.into(),
             keep_partial: false,
+            retry_automatically: false,
         }
     }
 }
@@ -166,7 +180,7 @@ fn stop_if_cancelled(cancelled: &dyn Fn() -> bool) -> Result<(), Fault> {
 
 fn disk_fault(error: io::Error) -> Fault {
     match error.kind() {
-        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => Fault::resumable(DISK_FULL),
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => Fault::halted(DISK_FULL),
         io::ErrorKind::PermissionDenied => Fault::resumable(NOT_ALLOWED),
         _ => Fault::resumable(error.to_string()),
     }
@@ -206,6 +220,10 @@ fn network_fault(error: ureq::Error) -> Fault {
         ureq::Error::StatusCode(code) => Fault::damaged(format!(
             "Hugging Face refused the download (error {code}). The model file may have moved, so check for a newer Pith."
         )),
+        ureq::Error::Rustls(_) | ureq::Error::Tls(_) => Fault::halted(UNTRUSTED),
+        ureq::Error::Io(error) if error.kind() == io::ErrorKind::InvalidData => {
+            Fault::halted(UNTRUSTED)
+        }
         ureq::Error::Io(_)
         | ureq::Error::Timeout(_)
         | ureq::Error::HostNotFound
@@ -291,6 +309,7 @@ pub fn download_with_idle_limit(
 
 fn agent(idle: Duration) -> ureq::Agent {
     ureq::Agent::config_builder()
+        .tls_config(crate::trust::tls())
         .timeout_per_read(Some(idle))
         .timeout_connect(Some(CONNECT_TIMEOUT))
         .timeout_recv_response(Some(RESPONSE_TIMEOUT))
@@ -444,6 +463,7 @@ fn receive(
     progress: &dyn Fn(Transfer),
 ) -> Result<u64, Fault> {
     stop_if_cancelled(cancelled)?;
+    ensure_room(spec, saved, partial)?;
     let mut response = request(spec, agent, saved)?;
     let start = accepted_start(&response, spec, saved)?;
     if start == 0 {
@@ -474,6 +494,17 @@ fn receive(
     }
     file.sync_all().map_err(disk_fault)?;
     Ok(written)
+}
+
+fn ensure_room(spec: &ModelSpec, saved: u64, partial: &Path) -> Result<(), Fault> {
+    let needed = (spec.bytes - saved).saturating_add(SPARE_BYTES);
+    match partial.parent().and_then(crate::space::free_bytes) {
+        Some(free) if free < needed => Err(Fault::halted(format!(
+            "There is not enough free disk space for the model. It needs about {} MB more. Free some space, then retry.",
+            (needed - free).div_ceil(BYTES_PER_MB)
+        ))),
+        _ => Ok(()),
+    }
 }
 
 fn verify(spec: &ModelSpec, written: u64, hasher: Sha256) -> Result<(), Fault> {

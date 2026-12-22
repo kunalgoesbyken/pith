@@ -3,8 +3,7 @@ use pith_core::{DOWNLOADING_TITLE, RETRY_LABEL, Transfer};
 const READY_DETAIL: &str = "Suggestions are ready to use.";
 const CHECKING_HEADLINE: &str = "Checking the download";
 const DONE_LABEL: &str = "Done";
-const RETRY_HINT: &str =
-    "Press Retry. If it keeps failing, check your internet and free disk space.";
+const RETRY_HINT: &str = "Press Retry, or use a model file you already have. If it keeps failing, check your internet, a company network or proxy, and free disk space.";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -24,6 +23,7 @@ pub enum Event {
     Ready,
     Failed(String),
     Retry,
+    ChooseFile,
     Done,
     Close,
 }
@@ -98,6 +98,10 @@ impl Step {
         } else {
             DONE_LABEL
         }
+    }
+
+    pub fn offers_file(&self) -> bool {
+        self.is_failed()
     }
 
     pub fn practice_enabled(&self) -> bool {

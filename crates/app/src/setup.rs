@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use directories::ProjectDirs;
 use pith_core::{AppCatalog, Completion, Config, Hardware, ModelPreset, log};
-use pith_infer::{Failure, Folders, Ready, Stage, Worker, resolve_backend};
+use pith_infer::{Failure, Folders, Phase, Ready, Stage, Worker, resolve_backend};
 
 const MODEL_FLAG: &str = "--model";
 const THREADS_FLAG: &str = "--threads";
@@ -171,7 +171,8 @@ pub fn spawn_worker(
     folders: Folders,
     notify: impl Fn(WorkerMessage) + Clone + Send + 'static,
 ) -> Worker {
-    let (preparing, ready, done) = (notify.clone(), notify.clone(), notify);
+    let (preparing, reloading, ready, done) =
+        (notify.clone(), notify.clone(), notify.clone(), notify);
     Worker::spawn(
         config.clone(),
         Box::new(move |config, superseded| {
@@ -180,7 +181,14 @@ pub fn spawn_worker(
                 preparing(WorkerMessage::Preparing(stage))
             })
         }),
-        Box::new(move |status| ready(WorkerMessage::Ready(status))),
+        Box::new(move |status| match status {
+            Ok(Ready {
+                name,
+                phase: Phase::Loading,
+                ..
+            }) => reloading(WorkerMessage::Preparing(Stage::Loading { file: name })),
+            status => ready(WorkerMessage::Ready(status)),
+        }),
         Box::new(move |generation, result| done(WorkerMessage::Done(generation, result))),
     )
 }

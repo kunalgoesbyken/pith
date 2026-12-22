@@ -19,6 +19,7 @@ use windows::core::PCWSTR;
 use crate::field::reader;
 use crate::host::wide::wide;
 use crate::overlay::set_capture_exclusion;
+use crate::ui;
 
 pub(crate) use layout::KEYS_NOTE;
 pub use step::{Event, Step};
@@ -33,6 +34,7 @@ const PROGRESS_ID: usize = 1003;
 const HINT_ID: usize = 1004;
 const PRACTICE_ID: usize = 1005;
 const KEYS_ID: usize = 1006;
+const USE_FILE_ID: usize = 1007;
 
 #[derive(Clone, Copy)]
 pub struct Controls {
@@ -43,12 +45,14 @@ pub struct Controls {
     pub practice: HWND,
     pub keys: HWND,
     pub done: HWND,
+    pub file: HWND,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
     Pending,
     Retry,
+    UseFile(PathBuf),
     Finished,
     Closed,
 }
@@ -128,6 +132,9 @@ impl Onboarding {
 
     pub fn poll(&mut self) -> Outcome {
         if let Some(command) = window::take_command() {
+            if command == Event::ChooseFile {
+                return self.choose_file();
+            }
             let retry = command == Event::Retry && self.step().is_failed();
             self.event(command);
             if retry {
@@ -144,6 +151,16 @@ impl Onboarding {
                 Outcome::Closed
             }
             _ => Outcome::Pending,
+        }
+    }
+
+    fn choose_file(&self) -> Outcome {
+        if !self.step().offers_file() {
+            return Outcome::Pending;
+        }
+        match ui::choose_model_file(self.controls.window) {
+            Some(file) => Outcome::UseFile(file),
+            None => Outcome::Pending,
         }
     }
 

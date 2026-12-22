@@ -1,4 +1,4 @@
-use crate::Rgb;
+use crate::{MAX_GHOST_OPACITY, MIN_GHOST_OPACITY, Rgb};
 
 pub const CONTRAST_FLOOR: f32 = 3.0;
 pub const MAX_ALPHA: u32 = 230;
@@ -66,6 +66,13 @@ pub fn ink(text_color: Option<Rgb>, background: Rgb, opacity_percent: u8) -> Ink
         color: plain,
         alpha: raise_to_floor(plain, background, start).unwrap_or(MAX_ALPHA) as u8,
     }
+}
+
+pub fn readable_opacity(text_color: Option<Rgb>, background: Rgb) -> u8 {
+    let floor = u32::from(ink(text_color, background, MIN_GHOST_OPACITY).alpha);
+    (MIN_GHOST_OPACITY..MAX_GHOST_OPACITY)
+        .find(|percent| opacity_alpha(*percent) >= floor)
+        .unwrap_or(MAX_GHOST_OPACITY)
 }
 
 pub fn next_word_alpha(alpha: u8) -> u8 {

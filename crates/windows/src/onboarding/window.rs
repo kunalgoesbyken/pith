@@ -14,11 +14,13 @@ use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindow
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::layout::{HINT, Layout, build, keys_name, uses_tab};
+use super::layout::{HINT, Layout, USE_FILE_LABEL, build, keys_name, uses_tab};
 use super::model::{self, Model, read, update};
 use super::step::{Event, Step};
 use super::view::{draw_item, paint_page};
-use super::{Controls, DONE_ID, HINT_ID, KEYS_ID, PRACTICE_ID, PROGRESS_ID, STATUS_ID};
+use super::{
+    Controls, DONE_ID, HINT_ID, KEYS_ID, PRACTICE_ID, PROGRESS_ID, STATUS_ID, USE_FILE_ID,
+};
 use crate::host::appearance::is_animation_change;
 use crate::ui::{self, BASE_DPI, Parent, S4, Scale, Theme, height, key_hints, rect, width};
 
@@ -189,6 +191,7 @@ fn arrange(window: HWND, layout: &Layout, step: &Step, shown: i32, scale: Scale)
     place(window, PRACTICE_ID, layout.practice, practice);
     place(window, KEYS_ID, layout.keys, true);
     place(window, DONE_ID, layout.done, true);
+    place(window, USE_FILE_ID, layout.use_file, step.offers_file());
     let client = rect(0, 0, width(layout.client), shown);
     let (frame_width, frame_height) = ui::frame_size(client, WINDOW, scale.0);
     unsafe {
@@ -366,6 +369,7 @@ unsafe extern "system" fn procedure(
         WM_COMMAND if (id == DONE_ID || id == IDOK.0 as usize) && code == BN_CLICKED_CODE => {
             Some(action_event())
         }
+        WM_COMMAND if id == USE_FILE_ID && code == BN_CLICKED_CODE => Some(Event::ChooseFile),
         WM_COMMAND if id == IDCANCEL.0 as usize && !practice_focused(window) => Some(Event::Close),
         WM_CLOSE => Some(Event::Close),
         _ => None,
@@ -549,6 +553,7 @@ fn populate(
         let _ = SetWindowSubclass(practice, Some(practice_procedure), PRACTICE_SUBCLASS_ID, 0);
         let keys = parent.label(KEYS_ID as i32, &keys_name, layout.keys)?;
         let done = parent.button(DONE_ID as i32, Step::Preparing.action_label(), layout.done)?;
+        let file = parent.button(USE_FILE_ID as i32, USE_FILE_LABEL, layout.use_file)?;
         read(|model| style_practice(window, model));
         refresh_limit(window);
         relayout(window);
@@ -561,6 +566,7 @@ fn populate(
             practice,
             keys,
             done,
+            file,
         })
     }
 }

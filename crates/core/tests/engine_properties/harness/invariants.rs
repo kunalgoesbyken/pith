@@ -51,7 +51,7 @@ impl Harness {
                 }
                 self.sent = field.clone();
             }
-            Event::SetConfig(config) => self.config = config.clone(),
+            Event::SetConfig(config) => self.config = (**config).clone(),
             _ => {}
         }
         let actions = self.engine.handle(event.clone());
@@ -297,7 +297,8 @@ impl Harness {
                 | Action::Learn(_)
                 | Action::Noticed(_)
                 | Action::Remember(_)
-                | Action::Asked(_) => {}
+                | Action::Asked(_)
+                | Action::SkipWord(_) => {}
                 Action::Insert(inserted_text) => {
                     self.expect(
                         self.shown.is_some() && self.armed,

@@ -1,6 +1,6 @@
 # Config
 
-Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` inside the `data` folder when Pith is portable (see the end of this page). An invalid value is named in Settings, Home and the diagnostics, and only that setting uses its default until you fix it. If the bad one is a privacy list (`blocked_apps`, `memory_skip_apps`, `memory_unused_apps`), or the file cannot be read at all, Pith pauses instead of guessing. Reset in Settings, Home keeps the old file as a `.bad` copy.
+Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` inside the `data` folder when Pith is portable (see the end of this page). An invalid value is named in Settings, Home and the diagnostics, and only that setting uses its default until you fix it. If the bad one is a privacy list (`blocked_apps`, `apps_mode`, `only_apps`, `memory_skip_apps`, `memory_unused_apps`), or the file cannot be read at all, Pith pauses instead of guessing. Reset in Settings, Home keeps the old file as a `.bad` copy.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -37,8 +37,11 @@ Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` 
 | `smart_space` | false | add a space after accepting the last word of a suggestion |
 | `expand_notes` | true | on Windows, offer a line of shorthand written out when you press the force-trigger key (see Writing out rough notes in using-pith.md). Ignored on Linux |
 | `typo_fix` | true | offer the correction of a misspelled word you just finished, using the Windows spell checker |
+| `typo_skip_words` | [] | words Pith never offers to fix, added when you press Esc on a fix and removed with Forget in Settings, General. One word each, at most 100 (the oldest is dropped first), matched without regard to case |
 | `blocked_apps` | [] | extra process names to ignore. Terminals, password managers and sign-in screens are always ignored, and so are code editors unless listed in `allowed_apps` |
 | `allowed_apps` | [] | code editors to turn Pith on in: `Code`, `Cursor`, `devenv`, `idea64`, `pycharm64`, `rider64`, `zed`. Any other name, including a terminal or password manager, is ignored. Pith completes prose, not code: it skips only lines that are mostly symbols or numbers, so expect suggestions in comments and some in code |
+| `apps_mode` | `"all-except"` | `"only"` makes Pith run only in the apps listed in `only_apps` (and code editors you listed in `allowed_apps`), so an app you install later stays off until you add it. Settings, Apps has the switch Only in the apps I pick. `blocked_apps` still wins, and terminals, password managers and sign-in screens stay off |
+| `only_apps` | [] | process names Pith runs in while `apps_mode = "only"`; matched like `blocked_apps`. Filled by Settings, Apps, Home or the tray item Allow Pith in this app |
 | `nearby_context` | true | read the label, subject and last message around the box to help the suggestion; never password boxes, never sent to a remote server |
 | `nearby_tokens` | 300 | most tokens of that text added to the prompt, at most half of `context_tokens` |
 | `style_memory` | false | learn the finished sentences in which you accept a suggestion and use the latest three from the same app as examples; stored encrypted on Windows, never sent |

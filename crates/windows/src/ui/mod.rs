@@ -34,7 +34,10 @@ pub use control::{
     BUTTON_HEIGHT, ChipState, FOCUS_MARGIN, Look, Parent, QUIET_PAD, SLIDER_WIDTH, Seam, Surface,
     TOGGLE_HEIGHT, Tone, button_width, draw, expand, paint_backdrop, segment_width, toggle_width,
 };
-pub use dialog::{FileKind, SaveAs, choose_file, choose_folder, choose_save_path, confirm_warning};
+pub use dialog::{
+    FileKind, SaveAs, choose_file, choose_folder, choose_model_file, choose_save_path,
+    confirm_warning,
+};
 pub use format::number;
 pub use hover::attach as track_hover;
 pub use keycap::{

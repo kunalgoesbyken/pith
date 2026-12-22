@@ -100,7 +100,7 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
         ),
         event_row(
             "Delete model and data",
-            "Settings are kept. The model downloads again.",
+            "Closes Pith. Removes the model, Memory, About you and Your style. Settings are kept, and the model downloads again.",
             ("Delete", Tone::Danger),
             UiEvent::DeleteData,
         ),

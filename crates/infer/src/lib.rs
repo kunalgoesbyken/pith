@@ -10,6 +10,8 @@ mod resolve;
 mod sampling;
 #[cfg(feature = "llama")]
 mod slots;
+mod space;
+mod trust;
 mod update;
 mod worker;
 
@@ -31,7 +33,7 @@ pub use update::{
     REPOSITORY, Release, UpdateCheck, UpdateFailure, Updater, check_for_update, release_url,
 };
 pub use worker::{
-    Backend, DoneCallback, Prepare, Ready, ReadyCallback, Worker, avx_build_would_run,
+    Backend, DoneCallback, Phase, Prepare, Ready, ReadyCallback, Worker, avx_build_would_run,
 };
 
 pub const GPU_ENABLED: bool = cfg!(any(feature = "vulkan", feature = "metal"));

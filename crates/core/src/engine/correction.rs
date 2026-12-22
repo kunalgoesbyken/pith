@@ -4,6 +4,7 @@ use super::replacing::{Replacing, SelectOutcome};
 use super::{Action, Engine, Phase};
 use crate::context::expand::expansion;
 use crate::context::field::FieldKey;
+use crate::recent::may_keep;
 use crate::text::shorthand::RoughNote;
 use crate::text::typo::Finished;
 use crate::{Completion, Correction, FieldSnapshot, Spelling, StopReason};
@@ -15,6 +16,7 @@ pub(super) struct Offer {
     pub(super) correction: Correction,
     pub(super) shown_at: Instant,
     pub(super) from_completion: bool,
+    pub(super) spelled: bool,
 }
 
 impl Engine {
@@ -26,13 +28,23 @@ impl Engine {
         Finished::of(&previous.before, &field.before)
     }
 
-    pub(super) fn decline_offer(&mut self, lasting: bool) {
+    pub(super) fn decline_offer(&mut self, lasting: bool, out: &mut Vec<Action>) {
         if let Phase::Offering(offer) = &self.phase
             && !offer.from_completion
         {
             let app = self.field.as_ref().map_or("", |field| field.app.as_str());
             self.declined
                 .insert(&offer.correction.decline_key(), app, lasting);
+            let word = &offer.correction.word;
+            if lasting
+                && offer.spelled
+                && self
+                    .field
+                    .as_ref()
+                    .is_some_and(|field| may_keep(field, word))
+            {
+                out.push(Action::SkipWord(word.clone()));
+            }
         }
     }
 
@@ -42,11 +54,12 @@ impl Engine {
             .is_some_and(|field| field.placement.is_some() && self.eligible(field).is_ok())
     }
 
-    fn present(&mut self, correction: Correction, out: &mut Vec<Action>) {
+    fn present(&mut self, correction: Correction, spelled: bool, out: &mut Vec<Action>) {
         self.phase = Phase::Offering(Offer {
             correction,
             shown_at: Instant::now(),
             from_completion: false,
+            spelled,
         });
         self.show_current(out);
     }
@@ -75,6 +88,7 @@ impl Engine {
         };
         let wanted = self.config.typo_fix
             && self.autosuggestible_by_check(field)
+            && !self.config.skips_typo(finished.word())
             && !self.declined.contains(finished.word());
         if !wanted {
             return false;
@@ -112,7 +126,7 @@ impl Engine {
 
     fn offer(&mut self, finished: Finished, spelling: Spelling, out: &mut Vec<Action>) {
         match finished.correct(spelling).filter(|_| self.offerable()) {
-            Some(correction) => self.present(correction, out),
+            Some(correction) => self.present(correction, true, out),
             None => self.schedule(out),
         }
     }
@@ -137,7 +151,7 @@ impl Engine {
             return;
         };
         self.retire_completion(out);
-        self.present(correction, out);
+        self.present(correction, true, out);
     }
 
     pub(super) fn offer_expansion(
@@ -159,6 +173,7 @@ impl Engine {
                 boundary: note.boundary,
                 cue: None,
             },
+            false,
             out,
         );
     }

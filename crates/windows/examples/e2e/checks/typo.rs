@@ -1,18 +1,19 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use pith_core::{Action, Correction};
-use pith_windows::KeyAction;
+use pith_core::{Action, Config, Correction, Setting};
+use pith_windows::{APPS, KeyAction};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Controls::{EM_SETSEL, EM_UNDO};
 
+use super::style::{PRIVATE_TITLE, TARGET_TITLE};
 use crate::common::{screenshot, window_rect};
 use crate::harness::actions::{is_hide, is_request, is_show, requests};
 use crate::harness::edit::{get_text, select_range, send, send_text, set_text, text_length};
 use crate::harness::insert::THROUGH_CLIPBOARD;
 use crate::harness::rig::Rig;
 use crate::harness::text::tail;
-use crate::harness::window::Field;
+use crate::harness::window::{Field, set_title};
 
 const KEY_GAP_MS: u64 = 25;
 const SNAPSHOT_GAP: Duration = Duration::from_millis(70);
@@ -180,6 +181,12 @@ pub(crate) fn dismiss_and_decline(rig: &mut Rig) {
             && get_text(field.edit) == "I think teh ",
         format!("{seen:?}"),
     );
+    let (saved, kept) = saved_skip(rig, "teh");
+    rig.check(
+        "typo dismiss: escape saves the word so it stays quiet after a restart",
+        kept,
+        saved,
+    );
     let end = text_length(field.edit);
     select_range(field.edit, end - 1, end);
     send_text(field.edit, "");
@@ -203,6 +210,30 @@ pub(crate) fn dismiss_and_decline(rig: &mut Rig) {
             .is_some_and(|c| c.word == "recieve" && c.replacement == "receive"),
         format!("{offer:?}"),
     );
+    rig.apply(Setting::TypoUnskip("teh".into()));
+    dismiss_in_private(rig);
+}
+
+fn saved_skip(rig: &Rig, word: &str) -> (String, bool) {
+    let saved = std::fs::read_to_string(rig.data_dir.join("config.toml")).unwrap_or_default();
+    let kept = Config::from_toml(&saved, &APPS).is_ok_and(|config| config.skips_typo(word));
+    (saved, kept)
+}
+
+fn dismiss_in_private(rig: &mut Rig) {
+    let field = rig.a;
+    set_title(field, PRIVATE_TITLE);
+    finish_word(rig, field, "I am definately");
+    let offer = offer_after(rig, field);
+    rig.key(KeyAction::Dismiss);
+    let seen = rig.settle(Duration::from_millis(1200));
+    let (saved, kept) = saved_skip(rig, "definately");
+    rig.check(
+        "typo dismiss: escape in a private window saves no word",
+        offer.is_some() && seen.iter().any(is_hide) && !kept,
+        format!("{offer:?} {seen:?} {saved}"),
+    );
+    set_title(field, TARGET_TITLE);
 }
 
 pub(crate) fn stale_accept(rig: &mut Rig) {

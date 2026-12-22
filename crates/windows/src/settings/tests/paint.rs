@@ -112,8 +112,8 @@ fn erasing_paints_the_page_colour_for_the_window_and_each_kind_of_control() {
             backdrop_of(id_of("General"))
         );
         assert_eq!(
-            erased_color(control(&window, "Suggest as I type")),
-            backdrop_of(id_of("Suggest as I type"))
+            erased_color(control(&window, "Turn Pith on")),
+            backdrop_of(id_of("Turn Pith on"))
         );
         assert_eq!(
             erased_color(control(&window, "Pause for 15 min")),
@@ -252,8 +252,8 @@ fn a_changed_setting_touches_only_the_control_that_changed() {
     let touches = Touches::default();
     let window = open(&Config::default());
     watch_every_control(&window, &touches);
-    click(&window, "Suggest as I type");
-    assert_eq!(touches.of(control(&window, "Suggest as I type")).1, 1);
+    click(&window, "Turn Pith on");
+    assert_eq!(touches.of(control(&window, "Turn Pith on")).1, 1);
     assert_eq!(touches.of(control(&window, "Change shortcuts")), (0, 0));
     assert_eq!(touches.of(control(&window, "Pause for 15 min")), (0, 0));
 }

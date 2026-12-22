@@ -23,6 +23,7 @@ fn message(error: &ureq::Error) -> String {
 pub fn fetch_feed(url: &str, limit: usize, etag: Option<&str>) -> Result<Feed, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .https_only(true)
+        .tls_config(crate::trust::tls())
         .timeout_global(Some(TIMEOUT))
         .build()
         .into();

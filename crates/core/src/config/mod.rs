@@ -34,6 +34,7 @@ const MAX_ACCEPT_RACE_MS: u64 = 1_000;
 const MAX_THREADS: usize = 256;
 const MAX_TYPING_WPM: u32 = 500;
 const MAX_CONTEXT_TOKENS: u32 = 16_384;
+pub const MAX_TYPO_SKIP_WORDS: usize = 100;
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -41,6 +42,14 @@ pub enum TriggerMode {
     #[default]
     Auto,
     Manual,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum AppsMode {
+    #[default]
+    AllExcept,
+    Only,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -98,6 +107,7 @@ pub struct Config {
     pub auto_pause_after: u32,
     pub smart_space: bool,
     pub typo_fix: bool,
+    pub typo_skip_words: Vec<String>,
     pub expand_notes: bool,
     pub trigger_mode: TriggerMode,
     pub tab_accepts: TabAccepts,
@@ -115,6 +125,8 @@ pub struct Config {
     pub fact_check: bool,
     pub blocked_apps: Vec<String>,
     pub allowed_apps: Vec<String>,
+    pub apps_mode: AppsMode,
+    pub only_apps: Vec<String>,
     #[serde(skip)]
     pub apps: &'static AppCatalog,
     pub ghost_opacity: u8,
@@ -162,6 +174,7 @@ impl Default for Config {
             auto_pause_after: 12,
             smart_space: false,
             typo_fix: true,
+            typo_skip_words: Vec::new(),
             expand_notes: true,
             trigger_mode: TriggerMode::Auto,
             tab_accepts: TabAccepts::default(),
@@ -192,6 +205,8 @@ impl Default for Config {
             fact_check: false,
             blocked_apps: Vec::new(),
             allowed_apps: Vec::new(),
+            apps_mode: AppsMode::default(),
+            only_apps: Vec::new(),
             apps: &AppCatalog::EMPTY,
             ghost_opacity: 50,
             hide_from_capture: true,
@@ -328,6 +343,9 @@ impl Config {
             .into_iter()
             .filter(|app| !blocked.iter().any(|name| self.apps.same_app(name, app)))
             .collect();
+        self.typo_skip_words
+            .retain(|word| !word.trim().is_empty() && !word.contains(char::is_whitespace));
+        self.typo_skip_words.truncate(MAX_TYPO_SKIP_WORDS);
         self.model_path = self.model_path.filter(|p| !p.as_os_str().is_empty());
         self.models_dir = self.models_dir.filter(|p| !p.as_os_str().is_empty());
         self.nearby_tokens = self.nearby_tokens.min(self.context_tokens / 2);
@@ -450,6 +468,10 @@ impl Config {
 
     pub fn uses_memory(&self) -> bool {
         self.local(self.long_memory)
+    }
+
+    pub fn keeps_typed_text(&self) -> bool {
+        self.uses_memory() || self.uses_style() || self.typo_fix
     }
 
     pub fn uses_source(&self, kind: Kind) -> bool {

@@ -33,8 +33,6 @@ const CLASS: PCWSTR = w!("PithHome");
 const TITLE: PCWSTR = w!("Pith");
 const REVEAL_MARGIN: i32 = 16;
 const TEXT_BLEED: i32 = 2;
-const MODEL_FILE_LABEL: &str = "Model files";
-const MODEL_FILE_PATTERN: &str = "*.gguf";
 const CALENDAR_FILE_LABEL: &str = "Calendar files";
 const CALENDAR_FILE_PATTERN: &str = "*.ics";
 const MEMORY_EXPORT_TITLE: &str = "Export Pith memory (plain text, not encrypted)";
@@ -262,11 +260,7 @@ fn click(window: HWND, id: i32) {
             }
         }
         Action::ChooseModelFile => {
-            let kind = ui::FileKind {
-                label: MODEL_FILE_LABEL,
-                pattern: MODEL_FILE_PATTERN,
-            };
-            if let Some(file) = ui::choose_file(window, kind) {
+            if let Some(file) = ui::choose_model_file(window) {
                 apply(window, Setting::ModelPath(Some(file)));
             }
         }

@@ -54,7 +54,7 @@ use effects::Effects;
 pub use inbox::{Inbound, Inbox};
 use keyboard::Keyboard;
 use memory::Memories;
-use presenter::Presenter;
+use presenter::{Presenter, Wanted};
 use sources::Linked;
 use style::Style;
 
@@ -312,8 +312,10 @@ impl App {
                 return true;
             }
         }
-        if self.presenter.finish_onboarding(&self.prefs) {
-            self.retry_model();
+        match self.presenter.finish_onboarding(&self.prefs) {
+            Some(Wanted::Retry) => self.retry_model(),
+            Some(Wanted::File(file)) => self.use_model_file(file),
+            None => {}
         }
         if self.presenter.practice_suggestion_wanted() {
             self.suggest_now();

@@ -4,11 +4,11 @@ use super::*;
 fn home_controls_reflect_the_config_and_emit_matching_events() {
     let _ui = ui::one_window_at_a_time();
     let window = open(&Config::default());
-    assert!(checked(&window, "Suggest as I type"));
+    assert!(checked(&window, "Turn Pith on"));
     take_events();
-    click(&window, "Suggest as I type");
+    click(&window, "Turn Pith on");
     click(&window, "Pause for 15 min");
-    assert!(!checked(&window, "Suggest as I type"));
+    assert!(!checked(&window, "Turn Pith on"));
     click(&window, "Change shortcuts");
     assert_eq!(
         take_events(),
@@ -100,7 +100,7 @@ fn refresh_follows_the_config_and_the_overview() {
         ..Config::default()
     };
     window.refresh(&config, &overview);
-    assert!(!checked(&window, "Suggest as I type"));
+    assert!(!checked(&window, "Turn Pith on"));
     assert_eq!(read(|model| model.overview.stats.today.shown), Some(3));
     assert_eq!(take_events(), []);
 }

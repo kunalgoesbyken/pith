@@ -76,6 +76,7 @@ impl Engine {
             correction,
             shown_at: Instant::now(),
             from_completion: false,
+            spelled: false,
         });
         self.show_current(out);
     }

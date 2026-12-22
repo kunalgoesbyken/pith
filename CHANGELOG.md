@@ -28,6 +28,23 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Linux: GNOME no longer needs a window-position call for every field read, and the extension no longer breaks on GNOME Shell 47.0 and 47.1.
 - Linux: on sway and Hyprland, a Pith that is killed hard no longer leaves Tab and Esc dead; the dead binding removes itself on its first press. Pith refuses to start there without `dbus-send`, and the deb and AUR package depend on `dbus`.
 - Website: screen readers no longer hear the replay Pause button as a pressed toggle, and they now announce when the Linux install command has been copied. The logo in the top bar and footer no longer shares one id.
+- Windows: the first download works on company networks that inspect traffic, because Pith now trusts the certificates in the Windows store.
+- The model download checks for free disk space before it starts, and says how much is missing.
+- The status says "Loading model" while a model that was unloaded to save memory comes back, instead of "Ready".
+- A remote server that stops answering now shows as an error with a Retry button, and the error clears by itself when the server answers again.
+- Windows: private browser windows are recognised with Memory off too, so Your style no longer learns from what you type in them.
+- Windows: the ghost text opacity bar starts at the faintest readable level, so every position on it changes something.
+
+### Changed
+
+- "Suggest as I type" is now called "Turn Pith on", because switching it off also stops Suggest now.
+- "Pause until tomorrow" is now called "Pause until midnight", which is when it ends.
+
+### Added
+
+- Windows: Settings, Apps has "Only in the apps I pick". Pith then stays off everywhere else, including in apps you install later.
+- Windows: pressing Esc on a spelling fix now keeps that word quiet after a restart too. Settings, General lists these words, each with a Forget button.
+- Windows: when the first download fails, the welcome window offers "Use a model file" next to Retry.
 
 ## [0.4.4] - 2026-12-14
 

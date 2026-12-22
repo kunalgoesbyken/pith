@@ -172,7 +172,7 @@ impl App {
         let config = self.prefs.effective();
         self.fields.set_config(&config);
         let enabled = config.enabled;
-        self.dispatch(Event::SetConfig(config));
+        self.dispatch(Event::SetConfig(Box::new(config)));
         if !enabled {
             self.keyboard.keys.set_trigger(false);
         }

@@ -74,10 +74,10 @@ fn nothing_is_kept_when_off_blocked_wiped_paused_or_remote() {
 
     let mut blocked = Engine::new(enabled());
     blocked.handle(glimpse("chrome"));
-    blocked.handle(Event::SetConfig(Config {
+    blocked.handle(Event::SetConfig(Box::new(Config {
         blocked_apps: vec!["chrome".into()],
         ..enabled()
-    }));
+    })));
     assert!(blocked.recent().is_empty());
 
     for off in [
@@ -96,7 +96,7 @@ fn nothing_is_kept_when_off_blocked_wiped_paused_or_remote() {
     ] {
         let mut engine = Engine::new(enabled());
         engine.handle(glimpse("chrome"));
-        engine.handle(Event::SetConfig(off));
+        engine.handle(Event::SetConfig(Box::new(off)));
         assert!(engine.recent().is_empty());
     }
 }

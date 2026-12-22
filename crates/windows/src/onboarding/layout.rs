@@ -12,6 +12,7 @@ pub const TRY_LABEL: &str = "Try it";
 pub const TRAY_NOTE: &str = "Pith lives in the tray. Windows may hide it under the arrow.";
 pub const HINT: &str = "Click at the end of the sentence and pause for a second. The rest appears in grey. Then press the keys above.";
 pub const KEYS_NOTE: &str = "With no suggestion showing, Tab is a normal Tab.";
+pub const USE_FILE_LABEL: &str = "Use a model file";
 pub const CLASH_NOTE: &str = "If another tool also suggests on Tab, turn it off:\nWord and Outlook: File > Options\nGmail: Settings > Smart Compose\nWindows: Settings > Time & language > Typing";
 
 pub fn uses_tab(keymap: &Keymap) -> bool {
@@ -47,6 +48,7 @@ const EDIT_INSET_TOP: i32 = S3;
 const EDIT_INSET_BOTTOM: i32 = S2;
 const FOOTER: i32 = S6 + S4;
 pub const DONE_WIDTH: i32 = 96;
+const USE_FILE_WIDTH: i32 = 168;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Layout {
@@ -58,6 +60,7 @@ pub struct Layout {
     pub status: RECT,
     pub progress: RECT,
     pub rule_status: RECT,
+    pub use_file: RECT,
     pub keys: RECT,
     pub note: RECT,
     pub rule_keys: RECT,
@@ -191,6 +194,19 @@ pub fn build(model: &Model) -> Layout {
         ),
         scale,
     );
+    let use_file = if model.step.offers_file() {
+        expand(
+            rect(
+                left,
+                footer.top + (px(FOOTER) - button_height) / 2,
+                px(USE_FILE_WIDTH),
+                button_height,
+            ),
+            scale,
+        )
+    } else {
+        rect(left, footer.top, 0, 0)
+    };
     let tray_note = rect(
         left,
         footer.top,
@@ -206,6 +222,7 @@ pub fn build(model: &Model) -> Layout {
         status,
         progress,
         rule_status,
+        use_file,
         keys,
         note,
         rule_keys,

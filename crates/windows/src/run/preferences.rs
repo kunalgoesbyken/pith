@@ -31,7 +31,7 @@ impl App {
         self.hide_ask_from_capture(config.hide_from_capture);
         self.presenter.hide_from_capture(config.hide_from_capture);
         let enabled = config.enabled;
-        self.dispatch(Event::SetConfig(config));
+        self.dispatch(Event::SetConfig(Box::new(config)));
         self.keyboard.set_trigger(enabled);
         self.keyboard.set_ask(self.engine.config().uses_ask());
         self.hold_ask_key();
@@ -66,6 +66,12 @@ impl App {
             return;
         }
         self.applied(&before);
+    }
+
+    pub(super) fn skip_word(&mut self, word: String) {
+        self.change(Setting::TypoSkip(word));
+        self.presenter
+            .notify("Pith will leave that word alone. Forget it in Settings, General.");
     }
 
     fn applied(&mut self, before: &Config) {
@@ -116,6 +122,13 @@ impl App {
         }
         self.presenter.onboard(OnboardingEvent::Retry);
         self.reload_model();
+    }
+
+    pub(super) fn use_model_file(&mut self, file: PathBuf) {
+        match Setting::ModelPath(Some(file)).checked(self.prefs.saved()) {
+            Ok(setting) => self.change(setting),
+            Err(message) => self.presenter.onboard(OnboardingEvent::Failed(message)),
+        }
     }
 
     pub(super) fn delete_model(&mut self, preset: ModelPreset) {
