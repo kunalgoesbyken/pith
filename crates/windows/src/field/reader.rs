@@ -150,6 +150,7 @@ pub struct Reader {
     pokes: Sender<Poke>,
     changes: Changes,
     config: Arc<Mutex<Config>>,
+    read_ms: Arc<AtomicU64>,
 }
 
 impl Reader {
@@ -171,14 +172,17 @@ impl Reader {
         let config = Arc::new(Mutex::new(config));
         let shared = config.clone();
         let flags = changes.flags.clone();
+        let read_ms = Arc::new(AtomicU64::new(0));
+        let timing = read_ms.clone();
         std::thread::Builder::new()
             .name("pith-uia".into())
-            .spawn(move || serve(source, &shared, &faults, &flags, rx, on_snapshot))
+            .spawn(move || serve(source, &shared, &faults, &flags, &timing, rx, on_snapshot))
             .expect("spawn uia thread");
         Self {
             pokes,
             changes,
             config,
+            read_ms,
         }
     }
 
@@ -199,6 +203,10 @@ impl Reader {
 
     pub fn blocked(&self) -> bool {
         self.changes.flags.blocked.load(Ordering::Acquire)
+    }
+
+    pub fn read_ms(&self) -> u64 {
+        self.read_ms.load(Ordering::Relaxed)
     }
 
     pub fn request(&self, id: u64) {
@@ -300,6 +308,7 @@ fn serve(
     config: &Mutex<Config>,
     faults: &Faults,
     flags: &Flags,
+    read_ms: &AtomicU64,
     rx: Receiver<Poke>,
     on_snapshot: SnapshotCallback,
 ) {
@@ -399,6 +408,7 @@ fn serve(
         let epoch = flags.left.load(Ordering::SeqCst);
         let attempts = if served.is_some() { MAX_READ_ERRORS } else { 1 };
         let mut outcome = Ok(None);
+        let started = Instant::now();
         for attempt in 1..=attempts {
             faults.counted_read();
             held.blocked = false;
@@ -407,6 +417,7 @@ fn serve(
             } else if served.is_some() && faults.take_failed_read() {
                 Err(E_FAIL.into())
             } else {
+                faults.pause_read();
                 read(
                     &automation,
                     source,
@@ -430,6 +441,7 @@ fn serve(
         }
         let snapshot = match outcome {
             Ok(snapshot) => {
+                read_ms.store(started.elapsed().as_millis() as u64, Ordering::Relaxed);
                 errors = 0;
                 snapshot
             }

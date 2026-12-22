@@ -24,18 +24,18 @@ use windows::Win32::System::Ole::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_V};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetForegroundWindow, MSG,
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetForegroundWindow, GetShellWindow, MSG,
     MsgWaitForMultipleObjects, PM_QS_SENDMESSAGE, PM_REMOVE, PeekMessageW, PostMessageW,
-    QS_ALLINPUT, QS_SENDMESSAGE, SendMessageW, WINDOW_EX_STYLE, WM_APP, WM_DESTROYCLIPBOARD,
-    WM_PASTE, WM_RENDERFORMAT, WS_POPUP,
+    QS_ALLINPUT, QS_SENDMESSAGE, SendMessageW, WINDOW_EX_STYLE, WM_APP, WM_CHAR,
+    WM_DESTROYCLIPBOARD, WM_PASTE, WM_RENDERFORMAT, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
 use crate::apps::trims_pasted_space;
 use crate::field::caret::gui_thread_info;
-use crate::host::process::{process_name, window_pid, window_title};
+use crate::host::process::{descends_from, process_name, window_pid, window_title};
 use crate::host::wide::wide;
-use crate::input::keys::{modifiers_released, send_typed_then_chord};
+use crate::input::keys::{modifiers_released, send_typed_then_chord, type_text};
 use crate::ui;
 
 const MODIFIER_WAIT: Duration = Duration::from_secs(2);
@@ -121,7 +121,12 @@ fn asked_by(target: Option<u32>) -> bool {
     let asker = unsafe { GetOpenClipboardWindow() }
         .ok()
         .and_then(window_pid);
-    asker.is_none_or(|pid| target.is_none_or(|wanted| wanted == pid))
+    asker.is_none_or(|pid| target.is_none_or(|wanted| wanted == pid || works_for(pid, wanted)))
+}
+
+fn works_for(asker: u32, target: u32) -> bool {
+    let shell = window_pid(unsafe { GetShellWindow() });
+    shell != Some(target) && descends_from(asker, target)
 }
 
 fn serve_sent_messages(limit: Duration) {
@@ -216,7 +221,7 @@ fn read(format: u32, room: usize) -> Read {
         return Read::Unsaveable;
     }
     let Ok(handle) = (unsafe { GetClipboardData(format) }) else {
-        return Read::Nothing;
+        return Read::Unsaveable;
     };
     if format == id(CF_ENHMETAFILE) {
         read_metafile(handle, room)
@@ -448,6 +453,20 @@ impl Trigger {
         }
     }
 
+    fn type_text(self, text: &str) -> bool {
+        match self {
+            Trigger::Chord => type_text(text),
+            Trigger::Message(hwnd) => {
+                for unit in text.encode_utf16() {
+                    unsafe {
+                        SendMessageW(HWND(hwnd as _), WM_CHAR, Some(WPARAM(unit as usize)), None);
+                    }
+                }
+                true
+            }
+        }
+    }
+
     fn split(self, text: &str) -> (&str, &str) {
         match self {
             Trigger::Chord if foreground_trims_pasted_space() => split_leading_spaces(text),
@@ -557,10 +576,29 @@ fn abandon_all(first: Job, queue: &Queue) {
     }
 }
 
-fn deliver(job: &Job, held: &mut Option<Vec<Piece>>) -> bool {
+enum Delivery {
+    Pasted,
+    Typed,
+    Dropped,
+}
+
+fn type_instead(job: &Job) -> Delivery {
+    if job.text.contains(char::is_control) {
+        log("could not save the clipboard, and typing a line break could send the message");
+        return Delivery::Dropped;
+    }
+    log("could not save the clipboard, typing the text instead");
+    if job.aimed_at_the_same_place() && job.trigger.type_text(&job.text) {
+        Delivery::Typed
+    } else {
+        Delivery::Dropped
+    }
+}
+
+fn deliver(job: &Job, held: &mut Option<Vec<Piece>>) -> Delivery {
     let (typed, pasted) = job.trigger.split(&job.text);
     if !job.trigger.ready() || !job.aimed_at_the_same_place() {
-        return false;
+        return Delivery::Dropped;
     }
     if lost() {
         *held = None;
@@ -569,31 +607,40 @@ fn deliver(job: &Job, held: &mut Option<Vec<Piece>>) -> bool {
         Basis::Ownership
     } else {
         let Some((pieces, sequence)) = save() else {
-            return false;
+            return type_instead(job);
         };
         *held = Some(pieces);
         Basis::Sequence(sequence)
     };
     if !offer(pasted, basis) || !job.aimed_at_the_same_place() {
-        return false;
+        return Delivery::Dropped;
     }
     OFFER.with(|offer| {
         offer.target.set(job.target_pid());
         offer.armed.set(true);
     });
-    job.trigger.fire(typed)
+    if job.trigger.fire(typed) {
+        Delivery::Pasted
+    } else {
+        Delivery::Dropped
+    }
 }
 
 fn burst(first: Job, queue: &Queue) {
     let mut held: Option<Vec<Piece>> = None;
     let mut next = Some(first);
     while let Some(job) = next {
-        if !deliver(&job, &mut held) {
-            abandon_all(job, queue);
-            break;
+        match deliver(&job, &mut held) {
+            Delivery::Dropped => {
+                abandon_all(job, queue);
+                break;
+            }
+            Delivery::Pasted => {
+                pump(READ_TIMEOUT, POLL, || rendered() || lost());
+                pump(RESTORE_SETTLE, POLL, || has_job(queue));
+            }
+            Delivery::Typed => {}
         }
-        pump(READ_TIMEOUT, POLL, || rendered() || lost());
-        pump(RESTORE_SETTLE, POLL, || has_job(queue));
         next = next_job(queue);
     }
     if let Some(saved) = held {

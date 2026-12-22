@@ -8,6 +8,8 @@ use crate::input::keys::{Binding, Hotkeys, Keys, replay, send_tab_instead};
 
 const REARM_MS: u32 = 60;
 const KEYS_WAIT_MS: u32 = 400;
+const KEYS_WAIT_MAX_MS: u32 = 1000;
+const READS_TO_WAIT: u32 = 3;
 const NOT_PASSED: &str = "could not pass a key to the app, which may be running as administrator";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -161,7 +163,13 @@ impl App {
     fn hold(&mut self, press: Press) {
         let read = self.keyboard.queue.push(press);
         self.reader.request(read);
-        self.set_timer(TIMER_KEYS, KEYS_WAIT_MS);
+        self.set_timer(TIMER_KEYS, self.keys_wait_ms());
+    }
+
+    fn keys_wait_ms(&self) -> u32 {
+        let read = u32::try_from(self.reader.read_ms()).unwrap_or(u32::MAX);
+        read.saturating_mul(READS_TO_WAIT)
+            .clamp(KEYS_WAIT_MS, KEYS_WAIT_MAX_MS)
     }
 
     pub(super) fn keys_unanswered(&mut self) {

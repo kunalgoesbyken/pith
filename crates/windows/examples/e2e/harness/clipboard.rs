@@ -152,6 +152,35 @@ pub(crate) fn set_clipboard_object() -> bool {
     object_format_present()
 }
 
+pub(crate) fn set_clipboard_unrenderable(owner: isize, text: &str, name: &str) -> bool {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::DataExchange::{EmptyClipboard, SetClipboardData};
+
+    for _ in 0..50 {
+        if unsafe { OpenClipboard(Some(HWND(owner as _))) }.is_err() {
+            std::thread::sleep(Duration::from_millis(5));
+            continue;
+        }
+        let units: Vec<u8> = text
+            .encode_utf16()
+            .chain(Some(0))
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        unsafe {
+            let _ = EmptyClipboard();
+            store(CF_UNICODETEXT.0 as u32, &units);
+            let _ = SetClipboardData(private_format(name), None);
+            let _ = CloseClipboard();
+        }
+        return format_present(name);
+    }
+    false
+}
+
+pub(crate) fn format_present(name: &str) -> bool {
+    unsafe { IsClipboardFormatAvailable(private_format(name)).is_ok() }
+}
+
 pub(crate) fn object_format_present() -> bool {
     unsafe { IsClipboardFormatAvailable(GDI_OBJECT_FORMAT).is_ok() }
 }

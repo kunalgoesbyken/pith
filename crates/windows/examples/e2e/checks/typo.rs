@@ -10,7 +10,7 @@ use super::style::{PRIVATE_TITLE, TARGET_TITLE};
 use crate::common::{screenshot, window_rect};
 use crate::harness::actions::{is_hide, is_request, is_show, requests};
 use crate::harness::edit::{get_text, select_range, send, send_text, set_text, text_length};
-use crate::harness::insert::THROUGH_CLIPBOARD;
+use crate::harness::insert::{THROUGH_CLIPBOARD, fail_next_insert};
 use crate::harness::rig::Rig;
 use crate::harness::text::tail;
 use crate::harness::window::{Field, set_title};
@@ -234,6 +234,42 @@ fn dismiss_in_private(rig: &mut Rig) {
         format!("{offer:?} {seen:?} {saved}"),
     );
     set_title(field, TARGET_TITLE);
+}
+
+pub(crate) fn failed_paste_keeps_the_word(rig: &mut Rig) {
+    let field = rig.a;
+    THROUGH_CLIPBOARD.store(false, Ordering::SeqCst);
+    finish_word(rig, field, "Honestly, I think beleive");
+    rig.check(
+        "typo failed paste: setup offers the correction",
+        offer_after(rig, field).is_some(),
+        String::new(),
+    );
+    fail_next_insert();
+    rig.key(KeyAction::Accept);
+    let seen = rig.settle(Duration::from_millis(1500));
+    let snapshot = rig.read(field);
+    rig.check(
+        "typo failed paste: the word is kept and no longer selected",
+        get_text(field.edit) == "Honestly, I think beleive "
+            && seen
+                .iter()
+                .any(|action| matches!(action, Action::Collapse { .. }))
+            && snapshot
+                .as_ref()
+                .is_some_and(|s| s.before == "Honestly, I think beleive " && !s.has_selection),
+        format!(
+            "{:?}, {:?}",
+            get_text(field.edit),
+            snapshot.map(|s| (s.before, s.has_selection))
+        ),
+    );
+    send_text(field.edit, "x");
+    rig.check(
+        "typo failed paste: the next key adds to the word instead of replacing it",
+        get_text(field.edit) == "Honestly, I think beleive x",
+        format!("{:?}", get_text(field.edit)),
+    );
 }
 
 pub(crate) fn stale_accept(rig: &mut Rig) {

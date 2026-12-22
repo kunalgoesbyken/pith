@@ -63,6 +63,9 @@ impl Engine {
     }
 
     pub(super) fn on_insert_failed(&mut self, out: &mut Vec<Action>) {
+        if let Some((field_id, text)) = self.overwriting.take() {
+            out.push(Action::Collapse { field_id, text });
+        }
         if let Some(field) = &mut self.field {
             for text in self.unlanded.iter().rev() {
                 let Some(kept) = field.before.strip_suffix(text.as_str()) else {
@@ -75,6 +78,7 @@ impl Engine {
     }
 
     fn accept_suggestion(&mut self, shown: Shown, span: Span, out: &mut Vec<Action>) {
+        self.overwriting = None;
         if !shown.engaged {
             self.counts.record_used();
         }

@@ -49,6 +49,11 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - A remote server that stops answering now shows as an error with a Retry button, and the error clears by itself when the server answers again.
 - Windows: private browser windows are recognised with Memory off too, so Your style no longer learns from what you type in them.
 - Windows: the ghost text opacity bar starts at the faintest readable level, so every position on it changes something.
+- Windows: Tab now works when the clipboard holds something Pith cannot save, such as a very large copy. Pith types the suggestion and leaves the clipboard alone. It used to do nothing.
+- Windows: a clipboard format Pith cannot read is no longer lost when you keep a suggestion.
+- Windows: when replacing a misspelled word fails, the word is no longer left selected, so the next key does not delete it.
+- Windows: in apps that answer slowly, Tab keeps the suggestion instead of moving to the next field.
+- Windows: keeping several suggestions in a row no longer stalls for ten seconds in apps that read the clipboard from a helper process.
 
 ## [0.4.4] - 2026-12-14
 

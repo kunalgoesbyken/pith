@@ -32,6 +32,9 @@ impl Engine {
         }
         self.replacing
             .take_if(|replacing| !replacing.field.matches(&field));
+        if !field.has_selection {
+            self.overwriting = None;
+        }
         let landing = !self.unlanded.is_empty();
         if self.insert_pending(&field) {
             return;

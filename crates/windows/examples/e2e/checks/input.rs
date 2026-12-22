@@ -16,8 +16,8 @@ use pith_core::Action;
 
 use crate::harness::actions::{is_hide, is_request};
 use crate::harness::clipboard::{
-    clipboard_bytes, clipboard_text, empty_while_held, object_format_present, set_clipboard_object,
-    set_clipboard_text, set_clipboard_with,
+    clipboard_bytes, clipboard_text, empty_while_held, format_present, object_format_present,
+    set_clipboard_object, set_clipboard_text, set_clipboard_unrenderable, set_clipboard_with,
 };
 use crate::harness::edit::{get_text, set_text};
 use crate::harness::fixtures::PROSE;
@@ -29,6 +29,7 @@ use crate::harness::window::{
 };
 
 const OLD: &str = "OLD-CLIPBOARD";
+const TOO_BIG: usize = 70 << 20;
 const SETTLE: Duration = Duration::from_millis(2500);
 const FALLBACK: Duration = Duration::from_secs(8);
 const SLOW_READ_MS: u64 = 1500;
@@ -36,15 +37,19 @@ const OTHER_READS_AFTER_MS: u64 = 400;
 const EMPTY_AFTER: Duration = Duration::from_millis(250);
 const EMPTY_RETURNS_WITHIN: Duration = Duration::from_millis(150);
 
-fn wait_for_text(edit: isize, wanted: &str, limit: Duration) -> bool {
+fn wait_until(limit: Duration, mut done: impl FnMut() -> bool) -> bool {
     let started = std::time::Instant::now();
     while started.elapsed() < limit {
-        if get_text(edit) == wanted {
+        if done() {
             return true;
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    get_text(edit) == wanted
+    done()
+}
+
+fn wait_for_text(edit: isize, wanted: &str, limit: Duration) -> bool {
+    wait_until(limit, || get_text(edit) == wanted)
 }
 
 fn paste_windows() -> (Field, Field) {
@@ -179,7 +184,7 @@ pub(crate) fn paste_clipboard_care(rig: &mut Rig) {
     set_text(one.edit, "");
     set_clipboard_with(OLD, "PithE2ECustom", b"custom bytes");
     delay_paste(one, SLOW_READ_MS);
-    let other = OtherReader::spawn(OTHER_READS_AFTER_MS);
+    let other = OtherReader::spawn_unrelated(OTHER_READS_AFTER_MS);
     rig.check(
         "paste setup: a second clipboard reader runs in another process",
         other.is_some(),
@@ -278,19 +283,113 @@ pub(crate) fn paste_clipboard_care(rig: &mut Rig) {
     let stored = set_clipboard_object();
     println!("[INFO] unsavable clipboard stored: {stored}");
     let (report, failed) = dropped();
-    paste_reporting("NOT-PASTED".into(), Trigger::Message(one.edit), report);
-    let abandoned = failed.recv_timeout(Duration::from_secs(5)).is_ok();
-    println!("[INFO] unsavable paste reported: {abandoned}");
+    paste_reporting("TYPED-INSTEAD".into(), Trigger::Message(one.edit), report);
     std::thread::sleep(Duration::from_millis(800));
+    let abandoned = failed.try_recv().is_ok();
     rig.check(
-        "a clipboard Pith cannot save is left alone, never replaced or emptied",
-        stored && abandoned && get_text(one.edit).is_empty() && object_format_present(),
+        "a clipboard Pith cannot save is left alone and the text is typed instead",
+        stored && !abandoned && get_text(one.edit) == "TYPED-INSTEAD" && object_format_present(),
         format!(
             "stored {stored}, reported {abandoned}, text {:?}, still there {}",
             get_text(one.edit),
             object_format_present()
         ),
     );
+
+    set_text(one.edit, "");
+    let big = vec![0u8; TOO_BIG];
+    let stored = set_clipboard_with(OLD, "PithE2EBig", &big);
+    let (report, failed) = dropped();
+    paste_reporting("BIG-CLIPBOARD".into(), Trigger::Message(one.edit), report);
+    std::thread::sleep(SETTLE);
+    let abandoned = failed.try_recv().is_ok();
+    rig.check(
+        "a clipboard over the save limit is typed over, not dropped, and kept whole",
+        stored
+            && !abandoned
+            && get_text(one.edit) == "BIG-CLIPBOARD"
+            && clipboard_text().as_deref() == Some(OLD)
+            && clipboard_bytes("PithE2EBig").is_some_and(|bytes| bytes.len() == TOO_BIG),
+        format!(
+            "stored {stored}, reported {abandoned}, text {:?}, clipboard {:?}",
+            get_text(one.edit),
+            clipboard_text()
+        ),
+    );
+    drop(big);
+
+    set_text(one.edit, "");
+    let stored = set_clipboard_unrenderable(one.host, OLD, "PithE2EDelayed");
+    let (report, failed) = dropped();
+    paste_reporting("FORMAT-KEPT".into(), Trigger::Message(one.edit), report);
+    std::thread::sleep(SETTLE);
+    let abandoned = failed.try_recv().is_ok();
+    rig.check(
+        "a clipboard format that cannot be read is never lost: the text is typed and the format stays",
+        stored
+            && !abandoned
+            && get_text(one.edit) == "FORMAT-KEPT"
+            && format_present("PithE2EDelayed")
+            && clipboard_text().as_deref() == Some(OLD),
+        format!(
+            "stored {stored}, reported {abandoned}, text {:?}, format there {}, clipboard {:?}",
+            get_text(one.edit),
+            format_present("PithE2EDelayed"),
+            clipboard_text()
+        ),
+    );
+
+    set_text(one.edit, "");
+    let stored = set_clipboard_object();
+    let started = std::time::Instant::now();
+    let (report, failed) = dropped();
+    let (second_report, second_failed) = dropped();
+    paste_reporting("ONE".into(), Trigger::Message(one.edit), report);
+    paste_reporting("TWO".into(), Trigger::Message(one.edit), second_report);
+    let both = wait_for_text(one.edit, "ONETWO", Duration::from_secs(5));
+    rig.check(
+        "two accepts queued behind an unsaveable clipboard are typed in order without waiting",
+        stored
+            && both
+            && started.elapsed() < Duration::from_secs(3)
+            && failed.try_recv().is_err()
+            && second_failed.try_recv().is_err()
+            && object_format_present(),
+        format!(
+            "stored {stored}, text {:?}, took {:?}",
+            get_text(one.edit),
+            started.elapsed()
+        ),
+    );
+}
+
+pub(crate) fn paste_read_by_a_child_process(rig: &mut Rig) {
+    let keys = spawn_key_window("Pith e2e child reader", 60, 860);
+    let focused = focus(keys);
+    rig.check(
+        "child reader setup: a window that reads nothing has the keyboard",
+        focused,
+        String::new(),
+    );
+    set_clipboard_with(OLD, "PithE2ECustom", b"custom bytes");
+    let Some(reader) = OtherReader::spawn_child(OTHER_READS_AFTER_MS) else {
+        return rig.check(
+            "child reader setup: the reader started",
+            false,
+            String::new(),
+        );
+    };
+    paste("CHILD-READ".into(), Trigger::Chord);
+    let started = std::time::Instant::now();
+    let back = wait_until(Duration::from_secs(4), || {
+        clipboard_text().as_deref() == Some(OLD)
+    });
+    rig.check(
+        "a clipboard read by a child process of the target counts as the target and the old clipboard returns at once",
+        back && clipboard_bytes("PithE2ECustom").as_deref() == Some(b"custom bytes".as_slice()),
+        format!("back {back} after {:?}", started.elapsed()),
+    );
+    drop(reader);
 }
 
 pub(crate) fn suggest_chord_reaches_the_app(rig: &mut Rig) {
