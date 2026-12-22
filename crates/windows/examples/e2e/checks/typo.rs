@@ -208,7 +208,7 @@ pub(crate) fn dismiss_and_decline(rig: &mut Rig) {
 pub(crate) fn failed_paste_keeps_the_word(rig: &mut Rig) {
     let field = rig.a;
     THROUGH_CLIPBOARD.store(false, Ordering::SeqCst);
-    finish_word(rig, field, "Honestly, I think teh");
+    finish_word(rig, field, "Honestly, I think beleive");
     rig.check(
         "typo failed paste: setup offers the correction",
         offer_after(rig, field).is_some(),
@@ -220,13 +220,13 @@ pub(crate) fn failed_paste_keeps_the_word(rig: &mut Rig) {
     let snapshot = rig.read(field);
     rig.check(
         "typo failed paste: the word is kept and no longer selected",
-        get_text(field.edit) == "Honestly, I think teh "
+        get_text(field.edit) == "Honestly, I think beleive "
             && seen
                 .iter()
                 .any(|action| matches!(action, Action::Collapse { .. }))
             && snapshot
                 .as_ref()
-                .is_some_and(|s| s.before == "Honestly, I think teh " && !s.has_selection),
+                .is_some_and(|s| s.before == "Honestly, I think beleive " && !s.has_selection),
         format!(
             "{:?}, {:?}",
             get_text(field.edit),
@@ -236,7 +236,7 @@ pub(crate) fn failed_paste_keeps_the_word(rig: &mut Rig) {
     send_text(field.edit, "x");
     rig.check(
         "typo failed paste: the next key adds to the word instead of replacing it",
-        get_text(field.edit) == "Honestly, I think teh x",
+        get_text(field.edit) == "Honestly, I think beleive x",
         format!("{:?}", get_text(field.edit)),
     );
 }
