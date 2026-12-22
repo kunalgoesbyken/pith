@@ -51,6 +51,8 @@ pub(crate) fn elevated_app_shows_in_the_status(rig: &mut Rig) {
         format!("status {blocked:?}"),
     );
     rig.faults.pretend_elevated(false);
+    rig.set_enabled(false);
+    rig.set_enabled(true);
     std::thread::sleep(STATUS_WAIT);
     let cleared = status_line(rig);
     rig.check(
