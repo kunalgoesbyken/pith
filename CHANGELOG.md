@@ -18,6 +18,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - The model download checks for free disk space before it starts, and says how much is missing.
 - The status says "Loading model" while a model that was unloaded to save memory comes back, instead of "Ready".
 - A remote server that stops answering now shows as an error with a Retry button, and the error clears by itself when the server answers again.
+- Windows: private browser windows are recognised with Memory off too, so Your style no longer learns from what you type in them.
 - Windows: the ghost text opacity bar starts at the faintest readable level, so every position on it changes something.
 
 ### Changed
