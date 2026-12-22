@@ -91,7 +91,7 @@ fn every_app_on_the_apps_page_has_one_choice_once_whichever_list_it_is_in() {
         ("Slack", None),
     ] {
         for label in ["Normal", "Not kept", "Private"] {
-            let name = format!("{label} for {app}");
+            let name = format!("{app}: {label}");
             let found = memory_item(&layout, &name);
             assert_eq!(found.len(), 1, "{name}");
             assert_eq!(found[0].checked, selected == Some(label), "{name}");

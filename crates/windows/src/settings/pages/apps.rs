@@ -120,11 +120,6 @@ fn text_row(model: &Model, app: &str) -> Row {
         level,
         |level| Setting::AppText(app.to_string(), level),
     );
-    let segments = segments
-        .into_iter()
-        .zip(AppText::ALL)
-        .map(|(item, level)| item.named(&format!("{} for {name}", level.label())))
-        .collect();
     Row::titled(&name)
         .caption(text_caption(level))
         .segments(segments)
