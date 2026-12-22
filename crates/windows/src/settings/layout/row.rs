@@ -113,6 +113,14 @@ impl Row {
     }
 
     pub fn segments(self, items: Vec<Item>) -> Self {
+        let title = self.title.clone();
+        let items = items
+            .into_iter()
+            .map(|item| {
+                let name = format!("{title}: {}", item.label);
+                item.named(&name)
+            })
+            .collect();
         Self {
             items,
             joined: true,

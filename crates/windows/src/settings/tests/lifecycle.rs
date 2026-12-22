@@ -26,10 +26,10 @@ fn choices_select_one_segment_and_apply_their_setting() {
     let window = open(&Config::default());
     window.show_page(Page::General);
     take_events();
-    click(&window, "Fewer");
-    click(&window, "Short");
-    click(&window, "Only when I ask");
-    click(&window, "Everything");
+    click(&window, "How often: Fewer");
+    click(&window, "Suggestion length: Short");
+    click(&window, "When to suggest: Only when I ask");
+    click(&window, "Tab keeps: Everything");
     assert_eq!(
         take_events(),
         [
@@ -39,12 +39,12 @@ fn choices_select_one_segment_and_apply_their_setting() {
             UiEvent::Apply(Setting::TabAccepts(pith_core::TabAccepts::All)),
         ]
     );
-    assert!(!checked(&window, "A phrase"));
-    assert!(checked(&window, "Everything"));
-    assert!(checked(&window, "Fewer"));
-    assert!(checked(&window, "Short"));
-    assert!(checked(&window, "Only when I ask"));
-    assert!(!checked(&window, "As I type"));
+    assert!(!checked(&window, "Tab keeps: A phrase"));
+    assert!(checked(&window, "Tab keeps: Everything"));
+    assert!(checked(&window, "How often: Fewer"));
+    assert!(checked(&window, "Suggestion length: Short"));
+    assert!(checked(&window, "When to suggest: Only when I ask"));
+    assert!(!checked(&window, "When to suggest: As I type"));
 }
 
 #[test]

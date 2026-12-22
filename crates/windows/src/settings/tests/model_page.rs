@@ -523,7 +523,13 @@ fn a_model_action_never_moves_a_row_or_renumbers_the_controls_after_it() {
                 layout.content_height, first.content_height,
                 "{name} against {first_name} at {scale} dpi"
             );
-            for later in ["1 min", "Never", "Pause on battery saver", "Auto", "4"] {
+            for later in [
+                "Free memory when idle: 1 min",
+                "Free memory when idle: Never",
+                "Pause on battery saver",
+                "CPU threads: Auto",
+                "CPU threads: 4",
+            ] {
                 assert_eq!(
                     id_in(layout, later),
                     id_in(first, later),

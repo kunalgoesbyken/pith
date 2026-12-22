@@ -79,8 +79,8 @@ pub(crate) fn states(name: &str, card: [u8; 3]) {
     const SAMPLES: [(Page, &str, bool); 10] = [
         (Page::Home, "Suggest as I type", false),
         (Page::Home, "Suggest as I type", true),
-        (Page::General, "Fewer", false),
-        (Page::General, "Normal", false),
+        (Page::General, "How often: Fewer", false),
+        (Page::General, "How often: Normal", false),
         (Page::General, "Ghost text opacity", false),
         (Page::Shortcuts, "Keep the suggestion: Tab", false),
         (Page::Apps, "Turn Pith on in Slack", false),
