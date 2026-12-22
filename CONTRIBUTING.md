@@ -2,9 +2,29 @@
 
 Thanks for helping. This page gets you from a clone to a running Pith and a pull request.
 
-## Pick an issue
+## Taking an issue
 
-Comment on the issue to say you are taking it, so two people do not do the same work. If you want to change something that has no issue yet, open one first and say what you plan to do. Questions and ideas go in [Discussions](https://github.com/kunalgoesbyken/pith/discussions). Security problems go through [SECURITY.md](SECURITY.md), not a public issue.
+1. Pick an open issue labelled [`help wanted`](https://github.com/kunalgoesbyken/pith/labels/help%20wanted).
+2. Comment `/take` and a sentence or two on how you would do it. For your first contribution a maintainer reads your plan and assigns you. After your first merged pull request, `/take` assigns you at once.
+3. Open the pull request with `Closes #123` in it. A draft is fine.
+
+The limits, so that everyone finds something to work on:
+
+- Two issues at a time, and four after three merged pull requests. An issue stops counting once your pull request for it is open.
+- Three open pull requests at a time.
+- After a week without news you get a reminder. If there is no reply or pull request for three more days, the issue becomes free again.
+
+Comment `/drop` to give an issue back.
+
+If you want to change something that has no issue yet, open one first and say what you plan to do. Questions and ideas go in [Discussions](https://github.com/kunalgoesbyken/pith/discussions). Security problems go through [SECURITY.md](SECURITY.md), not a public issue.
+
+## What a good pull request looks like
+
+- It solves one issue and changes nothing else.
+- You ran the change yourself and say under "How I checked it" what you ran and what you saw. For a visible change, add a screenshot.
+- You can explain every line in your own words when a reviewer asks.
+
+Use any tools you like, AI included. The rules above stay the same: you read, understood and ran what you send. A pull request that was clearly never run, does not match its issue or answers review questions with pasted output is closed without a full review. Please do not let a bot claim issues or open pull requests for you.
 
 ## What you need
 
