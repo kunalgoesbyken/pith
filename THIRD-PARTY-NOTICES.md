@@ -38,7 +38,7 @@ Pith does not ship a language model. It downloads one, pinned and SHA-256 checke
 
 ## Search model
 
-Search by meaning (Memory, off until you turn it on) uses `minishlab/blink-8M`, a static embedding model by Minish, MIT licence according to its Hugging Face page. Pith does not ship it: it downloads it, pinned and SHA-256 checked, when you turn the feature on. It runs through the `model2vec-rs` crate. Minish asks that the [Model2Vec](https://github.com/MinishLab/model2vec) repository is cited when its models are used.
+Search by meaning (Memory, off until you turn it on) uses `minishlab/blink-8M`, a static embedding model by Minish, MIT licence according to its Hugging Face page. Pith does not ship it: it downloads it, pinned and SHA-256 checked, when you turn the feature on. Pith runs it with its own code, which follows the MIT licensed `model2vec-rs` crate. Minish asks that the [Model2Vec](https://github.com/MinishLab/model2vec) repository is cited when its models are used.
 
 ## Handy
 
