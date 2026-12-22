@@ -18,7 +18,7 @@ env:
 
 jobs:
   check:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -33,7 +33,7 @@ jobs:
       - run: cargo clippy --locked -p pith-core -p pith-infer -p pith-shell -p pith-macos -p pith --lib --bins -- -D clippy::unwrap_used
 
   engine:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -46,7 +46,7 @@ jobs:
       - run: cargo test --locked -p pith-core -p pith-infer -p pith-shell
 
   keys:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -89,7 +89,7 @@ jobs:
           [ "$(key "$RUNNER_TEMP/french.txt" m)" = 41 ]
 
   signing:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
