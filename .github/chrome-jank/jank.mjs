@@ -25,6 +25,8 @@ const variants = (options.pith ?? "")
 const only = options.only && options.only !== "true" ? options.only.split(",") : null;
 const extra = options.config === "true" ? "" : (options.config ?? "");
 const out = options.out ?? "jank.json";
+const typed = "Thank you for your time. I wanted to follow up on the meeting about the budget and the new plan for next week. ";
+const typingGapMs = 70;
 const debugPort = 9333;
 const fakeServerPort = 18080;
 
@@ -247,10 +249,18 @@ async function runScenario(scenario) {
         await sleep(16);
       }
     })();
+    const typer = (async () => {
+      for (let step = 0; running; step++) {
+        if (scenario.type) {
+          await tab.send("Input.dispatchKeyEvent", { type: "char", text: typed[step % typed.length] });
+        }
+        await sleep(typingGapMs);
+      }
+    })();
     await sleep(seconds * 1000);
     running = false;
     const cpuAfter = chromeCpu();
-    await Promise.all([pinger, scroller]);
+    await Promise.all([pinger, scroller, typer]);
     const taken = await tab.send("Runtime.evaluate", {
       expression: "JSON.stringify(window.__take())",
       returnByValue: true,
@@ -292,6 +302,8 @@ for (const variant of variants) {
   scenarios.push({ name: `${variant.label}:idle`, variant, scroll: false });
   scenarios.push({ name: `${variant.label}:scroll`, variant, scroll: true });
   scenarios.push({ name: `${variant.label}:click-then-scroll`, variant, scroll: true, click: true });
+  scenarios.push({ name: `${variant.label}:click-then-idle`, variant, scroll: false, click: true });
+  scenarios.push({ name: `${variant.label}:click-then-typing`, variant, scroll: false, click: true, type: true });
 }
 
 const results = [];

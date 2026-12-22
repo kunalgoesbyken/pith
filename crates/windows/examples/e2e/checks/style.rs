@@ -265,7 +265,7 @@ pub(crate) fn style_learning(rig: &mut Rig) {
         learned(&seen).is_empty(),
         format!("{seen:?}"),
     );
-    rig.use_field(field);
+    rig.leave_password(field);
     rig.fresh(field, "");
     let accepted = accept_in(rig, field, &PROSE);
     rig.set_enabled(false);

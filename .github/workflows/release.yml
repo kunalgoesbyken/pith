@@ -16,8 +16,47 @@ env:
   AUR_TEMPLATE: packaging/aur/PKGBUILD
 
 jobs:
+  gate:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts/release-gate.sh
+          sparse-checkout-cone-mode: false
+      - name: CI, Linux and macOS are green on this commit and Apps ran green this week
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/release-gate.sh
+
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust
+      - id: image
+        shell: pwsh
+        run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ steps.image.outputs.version }}
+          shared-key: windows-debug
+          save-if: false
+      - run: cargo test --locked --workspace
+
   build:
     runs-on: windows-2025
+    timeout-minutes: 45
     permissions:
       contents: read
     outputs:
@@ -26,8 +65,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-      - run: cargo test --locked --workspace
+      - uses: ./.github/actions/rust
       - run: cargo build --locked --release
       - name: Start the built exe and make sure it stays up
         shell: pwsh
@@ -77,6 +115,7 @@ jobs:
 
   build-avx:
     runs-on: windows-2025
+    timeout-minutes: 45
     permissions:
       contents: read
     env:
@@ -88,7 +127,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/rust
       - run: cargo build --locked --release
       - name: Start the built exe and make sure it stays up
         shell: pwsh
@@ -115,6 +154,7 @@ jobs:
   aur:
     needs: [build, linux]
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -157,9 +197,10 @@ jobs:
       artifact: velopack-avx
 
   attest:
-    needs: [build, linux, macos, velopack, velopack-avx]
+    needs: [gate, test, build, linux, macos, velopack, velopack-avx]
     if: github.ref_type == 'tag' && !cancelled() && !failure()
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       id-token: write
       attestations: write
@@ -221,9 +262,10 @@ jobs:
           path: ${{ env.DIST }}/SHA256SUMS
 
   publish:
-    needs: [build, linux, macos, velopack, velopack-avx, attest]
+    needs: [gate, test, build, linux, macos, velopack, velopack-avx, attest]
     if: github.ref_type == 'tag' && !cancelled() && !failure()
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
@@ -279,6 +321,7 @@ jobs:
     needs: [build, publish]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write

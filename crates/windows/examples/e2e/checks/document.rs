@@ -10,6 +10,7 @@ use crate::harness::window::Field;
 
 const LOOKBACK_CHARS: usize = 19_200;
 const MIN_SAMPLES: usize = 5;
+const SHORT_READ_MEDIAN_LIMIT_MS: u128 = 100;
 
 const MAX_STEADY_COST: usize = 4;
 
@@ -182,17 +183,22 @@ pub(crate) fn read_cost(rig: &mut Rig) {
             "[INFO] read of {name}: {} ok, {failures} empty or failed, times ms {times:?}",
             times.len()
         );
-        (times.len(), failures)
+        (times.len(), failures, times.get(times.len() / 2).copied())
     };
-    let (_, short_failures) = measure(
+    let (_, short_failures, short_median) = measure(
         rig,
         "a short field",
         "Hello team, here is a short note that I am writing today.",
     );
-    let (long_ok, long_failures) = measure(rig, "a 23000 char document", &long_document_text());
+    let (long_ok, long_failures, _) = measure(rig, "a 23000 char document", &long_document_text());
     rig.check(
         "every read of a long document returns its text",
         short_failures == 0 && long_failures == 0 && long_ok == 12,
         format!("short failures {short_failures}, long failures {long_failures}"),
+    );
+    rig.check(
+        "a read of a short field stays fast",
+        short_median.is_some_and(|median| median <= SHORT_READ_MEDIAN_LIMIT_MS),
+        format!("median {short_median:?} ms, limit {SHORT_READ_MEDIAN_LIMIT_MS} ms"),
     );
 }

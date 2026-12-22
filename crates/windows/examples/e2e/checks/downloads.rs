@@ -19,6 +19,7 @@ use windows::core::{PCWSTR, w};
 use crate::harness::rig::Rig;
 use crate::harness::slow::{normal_network, slow_network};
 
+const SETTINGS_FILE: &str = "config.toml";
 const DIALOG_CLASS: PCWSTR = w!("#32770");
 const PART_SUFFIX: &str = ".part";
 const PROXY_NOWHERE: &str = "http://127.0.0.1:1";
@@ -310,15 +311,20 @@ pub(crate) fn erase_during_a_download(rig: &mut Rig) {
     });
     rig.check("Delete model and data asks first", asked, String::new());
     let complained = Cell::new(false);
+    let left_behind = || {
+        let mut left = names(&rig.data_dir);
+        left.retain(|name| name != SETTINGS_FILE);
+        left
+    };
     let emptied = wait_until(ERASE_FINISHES, || {
         complained.set(complained.get() | answer_dialog(w!("Pith"), IDOK.0));
-        names(&rig.data_dir).is_empty()
+        left_behind().is_empty()
     });
     std::thread::sleep(Duration::from_secs(2));
     normal_network();
-    let left = names(&rig.data_dir);
+    let left = left_behind();
     rig.check(
-        "erasing during a download leaves the data folder empty",
+        "erasing during a download leaves only the settings file",
         emptied && left.is_empty(),
         format!("{left:?}"),
     );

@@ -36,13 +36,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/rust
       - id: image
         shell: pwsh
         run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ steps.image.outputs.version }}
+          shared-key: windows-release
+          save-if: false
       - name: Describe the session
         shell: pwsh
         run: |
@@ -83,13 +85,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/rust
       - id: image
         shell: pwsh
         run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ steps.image.outputs.version }}
+          shared-key: windows-release
+          save-if: false
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}\pith-model
@@ -127,13 +131,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/rust
       - id: image
         shell: pwsh
         run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ steps.image.outputs.version }}
+          shared-key: windows-release
+          save-if: false
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}\pith-model
@@ -197,13 +203,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/rust
       - id: image
         shell: pwsh
         run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ steps.image.outputs.version }}
+          shared-key: windows-release
+          save-if: false
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}\pith-model
@@ -242,19 +250,30 @@ jobs:
 
   model-page:
     if: ${{ contains(format(',{0},', inputs.jobs), ',model-page,') }}
+    name: model-page (${{ matrix.name }})
     runs-on: windows-2025
-    timeout-minutes: 180
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: dark-100, theme: dark, scale: 100 }
+          - { name: light-100, theme: light, scale: 100 }
+          - { name: dark-150, theme: dark, scale: 150 }
+          - { name: light-150, theme: light, scale: 150 }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/rust
       - id: image
         shell: pwsh
         run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ steps.image.outputs.version }}
+          shared-key: windows-release
+          save-if: false
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}\pith-model
@@ -270,31 +289,22 @@ jobs:
           $data = "$env:LOCALAPPDATA\Pith\data"
           New-Item -ItemType Directory -Force $data, "$env:RUNNER_TEMP\pith-model" | Out-Null
           New-Item -ItemType Junction -Path "$data\models" -Target "$env:RUNNER_TEMP\pith-model" | Out-Null
-      - name: Watch the real Model page in both themes at 100% and 150%
+      - name: Watch the real Model page in ${{ matrix.name }}
         shell: pwsh
         env:
           LIVE_SCENARIOS: ${{ inputs.model_scenarios }}
+          THEME: ${{ matrix.theme }}
+          SCALE: ${{ matrix.scale }}
         run: |
           $themes = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
           New-Item -Path $themes -Force | Out-Null
-          $variants = @(
-            @{ name = "dark-100"; theme = "dark"; scale = 100 },
-            @{ name = "light-100"; theme = "light"; scale = 100 },
-            @{ name = "dark-150"; theme = "dark"; scale = 150 },
-            @{ name = "light-150"; theme = "light"; scale = 150 }
-          )
-          $failed = $false
-          foreach ($variant in $variants) {
-            $light = if ($variant.theme -eq "light") { 1 } else { 0 }
-            Set-ItemProperty -Path $themes -Name AppsUseLightTheme -Value $light -Type DWord
-            Set-ItemProperty -Path $themes -Name SystemUsesLightTheme -Value $light -Type DWord
-            $out = "target/model-page/$($variant.name)"
-            New-Item -ItemType Directory -Force $out | Out-Null
-            "=== $($variant.name)"
-            & ./target/release/examples/flicker.exe --live ./target/release/pith.exe --theme $variant.theme --scale $variant.scale --scenario $env:LIVE_SCENARIOS --layout-strict --out $out | Tee-Object -FilePath "$out/probe.log"
-            if ($LASTEXITCODE -ne 0) { $failed = $true }
-          }
-          if ($failed) { exit 1 }
+          $light = if ($env:THEME -eq "light") { 1 } else { 0 }
+          Set-ItemProperty -Path $themes -Name AppsUseLightTheme -Value $light -Type DWord
+          Set-ItemProperty -Path $themes -Name SystemUsesLightTheme -Value $light -Type DWord
+          $out = "target/model-page/${{ matrix.name }}"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          & ./target/release/examples/flicker.exe --live ./target/release/pith.exe --theme $env:THEME --scale $env:SCALE --scenario $env:LIVE_SCENARIOS --layout-strict --out $out | Tee-Object -FilePath "$out/probe.log"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Keep only finished models in the cache
         if: always()
         shell: pwsh
@@ -302,5 +312,5 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: flicker-model-page
+          name: flicker-model-page-${{ matrix.name }}
           path: target/model-page

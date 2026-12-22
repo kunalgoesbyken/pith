@@ -4,6 +4,17 @@ permissions:
   contents: read
 
 on:
+  push:
+    branches: [master]
+    paths:
+      - crates/core/**
+      - crates/infer/**
+      - crates/shell/**
+      - crates/windows/**
+      - crates/app/**
+      - Cargo.toml
+      - Cargo.lock
+      - .github/workflows/e2e.yml
   pull_request:
     paths:
       - crates/core/**
@@ -17,7 +28,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: Scenarios to run, separated by commas (an empty value runs every scenario)
+        description: Scenarios to run, separated by commas (an empty value runs every scenario, including the clipboard, real key and download ones)
         type: string
         default: ""
 
@@ -29,23 +40,59 @@ env:
   CARGO_TERM_COLOR: always
   LIBCLANG_PATH: C:\Program Files\LLVM\bin
   OUT: e2e-out
-  SCENARIOS: capture,expand,replyrecall,onboarding,cfgrecover,cfgnotice,storeage,storeerase,storeaside,endsession,hidesettings
 
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ] && [ -n "$ONLY" ]; then
+            matrix=$(jq -nc --arg only "$ONLY" '[{name: "selected", only: $only, shard: ""}]')
+          else
+            matrix=$(jq -nc '
+              3 as $shards
+              | [range(0; $shards) | {name: "all-\(.)", only: "", shard: "\(.)/\($shards)"}]
+              + [
+                {name: "real-keys", only: "chord", shard: ""},
+                {name: "clipboard-and-downloads", only: "pastefocus,pasteclip,voicetoggle,netfail,damaged,loadfail,erase", shard: ""},
+                {name: "held-files", only: "heldfiles", shard: ""}
+              ]')
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          {
+            echo "## E2E plan"
+            echo "$matrix" | jq -r '.[] | "- \(.name): \(if .only == "" then "every default scenario" else .only end)\(if .shard == "" then "" else " (shard " + .shard + ")" end)"'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   scenarios:
+    needs: plan
+    name: scenarios (${{ matrix.name }})
     runs-on: windows-2025
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/rust
       - id: image
         shell: pwsh
         run: echo "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ steps.image.outputs.version }}
+          shared-key: windows-release
+          save-if: ${{ github.ref == 'refs/heads/master' && matrix.name == 'all-0' }}
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}\pith-model
@@ -61,33 +108,21 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms
           "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
       - name: Run the scenarios against Pith's own test windows
-        if: github.event_name != 'workflow_dispatch' || inputs.only != 'heldfiles'
         shell: pwsh
         env:
-          PITH_E2E_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || env.SCENARIOS }}
+          PITH_E2E_ONLY: ${{ matrix.only }}
+          PITH_E2E_SHARD: ${{ matrix.shard }}
         run: |
+          if (-not $env:PITH_E2E_SHARD) { Remove-Item Env:PITH_E2E_SHARD }
           .\target\release\examples\e2e.exe "$env:RUNNER_TEMP\pith-model" $env:OUT 2>&1 | Tee-Object -FilePath "$env:OUT\e2e.log"
           $code = $LASTEXITCODE
-          "## E2E ($env:PITH_E2E_ONLY)" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "## E2E (${{ matrix.name }})" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          Select-String -Path "$env:OUT\e2e.log" -Pattern '^\[(PASS|FAIL|INFO|EXPAND)\]|^RESULT' | ForEach-Object { $_.Line } | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          if ($code -ne 0) { exit $code }
-      - name: Run the scenario with store files that cannot be opened
-        if: github.event_name != 'workflow_dispatch' || inputs.only == '' || contains(inputs.only, 'heldfiles')
-        shell: pwsh
-        env:
-          PITH_E2E_ONLY: heldfiles
-        run: |
-          .\target\release\examples\e2e.exe "$env:RUNNER_TEMP\pith-model" $env:OUT | Tee-Object -FilePath "$env:OUT\held.log"
-          $code = $LASTEXITCODE
-          "## E2E (heldfiles)" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          Select-String -Path "$env:OUT\held.log" -Pattern '^\[(PASS|FAIL|INFO)\]|^RESULT' | ForEach-Object { $_.Line } | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          Select-String -Path "$env:OUT\e2e.log" -Pattern '^--- |^\[(PASS|FAIL|INFO|EXPAND)\]|^RESULT' | ForEach-Object { $_.Line } | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           if ($code -ne 0) { exit $code }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: e2e
+          name: e2e-${{ matrix.name }}
           path: ${{ env.OUT }}

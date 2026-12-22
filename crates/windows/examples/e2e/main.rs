@@ -98,6 +98,33 @@ fn selected_exactly(only: &str, name: &str) -> bool {
     only.split(',').any(|part| name.contains(part.trim()))
 }
 
+struct Shard {
+    index: usize,
+    count: usize,
+}
+
+impl Shard {
+    fn from_env() -> Self {
+        let Ok(value) = std::env::var("PITH_E2E_SHARD") else {
+            return Self { index: 0, count: 1 };
+        };
+        let parsed = value.split_once('/').and_then(|(index, count)| {
+            Some(Self {
+                index: index.parse().ok()?,
+                count: count.parse().ok()?,
+            })
+        });
+        match parsed {
+            Some(shard) if shard.index < shard.count => shard,
+            _ => panic!("PITH_E2E_SHARD is index/count with index below count, got {value:?}"),
+        }
+    }
+
+    fn takes(&self, position: usize) -> bool {
+        position % self.count == self.index
+    }
+}
+
 fn main() {
     if harness::reader::serve_if_asked() {
         return;
@@ -107,7 +134,10 @@ fn main() {
         args.next().expect("model path or model folder"),
     ));
     let out_dir = PathBuf::from(args.next().unwrap_or_else(|| ".".into()));
-    let only = std::env::var("PITH_E2E_ONLY").ok();
+    let only = std::env::var("PITH_E2E_ONLY")
+        .ok()
+        .filter(|only| !only.trim().is_empty());
+    let shard = Shard::from_env();
     let real_keys = only
         .as_deref()
         .is_some_and(|o| selected_exactly(o, "chord"));
@@ -118,9 +148,10 @@ fn main() {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
     println!("--- onboarding");
-    let onboarding_failed = if only
-        .as_deref()
-        .is_none_or(|o| selected_exactly(o, "onboarding"))
+    let onboarding_failed = if shard.takes(0)
+        && only
+            .as_deref()
+            .is_none_or(|o| selected_exactly(o, "onboarding"))
     {
         onboarding_checks()
     } else {
@@ -315,8 +346,9 @@ fn main() {
             ("endsession", end_of_session),
             ("hidesettings", settings_capture_exclusion),
         ];
-        for (name, scenario) in scenarios {
-            if !selected(only.as_deref(), name) {
+        let listed = scenarios.len();
+        for (position, (name, scenario)) in scenarios.into_iter().enumerate() {
+            if !selected(only.as_deref(), name) || !shard.takes(position) {
                 continue;
             }
             println!("--- {name}");
@@ -334,14 +366,15 @@ fn main() {
                 scenario(&mut rig);
             }
         }
-        if only.as_deref().is_none_or(|o| selected_exactly(o, "edge")) {
+        if shard.takes(listed) && only.as_deref().is_none_or(|o| selected_exactly(o, "edge")) {
             println!("--- edge");
             rig.resume_target();
             overlay_at_screen_edge(&mut rig);
         }
-        if only
-            .as_deref()
-            .is_none_or(|o| selected_exactly(o, "anchor"))
+        if shard.takes(listed + 1)
+            && only
+                .as_deref()
+                .is_none_or(|o| selected_exactly(o, "anchor"))
         {
             println!("--- anchor");
             rig.resume_target();

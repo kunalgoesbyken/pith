@@ -4,6 +4,7 @@ import contextlib
 import json
 import os
 import pathlib
+import stat
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,7 @@ PROMPT = (
 FOLLOW_UP = " Please let me know if you have any ques"
 TAB = "\t"
 LETTER = "x"
+SENTENCE_END = " "
 GHOST_NAME = "PithGhostText"
 READY_MARKER = "ready ("
 SHOW = "show"
@@ -33,11 +35,15 @@ GHOST_REACH = 40
 PILL_REACH = 60
 BASE_CONFIG = 'model = "small"\ntab_accepts = "all"\n'
 RACE_CONFIG = BASE_CONFIG + "accept_race_ms = 1000\n"
+STYLE_CONFIG = BASE_CONFIG + "style_memory = true\n"
+STORE_FILE = "style.toml"
+STORE_FOLDER_MODE = 0o700
+STORE_FILE_MODE = 0o600
 SHOTS_ENV = "PITH_E2E_SHOTS"
 DATA_ENV = "PITH_E2E_DATA"
 
 Fixture = collections.namedtuple("Fixture", "title command tab_reaches_app")
-Case = collections.namedtuple("Case", "label fixture insert config pill race")
+Case = collections.namedtuple("Case", "label fixture insert config pill race stores", defaults=(False,))
 
 FIXTURES = {
     "textview": Fixture(
@@ -60,7 +66,7 @@ FIXTURES = {
 WITH_COMPOSITOR = [
     Case("GTK 3 textview, accessibility insert", "textview", "accessibility", BASE_CONFIG, False, False),
     Case("GTK 3 textview, clipboard insert", "textview", "clipboard", BASE_CONFIG, False, False),
-    Case("GTK 3 entry, accessibility insert", "entry", "accessibility", BASE_CONFIG, False, False),
+    Case("GTK 3 entry, accessibility insert", "entry", "accessibility", STYLE_CONFIG, False, False, True),
     Case("GTK 3 textview, accept race", "textview", "accessibility", RACE_CONFIG, False, True),
     Case("Firefox textarea, automatic insert", "firefox", "auto", BASE_CONFIG, False, False),
     Case("Firefox textarea, clipboard insert", "firefox", "clipboard", BASE_CONFIG, False, False),
@@ -112,6 +118,7 @@ def screenshot(name):
 class Pith:
     def __init__(self, binary, insert, config, workdir):
         data = os.environ.get(DATA_ENV) or str(workdir / "data")
+        self.data = pathlib.Path(data) / "pith"
         configs = workdir / "config"
         (configs / "pith").mkdir(parents=True)
         (configs / "pith" / "config.toml").write_text(config)
@@ -274,12 +281,46 @@ def run_case(binary, probe_binary, case):
                     dismisses(table, probe, session)
                     if fixture.tab_reaches_app:
                         passes_through(table, probe)
+            if case.stores:
+                keeps_stores_private(table, probe, session)
             exit_code = session.stop()
             table.record("pith exits cleanly on SIGTERM", exit_code == 0, f"exit code {exit_code}")
             if any(ok is False for _, _, ok, _ in table.rows):
                 print(f"--- {case.label}", file=sys.stderr)
                 print(session.output.read_text(), file=sys.stderr)
             return table.rows
+
+
+def finishes_accepted_sentence(table, probe, session):
+    shows = len(session.events(SHOW))
+    inserts = len(session.events(INSERT))
+    table.reset()
+    harness.type_text(PROMPT)
+    if not wait_for(lambda: len(session.events(SHOW)) > shows and ghost(), GHOST_SECONDS):
+        return
+    time.sleep(RACE_SETTLE_SECONDS)
+    inject.press("Tab")
+    inserted = wait_for(lambda: session.events(INSERT)[inserts:], GONE_SECONDS)
+    if inserted:
+        finished = PROMPT + inserted[0]["text"]
+        probe.wait(lambda snapshot: snapshot["before"] == finished)
+        harness.type_text(SENTENCE_END)
+
+
+def keeps_stores_private(table, probe, session):
+    finishes_accepted_sentence(table, probe, session)
+    store = session.data / STORE_FILE
+    written = wait_for(store.exists, GONE_SECONDS)
+    if not written:
+        table.record("A learned sentence is stored privately", False, f"{store} was not written")
+        return
+    folder_mode = stat.S_IMODE(session.data.stat().st_mode)
+    file_mode = stat.S_IMODE(store.stat().st_mode)
+    table.record(
+        "A learned sentence is stored privately",
+        folder_mode == STORE_FOLDER_MODE and file_mode == STORE_FILE_MODE,
+        f"folder {folder_mode:o} file {file_mode:o}",
+    )
 
 
 def refuses_wayland(binary):

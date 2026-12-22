@@ -28,7 +28,7 @@ Use any tools you like, AI included. The rules above stay the same: you read, un
 
 ## What you need
 
-- Rust 1.95 or newer (`rust-version` in `Cargo.toml`), installed with [rustup](https://rustup.rs). On Windows use the MSVC toolchain.
+- [rustup](https://rustup.rs). It installs the Rust version pinned in `rust-toolchain.toml` on the first build. Without rustup, use Rust 1.95 or newer. On Windows use the MSVC toolchain.
 - CMake and libclang, because Pith compiles llama.cpp. The exact steps for each system, including how to get them without a system install, are in [Build and test](docs/architecture.md#build-and-test). On Ubuntu and Debian CI uses `build-essential cmake pkg-config clang libclang-dev`.
 
 ## Build and run

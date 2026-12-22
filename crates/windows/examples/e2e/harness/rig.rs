@@ -93,6 +93,13 @@ impl Rig {
         TARGET.store(field.edit, Ordering::SeqCst);
     }
 
+    pub(crate) fn leave_password(&self, next: Field) {
+        self.use_field(next);
+        self.set_enabled(false);
+        self.set_enabled(true);
+        self.settle(Duration::from_millis(400));
+    }
+
     pub(crate) fn resume(&self, app: String) {
         self.command(TrayCommand::ResumeApp(app));
     }
