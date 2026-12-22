@@ -1,6 +1,6 @@
 # Uninstall Pith
 
-Pith can run as one program that you start (`pith.exe`, the zip, Scoop, winget), or be installed with `pith-setup.exe`. Removing it means quitting it, removing the program and deleting what it wrote. This page lists all of it, so nothing is left behind.
+Pith can run as one program that you start (`pith.exe`, the zip, Scoop), or be installed with `pith-setup.exe`. Removing it means quitting it, removing the program and deleting what it wrote. This page lists all of it, so nothing is left behind.
 
 ## Windows
 
@@ -21,9 +21,9 @@ That is all for the single exe. Pith adds no other registry keys, no services an
 
 The installer puts Pith in `%LOCALAPPDATA%\PithApp` (the program, a copy of each downloaded update in its `packages` folder, and `Update.exe`) and adds a Start menu shortcut and an entry in Settings, Apps, Installed apps. It does not use administrator rights and keeps its files apart from the folders in the table above. Remove it from Settings, Apps, Installed apps, Pith, Uninstall. That removes the program, the shortcut and the Start with Windows value when it starts this copy (one that starts another copy of Pith is left alone). It leaves your settings, the model and everything else in the table: do the **Delete model and data** step below first if you want those gone too, then delete `%APPDATA%\Pith` and `%LOCALAPPDATA%\Pith`.
 
-### If you installed it with Scoop or winget
+### If you installed it with Scoop
 
-Quit Pith first, then run `scoop uninstall pith` or `winget uninstall KunalRoyChoudhury.Pith`. They remove the program, but not what Pith wrote. Turn off Start with Windows in Settings before you uninstall, then delete the Start menu shortcut and the two folders as in steps 4 and 5 below. Quit Pith before `scoop update` or `winget upgrade` too, because Windows does not let them replace a running program.
+Quit Pith first, then run `scoop uninstall pith`. It removes the program, but not what Pith wrote. Turn off Start with Windows in Settings before you uninstall, then delete the Start menu shortcut and the two folders as in steps 4 and 5 below. Quit Pith before `scoop update` too, because Windows does not let it replace a running program.
 
 ### By hand
 

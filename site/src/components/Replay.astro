@@ -30,7 +30,7 @@ const model = data.model.replace(/\.gguf$/, '').replace(/-Base\..*$/, '').replac
       <span class="replay__title" data-title>{first.title}</span>
       <span class="replay__controls"><i></i><i></i><i></i></span>
     </div>
-    <p class="visually-hidden" data-summary aria-live="polite">{summary(first)}</p>
+    <p class="visually-hidden" data-summary>{summary(first)}</p>
     <p class="replay__text" lang={first.lang} aria-hidden="true"><span data-written>{still.written}</span><span class="replay__kept" data-kept></span><span class="caret replay__caret" data-caret></span><span class="replay__ghost is-on" data-ghost>{still.ghost}</span></p>
     <div class="replay__foot">
       <p class="replay__key" data-tab-hint aria-hidden="true"><kbd class="key" data-key>Tab</kbd><span>keeps the grey</span></p>

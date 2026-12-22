@@ -11,6 +11,6 @@
 | Any Linux, one file | [pith-x86_64.AppImage](https://github.com/{{repo}}/releases/download/{{tag}}/pith-x86_64.AppImage) | Make it executable and double-click it. |
 | Any Linux, tarball | [pith-linux-x86_64.tar.gz](https://github.com/{{repo}}/releases/download/{{tag}}/pith-linux-x86_64.tar.gz) | Unpack it and run `pith --allow-accessibility`. |
 
-Linux runs on X11, and on Wayland under GNOME, KDE Plasma, sway and Hyprland. See [docs/linux.md](https://github.com/{{repo}}/blob/master/docs/linux.md). Check every file against `SHA256SUMS`, or with `gh attestation verify <file> --repo {{repo}}`. More in [verify.md](https://github.com/{{repo}}/blob/master/docs/verify.md).
+Which Linux desktops work, and what each needs, is in [docs/linux.md](https://github.com/{{repo}}/blob/{{tag}}/docs/linux.md). Check every file against `SHA256SUMS`, or with `gh attestation verify <file> --repo {{repo}}`. More in [verify.md](https://github.com/{{repo}}/blob/master/docs/verify.md).
 
 Code signing policy: [pithtype.com/code-signing](https://pithtype.com/code-signing).

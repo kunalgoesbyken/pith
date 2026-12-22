@@ -18,7 +18,7 @@ const load = async (): Promise<Release | undefined> => {
     ]);
     const exe = latest.assets.find((asset) => asset.name === 'pith.exe');
     if (!exe) return undefined;
-    return { version: latest.tag_name, date: new Date(latest.published_at), exeMb: Math.round(exe.size / 2 ** 20), licence: repo.license?.spdx_id, stars: repo.stargazers_count };
+    return { version: latest.tag_name, date: new Date(latest.published_at), exeMb: Math.round(exe.size / 1e6), licence: repo.license?.spdx_id, stars: repo.stargazers_count };
   } catch (error) {
     console.warn(`release info skipped: ${(error as Error).message}`);
     return undefined;

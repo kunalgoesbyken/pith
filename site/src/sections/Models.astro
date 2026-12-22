@@ -7,34 +7,34 @@ const slowest = Math.max(...models.map((model) => model.keystrokeMs));
 
 <section class="models sheet" id="models">
   <div class="container">
-    <SectionHead title="Pith picks the model for you." lead="From your memory and cores. Switch any time in Settings." centre />
-    <table class="models__table">
-      <thead>
-        <tr>
-          <th scope="col" class="model__col">Model</th>
-          <th scope="col">Fewer keystrokes</th>
-          <th scope="col">Download</th>
-          <th scope="col">Memory, about</th>
-          <th scope="col" class="model__speed-col">Per keystroke</th>
+    <SectionHead title="Pith picks the model for you." lead="From your memory and cores. Switch any time in Settings, or with model in config.toml on Linux." centre />
+    <table class="models__table" role="table">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader" class="model__col">Model</th>
+          <th scope="col" role="columnheader">Fewer keystrokes</th>
+          <th scope="col" role="columnheader">Download</th>
+          <th scope="col" role="columnheader">Memory, about</th>
+          <th scope="col" role="columnheader" class="model__speed-col">Per keystroke</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         {models.map((model, i) => (
-          <tr data-reveal style={`--i:${i}`}>
-            <th scope="row">
+          <tr role="row" data-reveal style={`--i:${i}`}>
+            <th scope="row" role="rowheader">
               <span class="model__name">{model.name}</span>
               <span class="model__note">{model.note}</span>
               {model.pick && <span class="model__pick">{model.pick}</span>}
             </th>
-            <td class="model__saved" data-label="Fewer keystrokes">{model.saved}%</td>
-            <td data-label="Download">{mb(model.downloadMb)}</td>
-            <td data-label="Memory, about">{mb(model.memoryMb)}</td>
-            <td class="model__speed" data-label="Per keystroke" style={`--share:${model.keystrokeMs / slowest}`}><span class="model__speed-in"><span>{model.keystrokeMs} ms</span><span class="model__bar" aria-hidden="true"></span></span></td>
+            <td role="cell" class="model__saved" data-label="Fewer keystrokes">{model.saved}%</td>
+            <td role="cell" data-label="Download">{mb(model.downloadMb)}</td>
+            <td role="cell" data-label="Memory, about">{mb(model.memoryMb)}</td>
+            <td role="cell" class="model__speed" data-label="Per keystroke" style={`--share:${model.keystrokeMs / slowest}`}><span class="model__speed-in"><span>{model.keystrokeMs} ms</span><span class="model__bar" aria-hidden="true"></span></span></td>
           </tr>
         ))}
       </tbody>
     </table>
-    <p class="caption models__caption"><span class="models__fig">fig. 2</span>Medians from one typing test on one PC, 4 threads. Bars share one scale.</p>
+    <p class="caption models__caption"><span class="models__fig">fig. 2</span>Medians from one typing test on one PC, 4 threads. Bars share one scale. Fewer keystrokes is the most you would save if you kept every right suggestion. Many shown suggestions start with a wrong word, so expect to ignore some.</p>
   </div>
 </section>
 

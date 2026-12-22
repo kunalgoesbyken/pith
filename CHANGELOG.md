@@ -12,6 +12,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - `remote_url` may now end in `/v1`, and Pith no longer follows a redirect from the remote server.
 - A portable copy no longer adds the Start with Windows entry.
 - Starting Pith while it already runs no longer touches `pith.log`.
+- The home page download buttons now give the installer, `pith-setup.exe`, instead of the portable `pith.exe`, which does not update itself.
+- Docs: the network-call list in the verification guide now includes the search model, the speech model and the calendar address. The notices page covers llama.cpp and the search model, and a script writes the list of crates with their licences. The pause, battery saver, GPU and model-size details are corrected, and winget is removed until the package is accepted.
 
 ## [0.4.4] - 2026-12-14
 

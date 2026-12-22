@@ -27,16 +27,19 @@ On older Windows 11 builds, Smart App Control could not be turned on again once 
 
 ## Check it yourself: Pith makes no network calls except these
 
-Pith does not need the internet to suggest. It makes exactly these network calls, and no others:
+Pith does not need the internet to suggest. These are every network call in its code. The model downloads, the calendar address and the update download happen only for a model you picked, a feature you turned on or an update you allowed:
 
 | Call | When | Where to |
 |---|---|---|
-| Model download | On first start if the model is not on disk, and when you pick a model in Settings that is not downloaded yet. Never if you use your own `model_path` or a `remote_url`. | `huggingface.co` at a pinned revision, which hands the file over from a Hugging Face download host (for example `us.aws.cdn.hf.co`). The file is checked against a SHA-256 in the source. |
-| Update check | When you click Check for updates in the Windows tray, when Pith starts and then once a day unless you switch `check_updates` off. It sends no text and no identifier. A copy that is not installed with `pith-setup.exe` sends one request with a `pith/<version>` user agent. The installer copy sends one request, then up to 10 more for the small `releases.win.json` feed file of each of the newest 10 releases, with the Velopack library's default user agent. | `api.github.com` (the list of releases of this repository) and, for the installer copy, `github.com` (the feed files) |
+| Model download | On first start if the built-in model is not on disk, and when you pick a model in Settings that is not downloaded yet. Never if you use your own `model_path` or a `remote_url`. | `huggingface.co` at a pinned revision, which hands the file over from a Hugging Face download host (for example `us.aws.cdn.hf.co`). The file is checked against a SHA-256 in the source. |
+| Search model download | Only if you turn on Memory and Search by meaning (`memory_meaning`, Windows): one 31 MB download, once. | `huggingface.co` at a pinned revision (`minishlab/blink-8M`), checked against a SHA-256 in the source. |
+| Speech model download | Only if you turn on Dictation (`dictation`, Windows): one 44 MB download, once. | `huggingface.co` at a pinned revision (`lmz/candle-whisper`), checked against a SHA-256 in the source. |
+| Calendar address | Only if you paste a secret iCal address under Connected sources (Windows) and turn the calendar on: one request when you turn it on, then one every 30 minutes, or 5 minutes after one that failed. `https` only; it sends no text of yours and no cookies, only an `If-None-Match` header when the last answer had an `ETag`. A `.ics` file path, Outlook and Thunderbird use no network. | The address you pasted |
+| Update check | When you click Check for updates in the Windows tray, when Pith starts and then once a day unless you switch `check_updates` off. It sends no text and no identifier. A copy that is not installed with `pith-setup.exe` sends one request with a `pith/<version>` user agent. The installer copy sends one request, then up to 10 more for the small `releases.win.json` feed file of each of the newest 10 releases, with the Velopack library's default user agent. On a PC with AVX but no AVX2, the installer copy makes the same kind of check for the AVX build when Pith starts, and downloads it if one is found. | `api.github.com` (the list of releases of this repository) and, for the installer copy, `github.com` (the feed files) |
 | Update download | Only in a copy installed with `pith-setup.exe`, when the check finds a newer release and `check_updates` is on (a manual click with it off only looks). The files are checked against the SHA-256 in the release's `releases.win.json`. | `github.com`, the release files of this repository |
 | Your own server | Only if you set `remote_url`. The text before the caret goes to that server, and the tray and Settings say so. | The server you chose |
 
-After the model is on disk, and if you switch `check_updates` off (it is on by default), never click Check for updates and never set `remote_url`, Pith makes no network calls at all. On Linux the daily check is the only update check; there is no tray item for it. The full list of what Pith keeps is in [docs/privacy.md](privacy.md), and the code for these calls is in `crates/infer/src/models.rs`, `crates/infer/src/update.rs` and `crates/infer/src/remote.rs`.
+After the model is on disk, and if you switch `check_updates` off (it is on by default), never click Check for updates, never set `remote_url`, and leave Search by meaning, Dictation and the calendar address off, Pith makes no network calls at all. On Linux the daily check is the only update check; there is no tray item for it. The full list of what Pith keeps is in [docs/privacy.md](privacy.md), and the code for these calls is in `crates/infer/src/models.rs` (model downloads), `crates/infer/src/embed.rs` and `crates/infer/src/dictation/files.rs` (the search and speech models), `crates/infer/src/feed.rs` (the calendar address), `crates/infer/src/update.rs` and `crates/app/src/platform/installer.rs` (update checks) and `crates/infer/src/remote.rs`. Pith opens the release page and the issues page in your browser through the system; the browser, not Pith, then connects.
 
 You do not have to take our word for it. These steps use tools your system already has.
 
@@ -44,7 +47,7 @@ You do not have to take our word for it. These steps use tools your system alrea
 
 Download the model first, then watch. Start Pith, wait for the tray to say Ready, then type in any text box for a few minutes.
 
-**Resource Monitor.** Press Win+R, type `resmon` and press Enter. Open the Network tab and tick `pith.exe` in the Processes list. Look at Network Activity and TCP Connections. With the model on disk you should see no remote address for `pith.exe`. Watch it also during the first start: there you will see the model download.
+**Resource Monitor.** Press Win+R, type `resmon` and press Enter. Open the Network tab and tick `pith.exe` in the Processes list. Look at Network Activity and TCP Connections. With the model on disk and those features off you should see no remote address for `pith.exe`. Watch it also during the first start: there you will see the model download.
 
 **Command line.** In a terminal:
 
@@ -70,6 +73,6 @@ ss -tup | grep pith
 watch -n 1 "ss -tup | grep pith"
 ```
 
-`ss -tup` lists TCP and UDP sockets with the program that owns them. With the model on disk you should see no line for `pith`. Local Unix sockets, such as the connection to your desktop's message bus, are not network connections and are not in this list. For traffic per program, run `sudo nethogs` and look for `pith`.
+`ss -tup` lists TCP and UDP sockets with the program that owns them. With the model on disk you should see no line for `pith`. Linux has no calendar address, search model or speech model, so the update check and `remote_url` are the only other calls. Local Unix sockets, such as the connection to your desktop's message bus, are not network connections and are not in this list. For traffic per program, run `sudo nethogs` and look for `pith`.
 
 If you find a connection that is not in the table above, that is a bug, and we want to hear about it. See [SECURITY.md](../SECURITY.md).
