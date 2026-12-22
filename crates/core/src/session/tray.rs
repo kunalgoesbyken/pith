@@ -9,6 +9,7 @@ pub const PAUSE_MEMORY_LABEL: &str = "Pause memory";
 pub const RESUME_MEMORY_LABEL: &str = "Resume memory";
 pub const FORGET_MENU_LABEL: &str = "Forget where the last suggestion came from";
 pub const FORGET_ITEM_LABEL: &str = "Forget this item";
+pub const KEEP_NOTHING_LABEL: &str = "Keep nothing from this window";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TrayCommand {
@@ -20,6 +21,7 @@ pub enum TrayCommand {
     ResumeMemory,
     ForgetItem,
     ForgetApp,
+    KeepNothing,
     Open,
     Retry,
     Quit,
@@ -74,6 +76,7 @@ pub struct TrayView {
     pub memory: bool,
     pub memory_pause: Option<Pause>,
     pub forget: Option<ForgetChoice>,
+    pub window: bool,
 }
 
 impl TrayView {

@@ -4,18 +4,20 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use pith_core::{
-    Embed, Event, Memory, MemoryItem, MemoryStore, Note, Setting, Sources, Transfer, age_text,
-    export_json, log,
+    Embed, Event, Forgetting, Memory, MemoryItem, MemoryStore, Note, Setting, Sources, Transfer,
+    age_text, export_json, log, window_key,
 };
 use pith_infer::{EMBEDDER_FOLDER, StaticEmbedder, download_embedder};
 
 use super::fetch::Fetch;
 use super::store_slot::StoreSlot;
 use super::{App, Inbound};
+use crate::host::clock::local_time;
 use crate::host::vault::DpapiVault;
-use crate::settings::{MeaningView, MemoryLine, MemoryView};
+use crate::settings::{ForgetSpan, MeaningView, MemoryLine, MemoryView};
 
 const MEMORY_FILE: &str = "memory.bin";
+const HOUR: Duration = Duration::from_secs(60 * 60);
 const SAVE_EVERY: Duration = Duration::from_secs(120);
 const AGES_EVERY: Duration = Duration::from_secs(30);
 const NOT_SAVED: &str = "Memory could not be saved.";
@@ -186,7 +188,60 @@ impl App {
     }
 
     pub(super) fn forget_memory(&mut self, text: &str) {
-        self.edit_memory(|store| store.forget(text, now_secs()));
+        self.forget_by(Forgetting::Text(vec![text.to_string()]));
+    }
+
+    pub(super) fn forget_memories(&mut self, texts: Vec<String>) {
+        self.forget_by(Forgetting::Text(texts));
+    }
+
+    pub(super) fn forget_window(&mut self, app: &str, title: &str) {
+        self.forget_by(Forgetting::Window {
+            app: app.to_string(),
+            title: title.to_string(),
+        });
+    }
+
+    pub(super) fn forget_last(&mut self, span: ForgetSpan) {
+        let since = match span {
+            ForgetSpan::Hour => HOUR,
+            ForgetSpan::Today => {
+                let now = local_time();
+                Duration::from_secs(
+                    u64::from(now.wHour) * 3600
+                        + u64::from(now.wMinute) * 60
+                        + u64::from(now.wSecond),
+                )
+            }
+        };
+        self.forget_by(Forgetting::Last(since));
+    }
+
+    pub(super) fn keep_nothing_from_window(&mut self) {
+        let title = self
+            .presenter
+            .foreground_title()
+            .filter(|title| !title.trim().is_empty());
+        let app = self.presenter.standing.app().map(str::to_string);
+        let (Some(title), Some(app)) = (title, app) else {
+            self.presenter
+                .notify("Pith could not find the window to keep out.");
+            return;
+        };
+        self.change(Setting::HideTitle(title.clone()));
+        if !self.prefs.saved().hides_title(&title) {
+            return;
+        }
+        self.forget_window(&app, &window_key(&title));
+        self.presenter
+            .notify("Pith keeps nothing from this window now. Suggestions still work. Manage it in Settings, Apps.");
+    }
+
+    fn forget_by(&mut self, scope: Forgetting) {
+        self.presenter.standing.clear_recollection();
+        self.dispatch(Event::Forget(scope.clone()));
+        let apps = self.prefs.saved().apps;
+        self.edit_memory(|store| store.forget_by(&scope, apps, now_secs()));
     }
 
     pub(super) fn forget_last_item(&mut self) {

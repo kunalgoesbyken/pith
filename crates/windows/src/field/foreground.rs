@@ -1,7 +1,7 @@
 use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow};
+use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, IsWindow};
 
-use crate::host::process::{process_name, window_pid};
+use crate::host::process::{process_name, window_pid, window_title};
 
 const SHELL_CLASSES: [&str; 5] = [
     "Shell_TrayWnd",
@@ -24,6 +24,7 @@ pub fn is_shell(hwnd: HWND) -> bool {
 #[derive(Default)]
 pub struct Foreground {
     window: isize,
+    last: isize,
 }
 
 impl Foreground {
@@ -37,6 +38,13 @@ impl Foreground {
         if pid == std::process::id() || is_shell(hwnd) {
             return None;
         }
-        process_name(pid)
+        let name = process_name(pid)?;
+        self.last = self.window;
+        Some(name)
+    }
+
+    pub fn title(&self) -> Option<String> {
+        let hwnd = HWND(self.last as _);
+        (self.last != 0 && unsafe { IsWindow(Some(hwnd)) }.as_bool()).then(|| window_title(hwnd))
     }
 }

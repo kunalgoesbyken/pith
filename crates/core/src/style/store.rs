@@ -56,8 +56,8 @@ impl StyleStore {
             .map(drop)
     }
 
-    pub fn forget_blocked(&mut self, config: &Config) -> Result<bool, String> {
-        self.forgetting(|memory| memory.forget_blocked(config))
+    pub fn forget_excluded(&mut self, config: &Config) -> Result<bool, String> {
+        self.forgetting(|memory| memory.forget_excluded(config))
     }
 
     pub fn erase(&mut self) -> Result<(), String> {

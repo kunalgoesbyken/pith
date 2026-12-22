@@ -187,8 +187,8 @@ impl StyleMemory {
         true
     }
 
-    pub fn forget_blocked(&mut self, config: &Config) -> bool {
-        self.retain(|kept| !config.is_blocked(&kept.app))
+    pub fn forget_excluded(&mut self, config: &Config) -> bool {
+        self.retain(|kept| !config.is_blocked(&kept.app) && config.remembers(&kept.app))
     }
 
     pub fn clear(&mut self) {
@@ -397,7 +397,7 @@ app = "slack"
             blocked_apps: vec!["slack".into()],
             ..Config::default()
         };
-        assert!(memory.forget_blocked(&config));
+        assert!(memory.forget_excluded(&config));
         assert_eq!(counts(&memory), (1, vec![("priya".into(), 1)]));
     }
 }

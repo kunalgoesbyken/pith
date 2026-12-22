@@ -4,6 +4,7 @@ use std::time::Instant;
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::RAW_CHARS;
+use super::words::{has_code_word, has_secret_term};
 use crate::context::nearby::plain;
 use crate::style::is_personal;
 use crate::{Config, FieldSnapshot, LINE_BREAKS};
@@ -17,35 +18,6 @@ const MIN_CODE_DIGITS: usize = 4;
 const LETTERS_PER_SYMBOL: usize = 3;
 const OPAQUE_WORD_CHARS: usize = 40;
 const OPAQUE_MIXED_CHARS: usize = 24;
-const GUARDED_TITLES: &[&str] = &[
-    "incognito",
-    "(guest)",
-    "inprivate",
-    "private browsing",
-    "private window",
-    "sign in",
-    "sign-in",
-    "signin",
-    "log in",
-    "log-in",
-    "login",
-    "password",
-    "passcode",
-    "verification code",
-    "two-factor",
-];
-const SECRET_CUES: &[&str] = &[
-    "password",
-    "passcode",
-    "secret",
-    "api key",
-    "private key",
-    "verification code",
-    "security code",
-    "one-time",
-];
-const SECRET_WORDS: &[&str] = &["otp", "pin", "cvv", "cvc"];
-const CODE_WORD: &str = "code";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Glimpse {
@@ -56,17 +28,12 @@ pub struct Glimpse {
     pub window: isize,
 }
 
-pub fn is_private_title(title: &str) -> bool {
-    let lowered = title.to_lowercase();
-    GUARDED_TITLES.iter().any(|marker| lowered.contains(marker))
-}
-
 pub(crate) fn may_keep(field: &FieldSnapshot, text: &str) -> bool {
     !field.private_window && !looks_secret(text)
 }
 
 pub(crate) fn is_guarded(config: &Config, app: &str, title: &str) -> bool {
-    config.is_blocked(app) || is_private_title(title)
+    config.is_blocked(app) || !config.remembers(app) || config.is_private_window(title)
 }
 
 pub fn admits(config: &Config, app: &str, title: &str) -> bool {
@@ -84,7 +51,7 @@ pub fn may_look(config: &Config, app: &str, title: &str) -> bool {
 fn longest_digit_run(text: &str) -> usize {
     let (mut best, mut run, mut joined) = (0, 0, false);
     for c in text.chars() {
-        if c.is_ascii_digit() {
+        if c.is_numeric() {
             run += 1;
             joined = false;
             best = best.max(run);
@@ -116,23 +83,15 @@ fn is_address(word: &str) -> bool {
 }
 
 pub(crate) fn looks_secret(text: &str) -> bool {
-    let lowered = text.to_lowercase();
     text.contains("://")
         || longest_digit_run(text) > MAX_DIGIT_RUN
         || text.split_whitespace().any(is_opaque)
-        || SECRET_CUES.iter().any(|cue| lowered.contains(cue))
-        || lowered
-            .unicode_words()
-            .any(|word| SECRET_WORDS.contains(&word))
+        || has_secret_term(text)
 }
 
 fn looks_credential(text: &str) -> bool {
     text.split_whitespace().any(is_address)
-        || (longest_digit_run(text) >= MIN_CODE_DIGITS
-            && text
-                .to_lowercase()
-                .unicode_words()
-                .any(|word| word == CODE_WORD))
+        || (longest_digit_run(text) >= MIN_CODE_DIGITS && has_code_word(text))
 }
 
 pub(crate) fn looks_confidential(text: &str) -> bool {

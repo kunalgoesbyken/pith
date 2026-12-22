@@ -240,6 +240,7 @@ fn click(window: HWND, id: i32) {
         Action::Record(binding, slot) => begin_recording(window, binding, slot),
         Action::SaveAbout => save_about(window),
         Action::SaveCalendar => save_calendar(window),
+        Action::SaveHidden => save_hidden(window),
         Action::ChooseCalendarFile => choose_calendar_file(window),
         Action::ForgetLine(index) => forget_line(window, index),
         Action::ReviewImport => review_import(window),
@@ -249,6 +250,14 @@ fn click(window: HWND, id: i32) {
         Action::ChooseApp => {
             let config = read(|model| model.config.clone());
             if let Some(setting) = config.and_then(|config| picker::choose_app(window, id, &config))
+            {
+                apply(window, setting);
+            }
+        }
+        Action::ChooseHiddenApp => {
+            let config = read(|model| model.config.clone());
+            if let Some(setting) =
+                config.and_then(|config| picker::choose_hidden_app(window, id, &config))
             {
                 apply(window, setting);
             }
@@ -302,7 +311,13 @@ fn restyle_fields(window: HWND) {
     let Some((theme, scale)) = read(|model| (model.theme, model.scale)) else {
         return;
     };
-    for field in [Field::Facts, Field::Paste, Field::Search, Field::Calendar] {
+    for field in [
+        Field::Facts,
+        Field::Paste,
+        Field::Search,
+        Field::Calendar,
+        Field::Hide,
+    ] {
         field::style(field_control(window, field), &theme, scale);
     }
 }
@@ -326,6 +341,14 @@ fn save_calendar(window: HWND) {
         set_field_text(window, Field::Calendar, "");
     }
     dispatch(window, UiEvent::SetCalendar(link));
+}
+
+fn save_hidden(window: HWND) {
+    let word = field::text(field_control(window, Field::Hide));
+    if !word.trim().is_empty() {
+        set_field_text(window, Field::Hide, "");
+        apply(window, Setting::HideTitle(word));
+    }
 }
 
 fn choose_calendar_file(window: HWND) {

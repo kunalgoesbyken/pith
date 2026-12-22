@@ -50,7 +50,7 @@ impl App {
             log(&format!("config.toml not repaired: {error}"));
             self.presenter.notify("Pith could not reset config.toml.");
         }
-        self.forget_blocked_style();
+        self.forget_excluded_style();
         self.forget_excluded_memory();
         self.applied(&before);
     }
@@ -58,7 +58,7 @@ impl App {
     pub(super) fn change(&mut self, setting: Setting) {
         let before = self.prefs.saved().clone();
         self.prefs.apply(&setting);
-        self.forget_blocked_style();
+        self.forget_excluded_style();
         self.forget_excluded_memory();
         if let Setting::GhostOpacity(_) = setting {
             self.overlay.set_opacity(self.prefs.saved().ghost_opacity);

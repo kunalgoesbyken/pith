@@ -1,7 +1,6 @@
 use super::nearby::{Nearby, RawCue};
 use super::title;
 use crate::config::Config;
-use crate::recent::is_private_title;
 use crate::render::color::Rgb;
 use crate::render::placement::Placement;
 use crate::style::Recipient;
@@ -87,7 +86,7 @@ impl FieldSnapshot {
             has_selection: parts.has_selection,
             is_password: parts.is_password,
             composing: parts.composing,
-            private_window: parts.private_window || is_private_title(&parts.window_title),
+            private_window: parts.private_window || config.is_private_window(&parts.window_title),
             language: parts.language,
             placement: parts.placement,
             style: parts.style,

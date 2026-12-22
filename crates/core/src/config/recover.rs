@@ -8,12 +8,13 @@ use crate::apps::AppCatalog;
 use crate::files::{expire_copies, remove_if_present, reserve_aside, write_atomically};
 use crate::log::log;
 
-const PRIVACY_LISTS: [&str; 5] = [
+const PRIVACY_LISTS: [&str; 6] = [
     "blocked_apps",
     "apps_mode",
     "only_apps",
     "memory_skip_apps",
     "memory_unused_apps",
+    "private_titles",
 ];
 const REASON_CHARS: usize = 140;
 const NOT_KEPT: &str = "an entry could not be kept, add it again in Settings";

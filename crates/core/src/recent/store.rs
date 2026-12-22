@@ -1,15 +1,17 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::Instant;
 
 use super::WINDOW;
 use super::glimpse::{Glimpse, admits, may_ask, snippets};
 use super::rank::terms;
-use crate::Config;
 use crate::context::title;
+use crate::memory::{Forgetting, Item};
 use crate::sources::SNIPPETS_PER_ENTRY;
+use crate::{AppCatalog, Config};
 
 const MAX_WINDOWS: usize = 16;
 const MAX_TEXT_BYTES: usize = 64 * 1024;
+const MAX_FORGOTTEN: usize = 2000;
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Snippet {
@@ -101,6 +103,7 @@ impl Window {
 #[derive(Default)]
 pub struct Recent {
     windows: Vec<Window>,
+    forgotten: VecDeque<String>,
 }
 
 impl Recent {
@@ -132,11 +135,55 @@ impl Recent {
         self.windows.len() != before
     }
 
-    pub fn forget_blocked(&mut self, config: &Config) -> bool {
+    pub fn forget_excluded(&mut self, config: &Config) -> bool {
         let before = self.windows.len();
-        self.windows
-            .retain(|window| !config.is_blocked(&window.app));
+        self.windows.retain(|window| {
+            !config.is_blocked(&window.app)
+                && config.remembers(&window.app)
+                && !config.hides_title(&window.title)
+        });
         self.windows.len() != before
+    }
+
+    pub fn forget(&mut self, scope: &Forgetting, apps: &AppCatalog, now: Instant) -> bool {
+        let before = self.windows.len() + self.snippet_count();
+        let texts = scope.text_keys();
+        let mut gone: Vec<String> = texts.clone();
+        for window in &mut self.windows {
+            let whole = scope.covers_place(apps, &window.app, &window.title)
+                || window
+                    .at
+                    .is_some_and(|at| scope.covers_age(now.saturating_duration_since(at)));
+            if whole {
+                gone.extend(
+                    window
+                        .snippets
+                        .iter()
+                        .map(|snippet| Item::key_of(&snippet.text)),
+                );
+                window.snippets.clear();
+            } else if !texts.is_empty() {
+                window
+                    .snippets
+                    .retain(|snippet| !texts.contains(&Item::key_of(&snippet.text)));
+            }
+        }
+        self.windows.retain(|window| !window.snippets.is_empty());
+        for key in gone {
+            self.forgotten.retain(|kept| *kept != key);
+            self.forgotten.push_back(key);
+        }
+        while self.forgotten.len() > MAX_FORGOTTEN {
+            self.forgotten.pop_front();
+        }
+        self.windows.len() + self.snippet_count() != before
+    }
+
+    fn snippet_count(&self) -> usize {
+        self.windows
+            .iter()
+            .map(|window| window.snippets.len())
+            .sum()
     }
 
     pub fn see(&mut self, glimpse: Glimpse, config: &Config) {
@@ -168,6 +215,7 @@ impl Recent {
         let snippets: Vec<Snippet> = snippets(&glimpse.text)
             .into_iter()
             .filter(|snippet| !known.contains(&snippet.to_lowercase()))
+            .filter(|snippet| !self.forgotten.contains(&Item::key_of(snippet)))
             .map(Snippet::new)
             .collect();
         self.windows.retain(|window| !same(window));

@@ -3,7 +3,7 @@ use super::nearby::{echo_tail, echoes, plain, repeats};
 const MAX_TITLE_CHARS: usize = 200;
 pub(crate) const SEPARATORS: [&str; 4] = [" - ", " \u{2013} ", " \u{2014} ", " | "];
 
-pub(crate) fn key(raw: &str) -> String {
+pub fn key(raw: &str) -> String {
     let capped: String = raw.chars().take(MAX_TITLE_CHARS).collect();
     clean(&capped, "")
 }

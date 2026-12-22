@@ -385,18 +385,17 @@ fn rank<'a>(
         documents: Vec::new(),
         scored: Vec::new(),
     };
+    let reuses = config.uses_memory_in(&field.app);
     let fresh = fresh.map(|fresh| fresh.live(now)).into_iter().flatten();
-    let recent = config
-        .uses_recent()
+    let recent = (reuses && config.uses_recent())
         .then(|| recent.live(now))
         .into_iter()
         .flatten();
     let standing = config.uses_about().then(|| about.window()).into_iter();
     let clock = unix_now();
-    let recalls = config.uses_memory() && config.uses_memory_in(&field.app);
+    let recalls = reuses && config.uses_memory();
     let remembered = recalls.then(|| memory.windows(clock)).into_iter().flatten();
-    let connected = config
-        .uses_memory_in(&field.app)
+    let connected = reuses
         .then(|| memory.connected(config, clock))
         .into_iter()
         .flatten();

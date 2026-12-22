@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use pith_core::{
     AFTER_CHARS, Config, FieldParts, FieldSnapshot, NearbyCache, Rect, SelectOutcome, Surrounding,
-    TextStyle, is_private_title, is_redacted, is_rtl, log_app, log_once, only_closers_after, place,
+    TextStyle, is_redacted, is_rtl, log_app, log_once, only_closers_after, place,
 };
 use windows::Win32::Foundation::{E_FAIL, HWND};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
@@ -554,7 +554,7 @@ fn scintilla_snapshot(
             has_selection: caret.position != caret.anchor,
             is_password,
             composing: false,
-            private_window: config.uses_memory() && is_private_title(&title),
+            private_window: config.watches_private_windows() && config.is_private_window(&title),
             language: input_language(target.root),
             placement: place(Some(caret_area), scintilla::bounds(hwnd), &work_areas()),
             style: TextStyle::default(),
@@ -782,12 +782,12 @@ fn read(
             .filter(|text| only_closers_after(&text.after))
             .and_then(|_| after_color(&caret, bounds.as_ref()));
         let title = window_title(root);
-        let private_window = config.keeps_typed_text()
-            && (is_private_title(&title)
+        let private_window = config.watches_private_windows()
+            && (config.is_private_window(&title)
                 || automation
                     .ElementFromHandle(root)
                     .and_then(|window| window.CurrentName())
-                    .is_ok_and(|name| is_private_title(&name.to_string())));
+                    .is_ok_and(|name| config.is_private_window(&name.to_string())));
         let own_window = matches!(source, Source::Focused) && pid == own_pid;
         let cues = if redacted || own_window || pid != owner || !config.uses_nearby() {
             held.nearby.clear();

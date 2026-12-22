@@ -152,6 +152,12 @@ pub struct Overview {
     pub people: Vec<PersonLine>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ForgetSpan {
+    Hour,
+    Today,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UiEvent {
     Apply(Setting),
@@ -174,6 +180,9 @@ pub enum UiEvent {
     KeepNoticed(String),
     DropNoticed(String),
     ForgetMemory(String),
+    ForgetMemories(Vec<String>),
+    ForgetWindow { app: String, title: String },
+    ForgetLast(ForgetSpan),
     ForgetAllMemory,
     ExportMemory(PathBuf),
     RetryMeaning,

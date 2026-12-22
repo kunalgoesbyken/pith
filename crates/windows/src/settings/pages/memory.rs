@@ -4,7 +4,7 @@ use super::super::UiEvent;
 use super::super::action::Action;
 use super::super::layout::{Field, Item, Row, Sheet, Voice};
 use super::super::model::Model;
-use super::super::{MeaningView, MemoryLine};
+use super::super::{ForgetSpan, MeaningView, MemoryLine};
 use super::privacy::event_row;
 use super::style::clipped;
 use super::{notice, switch};
@@ -15,14 +15,6 @@ const ROWS_PER_PAGE: usize = 6;
 const USE: &str = "Remembers sentences you write and short notes from windows you use, for 30 days. Encrypted to your Windows account. Other programs running as you could still read it. Never sent anywhere.";
 
 const MEANING: &str = "Also finds notes that mean the same with different words. Downloads a 31 MB model once and works on English text. Without it, search uses words only.";
-
-const APPS: &str = "Each app gets two choices: whether Pith saves from it, and whether suggestions in it use what was saved.";
-
-const REMEMBER: &str = "Turn off to forget what it saved from this app and stop saving more.";
-
-const NOT_REMEMBERED: &str = "Nothing is saved from this app. Turn on to save from it again.";
-
-const USE_IN_APP: &str = "Turn off to keep saved text out of suggestions in this app. It still saves, and other apps can still use it.";
 
 const EXPORT: &str = "Saves every item as a JSON file. The file is plain text, not encrypted, so anyone who opens it can read it.";
 
@@ -61,87 +53,6 @@ fn meaning_rows(model: &Model) -> Vec<Row> {
     rows
 }
 
-fn app_names(model: &Model) -> Vec<String> {
-    let config = &model.config;
-    let named = model
-        .overview
-        .memory
-        .lines
-        .iter()
-        .map(|line| &line.app)
-        .chain(&config.memory_skip_apps)
-        .chain(&config.memory_unused_apps);
-    let mut apps: Vec<String> = Vec::new();
-    for app in named {
-        if !config.apps.is_listed(&apps, app) {
-            apps.push(app.clone());
-        }
-    }
-    apps
-}
-
-fn saved_in(model: &Model, app: &str) -> usize {
-    model
-        .overview
-        .memory
-        .lines
-        .iter()
-        .filter(|line| model.config.apps.same_app(&line.app, app))
-        .count()
-}
-
-fn remember_row(model: &Model, app: &str) -> Row {
-    let name = model.config.apps.display_name(app);
-    let title = format!("Remember from {name}");
-    let remembers = model.config.remembers(app);
-    let caption = if remembers {
-        let saved = saved_in(model, app);
-        let items = if saved == 1 {
-            "1 item".to_string()
-        } else {
-            format!("{saved} items")
-        };
-        format!("{items} saved. {REMEMBER}")
-    } else {
-        NOT_REMEMBERED.to_string()
-    };
-    Row::titled(&title)
-        .caption(&caption)
-        .control(switch(&title, remembers, |on| {
-            if on {
-                Setting::MemoryUnskip(app.to_string())
-            } else {
-                Setting::MemorySkip(app.to_string())
-            }
-        }))
-}
-
-fn use_row(model: &Model, app: &str) -> Row {
-    let name = model.config.apps.display_name(app);
-    let title = format!("Use memory in {name}");
-    let uses = model.config.uses_memory_in(app);
-    Row::titled(&title)
-        .caption(USE_IN_APP)
-        .control(switch(&title, uses, |on| {
-            if on {
-                Setting::MemoryReuse(app.to_string())
-            } else {
-                Setting::MemoryUnuse(app.to_string())
-            }
-        }))
-}
-
-fn app_rows(model: &Model) -> Vec<Row> {
-    let rows: Vec<Row> = app_names(model)
-        .iter()
-        .flat_map(|app| [remember_row(model, app), use_row(model, app)])
-        .collect();
-    if rows.is_empty() {
-        return vec![Row::titled("No apps yet").caption(APPS)];
-    }
-    rows
-}
-
 fn line_row(apps: &AppCatalog, line: &MemoryLine) -> Row {
     let title = clipped(&line.text);
     let verb = match line.kind {
@@ -161,7 +72,18 @@ fn line_row(apps: &AppCatalog, line: &MemoryLine) -> Row {
         Action::Emit(UiEvent::ForgetMemory(line.text.clone())),
     )
     .named(&format!("Delete {title}"));
-    Row::titled(&title).caption(&caption).control(delete)
+    let window = Item::button(
+        "Forget window",
+        Tone::Standard,
+        Action::Emit(UiEvent::ForgetWindow {
+            app: line.app.clone(),
+            title: line.title.clone(),
+        }),
+    )
+    .named(&format!("Forget window of {title}"));
+    Row::titled(&title)
+        .caption(&caption)
+        .buttons(vec![delete, window])
 }
 
 fn pager_row(page: usize, pages: usize) -> Row {
@@ -174,10 +96,16 @@ fn pager_row(page: usize, pages: usize) -> Row {
     ])
 }
 
-fn remembered_rows(model: &Model) -> Vec<Row> {
-    let lines = &model.overview.memory.lines;
-    let searching = model.memory_query.split_whitespace().next().is_some();
-    let found: Vec<&MemoryLine> = lines
+fn searching(model: &Model) -> bool {
+    model.memory_query.split_whitespace().next().is_some()
+}
+
+fn found_lines(model: &Model) -> Vec<&MemoryLine> {
+    let searching = searching(model);
+    model
+        .overview
+        .memory
+        .lines
         .iter()
         .filter(|line| {
             !searching || {
@@ -188,7 +116,19 @@ fn remembered_rows(model: &Model) -> Vec<Row> {
                 )
             }
         })
-        .collect();
+        .collect()
+}
+
+fn shown_texts(model: &Model) -> Vec<String> {
+    found_lines(model)
+        .into_iter()
+        .map(|line| line.text.clone())
+        .collect()
+}
+
+fn remembered_rows(model: &Model) -> Vec<Row> {
+    let lines = &model.overview.memory.lines;
+    let found = found_lines(model);
     if lines.is_empty() {
         return vec![Row::titled("Nothing yet").caption(EMPTY)];
     }
@@ -225,8 +165,10 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
     sheet.list(switches);
     notice(model, sheet);
     super::sources::build(model, sheet);
-    sheet.heading("Apps");
-    sheet.list(app_rows(model));
+    sheet.note(
+        "Set an app apart, or keep a window out, in Apps.",
+        Voice::Quiet,
+    );
     sheet.heading("What Pith remembers");
     sheet.list(vec![Row::titled("Search").caption(SEARCH)]);
     sheet.field((Field::Search, "Search memory"), "", 1);
@@ -241,10 +183,34 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
         ),
     ]);
     sheet.heading("Forget");
-    sheet.list(vec![event_row(
+    let mut forget = vec![
+        event_row(
+            "Forget the last hour",
+            "Removes everything saved or shown in the last hour, here and in Recent work.",
+            ("Forget hour", Tone::Standard),
+            UiEvent::ForgetLast(ForgetSpan::Hour),
+        ),
+        event_row(
+            "Forget today",
+            "Removes everything saved or shown since midnight, here and in Recent work.",
+            ("Forget today", Tone::Standard),
+            UiEvent::ForgetLast(ForgetSpan::Today),
+        ),
+    ];
+    let shown = shown_texts(model);
+    if searching(model) && !shown.is_empty() {
+        forget.push(event_row(
+            "Forget all search results",
+            &format!("Removes the {} items that match this search.", shown.len()),
+            ("Forget results", Tone::Danger),
+            UiEvent::ForgetMemories(shown),
+        ));
+    }
+    forget.push(event_row(
         "Forget everything",
         &format!("Removes all {count} items and the saved file."),
         ("Forget all", Tone::Danger),
         UiEvent::ForgetAllMemory,
-    )]);
+    ));
+    sheet.list(forget);
 }

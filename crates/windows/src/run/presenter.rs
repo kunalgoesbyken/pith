@@ -292,6 +292,10 @@ impl Presenter {
             .any(|window| unsafe { IsDialogMessageW(window, message) }.as_bool())
     }
 
+    pub fn foreground_title(&self) -> Option<String> {
+        self.foreground.title()
+    }
+
     pub fn next_tray_event(&self) -> Option<TrayEvent> {
         self.tray.as_ref().and_then(Tray::poll)
     }

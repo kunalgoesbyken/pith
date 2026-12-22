@@ -173,6 +173,7 @@ impl Standing {
             memory: prefs.saved().uses_memory(),
             memory_pause: prefs.shown_memory_pause(),
             forget: self.forget_choice(Instant::now()),
+            window: self.app().is_some(),
         }
     }
 }

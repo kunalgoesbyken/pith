@@ -11,10 +11,12 @@ pub enum Field {
     Paste,
     Search,
     Calendar,
+    Hide,
 }
 
 const FACTS_HINT: &str = "I live in Bengaluru\nMy manager is Priya\nSign-off: Thanks, Kunal";
 const PASTE_HINT: &str = "Paste the list here";
+const HIDE_HINT: &str = "A word in the window title, like bank or payslip";
 const CALENDAR_HINT: &str = "Path to a .ics file or folder, or a private https calendar link";
 
 impl Field {
@@ -28,6 +30,7 @@ impl Field {
             Self::Paste => Some(PASTE_HINT),
             Self::Search => None,
             Self::Calendar => Some(CALENDAR_HINT),
+            Self::Hide => Some(HIDE_HINT),
         }
     }
 }

@@ -35,6 +35,8 @@ const MAX_THREADS: usize = 256;
 const MAX_TYPING_WPM: u32 = 500;
 const MAX_CONTEXT_TOKENS: u32 = 16_384;
 pub const MAX_TYPO_SKIP_WORDS: usize = 100;
+pub const MAX_PRIVATE_TITLES: usize = 100;
+pub const MAX_PRIVATE_TITLE_CHARS: usize = 120;
 const MAX_CONTEXT_CHARS: usize = 20_000;
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -148,6 +150,7 @@ pub struct Config {
     pub source_thunderbird: bool,
     pub memory_skip_apps: Vec<String>,
     pub memory_unused_apps: Vec<String>,
+    pub private_titles: Vec<String>,
     pub check_updates: bool,
 }
 
@@ -227,6 +230,7 @@ impl Default for Config {
             source_thunderbird: false,
             memory_skip_apps: Vec::new(),
             memory_unused_apps: Vec::new(),
+            private_titles: Vec::new(),
             check_updates: true,
         }
     }
@@ -237,6 +241,25 @@ fn shortest_decimal<S: serde::Serializer>(value: &f32, serializer: S) -> Result<
         Ok(decimal) => serializer.serialize_f64(decimal),
         Err(_) => serializer.serialize_f32(*value),
     }
+}
+
+pub(crate) fn tidy_title(word: &str) -> Option<String> {
+    let word: String = word.trim().chars().take(MAX_PRIVATE_TITLE_CHARS).collect();
+    let word = word.trim_end().to_string();
+    (!word.is_empty()).then_some(word)
+}
+
+fn tidy_titles(words: &[String]) -> Vec<String> {
+    let mut tidy: Vec<String> = Vec::new();
+    for word in words.iter().filter_map(|word| tidy_title(word)) {
+        if !tidy
+            .iter()
+            .any(|kept| kept.to_lowercase() == word.to_lowercase())
+        {
+            tidy.push(word);
+        }
+    }
+    tidy
 }
 
 impl Config {
@@ -362,6 +385,7 @@ impl Config {
         self.typo_skip_words
             .retain(|word| !word.trim().is_empty() && !word.contains(char::is_whitespace));
         self.typo_skip_words.truncate(MAX_TYPO_SKIP_WORDS);
+        self.private_titles = tidy_titles(&self.private_titles);
         self.model_path = self.model_path.filter(|p| !p.as_os_str().is_empty());
         self.models_dir = self.models_dir.filter(|p| !p.as_os_str().is_empty());
         self.nearby_tokens = self.nearby_tokens.min(self.context_tokens / 2);
@@ -490,8 +514,8 @@ impl Config {
         self.local(self.long_memory)
     }
 
-    pub fn keeps_typed_text(&self) -> bool {
-        self.uses_memory() || self.uses_style() || self.typo_fix
+    pub fn watches_private_windows(&self) -> bool {
+        self.uses_memory() || self.uses_style() || self.uses_fact_check() || self.typo_fix
     }
 
     pub fn uses_source(&self, kind: Kind) -> bool {

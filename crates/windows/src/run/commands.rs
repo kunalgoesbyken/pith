@@ -63,6 +63,9 @@ impl App {
             }
             UiEvent::ForgetAbout => self.confirm(Confirm::ForgetAbout),
             UiEvent::ForgetMemory(text) => self.forget_memory(&text),
+            UiEvent::ForgetMemories(texts) => self.forget_memories(texts),
+            UiEvent::ForgetWindow { app, title } => self.forget_window(&app, &title),
+            UiEvent::ForgetLast(span) => self.forget_last(span),
             UiEvent::ForgetAllMemory => self.confirm(Confirm::ForgetMemory),
             UiEvent::ExportMemory(path) => self.export_memory(&path),
             UiEvent::RetryMeaning => self.retry_meaning(),
@@ -107,6 +110,7 @@ impl App {
             TrayCommand::ResumeMemory => self.resume_memory(),
             TrayCommand::ForgetItem => self.forget_last_item(),
             TrayCommand::ForgetApp => self.forget_last_app(),
+            TrayCommand::KeepNothing => self.keep_nothing_from_window(),
             TrayCommand::Open => self.presenter.open_settings(&self.prefs),
             TrayCommand::Retry => self.retry_model(),
             TrayCommand::Quit => return true,

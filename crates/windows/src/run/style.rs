@@ -92,10 +92,10 @@ impl App {
         self.style_changed();
     }
 
-    pub(super) fn forget_blocked_style(&mut self) {
+    pub(super) fn forget_excluded_style(&mut self) {
         if self
             .style
-            .edit(|store| store.forget_blocked(self.prefs.saved()))
+            .edit(|store| store.forget_excluded(self.prefs.saved()))
         {
             self.style_changed();
         }

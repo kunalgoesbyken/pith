@@ -31,7 +31,8 @@ impl App {
             TrayCommand::PauseMemory(_)
             | TrayCommand::ResumeMemory
             | TrayCommand::ForgetItem
-            | TrayCommand::ForgetApp => {}
+            | TrayCommand::ForgetApp
+            | TrayCommand::KeepNothing => {}
             TrayCommand::Open => self.open_settings(),
             TrayCommand::Retry => self.retry_model(),
             TrayCommand::Quit => return Flow::Stop,
@@ -164,7 +165,7 @@ impl App {
             return;
         };
         self.prefs.apply(&setting);
-        self.forget_blocked_style();
+        self.forget_excluded_style();
         self.sync();
     }
 

@@ -15,7 +15,7 @@ pub(super) fn open(
     let mut store = StyleStore::open(data_dir?.join(STYLE_FILE), Box::new(PlainVault), apps)
         .inspect_err(|error| log(&format!("style not loaded, not learning: {error}")))
         .ok()?;
-    if let Err(error) = store.forget_blocked(config) {
+    if let Err(error) = store.forget_excluded(config) {
         log(&format!("style not saved: {error}"));
     }
     Some(store)
@@ -30,9 +30,9 @@ impl App {
         self.share_style();
     }
 
-    pub(super) fn forget_blocked_style(&mut self) {
+    pub(super) fn forget_excluded_style(&mut self) {
         let Some(store) = &mut self.style else { return };
-        match store.forget_blocked(self.prefs.saved()) {
+        match store.forget_excluded(self.prefs.saved()) {
             Ok(true) => self.share_style(),
             Ok(false) => {}
             Err(error) => log(&format!("style not saved: {error}")),

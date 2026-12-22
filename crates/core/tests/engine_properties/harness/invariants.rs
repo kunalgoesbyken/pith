@@ -464,6 +464,7 @@ impl Harness {
             | Event::Memory(_)
             | Event::Seen(_)
             | Event::Wipe
+            | Event::Forget(_)
             | Event::ReplaceTimedOut(_) => {}
         }
         self.check_dismissal(&event, scheduled_now);

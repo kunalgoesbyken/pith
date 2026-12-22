@@ -3,8 +3,9 @@ pub(crate) mod update;
 use std::cell::{Cell, RefCell};
 
 use pith_core::{
-    FORGET_ITEM_LABEL, FORGET_MENU_LABEL, PAUSE_MEMORY_LABEL, PauseSpan, QUIT_LABEL, RESUME_LABEL,
-    RETRY_LABEL, Reach, TrayCommand, TrayView, auto_paused_label, log_once, menu_line, render_mark,
+    FORGET_ITEM_LABEL, FORGET_MENU_LABEL, KEEP_NOTHING_LABEL, PAUSE_MEMORY_LABEL, PauseSpan,
+    QUIT_LABEL, RESUME_LABEL, RETRY_LABEL, Reach, TrayCommand, TrayView, auto_paused_label,
+    log_once, menu_line, render_mark,
 };
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -79,6 +80,7 @@ pub struct Tray {
     forgotten: MenuItem,
     forget_item: MenuItem,
     forget_app: MenuItem,
+    keep_nothing: MenuItem,
     app: MenuItem,
     app_timed: MenuItem,
     update: MenuItem,
@@ -125,6 +127,7 @@ impl Tray {
         let forgotten = MenuItem::new("", false, None);
         let forget_item = MenuItem::new(FORGET_ITEM_LABEL, true, None);
         let forget_app = MenuItem::new("", true, None);
+        let keep_nothing = MenuItem::new(KEEP_NOTHING_LABEL, false, None);
         let app = MenuItem::new(TrayView::default().app_label(), false, None);
         let app_timed = MenuItem::new(TrayView::default().timed_label(), false, None);
         let update = MenuItem::new(Update::default().label(), true, None);
@@ -146,6 +149,7 @@ impl Tray {
         forget.append(&forget_item).ok()?;
         forget.append(&forget_app).ok()?;
         menu.append(&forget).ok()?;
+        menu.append(&keep_nothing).ok()?;
         menu.append(&PredefinedMenuItem::separator()).ok()?;
         menu.append(&app).ok()?;
         menu.append(&app_timed).ok()?;
@@ -175,6 +179,7 @@ impl Tray {
             forgotten,
             forget_item,
             forget_app,
+            keep_nothing,
             app,
             app_timed,
             update,
@@ -245,6 +250,9 @@ impl Tray {
                 self.forget_app
                     .set_text(choice.app_label().replace('&', "&&"));
             }
+        }
+        if before.is_none_or(|old| old.view.window != view.window) {
+            self.keep_nothing.set_enabled(view.window);
         }
         if before.is_none_or(|old| old.view.foreground != view.foreground) {
             self.app.set_text(menu_text(&view.app_label()));
@@ -329,6 +337,8 @@ impl Tray {
             Some(TrayCommand::ForgetItem)
         } else if id == self.forget_app.id() {
             Some(TrayCommand::ForgetApp)
+        } else if id == self.keep_nothing.id() {
+            Some(TrayCommand::KeepNothing)
         } else if id == self.retry.id() {
             Some(TrayCommand::Retry)
         } else if id == self.app.id() {

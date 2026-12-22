@@ -1,6 +1,26 @@
 use super::setting::Setting;
-use super::{AppsMode, Config, MAX_TYPO_SKIP_WORDS};
+use super::{AppsMode, Config, MAX_PRIVATE_TITLES, MAX_TYPO_SKIP_WORDS, tidy_title};
 use crate::apps::{Access, Surface, app_name};
+use crate::recent::is_private_title;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppText {
+    Normal,
+    NotKept,
+    Private,
+}
+
+impl AppText {
+    pub const ALL: [Self; 3] = [Self::Normal, Self::NotKept, Self::Private];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Normal => "Normal",
+            Self::NotKept => "Not kept",
+            Self::Private => "Private",
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppChoice {
@@ -105,6 +125,78 @@ impl Config {
 
     pub fn reuse_memory(&mut self, app: &str) -> bool {
         self.apps.remove_listed(&mut self.memory_unused_apps, app)
+    }
+
+    pub fn app_text(&self, app: &str) -> Option<AppText> {
+        match (!self.remembers(app), !self.uses_memory_in(app)) {
+            (false, false) => Some(AppText::Normal),
+            (true, false) => Some(AppText::NotKept),
+            (true, true) => Some(AppText::Private),
+            (false, true) => None,
+        }
+    }
+
+    pub fn set_app_text(&mut self, app: &str, level: AppText) -> bool {
+        let before = (
+            self.memory_skip_apps.clone(),
+            self.memory_unused_apps.clone(),
+        );
+        match level {
+            AppText::Normal => {
+                self.unskip_memory(app);
+                self.reuse_memory(app);
+            }
+            AppText::NotKept => {
+                self.skip_memory(app);
+                self.reuse_memory(app);
+            }
+            AppText::Private => {
+                self.skip_memory(app);
+                self.unuse_memory(app);
+            }
+        }
+        before
+            != (
+                self.memory_skip_apps.clone(),
+                self.memory_unused_apps.clone(),
+            )
+    }
+
+    pub fn hides_title(&self, title: &str) -> bool {
+        let lowered = title.to_lowercase();
+        self.private_titles
+            .iter()
+            .any(|word| lowered.contains(&word.to_lowercase()))
+    }
+
+    pub fn is_private_window(&self, title: &str) -> bool {
+        is_private_title(title) || self.hides_title(title)
+    }
+
+    pub fn lists_title(&self, word: &str) -> bool {
+        let lowered = word.trim().to_lowercase();
+        self.private_titles
+            .iter()
+            .any(|kept| kept.to_lowercase() == lowered)
+    }
+
+    pub fn hide_title(&mut self, word: &str) -> bool {
+        let Some(word) = tidy_title(word) else {
+            return false;
+        };
+        if self.lists_title(&word) || self.private_titles.len() >= MAX_PRIVATE_TITLES {
+            return false;
+        }
+        self.private_titles.push(word);
+        true
+    }
+
+    pub fn show_title(&mut self, word: &str) -> bool {
+        let before = self.private_titles.len();
+        let lowered = word.trim().to_lowercase();
+        self.private_titles
+            .retain(|kept| kept.to_lowercase() != lowered);
+        self.private_titles.len() != before
     }
 
     pub fn block_app(&mut self, app: &str) -> bool {

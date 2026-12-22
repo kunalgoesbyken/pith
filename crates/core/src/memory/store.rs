@@ -2,14 +2,14 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::{Item, Kind, MAX_BYTES, MAX_ITEMS, Note, RETENTION, SAVED_PER_WINDOW};
-use crate::Config;
+use super::{Forgetting, Item, Kind, MAX_BYTES, MAX_ITEMS, Note, RETENTION, SAVED_PER_WINDOW};
 use crate::files::{
     ASIDE_KEPT, check_version, erase_owned, expire_asides, lenient, open_sealed, owns,
     remove_asides, save_sealed,
 };
 use crate::log::log;
 use crate::vault::Vault;
+use crate::{AppCatalog, Config};
 
 const VERSION: u32 = 1;
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
@@ -120,22 +120,49 @@ impl MemoryStore {
     }
 
     pub fn forget(&mut self, text: &str, now: u64) -> Result<bool, String> {
-        let key = Item::key_of(text);
-        let print = fingerprint(&key);
+        let scope = Forgetting::Text(vec![text.to_string()]);
+        self.forget_by(&scope, &AppCatalog::EMPTY, now)
+    }
+
+    pub fn forget_by(
+        &mut self,
+        scope: &Forgetting,
+        apps: &AppCatalog,
+        now: u64,
+    ) -> Result<bool, String> {
+        let mut keys = scope.text_keys();
+        keys.extend(
+            self.items
+                .iter()
+                .filter(|item| item.kind == Kind::Saw && scope.covers_item(apps, item, now))
+                .map(Item::key),
+        );
+        for key in keys {
+            self.tombstone(&key, now);
+        }
+        let changed =
+            self.change(|items| items.retain(|item| !scope.covers_item(apps, item, now)))?;
+        remove_asides(&self.path, false);
+        Ok(changed)
+    }
+
+    fn tombstone(&mut self, key: &str, now: u64) {
+        let print = fingerprint(key);
         self.gone.retain(|gone| gone.key != print);
         self.gone.push(Gone {
             key: print,
             at: now,
         });
         self.dirty = true;
-        let changed = self.change(|items| items.retain(|item| item.key() != key))?;
-        remove_asides(&self.path, false);
-        Ok(changed)
     }
 
     pub fn forget_excluded(&mut self, config: &Config) -> Result<bool, String> {
         let changed = self.change(|items| {
-            items.retain(|item| !config.is_blocked(&item.app) && config.remembers(&item.app))
+            items.retain(|item| {
+                !config.is_blocked(&item.app)
+                    && config.remembers(&item.app)
+                    && !config.hides_title(&item.title)
+            })
         })?;
         if changed {
             remove_asides(&self.path, false);

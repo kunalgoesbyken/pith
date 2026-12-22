@@ -177,7 +177,7 @@ impl Engine {
 
     fn apply_recent_policy(&mut self) {
         if self.config.uses_recent() {
-            self.recent.forget_blocked(&self.config);
+            self.recent.forget_excluded(&self.config);
             self.recall.get_mut().clear();
         } else {
             self.wipe_recent();
@@ -231,6 +231,14 @@ impl Engine {
                 }
                 self.recent.see(glimpse, &self.config);
                 self.recall.get_mut().clear();
+            }
+            Event::Forget(scope) => {
+                self.recent.forget(&scope, self.config.apps, Instant::now());
+                self.recall.get_mut().clear();
+                self.harvest.clear();
+                self.writer.clear();
+                self.reset(&mut out);
+                self.schedule(&mut out);
             }
             Event::Wipe => self.wipe_recent(),
             Event::SetConfig(config) => {

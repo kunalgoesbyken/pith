@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
+use super::access::AppText;
 use super::patch::{patch, read};
-use super::{MAX_GHOST_OPACITY, MIN_GHOST_OPACITY};
+use super::{MAX_GHOST_OPACITY, MAX_PRIVATE_TITLES, MIN_GHOST_OPACITY};
 use crate::files::{exclusive, write_atomically_held};
 use crate::input::keybind::ensure_bindable;
 use crate::sources::Kind;
@@ -120,6 +121,9 @@ pub enum Setting {
     MemoryUnskip(String),
     MemoryUnuse(String),
     MemoryReuse(String),
+    AppText(String, AppText),
+    HideTitle(String),
+    ShowTitle(String),
     CheckUpdates(bool),
     Suggestions(Suggestions),
     Length(Length),
@@ -200,6 +204,15 @@ impl Setting {
             Self::MemoryReuse(app) => {
                 config.reuse_memory(app);
             }
+            Self::AppText(app, level) => {
+                config.set_app_text(app, *level);
+            }
+            Self::HideTitle(word) => {
+                config.hide_title(word);
+            }
+            Self::ShowTitle(word) => {
+                config.show_title(word);
+            }
             Self::CheckUpdates(on) => config.check_updates = *on,
             Self::Suggestions(level) => level.apply(config),
             Self::Length(length) => length.apply(config),
@@ -250,6 +263,14 @@ impl Setting {
     pub fn checked(self, config: &Config) -> Result<Self, String> {
         if let Self::Bind(action, _, chord) = &self {
             ensure_bindable(*action, *chord)?;
+        }
+        if let Self::HideTitle(word) = &self
+            && config.private_titles.len() >= MAX_PRIVATE_TITLES
+            && !config.lists_title(word)
+        {
+            return Err(format!(
+                "Pith can keep {MAX_PRIVATE_TITLES} window words out. Remove one first."
+            ));
         }
         let mut next = config.clone();
         self.apply(&mut next);

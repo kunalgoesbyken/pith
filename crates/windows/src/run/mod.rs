@@ -222,7 +222,7 @@ impl App {
         }
         app.reader.poke();
         app.glance.set_config(&app.prefs.effective());
-        app.forget_blocked_style();
+        app.forget_excluded_style();
         app.style_changed();
         app.about_changed();
         app.forget_excluded_memory();

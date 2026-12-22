@@ -138,7 +138,7 @@ More in [Using Pith](docs/using-pith.md): the tray, the pill, typo fixes, nearby
 - Your style is off until you turn it on. Then the sentences stay on this PC, encrypted on Windows.
 - Dictation records from the microphone only while you hold its key (or after a tap locks it, until the next press or 60 seconds), keeps the sound in memory, never saves it, and never starts in a password field.
 - The network is used once for the model download, one more time for the 44 MB speech model if you turn on Dictation, and for update checks: when you click Check for updates, when Pith starts and once a day (switch it off in Settings, General). Only a copy installed with `pith-setup.exe` downloads and applies updates; the others show a notice.
-- Password fields, password managers and sign-in screens are never read.
+- Password fields and password managers are never read, and nothing is kept from sign-in screens.
 - On Windows, suggestions are hidden from screen sharing, screenshots and recordings by default (Settings, Privacy & data).
 - On Windows there is no always-on keyboard hook. For at most one second after you accept a suggestion, a short-lived one keeps the keys you type in that moment in order behind the inserted text. It passes every key on unchanged and never logs or saves it.
 - No telemetry.

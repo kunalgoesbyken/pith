@@ -1,7 +1,8 @@
 use std::time::{Duration, Instant};
 
 use pith_core::{
-    Action, CompletionRequest, Glimpse, Primer, Recalled, Setting, build_reply, estimate_tokens,
+    Action, AppText, CompletionRequest, Glimpse, Primer, Recalled, Setting, build_reply,
+    estimate_tokens,
 };
 use pith_windows::{Inbound, KeyAction, UiEvent};
 use windows::Win32::Foundation::{HWND, LPARAM};
@@ -141,6 +142,7 @@ pub(crate) fn reply_uses_recall(rig: &mut Rig) {
     recent(rig, &plain);
     memory(rig, &app, &plain);
     gates(rig, &app);
+    scopes(rig, &app);
     rig.apply(Setting::AboutYou(false));
     rig.apply(Setting::RecentWork(false));
     rig.apply(Setting::LongMemory(false));
@@ -249,6 +251,106 @@ fn memory(rig: &mut Rig, app: &str, plain: &str) {
         !prompt(&off).contains("Priya will ask her manager") && prompt(&off) == plain,
         format!("{:?}", prompt(&off)),
     );
+}
+
+fn recalled(rig: &mut Rig, needle: &str) -> bool {
+    open_thread(rig, REPLY_MESSAGE);
+    prompt(&ask(rig, "")).contains(needle)
+}
+
+fn expect_recalled(rig: &mut Rig, name: &str, wanted: bool) {
+    let used = recalled(rig, "Thursday 14 March");
+    rig.check(name, used == wanted, format!("used: {used}"));
+}
+
+fn scopes(rig: &mut Rig, app: &str) {
+    rig.apply(Setting::RecentWork(true));
+    rig.apply(Setting::LongMemory(true));
+    let window = "Calendar - Google Chrome";
+    let seen = |rig: &mut Rig, title: &str| {
+        rig.inbox.post(glimpse("chrome", title, RECENT_TEXT));
+        rig.settle(Duration::from_millis(900));
+    };
+    seen(rig, window);
+    expect_recalled(
+        rig,
+        "reply recall scopes: control, an ordinary window is used",
+        true,
+    );
+    rig.inbox.post(Inbound::Ui(UiEvent::ForgetAllMemory));
+    rig.apply(Setting::RecentWork(false));
+    rig.apply(Setting::RecentWork(true));
+    for title in [
+        "Kalender - Google Chrome (anonym)",
+        "Calendrier - Google Chrome (Navigation priv\u{e9}e)",
+        "Calendario - Google Chrome (inc\u{f3}gnito)",
+        "\u{65e5}\u{7a0b} - Google Chrome\u{ff08}\u{30b7}\u{30fc}\u{30af}\u{30ec}\u{30c3}\u{30c8} \u{30e2}\u{30fc}\u{30c9}\u{ff09}",
+        "Anmelden \u{2013} Kalender",
+        "passwords.txt - Notepad",
+    ] {
+        seen(rig, title);
+        expect_recalled(
+            rig,
+            &format!("reply recall scopes: a private or sign-in window is not read: {title}"),
+            false,
+        );
+    }
+    rig.apply(Setting::HideTitle("payroll".to_string()));
+    seen(rig, "Payroll March - Google Chrome");
+    expect_recalled(
+        rig,
+        "reply recall scopes: a window with a word from the private list is not read",
+        false,
+    );
+    rig.apply(Setting::ShowTitle("PAYROLL".to_string()));
+    seen(rig, "Payroll March - Google Chrome");
+    expect_recalled(
+        rig,
+        "reply recall scopes: removing the word, in any case, reads the window again",
+        true,
+    );
+    rig.apply(Setting::AppText("chrome".to_string(), AppText::NotKept));
+    expect_recalled(
+        rig,
+        "reply recall scopes: Not kept forgets what was kept from the app at once",
+        false,
+    );
+    seen(rig, window);
+    expect_recalled(
+        rig,
+        "reply recall scopes: Not kept keeps nothing new from the app",
+        false,
+    );
+    rig.apply(Setting::AppText("chrome".to_string(), AppText::Normal));
+    seen(rig, window);
+    rig.apply(Setting::AppText(app.to_string(), AppText::Private));
+    expect_recalled(
+        rig,
+        "reply recall scopes: a Private app gets nothing kept from other apps",
+        false,
+    );
+    rig.apply(Setting::AppText(app.to_string(), AppText::Normal));
+    expect_recalled(
+        rig,
+        "reply recall scopes: back to Normal, the app uses what was kept again",
+        true,
+    );
+    rig.inbox
+        .post(Inbound::Ui(UiEvent::ForgetMemory(RECENT_TEXT.to_string())));
+    rig.settle(Duration::from_millis(600));
+    expect_recalled(
+        rig,
+        "reply recall scopes: a forgotten line leaves Recent work at once",
+        false,
+    );
+    seen(rig, window);
+    expect_recalled(
+        rig,
+        "reply recall scopes: a forgotten line does not come back from the same window",
+        false,
+    );
+    rig.apply(Setting::RecentWork(false));
+    rig.apply(Setting::LongMemory(false));
 }
 
 fn gates(rig: &mut Rig, app: &str) {

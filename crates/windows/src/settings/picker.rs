@@ -1,4 +1,4 @@
-use pith_core::{AppsMode, Config, Setting};
+use pith_core::{AppText, AppsMode, Config, Setting};
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -128,4 +128,26 @@ pub fn choose_app(window: HWND, button: i32, config: &Config) -> Option<Setting>
         .into_iter()
         .nth(picked)
         .map(|(_, choice)| choice.setting)
+}
+
+pub fn choose_hidden_app(window: HWND, button: i32, config: &Config) -> Option<Setting> {
+    let apps: Vec<String> = running_apps()
+        .into_iter()
+        .filter(|app| config.app_text(app) != Some(AppText::NotKept))
+        .collect();
+    let labels: Vec<String> = apps
+        .iter()
+        .map(|app| config.apps.display_name(app))
+        .collect();
+    let mut bounds = RECT::default();
+    unsafe {
+        let _ = GetWindowRect(
+            GetDlgItem(Some(window), button).unwrap_or_default(),
+            &mut bounds,
+        );
+    }
+    let picked = choose(window, (bounds.left, bounds.bottom), &labels, NO_OTHER_APPS)?;
+    apps.into_iter()
+        .nth(picked)
+        .map(|app| Setting::AppText(app, AppText::NotKept))
 }

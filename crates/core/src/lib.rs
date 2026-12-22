@@ -24,6 +24,7 @@ pub use about::{
 };
 pub use apps::{Access, AppCatalog, AppIds, app_name};
 pub use civil::{civil_from_days, days_from_civil};
+pub use config::access::AppText;
 pub use config::catalog::{
     ACCURACY_CUTOFFS_PCT, MEASURED_THREADS, ModelEntry, ModelSpec, SPEED_CUTOFFS_MS,
 };
@@ -34,8 +35,8 @@ pub use config::setting::{
     Backend, IDLE_UNLOAD_CHOICES, Length, Setting, Suggestions, thread_choices,
 };
 pub use config::{
-    AppsMode, Config, InferenceRuntime, Keymap, MAX_GHOST_OPACITY, MAX_TYPO_SKIP_WORDS,
-    MIN_GHOST_OPACITY, TabAccepts, TriggerMode,
+    AppsMode, Config, InferenceRuntime, Keymap, MAX_GHOST_OPACITY, MAX_PRIVATE_TITLE_CHARS,
+    MAX_PRIVATE_TITLES, MAX_TYPO_SKIP_WORDS, MIN_GHOST_OPACITY, TabAccepts, TriggerMode,
 };
 pub use context::after_caret::only_closers_after;
 pub use context::budget::estimate_tokens;
@@ -44,6 +45,7 @@ pub use context::nearby::{CueKind, Nearby, NearbyCache, RawCue, WALK};
 pub use context::policy::{SkipReason, check};
 pub use context::prompt::{CompletionRequest, Gate, build, suggestion};
 pub use context::reply::{build_reply, reply_suggestion};
+pub use context::title::key as window_key;
 pub use engine::{Action, AskReport, Engine, Event, MAX_ASK_HITS, SelectOutcome};
 pub use files::{SetAside, erase_owned, expire_copies, set_aside_notice, take_set_aside};
 pub use input::chord::{Chord, Key};
@@ -53,7 +55,7 @@ pub use log::{
     log_panics, log_tail,
 };
 pub use memory::{
-    Embed, Item as MemoryItem, Kind as MemoryKind, Memory, MemoryStore, Note, age_text,
+    Embed, Forgetting, Item as MemoryItem, Kind as MemoryKind, Memory, MemoryStore, Note, age_text,
     export_json, matches_query,
 };
 pub use recent::{
@@ -92,9 +94,9 @@ pub use session::status::{
     DOWNLOADING_TITLE, MODEL_READY_NOTICE, Model, Notice, Status, model_failed_notice, skip_label,
 };
 pub use session::tray::{
-    FORGET_ITEM_LABEL, FORGET_MENU_LABEL, ForegroundApp, ForgetChoice, PAUSE_MEMORY_LABEL,
-    QUIT_LABEL, RESUME_LABEL, RESUME_MEMORY_LABEL, RETRY_LABEL, TrayCommand, TrayView,
-    auto_paused_label, menu_line,
+    FORGET_ITEM_LABEL, FORGET_MENU_LABEL, ForegroundApp, ForgetChoice, KEEP_NOTHING_LABEL,
+    PAUSE_MEMORY_LABEL, QUIT_LABEL, RESUME_LABEL, RESUME_MEMORY_LABEL, RETRY_LABEL, TrayCommand,
+    TrayView, auto_paused_label, menu_line,
 };
 pub use session::updates::{CheckOrigin, CheckResult, UpdateWatch};
 pub use sources::{
