@@ -1,9 +1,9 @@
-use pith_core::{Rect, log_once};
+use pith_core::{AFTER_CHARS, Rect, log_once};
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Globalization::{CP_UTF8, GetACP, WideCharToMultiByte};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowRect, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_GETTEXT, WM_GETTEXTLENGTH,
+    GetWindowRect, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_GETTEXT,
 };
 use windows::core::PCSTR;
 
@@ -12,6 +12,7 @@ use crate::field::foreground::class_name;
 use crate::host::monitor::rect_of;
 
 const SCI_GETLENGTH: u32 = 2006;
+const SCI_GETCHARAT: u32 = 2007;
 const SCI_GETCURRENTPOS: u32 = 2008;
 const SCI_GETANCHOR: u32 = 2009;
 const SCI_GETCODEPAGE: u32 = 2137;
@@ -20,7 +21,8 @@ const SCI_POINTXFROMPOSITION: u32 = 2164;
 const SCI_POINTYFROMPOSITION: u32 = 2165;
 const SCI_LINEFROMPOSITION: u32 = 2166;
 const SCI_TEXTHEIGHT: u32 = 2279;
-const MAX_TEXT_BYTES: usize = 1_000_000;
+const MAX_TEXT_UNITS: usize = 1_000_000;
+const UNITS_PER_AFTER_CHAR: usize = 2;
 const CLASS_NAME: &str = "Scintilla";
 const MESSAGE_TIMEOUT_MS: u32 = 100;
 
@@ -105,50 +107,87 @@ fn select_range(hwnd: HWND, anchor: usize, caret: usize) -> Option<()> {
     send(hwnd, SCI_SETSEL, anchor, isize::try_from(caret).ok()?).map(|_| ())
 }
 
-fn encoded_length(text: &str, codepage: u32) -> Option<usize> {
+fn encode(text: &str, codepage: u32) -> Option<Vec<u8>> {
     if codepage == CP_UTF8 {
-        return Some(text.len());
+        return Some(text.as_bytes().to_vec());
     }
     let wide: Vec<u16> = text.encode_utf16().collect();
     if wide.is_empty() {
-        return Some(0);
+        return Some(Vec::new());
     }
-    let bytes = unsafe { WideCharToMultiByte(codepage, 0, &wide, None, PCSTR::null(), None) };
-    usize::try_from(bytes).ok().filter(|bytes| *bytes > 0)
+    let length = unsafe { WideCharToMultiByte(codepage, 0, &wide, None, PCSTR::null(), None) };
+    let mut bytes = vec![0u8; usize::try_from(length).ok().filter(|length| *length > 0)?];
+    let written =
+        unsafe { WideCharToMultiByte(codepage, 0, &wide, Some(&mut bytes), PCSTR::null(), None) };
+    (written == length).then_some(bytes)
+}
+
+fn byte_at(hwnd: HWND, position: usize) -> Option<u8> {
+    send(hwnd, SCI_GETCHARAT, position, 0).map(|byte| byte as u8)
 }
 
 fn character_length(character: char, codepage: u32) -> Option<usize> {
     if character.is_ascii() {
         return Some(1);
     }
-    encoded_length(character.encode_utf8(&mut [0u8; 4]), codepage)
+    encode(character.encode_utf8(&mut [0u8; 4]), codepage).map(|bytes| bytes.len())
 }
 
 impl Document {
-    pub fn read(hwnd: HWND) -> Option<Self> {
+    pub fn read(hwnd: HWND, caret: &Caret) -> Option<Self> {
+        let through = caret.position.max(caret.anchor);
         let bytes = count(hwnd, SCI_GETLENGTH)?;
-        if bytes > MAX_TEXT_BYTES {
-            log_once("not reading Scintilla: document is larger than the safe text-read limit");
+        if through > bytes {
+            return None;
+        }
+        let units = bytes.min(through.saturating_add(AFTER_CHARS * UNITS_PER_AFTER_CHAR));
+        if units > MAX_TEXT_UNITS {
+            log_once(
+                "not reading Scintilla: the text before the caret is larger than the safe text-read limit",
+            );
             return None;
         }
         let codepage = match u32::try_from(count(hwnd, SCI_GETCODEPAGE)?).ok()? {
             0 => unsafe { GetACP() },
             codepage => codepage,
         };
-        let units = count(hwnd, WM_GETTEXTLENGTH)?;
-        if units > bytes {
-            return None;
-        }
         let mut buffer = vec![0u16; units + 1];
         let copied = read_text(hwnd, &mut buffer)?.min(units);
-        let text = String::from_utf16_lossy(&buffer[..copied]);
-        if encoded_length(&text, codepage)? != bytes {
-            log_once(
-                "not reading Scintilla: text encoding did not match the editor's character positions",
-            );
+        let document = Self {
+            text: String::from_utf16_lossy(&buffer[..copied]),
+            codepage,
+        };
+        for position in [caret.position, caret.anchor] {
+            if document.aligned(hwnd, position, bytes).is_none() {
+                log_once(
+                    "not reading Scintilla: text encoding did not match the editor's character positions",
+                );
+                return None;
+            }
+        }
+        Some(document)
+    }
+
+    fn aligned(&self, hwnd: HWND, position: usize, bytes: usize) -> Option<()> {
+        let offset = self.offset(position)?;
+        let before = &self.text[..offset];
+        if before.contains(char::REPLACEMENT_CHARACTER) {
             return None;
         }
-        Some(Self { text, codepage })
+        if let Some(previous) = before.chars().next_back() {
+            let last = *encode(previous.encode_utf8(&mut [0u8; 4]), self.codepage)?.last()?;
+            if byte_at(hwnd, position.checked_sub(1)?)? != last {
+                return None;
+            }
+        }
+        if position < bytes {
+            let next = self.text[offset..].chars().next()?;
+            let first = *encode(next.encode_utf8(&mut [0u8; 4]), self.codepage)?.first()?;
+            if byte_at(hwnd, position)? != first {
+                return None;
+            }
+        }
+        Some(())
     }
 
     pub fn text(&self) -> &str {
@@ -183,7 +222,7 @@ impl Document {
         }
         caret
             .position
-            .checked_sub(encoded_length(word, self.codepage)?)
+            .checked_sub(encode(word, self.codepage)?.len())
     }
 
     fn selected(&self, caret: &Caret) -> Option<&str> {
@@ -198,7 +237,7 @@ pub fn select_before_caret(hwnd: HWND, word: &str) -> Option<()> {
     if caret.position != caret.anchor {
         return None;
     }
-    let start = Document::read(hwnd)?.before_caret(&caret, word)?;
+    let start = Document::read(hwnd, &caret)?.before_caret(&caret, word)?;
     select_range(hwnd, start, caret.position)
 }
 
@@ -207,7 +246,7 @@ pub fn collapse_selection(hwnd: HWND, word: &str) -> Option<()> {
     if caret.position == caret.anchor {
         return None;
     }
-    let document = Document::read(hwnd)?;
+    let document = Document::read(hwnd, &caret)?;
     if document.selected(&caret)? != word {
         return None;
     }

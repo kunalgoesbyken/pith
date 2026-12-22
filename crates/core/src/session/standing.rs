@@ -18,6 +18,7 @@ pub struct Standing {
     downloaded: bool,
     reported: Option<String>,
     skip: Option<SkipReason>,
+    elevated: bool,
     app: Option<String>,
     recollection: Option<Recollection>,
 }
@@ -35,6 +36,7 @@ impl Standing {
             downloaded: false,
             reported: None,
             skip: None,
+            elevated: false,
             app: None,
             recollection: None,
         }
@@ -91,6 +93,15 @@ impl Standing {
         self.skip = skip;
     }
 
+    pub fn set_elevated(&mut self, elevated: bool) {
+        self.elevated = elevated;
+    }
+
+    fn shown_skip(&self) -> Option<SkipReason> {
+        self.skip
+            .or_else(|| self.elevated.then_some(SkipReason::Elevated))
+    }
+
     pub fn set_app(&mut self, app: &str) {
         if self.app.as_deref() != Some(app) {
             self.app = Some(app.to_string());
@@ -137,11 +148,11 @@ impl Standing {
     }
 
     pub fn status_line(&self, prefs: &Preferences) -> String {
-        prefs.status_line(&self.model, self.skip)
+        prefs.status_line(&self.model, self.shown_skip())
     }
 
     pub fn status_summary(&self, prefs: &Preferences) -> String {
-        prefs.status_summary(&self.model, self.skip)
+        prefs.status_summary(&self.model, self.shown_skip())
     }
 
     pub fn tray_view(&self, prefs: &Preferences) -> TrayView {

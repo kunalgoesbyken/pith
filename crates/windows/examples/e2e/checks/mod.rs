@@ -5,6 +5,7 @@ pub(crate) mod document;
 pub(crate) mod downloads;
 pub(crate) mod expand;
 pub(crate) mod fact;
+pub(crate) mod idle;
 pub(crate) mod input;
 pub(crate) mod keys;
 pub(crate) mod language;
