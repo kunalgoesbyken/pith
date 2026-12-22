@@ -8,6 +8,11 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 - Windows: Settings choice buttons now tell screen readers which setting they belong to, such as "How often: Fewer" instead of just "Fewer", so choices like "Normal", "Never" and "4" are clear on their own. The buttons look the same as before.
 - Windows: Pith now works in Notepad++ and other editors built on Scintilla. Their text box does not offer a text caret to Windows accessibility, so Pith used to skip them. When that happens Pith now reads the text around the caret straight from the editor, for documents up to 1,000,000 bytes, and it still reads nothing in password fields or apps you blocked. Pith needs the same rights as the editor, so an editor started as administrator is still skipped unless Pith runs as administrator too. Thanks to Probrogit for the first version.
+- macOS: Pith now says when the key tap cannot start or Accessibility is turned off, with a button that opens the right System Settings page, and asks for Input Monitoring when macOS needs it.
+- macOS: after an update, Pith tells you to remove the old Accessibility entry and add it again, and `install-macos.sh` clears the old entry for you.
+- macOS: the app has an icon, and Start at login is refused from a temporary Downloads copy.
+- macOS: Pith lists the settings that do nothing on macOS yet, and letter shortcuts and the paste key follow your keyboard layout.
+- macOS: a failed start now shows its reason.
 - Qwen3.5 2B and other hybrid models no longer re-read the whole text on every key. Pith keeps a saved copy of the model state a few words back, so a keystroke reads about 4 new tokens instead of all of them. On the test runner Qwen3.5 2B went from 837 to 162 ms per keystroke, and Settings now rates its speed Moderate instead of Very slow.
 - A built-in model file that downloaded at the right size but will not load is now checked against its SHA-256 and downloaded again. A file that is intact but still will not load stops retrying by itself; Retry in the tray still works.
 - `remote_url` may now end in `/v1`, and Pith no longer follows a redirect from the remote server.

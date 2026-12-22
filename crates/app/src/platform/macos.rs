@@ -3,7 +3,7 @@ use std::process::ExitCode;
 
 use directories::BaseDirs;
 use pith_core::{Config, Diagnostics, Observer, init_log, log, log_panics};
-use pith_macos::{Launch, hardware, os_name, run, single_instance};
+use pith_macos::{Launch, hardware, notify_blocking, os_name, run, single_instance, translocated};
 use pith_shell::macos::APPS;
 use pith_shell::{Inbound, Inbox, InsertPolicy, LaunchAgent, Start};
 
@@ -35,7 +35,9 @@ fn launch_agent() -> Option<LaunchAgent> {
         });
     let executable = std::env::current_exe().ok()?.to_str()?.to_string();
     let agent = LaunchAgent::new(folder, AGENT_LABEL, vec![executable]);
-    if let Err(error) = agent.refresh() {
+    if translocated() {
+        log("running from a temporary location, start at login is left as it is");
+    } else if let Err(error) = agent.refresh() {
         log(&format!("start at login not refreshed: {error}"));
     }
     Some(agent)
@@ -132,6 +134,7 @@ pub fn launch() -> ExitCode {
         Err(error) => {
             eprintln!("{error}");
             log(&format!("fatal: {error}"));
+            notify_blocking(&error);
             ExitCode::FAILURE
         }
     }

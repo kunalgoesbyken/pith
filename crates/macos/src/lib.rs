@@ -4,14 +4,17 @@ mod bitmap;
 mod consent;
 mod events;
 mod host;
+mod keyboard;
 mod main_thread;
 mod overlay;
 mod paste;
+mod permission;
 mod probe;
 mod run;
 mod screens;
 mod tray;
+mod unsupported;
 
-pub use host::{Instance, hardware, os_name, single_instance};
+pub use host::{Instance, hardware, notify_blocking, os_name, single_instance, translocated};
 pub use probe::probe;
 pub use run::{Launch, run};

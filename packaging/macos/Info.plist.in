@@ -8,6 +8,8 @@
   <string>Pith</string>
   <key>CFBundleIdentifier</key>
   <string>com.pithtype.pith</string>
+  <key>CFBundleIconFile</key>
+  <string>Pith</string>
   <key>CFBundleExecutable</key>
   <string>pith</string>
   <key>CFBundlePackageType</key>

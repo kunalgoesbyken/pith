@@ -20,22 +20,32 @@ const NOTIFY_SCRIPT: [&str; 4] = [
 ];
 const OPENER: &str = "open";
 const OPEN_AS_TEXT: &str = "-t";
+const TRANSLOCATION_FOLDER: &str = "/AppTranslocation/";
+
+pub fn translocated() -> bool {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.to_str().map(|path| path.contains(TRANSLOCATION_FOLDER)))
+        .unwrap_or(false)
+}
 
 pub struct MacosHost;
 
+pub fn notify_blocking(text: &str) {
+    let mut command = Command::new(NOTIFIER);
+    for line in NOTIFY_SCRIPT.iter().filter(|line| !line.is_empty()) {
+        command.arg("-e").arg(line);
+    }
+    match command.arg(text).status() {
+        Ok(status) if status.success() => {}
+        Ok(status) => log(&format!("notice not shown: {status}")),
+        Err(error) => log(&format!("notice not shown: {error}")),
+    }
+}
+
 impl Host for MacosHost {
     fn notify(&self, text: String) {
-        std::thread::spawn(move || {
-            let mut command = Command::new(NOTIFIER);
-            for line in NOTIFY_SCRIPT.iter().filter(|line| !line.is_empty()) {
-                command.arg("-e").arg(line);
-            }
-            match command.arg(&text).status() {
-                Ok(status) if status.success() => {}
-                Ok(status) => log(&format!("notice not shown: {status}")),
-                Err(error) => log(&format!("notice not shown: {error}")),
-            }
-        });
+        std::thread::spawn(move || notify_blocking(&text));
     }
 
     fn open_config(&self, path: &Path, config: &Config) {

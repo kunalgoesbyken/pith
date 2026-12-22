@@ -2,10 +2,9 @@ mod post;
 pub(crate) mod tap;
 
 use pith_core::{Chord, Key, Registrar, log};
-use pith_shell::macos::MacLayout;
 use pith_shell::{Fault, Inbox, KeyCapture, Layout, Stroke, Table, Verdict};
 
-use crate::consent;
+use crate::keyboard::SystemLayout;
 
 pub(crate) use post::{press, type_text};
 pub(crate) use tap::can_create as tap_can_be_created;
@@ -18,7 +17,7 @@ impl MacKeys {
     pub(crate) fn start(inbox: Inbox) -> Self {
         let state = tap::State::leak(inbox);
         tap::spawn(state);
-        tap::watch(state, consent::trusted);
+        tap::watch(state);
         Self { state }
     }
 }
@@ -51,13 +50,13 @@ impl KeyCapture for MacKeys {
     }
 
     fn send_tab_instead(&self, _chord: &Chord) -> Result<(), Fault> {
-        let tab = MacLayout
+        let tab = SystemLayout
             .keycode(Key::Tab)
             .ok_or_else(|| Fault::new("this keyboard has no Tab key"))?;
         press(tab, 0).map_err(Fault::new)
     }
 }
 
-pub(crate) fn table() -> Table<MacLayout> {
-    Table::new(MacLayout)
+pub(crate) fn table() -> Table<SystemLayout> {
+    Table::new(SystemLayout)
 }

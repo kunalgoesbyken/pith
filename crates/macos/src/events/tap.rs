@@ -10,16 +10,18 @@ use objc2_core_graphics::{
     CGEventTapProxy, CGEventType,
 };
 use pith_core::log;
-use pith_shell::macos::MacLayout;
 use pith_shell::{Inbound, Inbox, Stroke, Table};
 
 use super::post::is_marked;
+use crate::consent;
+use crate::keyboard::SystemLayout;
+use crate::permission::{self, Problem};
 
 const RETRY: Duration = Duration::from_secs(1);
 const WATCH: Duration = Duration::from_secs(3);
 
 pub(super) struct State {
-    pub(super) table: Table<MacLayout>,
+    pub(super) table: Table<SystemLayout>,
     swallowed: Mutex<Vec<u32>>,
     inbox: Inbox,
     port: AtomicPtr<CFMachPort>,
@@ -132,7 +134,12 @@ pub(crate) fn can_create() -> bool {
     .is_some()
 }
 
-fn install(state: &'static State) -> bool {
+enum Outcome {
+    Refused,
+    Ended,
+}
+
+fn install(state: &'static State) -> Outcome {
     let info = std::ptr::from_ref(state).cast_mut().cast::<c_void>();
     let Some(port) = (unsafe {
         CGEvent::tap_create(
@@ -144,31 +151,57 @@ fn install(state: &'static State) -> bool {
             info,
         )
     }) else {
-        return false;
+        return Outcome::Refused;
     };
     let Some(source) = CFMachPort::new_run_loop_source(None, Some(&port), 0) else {
-        return false;
+        log("key tap has no run loop source");
+        return Outcome::Ended;
     };
     let Some(run_loop) = CFRunLoop::current() else {
-        return false;
+        log("key tap has no run loop");
+        return Outcome::Ended;
     };
     run_loop.add_source(Some(&source), unsafe { kCFRunLoopCommonModes });
     let raw = CFRetained::into_raw(port);
     let port = unsafe { raw.as_ref() };
     state.port.store(raw.as_ptr(), Ordering::SeqCst);
     CGEvent::tap_enable(port, true);
+    permission::clear(Problem::InputMonitoring);
     log("key tap installed");
     CFRunLoop::run();
     state.port.store(std::ptr::null_mut(), Ordering::SeqCst);
     port.invalidate();
-    false
+    Outcome::Ended
+}
+
+fn explain_refusal() {
+    match (consent::trusted(), consent::listen_allowed()) {
+        (false, _) => log("key tap not created: Pith is not allowed in Accessibility yet"),
+        (true, false) => {
+            log("key tap not created although Accessibility is allowed: Input Monitoring is off");
+            consent::request_listen();
+            permission::raise(Problem::InputMonitoring);
+        }
+        (true, true) => log(
+            "key tap not created although Accessibility and Input Monitoring are allowed, trying again every second",
+        ),
+    }
 }
 
 pub(super) fn spawn(state: &'static State) {
     let spawned = std::thread::Builder::new()
         .name("pith-tap".into())
         .spawn(move || {
-            while !install(state) {
+            let mut reported = false;
+            loop {
+                match install(state) {
+                    Outcome::Refused => {
+                        if !std::mem::replace(&mut reported, true) {
+                            explain_refusal();
+                        }
+                    }
+                    Outcome::Ended => reported = false,
+                }
                 std::thread::sleep(RETRY);
             }
         });
@@ -177,15 +210,25 @@ pub(super) fn spawn(state: &'static State) {
     }
 }
 
-pub(super) fn watch(state: &'static State, trusted: fn() -> bool) {
+pub(super) fn watch(state: &'static State) {
     let spawned = std::thread::Builder::new()
         .name("pith-tap-watch".into())
         .spawn(move || {
+            let mut was_allowed = consent::trusted();
             loop {
                 std::thread::sleep(WATCH);
-                let allowed = trusted();
-                if !allowed && state.is_enabled() {
+                let allowed = consent::trusted();
+                if !allowed && was_allowed {
                     log("accessibility was revoked, key tap disabled");
+                    permission::raise(Problem::Revoked);
+                } else if allowed && !was_allowed {
+                    log("accessibility is allowed");
+                    consent::remember();
+                    permission::clear(Problem::Revoked);
+                    permission::clear(Problem::Stale);
+                }
+                was_allowed = allowed;
+                if !allowed && state.is_enabled() {
                     state.set_enabled(false);
                 } else if allowed && !state.is_enabled() {
                     state.set_enabled(true);

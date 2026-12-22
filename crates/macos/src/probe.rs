@@ -1,9 +1,18 @@
 use std::fmt::Write;
 
-use pith_shell::{Accessibility, Focused, Geometry};
+use pith_core::Key;
+use pith_shell::macos::MacLayout;
+use pith_shell::{Accessibility, Focused, Geometry, Layout};
 
 use crate::ax::Ax;
+use crate::keyboard::typed_key;
 use crate::{consent, events};
+
+const SAMPLE_LETTERS: [char; 8] = ['a', 'j', 'm', 'q', 's', 'v', 'w', 'z'];
+
+fn shown(code: Option<u32>) -> String {
+    code.map_or_else(|| "none".to_string(), |code| code.to_string())
+}
 
 pub fn probe() -> String {
     let mut report = String::new();
@@ -13,6 +22,19 @@ pub fn probe() -> String {
         "key tap can be created: {}",
         events::tap_can_be_created()
     );
+    let _ = writeln!(
+        report,
+        "input monitoring allowed: {}",
+        consent::listen_allowed()
+    );
+    for letter in SAMPLE_LETTERS {
+        let _ = writeln!(
+            report,
+            "keycode of {letter}: {} (US table {})",
+            shown(typed_key(letter)),
+            shown(MacLayout.keycode(Key::Char(letter)))
+        );
+    }
     match Ax::new(Geometry::default()).focused() {
         Some(field) => {
             let _ = writeln!(report, "focused field: app {:?}", field.app());
