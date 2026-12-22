@@ -11,13 +11,15 @@ use pith_shell::{
 };
 
 use crate::ax::Ax;
-use crate::consent;
+use crate::consent::{self, Standing};
 use crate::events::MacKeys;
 use crate::host::MacosHost;
 use crate::overlay::{self, MacBackdrop, MacCanvas, MacMonitors};
 use crate::paste::MacPaster;
+use crate::permission::{self, Problem};
 use crate::screens;
 use crate::tray::{self, MacTray};
+use crate::unsupported;
 
 const TRAY_PLACE: &str = "menu bar";
 const ACCESSIBILITY_NOTICE: &str = "Pith needs Accessibility access. Allow it in System Settings, Privacy & Security, Accessibility.";
@@ -76,8 +78,20 @@ pub fn run(
     let marker = MainThreadMarker::new().ok_or("Pith must start on the main thread")?;
     let application = NSApplication::sharedApplication(marker);
     application.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
-    if !consent::request() {
-        MacosHost.notify(ACCESSIBILITY_NOTICE.to_string());
+    if let Some(folder) = &launch.data_dir {
+        consent::keep_record_in(folder.clone());
+    }
+    match consent::standing() {
+        Standing::Trusted => consent::remember(),
+        Standing::FirstRun => {
+            consent::request();
+            MacosHost.notify(ACCESSIBILITY_NOTICE.to_string());
+        }
+        Standing::Stale => permission::raise(Problem::Stale),
+        Standing::Revoked => permission::raise(Problem::Revoked),
+    }
+    if let Some(text) = unsupported::notice(&config) {
+        MacosHost.notify(text);
     }
     let geometry = Geometry::default();
     geometry.set(screens::measure(marker));

@@ -5,10 +5,10 @@ use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{NSPasteboard, NSPasteboardItem, NSPasteboardTypeString, NSPasteboardWriting};
 use objc2_foundation::{NSArray, NSData, NSString};
 use pith_core::{Chord, Key, log};
-use pith_shell::macos::MacLayout;
 use pith_shell::{Current, Inbound, Inbox, Layout, PasteTarget, Paster, Target};
 
 use crate::events::press;
+use crate::keyboard::SystemLayout;
 
 const TRANSIENT_TYPE: &str = "org.nspasteboard.TransientType";
 const FOCUS_SETTLE: Duration = Duration::from_millis(150);
@@ -78,8 +78,8 @@ fn paste_chord() -> Option<(u32, u64)> {
         ..Chord::plain(Key::Char('v'))
     };
     Some((
-        MacLayout.keycode(chord.key)?,
-        u64::from(MacLayout.mask(&chord)?),
+        SystemLayout.keycode(chord.key)?,
+        u64::from(SystemLayout.mask(&chord)?),
     ))
 }
 

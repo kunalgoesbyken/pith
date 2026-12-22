@@ -12,14 +12,16 @@ use objc2_app_kit::{
 use objc2_foundation::{NSObject, NSObjectProtocol, NSSize, NSString};
 use pith_core::{Look, ORANGE, PAUSED_GREY, TrayCommand, argb, log, render_mark};
 use pith_shell::macos::APPS;
-use pith_shell::{Inbound, Inbox, Item, LaunchAgent, Shown, TrayPanel, items};
+use pith_shell::{Host, Inbound, Inbox, Item, LaunchAgent, Shown, TrayPanel, items};
 
 use crate::bitmap::picture;
+use crate::host::{MacosHost, translocated};
 use crate::main_thread::later;
 
 const ICON_PIXELS: u32 = 36;
 const ICON_POINTS: f64 = 18.0;
 const OPAQUE: u32 = 255;
+const TRANSLOCATED: &str = "Pith is running from a temporary location because it was opened straight from Downloads. Move Pith.app to Applications, open it from there, then turn on Start at login.";
 
 enum Pick {
     Command(TrayCommand),
@@ -52,10 +54,14 @@ define_class!(
                     ivars.inbox.post(Inbound::Command(command.clone()));
                 }
                 Some(Pick::StartAtLogin) => {
-                    if let Some(agent) = &ivars.agent
-                        && let Err(error) = agent.set(!agent.enabled())
-                    {
-                        log(&format!("start at login not changed: {error}"));
+                    if let Some(agent) = &ivars.agent {
+                        let enable = !agent.enabled();
+                        if enable && translocated() {
+                            log(TRANSLOCATED);
+                            MacosHost.notify(TRANSLOCATED.to_string());
+                        } else if let Err(error) = agent.set(enable) {
+                            log(&format!("start at login not changed: {error}"));
+                        }
                     }
                     drop(picks);
                     refresh_last();

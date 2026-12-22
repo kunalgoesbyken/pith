@@ -52,6 +52,19 @@ jobs:
         env:
           PITH_SIGN_IDENTITY: ${{ steps.identity.outputs.name }}
         run: sh packaging/macos/build-app.sh target/release/pith "${{ steps.version.outputs.value }}" "$DIST"
+      - name: Icon and signing identity
+        env:
+          IDENTITY: ${{ steps.identity.outputs.name }}
+        run: |
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$DIST/Pith.app/Contents/Info.plist")" = Pith
+          file "$DIST/Pith.app/Contents/Resources/Pith.icns" | grep -q 'Mac OS X icon'
+          requirement=$(codesign -d -r- "$DIST/Pith.app" 2>/dev/null)
+          echo "$requirement"
+          if [ "$IDENTITY" = - ]; then
+            echo "$requirement" | grep -q cdhash
+          else
+            echo "$requirement" | grep -q 'certificate leaf'
+          fi
       - name: Smoke start
         run: |
           "$DIST/Pith.app/Contents/MacOS/pith" --diagnostics
@@ -60,14 +73,74 @@ jobs:
           sleep 8
           kill -0 "$pid"
           kill "$pid"
+      - name: Permission and settings problems are logged
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          data="$HOME/Library/Application Support/Pith"
+          log="$data/pith.log"
+          start() {
+            : > "$log"
+            "$DIST/Pith.app/Contents/MacOS/pith" &
+            pid=$!
+            sleep 8
+            kill -0 "$pid"
+            kill "$pid"
+            wait "$pid" || true
+          }
+          expect() {
+            grep -qF "$1" "$log" || { echo "missing from pith.log: $1"; cat "$log"; exit 1; }
+          }
+          mkdir -p "$data"
+          rm -f "$data/accessibility-granted"
+          printf 'dictation = true\nrecent_work = true\n' > "$data/config.toml"
+          start
+          expect "key tap not created: Pith is not allowed in Accessibility yet"
+          expect "These settings do nothing on macOS yet: dictation, recent_work."
+          if grep -qF "Pith needs Accessibility access again" "$log"; then exit 1; fi
+          printf '0.0.0' > "$data/accessibility-granted"
+          start
+          expect "accessibility was allowed for version 0.0.0"
+          expect "Pith needs Accessibility access again"
+          printf '%s' "$VERSION" > "$data/accessibility-granted"
+          start
+          expect "Accessibility access for Pith is off"
+          : > "$log"
+          if "$DIST/Pith.app/Contents/MacOS/pith" --model "$RUNNER_TEMP/missing.gguf"; then
+            echo "a missing model file did not stop the start"
+            exit 1
+          fi
+          expect "fatal:"
+          rm -f "$data/accessibility-granted" "$data/config.toml"
       - name: Install script on the built archive
+        env:
+          IDENTITY: ${{ steps.identity.outputs.name }}
         run: |
           cp packaging/macos/install.sh "$DIST/install-macos.sh"
-          mkdir -p "$RUNNER_TEMP/served" "$RUNNER_TEMP/apps"
+          mkdir -p "$RUNNER_TEMP/served" "$RUNNER_TEMP/apps" "$RUNNER_TEMP/stub" "$RUNNER_TEMP/changed"
           cp "$DIST/pith-macos-arm64.zip" "$DIST/SHA256SUMS" "$RUNNER_TEMP/served/"
-          PITH_RELEASE="file://$RUNNER_TEMP/served" PITH_APPLICATIONS="$RUNNER_TEMP/apps" sh "$DIST/install-macos.sh"
+          printf '#!/bin/sh\necho "$@" >> "$TCC_LOG"\n' > "$RUNNER_TEMP/stub/tccutil"
+          chmod +x "$RUNNER_TEMP/stub/tccutil"
+          export TCC_LOG="$RUNNER_TEMP/tccutil.log"
+          export PATH="$RUNNER_TEMP/stub:$PATH"
+          export PITH_RELEASE="file://$RUNNER_TEMP/served" PITH_APPLICATIONS="$RUNNER_TEMP/apps"
+          run_installer() { sh "$DIST/install-macos.sh"; sleep 3; pkill -x pith || true; }
+          run_installer
           test -x "$RUNNER_TEMP/apps/Pith.app/Contents/MacOS/pith"
-          pkill -x pith || true
+          run_installer
+          test ! -e "$TCC_LOG"
+          cp -R "$DIST/Pith.app" "$RUNNER_TEMP/changed/Pith.app"
+          plutil -replace CFBundleVersion -string 9999 "$RUNNER_TEMP/changed/Pith.app/Contents/Info.plist"
+          codesign --force --options runtime --identifier com.pithtype.pith --sign "$IDENTITY" "$RUNNER_TEMP/changed/Pith.app"
+          ditto -c -k --keepParent "$RUNNER_TEMP/changed/Pith.app" "$RUNNER_TEMP/served/pith-macos-arm64.zip"
+          (cd "$RUNNER_TEMP/served" && shasum -a 256 pith-macos-arm64.zip > SHA256SUMS)
+          run_installer
+          if [ "$IDENTITY" = - ]; then
+            grep -qx "reset Accessibility com.pithtype.pith" "$TCC_LOG"
+            grep -qx "reset ListenEvent com.pithtype.pith" "$TCC_LOG"
+          else
+            test ! -e "$TCC_LOG"
+          fi
           PITH_APPLICATIONS="$RUNNER_TEMP/apps" sh "$DIST/install-macos.sh" --uninstall
           test ! -e "$RUNNER_TEMP/apps/Pith.app"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
