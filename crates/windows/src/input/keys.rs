@@ -131,13 +131,17 @@ pub fn send_chord(modifiers: &[VIRTUAL_KEY], vk: VIRTUAL_KEY) -> bool {
     send(&inputs)
 }
 
+pub fn type_text(text: &str) -> bool {
+    let inputs: Vec<INPUT> = text
+        .encode_utf16()
+        .flat_map(|unit| [unicode(unit, false), unicode(unit, true)])
+        .collect();
+    send(&inputs)
+}
+
 pub fn send_typed_then_chord(typed: &str, modifiers: &[VIRTUAL_KEY], vk: VIRTUAL_KEY) -> bool {
     if !typed.is_empty() {
-        let inputs: Vec<INPUT> = typed
-            .encode_utf16()
-            .flat_map(|unit| [unicode(unit, false), unicode(unit, true)])
-            .collect();
-        if !send(&inputs) {
+        if !type_text(typed) {
             return false;
         }
         std::thread::sleep(TYPED_SETTLE);

@@ -1,7 +1,7 @@
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use pith_core::{
     AFTER_CHARS, Config, FieldParts, FieldSnapshot, NearbyCache, SelectOutcome, Surrounding,
@@ -118,6 +118,7 @@ pub struct Reader {
     pokes: Sender<Poke>,
     changes: Changes,
     config: Arc<Mutex<Config>>,
+    read_ms: Arc<AtomicU64>,
 }
 
 impl Reader {
@@ -139,14 +140,17 @@ impl Reader {
         };
         let config = Arc::new(Mutex::new(config));
         let shared = config.clone();
+        let read_ms = Arc::new(AtomicU64::new(0));
+        let timing = read_ms.clone();
         std::thread::Builder::new()
             .name("pith-uia".into())
-            .spawn(move || serve(source, &shared, &faults, &pending, rx, on_snapshot))
+            .spawn(move || serve(source, &shared, &faults, &pending, &timing, rx, on_snapshot))
             .expect("spawn uia thread");
         Self {
             pokes,
             changes,
             config,
+            read_ms,
         }
     }
 
@@ -163,6 +167,10 @@ impl Reader {
 
     pub fn activity(&self) {
         self.changes.activity();
+    }
+
+    pub fn read_ms(&self) -> u64 {
+        self.read_ms.load(Ordering::Relaxed)
     }
 
     pub fn request(&self, id: u64) {
@@ -199,6 +207,7 @@ fn serve(
     config: &Mutex<Config>,
     faults: &Faults,
     pending: &AtomicBool,
+    read_ms: &AtomicU64,
     rx: Receiver<Poke>,
     on_snapshot: SnapshotCallback,
 ) {
@@ -269,12 +278,14 @@ fn serve(
             .unwrap_or_default();
         let attempts = if served.is_some() { MAX_READ_ERRORS } else { 1 };
         let mut outcome = Ok(None);
+        let started = Instant::now();
         for attempt in 1..=attempts {
             outcome = if !current.enabled {
                 Ok(None)
             } else if served.is_some() && faults.take_failed_read() {
                 Err(E_FAIL.into())
             } else {
+                faults.pause_read();
                 read(
                     &automation,
                     source,
@@ -293,6 +304,7 @@ fn serve(
         }
         let snapshot = match outcome {
             Ok(snapshot) => {
+                read_ms.store(started.elapsed().as_millis() as u64, Ordering::Relaxed);
                 errors = 0;
                 snapshot
             }

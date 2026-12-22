@@ -8,13 +8,16 @@ use windows::Win32::System::DataExchange::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::CF_UNICODETEXT;
+use windows::Win32::System::Threading::{OpenProcess, PROCESS_TERMINATE, TerminateProcess};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, FindWindowW, GetMessageW, MSG,
-    RegisterClassW, WINDOW_EX_STYLE, WM_CLIPBOARDUPDATE, WNDCLASSW, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, FindWindowW, GetMessageW,
+    GetWindowThreadProcessId, MSG, RegisterClassW, WINDOW_EX_STYLE, WM_CLIPBOARDUPDATE, WNDCLASSW,
+    WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
 const DELAY_ENV: &str = "PITH_E2E_READER_MS";
+const LAUNCH_ENV: &str = "PITH_E2E_LAUNCH_READER_MS";
 const CLASS: PCWSTR = w!("PithE2EReader");
 const STARTS_WITHIN: Duration = Duration::from_secs(15);
 const POLL: Duration = Duration::from_millis(50);
@@ -47,7 +50,22 @@ fn read(window: HWND) {
     }
 }
 
+fn launch(delay: &str) {
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = Command::new(exe)
+            .env_remove(LAUNCH_ENV)
+            .env(DELAY_ENV, delay)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+    }
+}
+
 pub(crate) fn serve_if_asked() -> bool {
+    if let Ok(delay) = std::env::var(LAUNCH_ENV) {
+        launch(&delay);
+        return true;
+    }
     let Some(delay) = std::env::var(DELAY_ENV)
         .ok()
         .and_then(|value| value.parse::<u64>().ok())
@@ -88,16 +106,30 @@ pub(crate) fn serve_if_asked() -> bool {
     true
 }
 
-pub(crate) struct OtherReader(Child);
+pub(crate) struct OtherReader(Option<Child>);
 
 impl OtherReader {
-    pub(crate) fn spawn(delay_ms: u64) -> Option<Self> {
+    pub(crate) fn spawn_child(delay_ms: u64) -> Option<Self> {
         let child = Command::new(std::env::current_exe().ok()?)
             .env(DELAY_ENV, delay_ms.to_string())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
             .ok()?;
+        Self::wait_for_window(Some(child))
+    }
+
+    pub(crate) fn spawn_unrelated(delay_ms: u64) -> Option<Self> {
+        Command::new(std::env::current_exe().ok()?)
+            .env(LAUNCH_ENV, delay_ms.to_string())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .ok()?;
+        Self::wait_for_window(None)
+    }
+
+    fn wait_for_window(child: Option<Child>) -> Option<Self> {
         let reader = Self(child);
         let started = Instant::now();
         while unsafe { FindWindowW(CLASS, None) }.is_err() {
@@ -110,9 +142,28 @@ impl OtherReader {
     }
 }
 
+fn stop_reader_window() {
+    let Ok(window) = (unsafe { FindWindowW(CLASS, None) }) else {
+        return;
+    };
+    let mut pid = 0u32;
+    unsafe {
+        GetWindowThreadProcessId(window, Some(&mut pid));
+        if let Ok(process) = OpenProcess(PROCESS_TERMINATE, false, pid) {
+            let _ = TerminateProcess(process, 0);
+            let _ = windows::Win32::Foundation::CloseHandle(process);
+        }
+    }
+}
+
 impl Drop for OtherReader {
     fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+        match self.0.take() {
+            Some(mut child) => {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+            None => stop_reader_window(),
+        }
     }
 }

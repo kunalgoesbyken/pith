@@ -27,12 +27,12 @@ use crate::checks::expand::{
 };
 use crate::checks::fact::{cue_applies, cue_stays_quiet};
 use crate::checks::input::{
-    paste_clipboard_care, paste_follows_focus, session_end_hides_the_overlay,
-    suggest_chord_reaches_the_app,
+    paste_clipboard_care, paste_follows_focus, paste_read_by_a_child_process,
+    session_end_hides_the_overlay, suggest_chord_reaches_the_app,
 };
 use crate::checks::keys::{
     accept_is_one_undo_step, accept_word_then_rest, forced_trigger, keys_without_a_suggestion,
-    rapid_accept_chain, stale_keys,
+    rapid_accept_chain, stale_keys, tab_waits_for_a_slow_read,
 };
 use crate::checks::language::{prompt_matches_typed_text, reader_fidelity, scripts};
 use crate::checks::midline::{
@@ -58,7 +58,7 @@ use crate::checks::suggestion::{
 };
 use crate::checks::unload::idle_unload;
 use crate::harness::fixtures::rig_config;
-use crate::harness::insert::{TARGET, insert_after, insert_now};
+use crate::harness::insert::{TARGET, insert_after, insert_now, report_drops_to};
 use crate::harness::memory::print_memory;
 use crate::harness::rig::{Attempts, Report, Rig, Scenario};
 use crate::harness::window::{
@@ -90,6 +90,8 @@ fn model_file(path: PathBuf) -> PathBuf {
     }
 }
 
+const REAL_KEY_SCENARIOS: [&str; 2] = ["chord", "slowtab"];
+
 fn selected(only: Option<&str>, name: &str) -> bool {
     only.is_none_or(|only| only.split(',').any(|part| name.contains(part.trim())))
 }
@@ -108,9 +110,11 @@ fn main() {
     ));
     let out_dir = PathBuf::from(args.next().unwrap_or_else(|| ".".into()));
     let only = std::env::var("PITH_E2E_ONLY").ok();
-    let real_keys = only
-        .as_deref()
-        .is_some_and(|o| selected_exactly(o, "chord"));
+    let real_keys = only.as_deref().is_some_and(|o| {
+        REAL_KEY_SCENARIOS
+            .iter()
+            .any(|name| selected_exactly(o, name))
+    });
     let data_dir = std::env::temp_dir().join("pith-e2e-data");
     let _ = std::fs::remove_dir_all(&data_dir);
     init_log(&data_dir.join("pith.log"));
@@ -221,6 +225,7 @@ fn main() {
         }),
     );
     let driver_inbox = inbox.clone();
+    report_drops_to(inbox.clone());
     let driver_data_dir = data_dir.clone();
     let keymap = config.keymap();
     let driver = std::thread::spawn(move || {
@@ -252,7 +257,7 @@ fn main() {
             attempts,
             faults: planned_faults,
         };
-        let scenarios: [(&str, Scenario); 61] = [
+        let scenarios: [(&str, Scenario); 62] = [
             ("basic", basic_suggestions),
             ("accept", accept_word_then_rest),
             ("undo", accept_is_one_undo_step),
@@ -289,6 +294,7 @@ fn main() {
             ("typojump", typo::word_arrives_in_one_snapshot),
             ("typodismiss", typo::dismiss_and_decline),
             ("typostale", typo::stale_accept),
+            ("typofail", typo::failed_paste_keeps_the_word),
             ("typopast", typo::typed_past),
             ("typoend", typo::fix_ending_like_the_typo),
             ("typoskip", typo::skips),
@@ -326,7 +332,9 @@ fn main() {
         for (name, scenario) in [
             ("pastefocus", paste_follows_focus as Scenario),
             ("pasteclip", paste_clipboard_care),
+            ("pasteread", paste_read_by_a_child_process),
             ("chord", suggest_chord_reaches_the_app),
+            ("slowtab", tab_waits_for_a_slow_read),
         ] {
             if only.as_deref().is_some_and(|o| selected_exactly(o, name)) {
                 println!("--- {name}");

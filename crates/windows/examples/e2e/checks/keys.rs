@@ -4,14 +4,17 @@ use std::time::Duration;
 use pith_windows::KeyAction;
 use windows::Win32::System::DataExchange::GetClipboardSequenceNumber;
 use windows::Win32::UI::Controls::EM_UNDO;
+use windows::Win32::UI::Input::KeyboardAndMouse::VK_TAB;
 
 use crate::harness::actions::{inserted, is_hide, is_request, last_show};
 use crate::harness::clipboard::clipboard_text;
 use crate::harness::edit::{get_text, select_range, send, send_text, set_text};
 use crate::harness::fixtures::PROSE;
+use crate::harness::focus::{chord, focus};
 use crate::harness::insert::THROUGH_CLIPBOARD;
 use crate::harness::rig::Rig;
 use crate::harness::text::{tail, word_count};
+use crate::harness::window::{TABS, spawn_key_window};
 
 pub(crate) fn accept_word_then_rest(rig: &mut Rig) {
     let field = rig.a;
@@ -230,6 +233,50 @@ pub(crate) fn keys_without_a_suggestion(rig: &mut Rig) {
         inserted(&seen).is_empty() && get_text(field.edit) == base,
         format!("{seen:?}"),
     );
+}
+
+pub(crate) fn tab_waits_for_a_slow_read(rig: &mut Rig) {
+    let keys = spawn_key_window("Pith e2e tab", 60, 840);
+    rig.check(
+        "tab setup: the key window has the keyboard",
+        focus(keys),
+        String::new(),
+    );
+    for (slow, name) in [
+        (Duration::ZERO, "a fast"),
+        (Duration::from_millis(350), "a slow"),
+    ] {
+        rig.faults.slow_reads(Duration::ZERO);
+        let Some((_, suggestion)) = rig.suggestion_for(rig.a, &PROSE, 1) else {
+            rig.check(
+                &format!("tab ({name} read) setup"),
+                false,
+                "no suggestion".into(),
+            );
+            continue;
+        };
+        rig.faults.slow_reads(slow);
+        std::thread::sleep(Duration::from_millis(1500));
+        rig.drain();
+        let base = get_text(rig.a.edit);
+        let tabs = TABS.load(Ordering::SeqCst);
+        chord(&[VK_TAB]);
+        let seen = rig.settle(Duration::from_millis(2500));
+        let reached = TABS.load(Ordering::SeqCst) - tabs;
+        rig.check(
+            &format!("tab ({name} read) accepts the suggestion and never reaches the app as a tab"),
+            reached == 0
+                && !inserted(&seen).is_empty()
+                && get_text(rig.a.edit).starts_with(&base)
+                && get_text(rig.a.edit).len() > base.len(),
+            format!(
+                "suggestion {suggestion:?}, tabs reaching the app {reached}, inserts {:?}, tail {:?}",
+                inserted(&seen),
+                tail(&get_text(rig.a.edit))
+            ),
+        );
+    }
+    rig.faults.slow_reads(Duration::ZERO);
 }
 
 pub(crate) fn stale_keys(rig: &mut Rig) {

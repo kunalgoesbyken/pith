@@ -9,6 +9,7 @@ use std::time::Duration;
 #[derive(Default)]
 struct Planned {
     spell_delay_ms: AtomicU64,
+    read_delay_ms: AtomicU64,
     failing_reads: AtomicU32,
 }
 
@@ -25,12 +26,22 @@ impl Faults {
         self.planned.spell_delay_ms.store(millis, Ordering::SeqCst);
     }
 
+    pub fn slow_reads(&self, delay: Duration) {
+        let millis = u64::try_from(delay.as_millis()).unwrap_or(u64::MAX);
+        self.planned.read_delay_ms.store(millis, Ordering::SeqCst);
+    }
+
     pub fn fail_served_reads(&self, count: u32) {
         self.planned.failing_reads.store(count, Ordering::SeqCst);
     }
 
     pub(crate) fn pause_spelling(&self) {
         let millis = self.planned.spell_delay_ms.load(Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(millis));
+    }
+
+    pub(crate) fn pause_read(&self) {
+        let millis = self.planned.read_delay_ms.load(Ordering::SeqCst);
         std::thread::sleep(Duration::from_millis(millis));
     }
 
@@ -47,6 +58,8 @@ impl Faults {
 #[cfg(not(feature = "testing"))]
 impl Faults {
     pub(crate) fn pause_spelling(&self) {}
+
+    pub(crate) fn pause_read(&self) {}
 
     pub(crate) fn take_failed_read(&self) -> bool {
         false

@@ -3,7 +3,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use pith_windows::{Trigger, paste};
+use pith_windows::{Inbound, Inbox, Trigger, paste};
 use windows::Win32::UI::Controls::EM_REPLACESEL;
 
 use crate::common::wide;
@@ -11,8 +11,24 @@ use crate::harness::edit::send;
 
 pub(crate) static TARGET: AtomicIsize = AtomicIsize::new(0);
 pub(crate) static THROUGH_CLIPBOARD: AtomicBool = AtomicBool::new(false);
+static FAIL_NEXT_INSERT: AtomicBool = AtomicBool::new(false);
+static DROPS_GO_TO: OnceLock<Inbox> = OnceLock::new();
+
+pub(crate) fn report_drops_to(inbox: Inbox) {
+    let _ = DROPS_GO_TO.set(inbox);
+}
+
+pub(crate) fn fail_next_insert() {
+    FAIL_NEXT_INSERT.store(true, Ordering::SeqCst);
+}
 
 pub(crate) fn insert_now(text: String) {
+    if FAIL_NEXT_INSERT.swap(false, Ordering::SeqCst) {
+        if let Some(inbox) = DROPS_GO_TO.get() {
+            inbox.post(Inbound::InsertFailed);
+        }
+        return;
+    }
     let hwnd = TARGET.load(Ordering::SeqCst);
     if THROUGH_CLIPBOARD.load(Ordering::SeqCst) {
         paste(text, Trigger::Message(hwnd));

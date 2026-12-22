@@ -14,6 +14,11 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Starting Pith while it already runs no longer touches `pith.log`.
 - The home page download buttons now give the installer, `pith-setup.exe`, instead of the portable `pith.exe`, which does not update itself.
 - Docs: the network-call list in the verification guide now includes the search model, the speech model and the calendar address. The notices page covers llama.cpp and the search model, and a script writes the list of crates with their licences. The pause, battery saver, GPU and model-size details are corrected, and winget is removed until the package is accepted.
+- Windows: Tab now works when the clipboard holds something Pith cannot save, such as a very large copy. Pith types the suggestion and leaves the clipboard alone. It used to do nothing.
+- Windows: a clipboard format Pith cannot read is no longer lost when you keep a suggestion.
+- Windows: when replacing a misspelled word fails, the word is no longer left selected, so the next key does not delete it.
+- Windows: in apps that answer slowly, Tab keeps the suggestion instead of moving to the next field.
+- Windows: keeping several suggestions in a row no longer stalls for ten seconds in apps that read the clipboard from a helper process.
 
 ## [0.4.4] - 2026-12-14
 

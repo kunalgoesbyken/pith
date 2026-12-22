@@ -200,6 +200,7 @@ impl Engine {
             SelectOutcome::Selected { field_id, text } => {
                 match replacing.filter(|replacing| !replacing.aborted) {
                     Some(replacing) => {
+                        self.overwriting = Some((field_id, text));
                         out.push(Action::Overwrite(replacing.correction.corrected()))
                     }
                     None => {

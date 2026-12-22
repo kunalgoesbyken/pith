@@ -6,7 +6,7 @@ use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, VK_CONTROL, VK_SHIFT, VK_SPACE, VK_V,
+    GetKeyState, VK_CONTROL, VK_SHIFT, VK_SPACE, VK_TAB, VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
@@ -19,6 +19,7 @@ pub(crate) const ES_PASSWORD: u32 = 0x0020;
 pub(crate) const ES_AUTOHSCROLL: u32 = 0x0080;
 
 pub(crate) static SUGGEST_CHORDS: AtomicUsize = AtomicUsize::new(0);
+pub(crate) static TABS: AtomicUsize = AtomicUsize::new(0);
 
 static PASTE_DELAY_MS: AtomicU64 = AtomicU64::new(0);
 static EDIT_PROCEDURE: AtomicIsize = AtomicIsize::new(0);
@@ -46,6 +47,10 @@ unsafe extern "system" fn host_procedure(
             if wparam.0 == usize::from(VK_SPACE.0) && is_down(VK_CONTROL) && is_down(VK_SHIFT) =>
         {
             SUGGEST_CHORDS.fetch_add(1, Ordering::SeqCst);
+            LRESULT(0)
+        }
+        WM_KEYDOWN if wparam.0 == usize::from(VK_TAB.0) => {
+            TABS.fetch_add(1, Ordering::SeqCst);
             LRESULT(0)
         }
         _ => unsafe { DefWindowProcW(hwnd, message, wparam, lparam) },
