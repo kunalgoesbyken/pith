@@ -129,7 +129,7 @@ impl MemoryStore {
         });
         self.dirty = true;
         let changed = self.change(|items| items.retain(|item| item.key() != key))?;
-        remove_asides(&self.path);
+        remove_asides(&self.path, false);
         Ok(changed)
     }
 
@@ -138,7 +138,7 @@ impl MemoryStore {
             items.retain(|item| !config.is_blocked(&item.app) && config.remembers(&item.app))
         })?;
         if changed {
-            remove_asides(&self.path);
+            remove_asides(&self.path, false);
         }
         Ok(changed)
     }

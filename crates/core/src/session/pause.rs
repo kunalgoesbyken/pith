@@ -1,6 +1,6 @@
 use std::io::ErrorKind;
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::files::write_atomically;
 use crate::log::log;
@@ -107,6 +107,41 @@ impl UserPause {
         }
     }
 
+    fn until_resumed() -> Self {
+        Self {
+            shown: Pause::UntilResumed,
+            ends: None,
+        }
+    }
+
+    fn render(&self, kind: &str) -> String {
+        match (&self.shown, self.ends) {
+            (Pause::Until(clock), Some(ends)) => {
+                let ends = ends
+                    .duration_since(UNIX_EPOCH)
+                    .map_or(0, |since| since.as_secs());
+                format!("{kind} {ends} {clock}\n")
+            }
+            _ => format!("{kind}\n"),
+        }
+    }
+
+    fn parse(line: &str) -> Option<(&str, Self)> {
+        let mut words = line.split_whitespace();
+        let kind = words.next()?;
+        let pause = match (
+            words.next().and_then(|ends| ends.parse().ok()),
+            words.next(),
+        ) {
+            (Some(ends), Some(clock)) => Self {
+                shown: Pause::Until(clock.to_string()),
+                ends: UNIX_EPOCH.checked_add(Duration::from_secs(ends)),
+            },
+            _ => Self::until_resumed(),
+        };
+        Some((kind, pause))
+    }
+
     fn lapses(slot: &mut Option<Self>, now: SystemTime) -> bool {
         let due = slot
             .as_ref()
@@ -139,33 +174,46 @@ pub struct Pauses {
     kept: Option<PathBuf>,
 }
 
-const KEPT_CONTENT: &str = "paused until resumed";
+const KEPT_SUGGESTIONS: &str = "suggestions";
+const KEPT_MEMORY: &str = "memory";
 pub const PAUSE_FILE: &str = "paused";
 pub const PAUSE_KEPT_NOTICE: &str =
     "Pith is still paused from last time. Choose Resume in Pith's menu to start suggesting again.";
 
 impl Pauses {
-    pub fn keep_in(&mut self, file: PathBuf) -> bool {
-        let restored = file.is_file();
-        if restored {
-            self.user = Some(UserPause {
-                shown: Pause::UntilResumed,
-                ends: None,
-            });
+    pub fn keep_in(&mut self, file: PathBuf, now: SystemTime) -> bool {
+        if file.is_file() {
+            let content = std::fs::read_to_string(&file).unwrap_or_default();
+            for (kind, pause) in content.lines().filter_map(UserPause::parse) {
+                match kind {
+                    KEPT_SUGGESTIONS => self.user = Some(pause),
+                    KEPT_MEMORY => self.memory = Some(pause),
+                    _ => {}
+                }
+            }
+            if self.user.is_none() && self.memory.is_none() {
+                self.user = Some(UserPause::until_resumed());
+                self.memory = Some(UserPause::until_resumed());
+            }
         }
         self.kept = Some(file);
-        restored
+        self.expire(now);
+        self.by_user()
     }
 
     fn remember(&self) {
         let Some(file) = &self.kept else { return };
-        let outcome = if self.user.as_ref().is_some_and(|pause| pause.ends.is_none()) {
-            write_atomically(file, KEPT_CONTENT)
-        } else {
+        let content: String = [(KEPT_SUGGESTIONS, &self.user), (KEPT_MEMORY, &self.memory)]
+            .into_iter()
+            .filter_map(|(kind, pause)| pause.as_ref().map(|pause| pause.render(kind)))
+            .collect();
+        let outcome = if content.is_empty() {
             match std::fs::remove_file(file) {
                 Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
                 _ => Ok(()),
             }
+        } else {
+            write_atomically(file, &content)
         };
         if let Err(error) = outcome {
             log(&format!("pause not saved: {error}"));
@@ -187,10 +235,15 @@ impl Pauses {
 
     pub fn start_memory(&mut self, span: PauseSpan, clock: (u32, u32), now: SystemTime) {
         self.memory = Some(UserPause::begin(span, clock, now));
+        self.remember();
     }
 
     pub fn resume_memory(&mut self) -> bool {
-        self.memory.take().is_some()
+        let resumed = self.memory.take().is_some();
+        if resumed {
+            self.remember();
+        }
+        resumed
     }
 
     pub fn memory_paused(&self) -> bool {
@@ -245,6 +298,9 @@ impl Pauses {
         self.apps.retain(|pause| now < pause.ends);
         let user = UserPause::lapses(&mut self.user, now);
         let memory = UserPause::lapses(&mut self.memory, now);
+        if user || memory {
+            self.remember();
+        }
         user || memory || self.apps.len() != before
     }
 

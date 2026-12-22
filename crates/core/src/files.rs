@@ -205,8 +205,8 @@ fn set_aside_with(path: &Path, suffix: &str) -> Result<PathBuf, String> {
     Ok(target)
 }
 
-pub(crate) fn remove_asides(path: &Path) {
-    for aside in asides(path, false) {
+pub(crate) fn remove_asides(path: &Path, with_locked: bool) {
+    for aside in asides(path, with_locked) {
         if let Err(error) = remove_if_present(&aside) {
             log(&format!("old copy not removed: {error}"));
         }

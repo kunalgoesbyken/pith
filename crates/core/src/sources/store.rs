@@ -124,7 +124,7 @@ impl SourceStore {
         self.synced.retain(|known| known.kind != kind);
         self.dirty = true;
         self.flush()?;
-        remove_asides(&self.path);
+        remove_asides(&self.path, true);
         Ok(())
     }
 

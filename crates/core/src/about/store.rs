@@ -62,7 +62,7 @@ impl ProfileStore {
             .any(|line| !profile.lines().contains(line));
         self.profile = profile;
         if dropped {
-            remove_asides(&self.path);
+            remove_asides(&self.path, false);
         }
         Ok(())
     }

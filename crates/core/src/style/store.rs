@@ -82,7 +82,7 @@ impl StyleStore {
     ) -> Result<bool, String> {
         let changed = self.update(change)?;
         if changed {
-            remove_asides(&self.path);
+            remove_asides(&self.path, false);
         }
         Ok(changed)
     }

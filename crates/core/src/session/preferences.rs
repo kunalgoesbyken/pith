@@ -86,7 +86,7 @@ impl Preferences {
     }
 
     pub fn keep_pause_in(&mut self, file: PathBuf) -> bool {
-        self.pauses.keep_in(file)
+        self.pauses.keep_in(file, SystemTime::now())
     }
 
     pub fn with_text_replacing(mut self) -> Self {
