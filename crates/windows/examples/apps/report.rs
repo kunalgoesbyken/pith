@@ -42,6 +42,18 @@ fn layout_cases() -> Vec<Case> {
                 field: Field::Quill,
                 variant: Variant::Bare,
             },
+            Case {
+                field: Field::Textarea,
+                variant: Variant::Narrow,
+            },
+            Case {
+                field: Field::Editable,
+                variant: Variant::Narrow,
+            },
+            Case {
+                field: Field::Input,
+                variant: Variant::Default,
+            },
         ])
         .collect()
 }
@@ -104,6 +116,7 @@ pub enum Field {
     Editable,
     Quill,
     Native,
+    Input,
 }
 
 impl fmt::Display for Field {
@@ -113,6 +126,7 @@ impl fmt::Display for Field {
             Field::Editable => "editable",
             Field::Quill => "quill",
             Field::Native => "native",
+            Field::Input => "input",
         })
     }
 }
@@ -123,6 +137,7 @@ pub enum Variant {
     Email,
     Chat,
     Compose,
+    Narrow,
     GhostText,
     GhostMark,
     Bare,
@@ -133,6 +148,7 @@ impl Variant {
         match self {
             Variant::Email | Variant::Compose => Some("email"),
             Variant::Chat => Some("chat"),
+            Variant::Narrow => Some("narrow"),
             Variant::Default | Variant::GhostText | Variant::GhostMark | Variant::Bare => None,
         }
     }
@@ -153,6 +169,7 @@ impl Variant {
             | Variant::Email
             | Variant::Chat
             | Variant::Compose
+            | Variant::Narrow
             | Variant::Bare => None,
         }
     }
@@ -165,6 +182,7 @@ impl fmt::Display for Variant {
             Variant::Email => "email",
             Variant::Chat => "chat",
             Variant::Compose => "compose",
+            Variant::Narrow => "narrow",
             Variant::GhostText => "ghost-text",
             Variant::GhostMark => "ghost-mark",
             Variant::Bare => "bare",

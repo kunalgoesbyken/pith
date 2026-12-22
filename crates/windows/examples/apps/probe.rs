@@ -15,7 +15,7 @@ use windows::Win32::UI::Accessibility::{
     CUIAutomation8, IUIAutomation, IUIAutomationTextPattern, IUIAutomationValuePattern,
     UIA_IsReadOnlyAttributeId, UIA_TextPatternId, UIA_ValuePatternId,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_ESCAPE, VK_TAB, VK_Z};
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_ESCAPE, VK_RIGHT, VK_TAB, VK_Z};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN, SW_MAXIMIZE, SW_RESTORE, SWP_NOACTIVATE,
     SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, ShowWindow,
@@ -45,6 +45,8 @@ const FOLLOW_SHIFT_PX: i32 = 120;
 const FOLLOW_SLACK_PX: i32 = 12;
 const FOLLOW_WITHIN: Duration = Duration::from_millis(1500);
 const FOLLOW_SAMPLE: Duration = Duration::from_millis(10);
+const BOX_EDGE_SLACK_PX: i32 = 4;
+const NARROW_AT_MOST_PX: i32 = 700;
 
 pub struct Rig {
     pub config: Config,
@@ -351,6 +353,46 @@ fn ghost_left() -> Option<i32> {
         .map(|ghost| window_rect(ghost).left)
 }
 
+fn narrow_cell(rig: &mut Rig, row: &mut Row) {
+    let overlay = overlay_window()
+        .filter(|_| overlay_visible())
+        .map(window_rect);
+    let editor = focused_bounds();
+    let bounds = rig.read().and_then(|snapshot| snapshot.bounds);
+    let (Some(overlay), Some(editor), Some(bounds)) = (overlay, editor, bounds) else {
+        row.fail(format!(
+            "narrow box: overlay {overlay:?}, editor {editor:?}, bounds {bounds:?}"
+        ));
+        return;
+    };
+    let width = editor.right - editor.left;
+    let inside = overlay.left >= editor.left - BOX_EDGE_SLACK_PX
+        && overlay.right <= editor.right + BOX_EDGE_SLACK_PX;
+    let told = bounds.x >= editor.left - BOX_EDGE_SLACK_PX
+        && bounds.x + bounds.width <= editor.right + BOX_EDGE_SLACK_PX;
+    row.follow = format!(
+        "{}; box {}..{} ({width} px), ghost {}..{}, read bounds {}..{}",
+        row.follow,
+        editor.left,
+        editor.right,
+        overlay.left,
+        overlay.right,
+        bounds.x,
+        bounds.x + bounds.width
+    );
+    if width > NARROW_AT_MOST_PX {
+        row.fail(format!(
+            "narrow box: the box is {width} px wide, not narrow"
+        ));
+    }
+    if !inside {
+        row.fail("narrow box: the ghost reaches outside the text box");
+    }
+    if !told {
+        row.fail("narrow box: the field bounds Pith read reach outside the text box");
+    }
+}
+
 fn move_window(hwnd: HWND, left: i32, top: i32) {
     unsafe {
         let _ = SetWindowPos(
@@ -620,7 +662,65 @@ fn describe(snapshot: &FieldSnapshot, config: &Config) -> String {
     )
 }
 
-fn exercise(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row, field: Field) {
+fn exercise_single_line(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row) {
+    let window = window_rect(hwnd);
+    if !field_ready(rig, hwnd, out, shot, row) {
+        return;
+    }
+    rig.drain();
+    type_typed(rig, row, window, Field::Input);
+    let (_, shown) = rig.wait_show();
+    if shown.is_none() {
+        row.ghost = format!("no, nothing in {} s", SHOW_WAIT.as_secs());
+        row.fail("no ghost suggestion in the single-line field");
+        return;
+    }
+    row.ghost = "yes".to_string();
+    let hint = rig.read().is_some_and(|snapshot| snapshot.tab_moves_on);
+    if !hint {
+        row.fail("single-line field: Pith did not read that Tab moves on here");
+    }
+    let focus_then = focused_element();
+    rig.drain();
+    press(VK_TAB);
+    let after_tab = rig.settle(ACCEPT_SETTLE);
+    let moved = focused_element() != focus_then;
+    if !inserted(&after_tab).is_empty() || !moved {
+        row.accept = format!(
+            "no, Tab inserted {:?} and focus moved {moved}",
+            inserted(&after_tab)
+        );
+        row.fail("Tab did not move focus in a single-line field");
+    } else {
+        row.accept = "Tab moved focus".to_string();
+    }
+    focus_field(hwnd);
+    rig.drain();
+    type_text(CONTINUED);
+    let (_, back) = rig.until_show();
+    if back.is_none() {
+        row.fail("no suggestion after returning to the single-line field");
+        return;
+    }
+    rig.drain();
+    chord(VK_CONTROL, VK_RIGHT);
+    let after_key = rig.settle(ACCEPT_SETTLE);
+    if inserted(&after_key).is_empty() {
+        row.fail("Ctrl+Right did not accept in a single-line field");
+    } else {
+        row.accept = format!("{}, Ctrl+Right accepted", row.accept);
+    }
+}
+
+fn exercise(
+    rig: &mut Rig,
+    hwnd: HWND,
+    out: &Path,
+    shot: &str,
+    row: &mut Row,
+    field: Field,
+    variant: Variant,
+) {
     let window = window_rect(hwnd);
     if !field_ready(rig, hwnd, out, shot, row) {
         return;
@@ -660,6 +760,9 @@ fn exercise(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row, fi
     if !visible {
         row.fail("overlay not visible");
     } else {
+        if variant == Variant::Narrow {
+            narrow_cell(rig, row);
+        }
         follow_cell(row, hwnd);
     }
     rig.drain();
@@ -713,8 +816,10 @@ pub fn run_case(rig: &mut Rig, target: &Target, case: Case, out: &Path) -> Row {
             let shot = format!("{}-{}-{}", target.app, case.field, case.variant);
             if case.variant.ghost().is_some() {
                 exercise_other_tool(rig, hwnd, out, &shot, &mut row, case.variant, case.field);
+            } else if matches!(case.field, Field::Input) {
+                exercise_single_line(rig, hwnd, out, &shot, &mut row);
             } else {
-                exercise(rig, hwnd, out, &shot, &mut row, case.field);
+                exercise(rig, hwnd, out, &shot, &mut row, case.field, case.variant);
             }
         }
         None => row.fail(format!("no window titled `{title}`: {}", visible_titles())),

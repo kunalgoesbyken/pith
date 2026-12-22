@@ -4,6 +4,7 @@ use pith_core::{Chord, KeyAction, Keymap, PressQueue, log_once};
 use windows::Win32::Foundation::HWND;
 
 use super::{App, TIMER_KEYS, TIMER_REARM};
+use crate::input::hold::{self, Token};
 use crate::input::keys::{Binding, Hotkeys, Keys, replay, send_tab_instead};
 
 const REARM_MS: u32 = 60;
@@ -11,6 +12,13 @@ const KEYS_WAIT_MS: u32 = 400;
 const KEYS_WAIT_MAX_MS: u32 = 1000;
 const READS_TO_WAIT: u32 = 3;
 const NOT_PASSED: &str = "could not pass a key to the app, which may be running as administrator";
+
+fn keeps_keys_in_order(action: KeyAction) -> bool {
+    matches!(
+        action,
+        KeyAction::Accept | KeyAction::AcceptWord | KeyAction::Dismiss | KeyAction::Trigger
+    )
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Origin {
@@ -25,6 +33,7 @@ pub struct Keyboard {
     global: bool,
     trigger: bool,
     queue: PressQueue<Origin>,
+    held: Option<Token>,
 }
 
 impl Keyboard {
@@ -34,13 +43,19 @@ impl Keyboard {
             global,
             trigger: false,
             queue: PressQueue::default(),
+            held: None,
         }
     }
 
-    pub fn arm(&mut self) {
+    pub fn arm(&mut self, tab_owned: bool) {
         if self.global {
+            self.keys.set_tab_owned(tab_owned);
             self.keys.arm();
         }
+    }
+
+    pub fn latest_read(&self) -> u64 {
+        self.queue.latest()
     }
 
     pub fn disarm(&mut self) {
@@ -101,6 +116,7 @@ impl Keyboard {
     }
 
     pub fn stop(&mut self) {
+        self.held = None;
         self.keys.disarm();
         self.keys.set_trigger(false);
         self.keys.set_toggle(false);
@@ -161,6 +177,10 @@ impl App {
     }
 
     fn hold(&mut self, press: Press) {
+        if self.keyboard.global && keeps_keys_in_order(press.action) && self.keyboard.held.is_none()
+        {
+            self.keyboard.held = Some(hold::begin());
+        }
         let read = self.keyboard.queue.push(press);
         self.reader.request(read);
         self.set_timer(TIMER_KEYS, self.keys_wait_ms());
@@ -181,6 +201,7 @@ impl App {
                 (_, Origin::Hotkey) => self.pass_through(press),
             }
         }
+        self.keyboard.held = None;
     }
 
     pub(super) fn release_keys(&mut self) {
@@ -205,6 +226,7 @@ impl App {
                 self.pass_through(press);
             }
         }
+        self.keyboard.held = None;
     }
 
     fn pass_through(&mut self, press: Press) {
@@ -231,7 +253,7 @@ impl App {
         self.kill_timer(TIMER_REARM);
         self.keyboard.release_trigger();
         if self.engine.is_visible() {
-            self.keyboard.arm();
+            self.keyboard.arm(self.engine.tab_moves_on());
         }
     }
 }

@@ -1,12 +1,13 @@
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicIsize, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
-use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, VK_CONTROL, VK_SHIFT, VK_SPACE, VK_TAB, VK_V,
+    GetKeyState, VK_CONTROL, VK_RETURN, VK_SHIFT, VK_SPACE, VK_TAB, VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
@@ -22,6 +23,9 @@ pub(crate) static SUGGEST_CHORDS: AtomicUsize = AtomicUsize::new(0);
 pub(crate) static TABS: AtomicUsize = AtomicUsize::new(0);
 
 static PASTE_DELAY_MS: AtomicU64 = AtomicU64::new(0);
+static SENT: Mutex<Vec<String>> = Mutex::new(Vec::new());
+const ORIGINAL_PROCEDURE: PCWSTR = w!("PithE2EOriginalProcedure");
+static CHAT_PROCEDURE: AtomicIsize = AtomicIsize::new(0);
 static EDIT_PROCEDURE: AtomicIsize = AtomicIsize::new(0);
 
 const PINNED: WINDOW_EX_STYLE = WINDOW_EX_STYLE(WS_EX_NOACTIVATE.0 | WS_EX_TOPMOST.0);
@@ -70,18 +74,135 @@ pub(crate) fn spawn_active_window(title: &str, left: i32, top: i32) -> Field {
         top,
         WS_EX_TOPMOST,
         move |host, instance| unsafe {
-            rich_edit(
+            let edit = rich_edit(
                 host,
                 instance,
                 ES_MULTILINE | ES_AUTOVSCROLL,
                 (10, 10, 860, 130),
-            )
+            );
+            count_tabs(edit);
+            edit
         },
     )
 }
 
+pub(crate) fn spawn_single_line_window(title: &str, left: i32, top: i32) -> Field {
+    spawn_window(title, left, top, WS_EX_TOPMOST, |host, instance| unsafe {
+        let edit = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            w!("EDIT"),
+            w!(""),
+            WS_CHILD | WS_VISIBLE | WS_BORDER | WINDOW_STYLE(ES_AUTOHSCROLL),
+            10,
+            10,
+            860,
+            24,
+            Some(host),
+            None,
+            Some(instance),
+            None,
+        )
+        .unwrap();
+        count_tabs(edit);
+        edit
+    })
+}
+
 pub(crate) fn spawn_key_window(title: &str, left: i32, top: i32) -> Field {
     spawn_window(title, left, top, WS_EX_TOPMOST, |host, _| host)
+}
+
+unsafe extern "system" fn counting_edit(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    if message == WM_KEYDOWN && wparam.0 == usize::from(VK_TAB.0) {
+        TABS.fetch_add(1, Ordering::SeqCst);
+    }
+    let original = unsafe { GetPropW(hwnd, ORIGINAL_PROCEDURE) }.0 as isize;
+    unsafe {
+        CallWindowProcW(
+            std::mem::transmute::<isize, WNDPROC>(original),
+            hwnd,
+            message,
+            wparam,
+            lparam,
+        )
+    }
+}
+
+fn count_tabs(edit: HWND) {
+    unsafe {
+        let previous = SetWindowLongPtrW(edit, GWLP_WNDPROC, counting_edit as *const () as isize);
+        let _ = SetPropW(edit, ORIGINAL_PROCEDURE, Some(HANDLE(previous as _)));
+    }
+}
+
+unsafe extern "system" fn chat_edit(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    let enter = wparam.0 == usize::from(VK_RETURN.0);
+    if message == WM_KEYDOWN && enter {
+        let mut buffer = vec![0u16; 4096];
+        let length = unsafe { GetWindowTextW(hwnd, &mut buffer) }.max(0) as usize;
+        let text = String::from_utf16_lossy(&buffer[..length]).replace('\r', "\n");
+        if let Ok(mut sent) = SENT.lock() {
+            sent.push(text);
+        }
+        unsafe {
+            let _ = SetWindowTextW(hwnd, w!(""));
+        }
+        return LRESULT(0);
+    }
+    if message == WM_CHAR && wparam.0 == usize::from(b'\r') {
+        return LRESULT(0);
+    }
+    let original = CHAT_PROCEDURE.load(Ordering::SeqCst);
+    unsafe {
+        CallWindowProcW(
+            std::mem::transmute::<isize, WNDPROC>(original),
+            hwnd,
+            message,
+            wparam,
+            lparam,
+        )
+    }
+}
+
+pub(crate) fn spawn_chat_window(title: &str, left: i32, top: i32) -> Field {
+    spawn_window(
+        title,
+        left,
+        top,
+        WS_EX_TOPMOST,
+        move |host, instance| unsafe {
+            let edit = rich_edit(
+                host,
+                instance,
+                ES_MULTILINE | ES_AUTOVSCROLL,
+                (10, 10, 860, 40),
+            );
+            count_tabs(edit);
+            let previous = SetWindowLongPtrW(edit, GWLP_WNDPROC, chat_edit as *const () as isize);
+            CHAT_PROCEDURE.store(previous, Ordering::SeqCst);
+            edit
+        },
+    )
+}
+
+pub(crate) fn sent_messages() -> Vec<String> {
+    SENT.lock().map(|sent| sent.clone()).unwrap_or_default()
+}
+
+pub(crate) fn forget_sent_messages() {
+    if let Ok(mut sent) = SENT.lock() {
+        sent.clear();
+    }
 }
 
 pub(crate) fn spawn_form_window(title: &str, left: i32, top: i32) -> Field {

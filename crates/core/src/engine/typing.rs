@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use unicode_segmentation::UnicodeSegmentation;
 
+use super::accept::LANDING_GRACE;
 use super::correction::Offer;
 use super::{Action, Engine, Phase};
 use crate::context::field::FieldKey;
@@ -36,7 +37,7 @@ impl Engine {
             self.overwriting = None;
         }
         let landing = !self.unlanded.is_empty();
-        if self.insert_pending(&field) {
+        if self.insert_pending(&field, out) {
             return;
         }
         let focused = self
@@ -74,9 +75,14 @@ impl Engine {
             })
             .is_some();
         let mut ignored = None;
+        let mut undone = false;
         if let Some(previous) = &self.field {
             let same_field =
                 FieldKey::of(previous).matches(&field) && self.eligible(&field).is_ok();
+            undone = same_field && self.undoes_the_accept(previous, &field);
+            if previous.before != field.before {
+                self.last_accept = None;
+            }
             if same_field && previous.before == field.before && previous.after == field.after {
                 let moved = previous.placement != field.placement;
                 let unblocked = released
@@ -123,6 +129,11 @@ impl Engine {
         if let Some(app) = ignored {
             self.note_ignored(&app, out);
         }
+        if undone {
+            self.hold_back(&field);
+            self.field = Some(field);
+            return;
+        }
         self.field = Some(field);
         if let Some(correction) = cue {
             self.offer_cue(correction, out);
@@ -142,7 +153,18 @@ impl Engine {
             && matches!(self.eligible(field), Ok(()) | Err(SkipReason::TooShort))
     }
 
-    fn insert_pending(&mut self, field: &FieldSnapshot) -> bool {
+    fn undoes_the_accept(&self, previous: &FieldSnapshot, field: &FieldSnapshot) -> bool {
+        self.last_accept.as_ref().is_some_and(|(key, text)| {
+            key.matches(field)
+                && previous.after == field.after
+                && previous
+                    .before
+                    .strip_suffix(text.as_str())
+                    .is_some_and(|rest| rest.ends_with(field.before.as_str()))
+        })
+    }
+
+    fn insert_pending(&mut self, field: &FieldSnapshot, out: &mut Vec<Action>) -> bool {
         if self.unlanded.is_empty() {
             return false;
         }
@@ -153,10 +175,10 @@ impl Engine {
             .filter(|_| self.eligible(field).is_ok())
             .and_then(|previous| {
                 let mut candidates = vec![previous.before.as_str()];
-                for accepted in self.unlanded.iter().rev() {
+                for landing in self.unlanded.iter().rev() {
                     let Some(rest) = candidates
                         .last()
-                        .and_then(|text| text.strip_suffix(accepted.as_str()))
+                        .and_then(|text| text.strip_suffix(landing.text.as_str()))
                     else {
                         break;
                     };
@@ -172,6 +194,13 @@ impl Engine {
         match position {
             Some(behind) if behind > 0 => {
                 let landed = self.unlanded.len() - behind;
+                if self.unlanded[landed..]
+                    .iter()
+                    .any(|landing| landing.at.elapsed() >= LANDING_GRACE)
+                {
+                    self.forget_ignored(landed, field, out);
+                    return false;
+                }
                 self.unlanded.drain(..landed);
                 true
             }
@@ -179,6 +208,17 @@ impl Engine {
                 self.unlanded.clear();
                 false
             }
+        }
+    }
+
+    fn forget_ignored(&mut self, landed: usize, field: &FieldSnapshot, out: &mut Vec<Action>) {
+        for landing in self.unlanded.drain(landed..) {
+            self.counts.forget_accept(&landing.text, landing.by_word);
+        }
+        self.last_accept = None;
+        if !self.told_ignored.contains(&field.app) {
+            self.told_ignored.push(field.app.clone());
+            out.push(Action::AcceptIgnored(field.app.clone()));
         }
     }
 

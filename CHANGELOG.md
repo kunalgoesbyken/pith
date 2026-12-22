@@ -45,6 +45,18 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Windows: the status says "cannot read this text box" instead of "Ready" when Pith cannot read a text box.
 - A saved file that cannot be opened now shows one notice and is kept, not dropped in silence.
 - Every "Run anyway" hint now also explains Smart App Control.
+- Linux and macOS: Pith stays quiet and leaves Tab alone while an input method for Chinese, Japanese or Korean is in use. On Linux this covers IBus and Fcitx5; Pith comes back when you switch to a plain keyboard layout.
+- Linux and macOS: a held accept key now waits as long as reading the text box really takes, up to one second, and an app never gets both a Tab and the suggestion.
+- Linux and macOS: the suggestion stays inside the text box instead of running across the screen.
+- The docs now say that Hide from screen sharing and Write out rough notes do nothing on Linux and macOS.
+- Windows: the status says "cannot read this text box" instead of "Ready" when Pith cannot read a text box.
+- A saved file that cannot be opened now shows one notice and is kept, not dropped in silence.
+- Every "Run anyway" hint now also explains Smart App Control.
+- Windows: keys you type right after accepting a suggestion now land after the inserted text, so Tab then Enter sends the whole message. For up to one second Pith holds those keys back with a short-lived keyboard hook, removes it right after, and never logs or saves them. If another window comes to the front in that second, the held letters are dropped and not typed there.
+- Windows: a spelling fix no longer loses the word you type while it is being applied.
+- Windows: the suggestion wraps at the edge of the text box, not the page window.
+- Windows: when an app ignores an accepted suggestion, Pith says so once, does not count it, and carries on.
+- After you undo an accepted suggestion, the same suggestion does not come back until you type.
 
 ### Changed
 
@@ -58,6 +70,11 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - "Pause until I resume" now lasts through a restart, and Home says so.
 - Copy diagnostics always lists the apps Pith has seen and why it stayed quiet there.
 - Windows: uninstalling the installed copy removes the downloaded models, the logs and what Pith learned. Your settings and a Models folder you chose stay. Updates never remove anything.
+- Only typing something other than the suggestion counts as ignoring it, and so does Esc. Backspace, clicking and pasting do not.
+- "Pause until I resume" now lasts through a restart, and Home says so.
+- Copy diagnostics always lists the apps Pith has seen and why it stayed quiet there.
+- Windows: uninstalling the installed copy removes the downloaded models, the logs and what Pith learned. Your settings and a Models folder you chose stay. Updates never remove anything.
+- Windows: Tab and Shift+Tab keep their normal job in single-line fields, dialogs, table cells and lists. Pith uses another accept key there (Ctrl+Right by default) and the key hint shows it. Boxes with more than one line, and chat boxes, keep Tab.
 
 ### Added
 
@@ -66,6 +83,10 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Windows: when the first download fails, the welcome window offers "Use a model file" next to Retry.
 - Windows: the suggestion follows the text when you move or resize the window or scroll, and hides at once when you switch or minimize the window.
 - Windows: when the app in front runs as administrator, the status says so instead of "Ready".
+- Windows: the welcome window offers "Start Pith when I sign in", already on for the installed copy. Older installs get one notice about it.
+- Pith tells you once when it stops suggesting in an app because you ignored its suggestions. The status names the reason, Home has a Resume button, and the pause ends by itself after an hour.
+- Windows: after a crash Pith restarts once on its own, and the next start says so and points to Copy diagnostics.
+- Windows: starting a different version while Pith runs names both versions and offers to switch.
 - Windows: the welcome window offers "Start Pith when I sign in", already on for the installed copy. Older installs get one notice about it.
 - Pith tells you once when it stops suggesting in an app because you ignored its suggestions. The status names the reason, Home has a Resume button, and the pause ends by itself after an hour.
 - Windows: after a crash Pith restarts once on its own, and the next start says so and points to Copy diagnostics.

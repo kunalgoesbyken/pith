@@ -62,6 +62,10 @@ impl Engine {
         })
     }
 
+    pub(super) fn hold_back(&mut self, field: &FieldSnapshot) {
+        self.dismissed = Some(Dismissal::of(field, Release::Edit));
+    }
+
     pub(super) fn on_dismiss(&mut self, out: &mut Vec<Action>) {
         let ignored = self.unengaged_app();
         self.decline_offer(true, out);

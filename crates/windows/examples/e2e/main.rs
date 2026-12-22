@@ -47,6 +47,11 @@ use crate::checks::overlay::{
 };
 use crate::checks::pause::{auto_pause_on_ignore, pause_and_resume, toggle_hotkey};
 use crate::checks::privacy::password_field;
+use crate::checks::race::{
+    a_pending_fix_keeps_the_typed_word, ignored_accept_is_noticed_once,
+    keys_keep_their_order_around_an_accept, tab_ownership_follows_the_control,
+    tab_stays_with_single_line_fields, undo_does_not_bring_the_suggestion_back,
+};
 use crate::checks::replyrecall::{REPLY_MESSAGE, reply_uses_recall};
 use crate::checks::sources::{Scripted, connected_sources};
 use crate::checks::storage::{
@@ -92,7 +97,7 @@ fn model_file(path: PathBuf) -> PathBuf {
     }
 }
 
-const REAL_KEY_SCENARIOS: [&str; 2] = ["chord", "slowtab"];
+const REAL_KEY_SCENARIOS: [&str; 5] = ["chord", "slowtab", "racekeys", "racefix", "tabowner"];
 
 fn selected(only: Option<&str>, name: &str) -> bool {
     only.is_none_or(|only| only.split(',').any(|part| name.contains(part.trim())))
@@ -298,7 +303,7 @@ fn main() {
             attempts,
             faults: planned_faults,
         };
-        let scenarios: [(&str, Scenario); 64] = [
+        let scenarios: [(&str, Scenario); 67] = [
             ("basic", basic_suggestions),
             ("accept", accept_word_then_rest),
             ("undo", accept_is_one_undo_step),
@@ -363,6 +368,9 @@ fn main() {
             ("hidesettings", settings_capture_exclusion),
             ("idlereads", idle_reads_are_spaced_out),
             ("elevated", elevated_app_shows_in_the_status),
+            ("tabshape", tab_ownership_follows_the_control),
+            ("undone", undo_does_not_bring_the_suggestion_back),
+            ("ignored", ignored_accept_is_noticed_once),
         ];
         let listed = scenarios.len();
         for (position, (name, scenario)) in scenarios.into_iter().enumerate() {
@@ -379,6 +387,9 @@ fn main() {
             ("pasteread", paste_read_by_a_child_process),
             ("chord", suggest_chord_reaches_the_app),
             ("slowtab", tab_waits_for_a_slow_read),
+            ("racekeys", keys_keep_their_order_around_an_accept),
+            ("racefix", a_pending_fix_keeps_the_typed_word),
+            ("tabowner", tab_stays_with_single_line_fields),
         ] {
             if only.as_deref().is_some_and(|o| selected_exactly(o, name)) {
                 println!("--- {name}");

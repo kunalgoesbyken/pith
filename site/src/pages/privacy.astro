@@ -14,7 +14,7 @@ const description = 'What Pith reads, what it keeps on your PC and what it uses 
   <ul>
     <li>The text in the box you are typing in, to build a suggestion. It is held in memory and never written to disk.</li>
     <li>Password fields, password managers and sign-in screens are never read.</li>
-    <li>On Windows there is no keyboard hook, so Pith never sees your keystrokes.</li>
+    <li>On Windows there is no always-on keyboard hook. For up to one second after you accept a suggestion, a short-lived one keeps the keys you type in order behind the inserted text. Pith never logs or saves them.</li>
   </ul>
 
   <h2>What it keeps</h2>

@@ -239,6 +239,15 @@ pub fn text_around(
     }
 }
 
+pub fn line_left(caret: &IUIAutomationTextRange) -> Option<i32> {
+    let line = unsafe { caret.Clone() }.ok()?;
+    unsafe { line.ExpandToEnclosingUnit(TextUnit_Line) }.ok()?;
+    rects(&line)
+        .into_iter()
+        .find(|rect| rect.width > 0 && rect.height > 0)
+        .map(|rect| rect.x)
+}
+
 fn rects(range: &IUIAutomationTextRange) -> Vec<Rect> {
     unsafe {
         let Ok(array) = range.GetBoundingRectangles() else {

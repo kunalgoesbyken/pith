@@ -6,7 +6,7 @@
 <style>
   html, body { margin: 0; height: 100%; }
   body.layout { display: flex; flex-direction: column; }
-  textarea, div[contenteditable], input#password {
+  textarea, div[contenteditable], input#password, input#input {
     box-sizing: border-box;
     display: none;
     width: 100%;
@@ -18,7 +18,11 @@
     font: 22px Georgia, serif;
   }
   .layout textarea, .layout div[contenteditable] { height: auto; flex: 1; }
-  #email, #chat { display: none; font: 16px Georgia, serif; }
+  #email, #chat, #narrow { display: none; font: 16px Georgia, serif; }
+  #narrow { flex: 1; flex-direction: row; }
+  #narrow aside { flex: 1; padding: 16px; line-height: 1.5; }
+  #narrow #slot { flex: 0 0 300px; display: flex; border-left: 1px solid #ccc; border-right: 1px solid #ccc; }
+  #narrow #slot > * { flex: 1; min-width: 0; }
   #email label { display: flex; gap: 12px; padding: 6px 16px; }
   #email label span { width: 70px; }
   #email input { flex: 1; font: inherit; }
@@ -56,6 +60,11 @@
     <li role="listitem">Priya: we were thinking of dinner around eight</li>
   </ul>
 </section>
+<section id="narrow">
+  <aside>Notes for the week: the vendor call moved to Thursday, the budget review is still open and nobody has picked up the onboarding doc yet.</aside>
+  <div id="slot"></div>
+  <aside>Open items: contract redlines, security questionnaire, the demo environment and the invoice for the pilot.</aside>
+</section>
 <textarea id="textarea"></textarea>
 <div id="quill">
   <div class="ql-toolbar ql-above"><button type="button" aria-label="Bold">B</button><button type="button" aria-label="Italic">I</button><button type="button" aria-label="Link">Link</button></div>
@@ -65,6 +74,7 @@
 </div>
 <div id="editable" contenteditable="true"></div>
 <input id="password" type="password" aria-label="Password">
+<input id="input" type="text" aria-label="Subject line">
 <footer id="foot"><b>Send</b></footer>
 <script>
   const params = new URLSearchParams(location.search);
@@ -75,8 +85,9 @@
   if (params.get("look")) document.body.classList.add(params.get("look"));
   if (layout) {
     document.body.classList.add("layout");
-    document.getElementById(layout).style.display = "block";
+    document.getElementById(layout).style.display = layout === "narrow" ? "flex" : "block";
   }
+  if (layout === "narrow") document.getElementById("slot").appendChild(target);
   const GHOSTS = { text: " and send it back by Friday.", mark: "." };
   const ghost = params.get("ghost");
   if (ghost) {

@@ -110,9 +110,10 @@ impl Overlay {
         style: &TextStyle,
         key_hint: Option<&str>,
         source: Option<&str>,
+        field: Option<Rect>,
     ) -> Drawn {
         let labels: Vec<Label> = cuts.iter().map(|text| Label::cut(text)).collect();
-        let drawn = self.draw(&labels, placement, style, key_hint);
+        let drawn = self.draw(&labels, placement, style, key_hint, field);
         match (drawn, source, self.shown) {
             (Drawn::Shown(_), Some(text), Some(anchor)) => self.attach(text, anchor),
             _ => self.chip.hide(),
@@ -171,6 +172,7 @@ impl Overlay {
             placement,
             &TextStyle::default(),
             None,
+            None,
         );
         if let (Drawn::Shown(_), Some(text), Some(anchor)) = (drawn, source, self.shown) {
             self.attach(text, anchor);
@@ -184,6 +186,7 @@ impl Overlay {
         placement: Placement,
         style: &TextStyle,
         key_hint: Option<&str>,
+        field: Option<Rect>,
     ) -> Drawn {
         self.shown = None;
         let request = Request {
@@ -199,7 +202,7 @@ impl Overlay {
             &request,
             monitor,
             &screen,
-            focused_field(),
+            field.or_else(focused_field),
             |frame, placed, index| self.present(frame, &request, placed, index),
         )
         .unwrap_or_else(|| {

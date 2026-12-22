@@ -279,6 +279,21 @@ impl Config {
         toml_edit::ser::to_string_pretty(self).unwrap_or_default()
     }
 
+    pub fn has_key_outside_navigation(&self) -> bool {
+        self.accept_keys
+            .iter()
+            .chain(&self.accept_word_keys)
+            .any(|chord| !chord.is_navigation())
+    }
+
+    pub fn key_outside_navigation(&self) -> Option<Chord> {
+        self.accept_keys
+            .iter()
+            .chain(&self.accept_word_keys)
+            .copied()
+            .find(|chord| !chord.is_navigation())
+    }
+
     pub fn keymap(&self) -> Keymap {
         Keymap {
             tab_accepts: self.tab_accepts,

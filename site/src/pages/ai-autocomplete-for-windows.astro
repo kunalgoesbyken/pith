@@ -50,7 +50,7 @@ const models = [
     <li>The model runs on your CPU. There is no account and no telemetry.</li>
     <li>The network is used to download the model, and to check GitHub for updates when Pith starts, once a day and when you click Check for updates. You can switch update checks off in Settings.</li>
     <li>Password fields, password managers and sign-in screens are never read.</li>
-    <li>On Windows there is no keyboard hook, so Pith never sees your keystrokes.</li>
+    <li>On Windows there is no always-on keyboard hook. For up to one second after you accept a suggestion, a short-lived one keeps the keys you type in order behind the inserted text. Pith never logs or saves them.</li>
   </ul>
   <p>The source is on <a href={links.repo}>GitHub</a>, and the <a href={links.privacy}>privacy policy</a> lists every file and connection.</p>
 

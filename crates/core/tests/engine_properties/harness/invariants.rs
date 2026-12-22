@@ -299,6 +299,7 @@ impl Harness {
                 | Action::Noticed(_)
                 | Action::Remember(_)
                 | Action::Asked(_)
+                | Action::AcceptIgnored(_)
                 | Action::SkipWord(_) => {}
                 Action::Insert(inserted_text) => {
                     self.expect(

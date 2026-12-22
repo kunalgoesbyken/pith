@@ -13,6 +13,9 @@ fn counts_follow_shows_and_accepts_and_drain_once() {
     }
     engine.handle(Event::AcceptWord);
     engine.handle(Event::Accept);
+    engine.handle(Event::Field(Some(field(
+        "Please sign the contract by Friday.",
+    ))));
     let counts = engine.take_counts();
     assert_eq!(counts.shown, 1);
     assert_eq!((counts.accepted, counts.accepted_words), (1, 1));
@@ -29,6 +32,7 @@ fn counts_follow_shows_and_accepts_and_drain_once() {
     });
     suggest(&mut engine, "Please sign the", " contract");
     engine.handle(Event::Accept);
+    engine.handle(Event::Field(Some(field("Please sign the contract "))));
     let counts = engine.take_counts();
     assert_eq!(counts.chars, " contract ".len() as u64);
     assert_eq!(counts.words, 1);

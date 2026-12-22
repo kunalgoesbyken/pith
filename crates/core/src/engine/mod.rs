@@ -25,7 +25,7 @@ use crate::session::stats::Counts;
 use crate::style::Harvest;
 use crate::text::typo::{Declined, Finished};
 use crate::{Config, FieldSnapshot, Memory, Profile, Recall, Recent, StyleMemory};
-use accept::Span;
+use accept::{Landing, Span};
 pub use ask::MAX_ASK_HITS;
 use correction::Offer;
 use dismissal::Dismissal;
@@ -55,7 +55,9 @@ pub struct Engine {
     armed: bool,
     ignores: IgnoreTracker,
     forced: Option<Asked>,
-    unlanded: Vec<String>,
+    unlanded: Vec<Landing>,
+    last_accept: Option<(FieldKey, String)>,
+    told_ignored: Vec<String>,
     replacing: Option<Replacing>,
     overwriting: Option<(u64, String)>,
     replaced: u64,
@@ -87,6 +89,8 @@ impl Engine {
             ignores,
             forced: None,
             unlanded: Vec::new(),
+            last_accept: None,
+            told_ignored: Vec::new(),
             replacing: None,
             overwriting: None,
             replaced: 0,
@@ -114,7 +118,20 @@ impl Engine {
     }
 
     pub fn take_counts(&mut self) -> Counts {
-        std::mem::take(&mut self.counts)
+        let mut taken = std::mem::take(&mut self.counts);
+        for landing in &self.unlanded {
+            taken.forget_accept(&landing.text, landing.by_word);
+            self.counts.record_accept(&landing.text, landing.by_word);
+        }
+        taken
+    }
+
+    pub fn tab_moves_on(&self) -> bool {
+        self.field.as_ref().is_some_and(|field| field.tab_moves_on)
+    }
+
+    pub fn field_bounds(&self) -> Option<crate::Rect> {
+        self.field.as_ref().and_then(|field| field.bounds)
     }
 
     pub fn recent(&self) -> &Recent {
@@ -153,6 +170,7 @@ impl Engine {
     }
 
     fn wipe_recent(&mut self) {
+        self.last_accept = None;
         self.recent.clear();
         self.recall.get_mut().clear();
     }
@@ -220,6 +238,7 @@ impl Engine {
                 if self.config.auto_pause_after == 0 {
                     self.release_ignored(&mut out);
                 }
+                self.last_accept = None;
                 self.apply_recent_policy();
                 self.harvest.clear();
                 self.writer.clear();

@@ -15,6 +15,7 @@ pub(crate) mod onboarding;
 pub(crate) mod overlay;
 pub(crate) mod pause;
 pub(crate) mod privacy;
+pub(crate) mod race;
 pub(crate) mod replyrecall;
 pub(crate) mod sources;
 pub(crate) mod storage;

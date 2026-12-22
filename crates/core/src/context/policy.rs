@@ -16,6 +16,7 @@ pub enum SkipReason {
     Elevated,
     AutoPaused,
     Unreadable,
+    KeysTaken,
 }
 
 pub fn check(field: &FieldSnapshot, config: &Config) -> Result<(), SkipReason> {
@@ -42,6 +43,9 @@ fn evaluate(field: &FieldSnapshot, config: &Config, forced: bool) -> Result<(), 
     }
     if config.is_blocked(&field.app) {
         return Err(SkipReason::BlockedApp);
+    }
+    if field.tab_moves_on && !config.has_key_outside_navigation() {
+        return Err(SkipReason::KeysTaken);
     }
     if field.has_selection {
         return Err(SkipReason::Selection);

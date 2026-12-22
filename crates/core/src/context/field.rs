@@ -94,6 +94,8 @@ impl FieldSnapshot {
             after_color: parts.after_color,
             nearby,
             chat_with,
+            bounds: None,
+            tab_moves_on: false,
         }
     }
 }

@@ -40,7 +40,7 @@ fn is_offer(action: &Action) -> bool {
     matches!(action, Action::Offer { .. })
 }
 
-fn finish_word(rig: &Rig, field: Field, text: &str) {
+pub(crate) fn finish_word(rig: &Rig, field: Field, text: &str) {
     finish_with(rig, field, text, BOUNDARY);
 }
 
@@ -67,7 +67,7 @@ fn wait_for_offer(rig: &Rig) -> Option<Correction> {
     }
 }
 
-fn offer_after(rig: &Rig, field: Field) -> Option<Correction> {
+pub(crate) fn offer_after(rig: &Rig, field: Field) -> Option<Correction> {
     offer_after_with(rig, field, BOUNDARY)
 }
 

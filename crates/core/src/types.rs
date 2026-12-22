@@ -37,6 +37,8 @@ pub struct FieldSnapshot {
     pub after_color: Option<Rgb>,
     pub nearby: Nearby,
     pub chat_with: Option<Recipient>,
+    pub bounds: Option<Rect>,
+    pub tab_moves_on: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

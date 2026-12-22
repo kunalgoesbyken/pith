@@ -74,9 +74,16 @@ struct Live {
     dictate: bool,
     listening: bool,
     ask: bool,
+    tab_owned: bool,
 }
 
 fn is_wanted(binding: &Binding, live: Live) -> bool {
+    let taken_by_the_field = live.tab_owned
+        && matches!(binding.action, KeyAction::Accept | KeyAction::AcceptWord)
+        && binding.chord.is_navigation();
+    if taken_by_the_field {
+        return false;
+    }
     match binding.action {
         KeyAction::Trigger => live.trigger,
         KeyAction::Toggle => live.toggle,
@@ -163,6 +170,11 @@ impl<R: Registrar> Keys<R> {
 
     pub fn disarm(&mut self) {
         self.live.armed = false;
+        self.reconcile();
+    }
+
+    pub fn set_tab_owned(&mut self, owned: bool) {
+        self.live.tab_owned = owned;
         self.reconcile();
     }
 
@@ -253,6 +265,10 @@ impl<T> PressQueue<T> {
     pub fn push(&mut self, press: Press<T>) -> u64 {
         self.waiting.push(press);
         self.read += 1;
+        self.read
+    }
+
+    pub fn latest(&self) -> u64 {
         self.read
     }
 

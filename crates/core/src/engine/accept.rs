@@ -1,5 +1,7 @@
 use std::time::{Duration, Instant};
 
+use crate::context::field::FieldKey;
+
 use super::show::Shown;
 use super::{Action, Engine, Phase};
 use crate::text::ends_spaced_word;
@@ -27,6 +29,14 @@ impl Span {
             Self::All => suggestion,
         }
     }
+}
+
+pub(super) const LANDING_GRACE: Duration = Duration::from_millis(1500);
+
+pub(super) struct Landing {
+    pub(super) text: String,
+    pub(super) by_word: bool,
+    pub(super) at: Instant,
 }
 
 fn closes_spaced_word(field: &FieldSnapshot, accepted: &str) -> bool {
@@ -67,13 +77,17 @@ impl Engine {
             out.push(Action::Collapse { field_id, text });
         }
         if let Some(field) = &mut self.field {
-            for text in self.unlanded.iter().rev() {
-                let Some(kept) = field.before.strip_suffix(text.as_str()) else {
+            for landing in self.unlanded.iter().rev() {
+                let Some(kept) = field.before.strip_suffix(landing.text.as_str()) else {
                     break;
                 };
                 field.before.truncate(kept.len());
             }
         }
+        for landing in &self.unlanded {
+            self.counts.forget_accept(&landing.text, landing.by_word);
+        }
+        self.last_accept = None;
         self.reset(out);
     }
 
@@ -102,7 +116,15 @@ impl Engine {
         if let Some(field) = &mut self.field {
             field.before.push_str(&accepted);
         }
-        self.unlanded.push(accepted);
+        self.last_accept = self
+            .field
+            .as_ref()
+            .map(|field| (FieldKey::of(field), accepted.clone()));
+        self.unlanded.push(Landing {
+            text: accepted,
+            by_word: span == Span::Word,
+            at: Instant::now(),
+        });
         if rest.trim().is_empty() {
             self.forced = None;
             self.withdraw(out);

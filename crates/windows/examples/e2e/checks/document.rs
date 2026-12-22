@@ -100,6 +100,7 @@ pub(crate) fn long_document(rig: &mut Rig) {
         .nth(20)
         .map(|(i, _)| i)
         .unwrap_or(0);
+    rig.resume_target();
     select(field.edit, normalized[..middle].encode_utf16().count());
     rig.drain();
     let middle_costs = keystroke_costs(rig, field, " Also remember to");

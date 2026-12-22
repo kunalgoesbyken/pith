@@ -34,6 +34,10 @@ impl Chord {
         }
     }
 
+    pub fn is_navigation(&self) -> bool {
+        self.key == Key::Tab && !self.ctrl && !self.alt && !self.win
+    }
+
     pub fn parse(source: &str) -> Result<Self, String> {
         let mut parts: Vec<&str> = source.split('+').map(str::trim).collect();
         let name = parts.pop().unwrap_or_default();

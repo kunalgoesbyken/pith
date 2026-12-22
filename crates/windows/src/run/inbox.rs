@@ -81,6 +81,7 @@ impl App {
                 Inbound::Selected(id, outcome) => {
                     self.selection_answered(id);
                     self.dispatch(Event::Selected { id, outcome });
+                    self.selection_handled();
                 }
                 Inbound::Seen(glimpse) => self.dispatch(Event::Seen(glimpse)),
                 Inbound::AskRead(look, window, pressed_on) => {

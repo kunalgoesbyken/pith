@@ -78,7 +78,7 @@ pub(crate) fn focus(field: Field) -> bool {
         let _ = SetForegroundWindow(host);
     }
     std::thread::sleep(SETTLE);
-    let rect = window_rect(host);
+    let rect = window_rect(HWND(field.edit as _));
     unsafe {
         let _ = SetCursorPos((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
     }

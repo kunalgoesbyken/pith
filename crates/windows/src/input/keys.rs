@@ -4,6 +4,8 @@ use pith_core::{Chord, Key, Registrar};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
+use super::hold;
+
 pub use pith_core::{Binding, KeyAction, Keys};
 
 const TYPED_SETTLE: Duration = Duration::from_millis(30);
@@ -98,7 +100,7 @@ fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
                     KEYBD_EVENT_FLAGS(0)
                 },
                 time: 0,
-                dwExtraInfo: 0,
+                dwExtraInfo: hold::MARK,
             },
         },
     }
@@ -117,7 +119,7 @@ fn unicode(unit: u16, up: bool) -> INPUT {
                     KEYEVENTF_UNICODE
                 },
                 time: 0,
-                dwExtraInfo: 0,
+                dwExtraInfo: hold::MARK,
             },
         },
     }
@@ -171,6 +173,24 @@ pub fn replay(chord: &Chord) -> bool {
     send_chord(&to_press, VIRTUAL_KEY(virtual_key(chord.key)))
 }
 
+pub fn deselect() {
+    let mut inputs: Vec<INPUT> = [
+        VK_LSHIFT,
+        VK_RSHIFT,
+        VK_LCONTROL,
+        VK_RCONTROL,
+        VK_LMENU,
+        VK_RMENU,
+    ]
+    .into_iter()
+    .filter(|vk| is_down(*vk))
+    .map(|vk| key(vk, true))
+    .collect();
+    inputs.push(key(VK_RIGHT, false));
+    inputs.push(key(VK_RIGHT, true));
+    send(&inputs);
+}
+
 fn held_sides(chord: &Chord) -> Vec<VIRTUAL_KEY> {
     [
         (chord.ctrl, [VK_LCONTROL, VK_RCONTROL]),
@@ -196,5 +216,5 @@ pub fn send_tab_instead(chord: &Chord) -> bool {
 pub fn modifiers_released() -> bool {
     ![VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
         .into_iter()
-        .any(is_down)
+        .any(|vk| is_down(vk) && !hold::released(vk))
 }

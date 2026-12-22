@@ -9,4 +9,5 @@ pub(crate) mod nearby;
 pub(crate) mod pace;
 pub(crate) mod reader;
 pub(crate) mod scintilla;
+pub(crate) mod shape;
 pub(crate) mod spell;

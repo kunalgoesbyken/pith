@@ -73,6 +73,19 @@ impl Counts {
         self.chars = self.chars.saturating_add(text.chars().count() as u64);
     }
 
+    pub fn forget_accept(&mut self, text: &str, by_word: bool) {
+        let field = if by_word {
+            &mut self.accepted_words
+        } else {
+            &mut self.accepted
+        };
+        *field = field.saturating_sub(1);
+        self.words = self
+            .words
+            .saturating_sub(text.unicode_words().count() as u64);
+        self.chars = self.chars.saturating_sub(text.chars().count() as u64);
+    }
+
     pub fn kept_percent(&self) -> Option<u64> {
         (self.shown > 0).then(|| (self.used.saturating_mul(100) / self.shown).min(100))
     }

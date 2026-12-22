@@ -70,6 +70,8 @@ const TIMER_DICTATE: usize = 5;
 const TIMER_DICTATE_IDLE: usize = 6;
 const TIMER_ASK_FOCUS: usize = 7;
 const TIMER_KEYS: usize = 8;
+const TIMER_LANDING: usize = 9;
+const LANDING_CHECK_MS: u32 = 1600;
 const MIN_POLL_MS: u32 = 16;
 
 pub enum InsertMode {
@@ -279,6 +281,7 @@ impl App {
             Signal::Timer(TIMER_DICTATE_IDLE) => self.dictation_idle(),
             Signal::Timer(TIMER_ASK_FOCUS) => self.ask_focus(),
             Signal::Timer(TIMER_KEYS) => self.keys_unanswered(),
+            Signal::Timer(TIMER_LANDING) => self.landing_check(),
             Signal::Timer(_) => {}
             Signal::Power => self.power_changed(),
             Signal::Locked => self.session_ended(),

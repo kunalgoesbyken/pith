@@ -35,6 +35,7 @@ use crate::apps::trims_pasted_space;
 use crate::field::caret::gui_thread_info;
 use crate::host::process::{descends_from, process_name, window_pid, window_title};
 use crate::host::wide::wide;
+use crate::input::hold::{self, Token};
 use crate::input::keys::{modifiers_released, send_typed_then_chord, type_text};
 use crate::ui;
 
@@ -523,6 +524,7 @@ struct Job {
     text: String,
     target: Option<Target>,
     dropped: Option<Dropped>,
+    hold: Option<Token>,
 }
 
 impl Job {
@@ -536,7 +538,12 @@ impl Job {
             text,
             target,
             dropped,
+            hold: hold::current(),
         }
+    }
+
+    fn keys_slipped(&self) -> bool {
+        self.hold.is_some() && hold::lost()
     }
 
     fn target_pid(&self) -> Option<u32> {
@@ -588,7 +595,11 @@ fn type_instead(job: &Job) -> Delivery {
         return Delivery::Dropped;
     }
     log("could not save the clipboard, typing the text instead");
-    if job.aimed_at_the_same_place() && job.trigger.type_text(&job.text) {
+    if !job.aimed_at_the_same_place() || job.keys_slipped() {
+        return Delivery::Dropped;
+    }
+    hold::text_selected(false);
+    if job.trigger.type_text(&job.text) {
         Delivery::Typed
     } else {
         Delivery::Dropped
@@ -597,7 +608,7 @@ fn type_instead(job: &Job) -> Delivery {
 
 fn deliver(job: &Job, held: &mut Option<Vec<Piece>>) -> Delivery {
     let (typed, pasted) = job.trigger.split(&job.text);
-    if !job.trigger.ready() || !job.aimed_at_the_same_place() {
+    if !job.trigger.ready() || !job.aimed_at_the_same_place() || job.keys_slipped() {
         return Delivery::Dropped;
     }
     if lost() {
@@ -612,9 +623,10 @@ fn deliver(job: &Job, held: &mut Option<Vec<Piece>>) -> Delivery {
         *held = Some(pieces);
         Basis::Sequence(sequence)
     };
-    if !offer(pasted, basis) || !job.aimed_at_the_same_place() {
+    if !offer(pasted, basis) || !job.aimed_at_the_same_place() || job.keys_slipped() {
         return Delivery::Dropped;
     }
+    hold::text_selected(false);
     OFFER.with(|offer| {
         offer.target.set(job.target_pid());
         offer.armed.set(true);
@@ -629,7 +641,7 @@ fn deliver(job: &Job, held: &mut Option<Vec<Piece>>) -> Delivery {
 fn burst(first: Job, queue: &Queue) {
     let mut held: Option<Vec<Piece>> = None;
     let mut next = Some(first);
-    while let Some(job) = next {
+    while let Some(mut job) = next {
         match deliver(&job, &mut held) {
             Delivery::Dropped => {
                 abandon_all(job, queue);
@@ -637,9 +649,10 @@ fn burst(first: Job, queue: &Queue) {
             }
             Delivery::Pasted => {
                 pump(READ_TIMEOUT, POLL, || rendered() || lost());
+                job.hold = None;
                 pump(RESTORE_SETTLE, POLL, || has_job(queue));
             }
-            Delivery::Typed => {}
+            Delivery::Typed => job.hold = None,
         }
         next = next_job(queue);
     }

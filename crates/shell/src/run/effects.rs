@@ -143,6 +143,7 @@ impl App {
                 Action::Noticed(_)
                 | Action::Remember(_)
                 | Action::Asked(_)
+                | Action::AcceptIgnored(_)
                 | Action::SkipWord(_) => {}
                 Action::Hide => self.presenter.hide(),
                 Action::Insert(text) => self.insert(text),

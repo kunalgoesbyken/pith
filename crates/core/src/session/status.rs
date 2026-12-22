@@ -77,6 +77,7 @@ pub fn skip_label(reason: SkipReason) -> &'static str {
         SkipReason::Elevated => "app runs as administrator",
         SkipReason::AutoPaused => "paused here after ignored suggestions",
         SkipReason::Unreadable => "cannot read this text box",
+        SkipReason::KeysTaken => "this box needs Tab and no other accept key is set",
     }
 }
 
