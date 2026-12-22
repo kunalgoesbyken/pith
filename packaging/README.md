@@ -9,6 +9,8 @@ Everything here is free to run and nothing publishes by itself. The release work
 | `linux/pith.desktop` | desktop entry for the AppImage, the deb, the AUR package and the tarball | not templated | none |
 | `macos/` | `Info.plist.in`, `build-app.sh` (bundle and sign), `install.sh`, and the certificate helpers `make-cert.sh` and `import-cert.sh` | the `macOS package` workflow (`macos-package.yml`) | `pith-macos` |
 
+Every archive and installer carries `LICENSE`, `THIRD-PARTY-NOTICES.md` and `THIRD-PARTY-LICENSES.txt`, the licence texts of the crates in that build, written by `third-party-licenses.py` while packaging. The bare `pith.exe` cannot carry them.
+
 Placeholders are `{{version}}`, `{{sha256}}` and, for winget, `{{date}}`.
 
 ## macOS

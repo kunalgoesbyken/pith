@@ -18,5 +18,5 @@ package() {
   install -Dm755 pith "$pkgdir/usr/bin/pith"
   install -Dm644 pith.desktop "$pkgdir/usr/share/applications/pith.desktop"
   install -Dm644 pith.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/pith.svg"
-  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE THIRD-PARTY-LICENSES.txt THIRD-PARTY-NOTICES.md
 }

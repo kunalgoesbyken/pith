@@ -58,7 +58,8 @@ jobs:
       - name: Package
         run: |
           mkdir -p "$DIST" "$NAME"
-          cp target/release/pith LICENSE README.md packaging/linux/pith.desktop "$NAME"
+          python3 packaging/third-party-licenses.py --target x86_64-unknown-linux-gnu --output THIRD-PARTY-LICENSES.txt
+          cp target/release/pith LICENSE THIRD-PARTY-LICENSES.txt THIRD-PARTY-NOTICES.md README.md packaging/linux/pith.desktop "$NAME"
           cp assets/icon.svg "$NAME/pith.svg"
           tar -czf "$DIST/$NAME.tar.gz" "$NAME"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -99,7 +100,7 @@ jobs:
           install -Dm755 "$NAME/pith" "$appdir/usr/bin/pith"
           install -Dm644 packaging/linux/pith.desktop "$appdir/usr/share/applications/pith.desktop"
           install -Dm644 assets/icon.svg "$appdir/usr/share/icons/hicolor/scalable/apps/pith.svg"
-          install -Dm644 LICENSE "$appdir/usr/share/licenses/pith/LICENSE"
+          install -Dm644 -t "$appdir/usr/share/licenses/pith" "$NAME/LICENSE" "$NAME/THIRD-PARTY-LICENSES.txt" "$NAME/THIRD-PARTY-NOTICES.md"
           cp packaging/linux/pith.desktop "$appdir/pith.desktop"
           cp assets/icon.svg "$appdir/pith.svg"
           ln -s pith.svg "$appdir/.DirIcon"
@@ -124,6 +125,7 @@ jobs:
           if ldd squashfs-root/usr/bin/pith | grep -q "not found"; then exit 1; fi
           desktop-file-validate squashfs-root/pith.desktop
           cmp squashfs-root/AppRun ../packaging/linux/AppRun
+          test -s squashfs-root/usr/share/licenses/pith/THIRD-PARTY-LICENSES.txt
           test -x squashfs-root/AppRun
           "$appimage" --diagnostics | tee diagnostics.txt
           test -s diagnostics.txt
@@ -137,6 +139,7 @@ jobs:
           install -Dm644 packaging/linux/pith.desktop "$root/usr/share/applications/pith.desktop"
           install -Dm644 assets/icon.svg "$root/usr/share/icons/hicolor/scalable/apps/pith.svg"
           install -Dm644 LICENSE "$root/usr/share/doc/pith/copyright"
+          install -Dm644 -t "$root/usr/share/doc/pith" "$NAME/THIRD-PARTY-LICENSES.txt" "$NAME/THIRD-PARTY-NOTICES.md"
           mkdir -p shlibdeps/debian
           printf 'Source: pith\n\nPackage: pith\nArchitecture: amd64\n' > shlibdeps/debian/control
           libs=$(cd shlibdeps && dpkg-shlibdeps -O -e"$root/usr/bin/pith" | sed -n 's/^shlibs:Depends=//p')
@@ -172,6 +175,7 @@ jobs:
           dpkg-deb --contents "$deb"
           sudo apt-get install -y --no-install-recommends "./$deb"
           cmp /usr/bin/pith "$NAME/pith"
+          dpkg-deb --contents "$deb" | grep -q usr/share/doc/pith/THIRD-PARTY-LICENSES.txt
           if ldd /usr/bin/pith | grep -q "not found"; then exit 1; fi
           desktop-file-validate /usr/share/applications/pith.desktop
           test -f /usr/share/icons/hicolor/scalable/apps/pith.svg

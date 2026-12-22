@@ -89,7 +89,9 @@ jobs:
           Copy-Item target/release/pith.exe $env:DIST/pith.exe
           $stage = "pith-$env:VERSION-x64-portable"
           New-Item -ItemType Directory $stage | Out-Null
-          Copy-Item target/release/pith.exe, LICENSE, README.md $stage
+          python packaging/third-party-licenses.py --target x86_64-pc-windows-msvc --output THIRD-PARTY-LICENSES.txt
+          if ($LASTEXITCODE -ne 0) { throw "listing the third-party licences failed" }
+          Copy-Item target/release/pith.exe, LICENSE, THIRD-PARTY-LICENSES.txt, THIRD-PARTY-NOTICES.md, README.md $stage
           Compress-Archive -Path "$stage/*" -DestinationPath "$env:DIST/$stage.zip"
       - name: Fill the winget manifests
         shell: pwsh

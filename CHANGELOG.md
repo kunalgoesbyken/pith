@@ -18,6 +18,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Windows: Settings, Apps has one choice for each app: Normal, Not kept or Private. Not kept saves nothing from the app; Private also keeps text from other apps out of its suggestions. You can set it before anything was saved.
 - Windows: you can list words that keep a window out, in any language, or pick "Keep nothing from this window" in the tray menu. Suggestions there still work.
 - Windows: Settings, Memory can forget the last hour, today, one window or every search result. What you forget also leaves Recent work at once and does not come back from the same window.
+- Every archive and installer now carries the licence texts of the libraries inside it, in `THIRD-PARTY-LICENSES.txt`.
 
 ### Changed
 
