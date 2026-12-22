@@ -3,9 +3,9 @@ use std::os::fd::AsFd;
 use std::os::unix::fs::FileExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use pith_core::{Point, Size};
+use pith_core::{Point, Size, log};
 use pith_shell::{Canvas, Fault};
 use rustix::fs::{MemfdFlags, memfd_create};
 use wayland_client::protocol::wl_buffer::WlBuffer;
@@ -23,6 +23,7 @@ use super::wire::{State, Wire};
 
 const NAMESPACE: &str = "pith-ghost";
 const CONFIGURE_WAIT: Duration = Duration::from_secs(2);
+const SLOW_CONFIGURE: Duration = Duration::from_millis(50);
 const BYTES_PER_PIXEL: i32 = 4;
 const IGNORE_ZONES: i32 = -1;
 
@@ -160,7 +161,16 @@ impl Pane {
             output: output.clone(),
             frame: None,
         };
-        if gate.wait(CONFIGURE_WAIT) {
+        let started = Instant::now();
+        let configured = gate.wait(CONFIGURE_WAIT);
+        let waited = started.elapsed();
+        if waited > SLOW_CONFIGURE {
+            log(&format!(
+                "the compositor took {} ms to configure the overlay",
+                waited.as_millis()
+            ));
+        }
+        if configured {
             Ok(mapped)
         } else {
             mapped.destroy();

@@ -1,3 +1,4 @@
+mod appearance;
 mod compositor;
 mod keys;
 mod layer;
@@ -7,10 +8,12 @@ mod wire;
 
 use std::sync::Arc;
 
-use pith_core::{Config, Rect, Rgb};
-use pith_shell::{Backdrop, Capture, Fault, Frames, Inbox, Overlay, refusal, unmet};
+use pith_core::{Config, Rect};
+use pith_shell::{Capture, Fault, Frames, Inbox, Overlay, TrayPanel, refusal, unmet};
 
 use crate::backend::Backend;
+use crate::host::Autostart;
+use appearance::Appearance;
 use compositor::Compositor;
 use keys::{Keys, Keystrokes};
 use layer::Pane;
@@ -23,14 +26,6 @@ struct Focused(Arc<dyn Compositor>);
 impl Frames for Focused {
     fn focused(&self) -> Option<Rect> {
         self.0.focused()
-    }
-}
-
-struct Unsampled;
-
-impl Backdrop for Unsampled {
-    fn sample(&self, _: Rect, _: i32, _: bool) -> Option<Rgb> {
-        None
     }
 }
 
@@ -47,6 +42,12 @@ pub fn unsupported() -> Option<String> {
     let layered = !compositor::is_gnome(&name);
     refusal(&name, &unmet(&globals, &requirements(layered)))
         .or_else(|| (!compositor::present()).then(|| compositor::absent(&name)))
+        .or_else(|| compositor::missing_tool(&name))
+        .or_else(compositor::stale_extension)
+}
+
+pub fn panel(inbox: &Inbox, autostart: Option<&Autostart>) -> Option<Box<dyn TrayPanel + Send>> {
+    compositor::panel(inbox, autostart)
 }
 
 pub fn install_gnome_extension() -> Result<String, String> {
@@ -60,7 +61,7 @@ pub fn presenter(wire: &Arc<Wire>, compositor: &Arc<dyn Compositor>, opacity: u8
     Overlay::new(
         canvas,
         Box::new(wire.monitors()),
-        Box::new(Unsampled),
+        Box::new(Appearance::watch()),
         opacity,
     )
 }

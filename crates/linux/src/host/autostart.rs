@@ -150,6 +150,10 @@ impl Autostart {
         std::fs::write(&self.path, self.entry())
     }
 
+    pub fn toggle(&self) -> io::Result<()> {
+        self.set(!self.enabled()?)
+    }
+
     pub fn refresh(&self) -> io::Result<()> {
         let Some(entry) = read(&self.path)? else {
             return Ok(());

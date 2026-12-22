@@ -15,7 +15,7 @@ mod x11;
 
 pub use accessibility::Consent;
 pub use apps::APPS;
-pub use host::{Autostart, hardware, on_wayland, os_name, single_instance};
+pub use host::{Autostart, hardware, notify_blocking, on_wayland, os_name, single_instance};
 pub use run::{Options, RunError, install_gnome_extension, run, unsupported_session};
 
 #[cfg(feature = "e2e")]

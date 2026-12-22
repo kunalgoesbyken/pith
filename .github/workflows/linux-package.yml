@@ -147,7 +147,7 @@ jobs:
           Architecture: amd64
           Maintainer: $MAINTAINER
           Installed-Size: $(du -sk "$root/usr" | cut -f1)
-          Depends: $libs, at-spi2-core
+          Depends: $libs, at-spi2-core, dbus
           Recommends: xdg-utils
           Suggests: gnome-shell-extension-appindicator
           Section: utils
@@ -166,6 +166,7 @@ jobs:
         run: |
           deb="$DIST/pith_amd64.deb"
           dpkg-deb --info "$deb"
+          dpkg-deb --field "$deb" Depends | grep -qw dbus
           dpkg-deb --contents "$deb"
           sudo apt-get install -y --no-install-recommends "./$deb"
           cmp /usr/bin/pith "$NAME/pith"
@@ -186,6 +187,7 @@ jobs:
           run() { env -i HOME="$home" PATH="$PATH" PITH_RELEASE="file://$release" sh packaging/linux/install.sh "$@"; }
           run
           run
+          env -i HOME="$home" PATH="$PATH" XDG_SESSION_TYPE=wayland PITH_RELEASE="file://$release" sh packaging/linux/install.sh | grep -F "$home/.local/bin/pith --install-gnome-extension"
           cmp "$home/.local/bin/pith" "$NAME/pith"
           desktop-file-validate "$home/.local/share/applications/pith.desktop"
           grep -Fx "Exec=$quoted --allow-accessibility" "$home/.local/share/applications/pith.desktop"

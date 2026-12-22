@@ -37,6 +37,8 @@ PAUSE_LABEL = "Pause for 15 min"
 SETTINGS_FLAG = "--settings"
 BUS_VARIABLE = "DBUS_SESSION_BUS_ADDRESS"
 NO_BUS = "unix:path=/nonexistent/bus"
+NO_COMPOSITOR = "wayland-missing"
+REFUSAL = "could not reach the Wayland compositor"
 WRAPPED_ENTRY = b"""[Desktop Entry]
 Type=Application
 Name=Pith
@@ -432,6 +434,7 @@ def without_tray(binary, desktop):
             launched == 0 and wait_for(lambda: "settings requested" in pith.log, STATE_SECONDS) is True,
             f"exit code {launched}, {errors!r}, {pith.log}",
         )
+        record("a second launch is not a failure", "fatal:" not in pith.log, pith.log)
         record(
             "the status is shown as a notice instead",
             wait_for(lambda: len(desktop.notices) > before, STATE_SECONDS) is True,
@@ -525,6 +528,50 @@ def without_bus(binary, desktop):
     return rows
 
 
+def failed_start(binary, desktop):
+    rows = []
+
+    def record(scenario, ok, detail):
+        rows.append((GROUP, scenario, ok, str(detail)))
+
+    desktop.notices = []
+    with tempfile.TemporaryDirectory(prefix="pith-failed-") as directory:
+        workdir = pathlib.Path(directory)
+        environment = dict(
+            os.environ,
+            XDG_CONFIG_HOME=str(workdir / "config"),
+            XDG_DATA_HOME=str(workdir / "data"),
+            WAYLAND_DISPLAY=NO_COMPOSITOR,
+        )
+        try:
+            done = subprocess.run(
+                [binary, "--allow-accessibility"],
+                env=environment,
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+                timeout=EXIT_SECONDS,
+            )
+            code, errors = done.returncode, done.stderr.strip()
+        except subprocess.TimeoutExpired:
+            code, errors = None, "did not exit"
+        path = workdir / "data" / "pith" / "pith.log"
+        log = path.read_text() if path.exists() else ""
+        noticed = wait_for(
+            lambda: any(REFUSAL in body for _, body in desktop.notices), STATE_SECONDS
+        )
+        record("a refused start exits with a failure", code == 1, f"exit code {code}, {errors!r}")
+        record("a refused start still says why on stderr", REFUSAL in errors, errors)
+        record("a refused start writes the reason to pith.log", "fatal:" in log and REFUSAL in log, log)
+        record("a refused start shows the reason as a notice", noticed is True, desktop.notices)
+        record(
+            "a refused start shows it once",
+            sum(REFUSAL in body for _, body in desktop.notices) == 1,
+            desktop.notices,
+        )
+    return rows
+
+
 def main():
     inject.require_ci()
     parser = argparse.ArgumentParser()
@@ -539,6 +586,7 @@ def main():
             + with_tray(options.pith, desktop)
             + autostart_entries(options.pith, desktop)
             + without_bus(options.pith, desktop)
+            + failed_start(options.pith, desktop)
         )
     finally:
         desktop.stop()

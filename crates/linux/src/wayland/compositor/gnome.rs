@@ -1,13 +1,16 @@
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use async_io::Timer;
+use futures_lite::StreamExt;
 use futures_lite::future::block_on;
 use pith_core::{Chord, Point, Rect, Size, log};
 use pith_shell::{Canvas, Fault, ISSUES};
 use serde::Serialize;
+use zbus::message::Type;
 use zbus::zvariant::DynamicType;
-use zbus::{Connection, Message};
+use zbus::{Connection, MatchRule, Message, MessageStream};
 
 use super::{Compositor, held, keysym, on_bus, owned};
 use crate::bounded::{DEADLINE, STARTUP_DEADLINE, within};
@@ -15,11 +18,15 @@ use crate::host::{owned_connection, session_bus};
 use crate::wayland::keys::Keystrokes;
 
 mod install;
+mod panel;
 
 pub use install::run as install;
+pub use panel::Panel;
 
 const SHELL: &str = "org.pith.Shell";
 const PATH: &str = "/org/pith/Shell";
+const VERSION: &str = "Version";
+const FOCUSED_CHANGED: &str = "FocusedChanged";
 const APPEARANCE_POLL: Duration = Duration::from_millis(250);
 const ACCELERATOR_MODIFIERS: [&str; 4] = ["<Control>", "<Shift>", "<Alt>", "<Super>"];
 const KEY_MODIFIERS: [&str; 4] = ["Control_L", "Shift_L", "Alt_L", "Super_L"];
@@ -46,8 +53,61 @@ impl Link {
     }
 }
 
+#[derive(Default)]
+struct Kept {
+    generation: u64,
+    rect: Option<Rect>,
+}
+
+#[derive(Default)]
+struct Cache {
+    armed: AtomicBool,
+    kept: Mutex<Kept>,
+}
+
+impl Cache {
+    fn kept(&self) -> std::sync::MutexGuard<'_, Kept> {
+        self.kept.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn get(&self) -> Option<Rect> {
+        if self.armed.load(Ordering::SeqCst) {
+            self.kept().rect
+        } else {
+            None
+        }
+    }
+
+    fn generation(&self) -> u64 {
+        self.kept().generation
+    }
+
+    fn keep(&self, generation: u64, rect: Rect) {
+        let mut kept = self.kept();
+        if self.armed.load(Ordering::SeqCst) && kept.generation == generation {
+            kept.rect = Some(rect);
+        }
+    }
+
+    fn invalidate(&self) {
+        let mut kept = self.kept();
+        kept.generation += 1;
+        kept.rect = None;
+    }
+
+    fn arm(&self) {
+        self.invalidate();
+        self.armed.store(true, Ordering::SeqCst);
+    }
+
+    fn disarm(&self) {
+        self.armed.store(false, Ordering::SeqCst);
+    }
+}
+
 pub struct Gnome {
     link: Arc<Link>,
+    cache: Arc<Cache>,
 }
 
 struct Screen {
@@ -82,6 +142,36 @@ pub fn present() -> bool {
     on_bus(SHELL)
 }
 
+async fn running_version() -> zbus::Result<u32> {
+    let connection = session_bus().await?;
+    let reply = connection
+        .call_method(Some(SHELL), PATH, Some(SHELL), VERSION, &())
+        .await?;
+    reply.body().deserialize()
+}
+
+fn outdated(refreshed: Result<bool, String>) -> String {
+    let files = match refreshed {
+        Ok(_) => "Its files are up to date now.".to_string(),
+        Err(error) => format!(
+            "Pith could not update its files ({error}), so run `pith --install-gnome-extension` first."
+        ),
+    };
+    format!(
+        "GNOME Shell is running a different copy of Pith's GNOME Shell extension than this Pith needs. {files} Log out and back in so GNOME Shell loads it, then start Pith again. If this message stays, tell us at {ISSUES}/133."
+    )
+}
+
+pub fn stale() -> Option<String> {
+    let wanted = install::version()?;
+    let refreshed = install::refresh();
+    if refreshed == Ok(true) {
+        log("updated the files of the GNOME Shell extension");
+    }
+    let running = block_on(within(STARTUP_DEADLINE, running_version()))?;
+    (running.ok() != Some(wanted)).then(|| outdated(refreshed))
+}
+
 pub fn absent() -> String {
     let uuid = install::uuid().unwrap_or_default();
     if install::placed() {
@@ -110,10 +200,41 @@ impl Gnome {
                 }
             }
         })?;
+        let cache = Arc::new(Cache::default());
+        let followed = cache.clone();
+        let spawned = std::thread::Builder::new()
+            .name("pith-shell-signals".into())
+            .spawn(move || {
+                if let Err(error) = block_on(follow(&followed)) {
+                    log(&format!("gnome shell focus changes not followed: {error}"));
+                }
+                followed.disarm();
+            });
+        if let Err(error) = spawned {
+            log(&format!("gnome shell focus changes not followed: {error}"));
+        }
         Some(Self {
             link: Arc::new(Link { connection }),
+            cache,
         })
     }
+}
+
+async fn follow(cache: &Cache) -> zbus::Result<()> {
+    let connection = session_bus().await?;
+    let rule = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .sender(SHELL)?
+        .interface(SHELL)?
+        .member(FOCUSED_CHANGED)?
+        .path(PATH)?
+        .build();
+    let mut changes = MessageStream::for_match_rule(rule, &connection, None).await?;
+    cache.arm();
+    while let Some(Ok(_)) = changes.next().await {
+        cache.invalidate();
+    }
+    Ok(())
 }
 
 impl Compositor for Gnome {
@@ -138,14 +259,20 @@ impl Compositor for Gnome {
     }
 
     fn focused(&self) -> Option<Rect> {
+        if let Some(rect) = self.cache.get() {
+            return Some(rect);
+        }
+        let generation = self.cache.generation();
         let reply = self.link.call("Focused", &()).ok()?;
         let (x, y, width, height): (i32, i32, i32, i32) = reply.body().deserialize().ok()?;
-        (width > 0 && height > 0).then_some(Rect {
+        let rect = (width > 0 && height > 0).then_some(Rect {
             x,
             y,
             width,
             height,
-        })
+        })?;
+        self.cache.keep(generation, rect);
+        Some(rect)
     }
 
     fn canvas(&self) -> Option<Box<dyn Canvas>> {

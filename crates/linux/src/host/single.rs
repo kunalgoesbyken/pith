@@ -17,7 +17,14 @@ const OPEN: &str = "Open";
 const ATTEMPTS: usize = 3;
 const RETRY_DELAY: Duration = Duration::from_millis(200);
 
+type Activation = Box<dyn Fn(usize) + Send + Sync>;
+
 static OWNED: OnceLock<Connection> = OnceLock::new();
+static ACTIVATION: OnceLock<Activation> = OnceLock::new();
+
+pub(crate) fn set_activation(handler: Activation) {
+    let _ = ACTIVATION.set(handler);
+}
 
 pub(crate) fn owned_connection() -> Option<Connection> {
     OWNED.get().cloned()
@@ -38,6 +45,12 @@ struct Remote {
 impl Remote {
     fn open(&self) {
         self.inbox.post(Inbound::Command(TrayCommand::Open));
+    }
+
+    fn activate(&self, index: i32) {
+        if let (Some(handler), Ok(index)) = (ACTIVATION.get(), usize::try_from(index)) {
+            handler(index);
+        }
     }
 
     fn press(&self, id: i32) {

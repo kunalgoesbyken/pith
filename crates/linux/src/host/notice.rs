@@ -66,3 +66,7 @@ pub fn notify(body: String) {
         log("notice not shown: too many are waiting");
     }
 }
+
+pub fn notify_blocking(body: &str) {
+    deliver(body);
+}

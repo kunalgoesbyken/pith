@@ -8,6 +8,8 @@ import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 const BUS_NAME = 'org.pith.Shell';
 const OBJECT_PATH = '/org/pith/Shell';
@@ -15,13 +17,23 @@ const APP_NAME = 'org.pith.Pith';
 const APP_PATH = '/org/pith/Pith';
 const APP_INTERFACE = 'org.pith.Pith';
 const APP_PRESS = 'Press';
+const APP_ACTIVATE = 'Activate';
+const FOCUSED_CHANGED = 'FocusedChanged';
+const PANEL_ROLE = 'pith';
+const PANEL_TITLE = 'Pith';
+const MAX_MENU_ITEMS = 32;
+const MAX_MENU_LABEL = 120;
+const MENU_COMMAND = 0;
+const MENU_INFO = 1;
+const MENU_SEPARATOR = 2;
+const MENU_CHECK = 3;
+const GEOMETRY_SIGNALS = ['position-changed', 'size-changed'];
 const MAX_GRABS = 16;
 const MAX_WIDTH = 4096;
 const MAX_HEIGHT = 512;
 const MAX_FUNCTION_KEY = 24;
 const BYTES_PER_PIXEL = 4;
 const CONTEXT_BACKEND_FROM = 48;
-const CLIENT_CONTENT_RECT_FROM = 47;
 const TAB = 'Tab';
 const CONTROL = 'Control_L';
 const ALT = 'Alt_L';
@@ -63,6 +75,13 @@ const INTERFACE = `
       <arg type="i" direction="out" name="width"/>
       <arg type="i" direction="out" name="height"/>
     </method>
+    <method name="Version">
+      <arg type="u" direction="out" name="version"/>
+    </method>
+    <method name="SetMenu">
+      <arg type="a(subb)" direction="in" name="items"/>
+    </method>
+    <signal name="FocusedChanged"/>
   </interface>
 </node>`;
 
@@ -110,11 +129,24 @@ const parseAccelerator = accelerator => {
     return safe(rest, modifiers) ? {key: rest, modifiers} : null;
 };
 
+const clientRect = window => typeof window.get_client_content_rect === 'function'
+    ? window.get_client_content_rect()
+    : legacyClientRect(window);
+
+const legacyClientRect = window => {
+    const frame = window.get_frame_rect();
+    return window.is_client_decorated() ? frame : window.frame_rect_to_client_rect(frame);
+};
+
 class Service {
-    constructor() {
+    constructor(version) {
+        this._version = version;
         this._grabs = new Map();
         this._released = new Set();
         this._owner = null;
+        this._button = null;
+        this._followed = null;
+        this._geometry = [];
         this._actor = new St.Widget({reactive: false, can_focus: false, visible: false});
         Main.layoutManager.uiGroup.add_child(this._actor);
         const seat = backend().get_default_seat();
@@ -129,6 +161,8 @@ class Service {
             Gio.DBus.session, BUS_NAME, Gio.BusNameOwnerFlags.NONE, null, null);
         this._watch = Gio.bus_watch_name(Gio.BusType.SESSION, APP_NAME, Gio.BusNameWatcherFlags.NONE,
             (connection, name, owner) => this._appeared(owner), () => this._vanished());
+        this._focus = global.display.connect('notify::focus-window', () => this._follow());
+        this._follow();
     }
 
     destroy() {
@@ -136,6 +170,8 @@ class Service {
         this._export.unexport();
         Main.overview.disconnect(this._overview);
         global.display.disconnect(this._activated);
+        global.display.disconnect(this._focus);
+        this._unfollow();
         Gio.bus_unwatch_name(this._watch);
         this._vanished();
         this._actor.destroy();
@@ -165,6 +201,72 @@ class Service {
             this._ungrab(id);
         this._released.clear();
         this._hide();
+        this._removeButton();
+    }
+
+    _unfollow() {
+        for (const id of this._geometry) {
+            try {
+                this._followed.disconnect(id);
+            } catch {
+                break;
+            }
+        }
+        this._geometry = [];
+        this._followed = null;
+    }
+
+    _follow() {
+        this._unfollow();
+        const window = global.display.focus_window;
+        if (window) {
+            this._followed = window;
+            this._geometry = GEOMETRY_SIGNALS.map(name => window.connect(name, () => this._changed()));
+        }
+        this._changed();
+    }
+
+    _changed() {
+        this._export.emit_signal(FOCUSED_CHANGED, new GLib.Variant('()', []));
+    }
+
+    _removeButton() {
+        if (this._button)
+            this._button.destroy();
+        this._button = null;
+    }
+
+    _choose(index) {
+        Gio.DBus.session.call(APP_NAME, APP_PATH, APP_INTERFACE, APP_ACTIVATE,
+            new GLib.Variant('(i)', [index]), null, Gio.DBusCallFlags.NO_AUTO_START, -1, null, null);
+    }
+
+    _entry(label, kind, enabled, checked, index) {
+        if (kind === MENU_SEPARATOR)
+            return new PopupMenu.PopupSeparatorMenuItem();
+        const check = kind === MENU_CHECK;
+        const item = check ? new PopupMenu.PopupSwitchMenuItem(label, checked) : new PopupMenu.PopupMenuItem(label);
+        item.setSensitive(enabled && kind !== MENU_INFO);
+        if (kind === MENU_COMMAND || check)
+            item.connect('activate', () => this._choose(index));
+        return item;
+    }
+
+    _showMenu(items) {
+        if (items.length === 0) {
+            this._removeButton();
+            return;
+        }
+        if (!this._button) {
+            this._button = new PanelMenu.Button(0.5, PANEL_TITLE, false);
+            this._button.add_child(new St.Label({text: PANEL_TITLE, y_align: Clutter.ActorAlign.CENTER}));
+            Main.panel.addToStatusArea(PANEL_ROLE, this._button);
+        }
+        const menu = this._button.menu;
+        menu.removeAll();
+        items.forEach(([label, kind, enabled, checked], index) => {
+            menu.addMenuItem(this._entry(label.slice(0, MAX_MENU_LABEL), kind, enabled, checked, index));
+        });
     }
 
     _hide() {
@@ -285,24 +387,31 @@ class Service {
         if (!this._authorize(invocation))
             return;
         const window = global.display.focus_window;
-        let rect = {x: 0, y: 0, width: 0, height: 0};
-        if (window) {
-            rect = shellMajor() >= CLIENT_CONTENT_RECT_FROM
-                ? window.get_client_content_rect()
-                : this._legacyClientRect(window);
-        }
+        const rect = window ? clientRect(window) : {x: 0, y: 0, width: 0, height: 0};
         invocation.return_value(new GLib.Variant('(iiii)', [rect.x, rect.y, rect.width, rect.height]));
     }
 
-    _legacyClientRect(window) {
-        const frame = window.get_frame_rect();
-        return window.is_client_decorated() ? frame : window.frame_rect_to_client_rect(frame);
+    VersionAsync(_params, invocation) {
+        invocation.return_value(new GLib.Variant('(u)', [this._version]));
+    }
+
+    SetMenuAsync([items], invocation) {
+        if (!this._authorize(invocation))
+            return;
+        const valid = items.length <= MAX_MENU_ITEMS && items.every(([label, kind]) =>
+            typeof label === 'string' && kind >= MENU_COMMAND && kind <= MENU_CHECK);
+        if (!valid) {
+            failure(invocation, Gio.DBusError.INVALID_ARGS, 'bad menu');
+            return;
+        }
+        this._showMenu(items);
+        invocation.return_value(null);
     }
 }
 
 export default class PithExtension extends Extension {
     enable() {
-        this._service = new Service();
+        this._service = new Service(Number(this.metadata.version));
     }
 
     disable() {

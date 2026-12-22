@@ -5,7 +5,7 @@ pkgdesc='Local autocomplete for every text box'
 arch=('x86_64')
 url='https://github.com/kunalgoesbyken/pith'
 license=('GPL-3.0-only')
-depends=('glibc' 'gcc-libs' 'at-spi2-core')
+depends=('glibc' 'gcc-libs' 'at-spi2-core' 'dbus')
 optdepends=('xdg-utils: open the settings file from the tray'
             'gnome-shell-extension-appindicator: tray icon on GNOME')
 provides=('pith')

@@ -1,7 +1,9 @@
+use std::collections::HashSet;
 use std::io;
 use std::ops::{Deref, DerefMut};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
+use std::sync::{Mutex, PoisonError};
 
 use pith_core::{Config, ModelPreset, log};
 use pith_shell::{
@@ -12,9 +14,11 @@ use pith_shell::{
 use crate::accessibility::{Consent, Reader};
 use crate::apps::APPS;
 use crate::error::ReaderError;
-use crate::host::{Autostart, LinuxHost, Tray, on_wayland, wayland_socket};
+use crate::host::{Autostart, LinuxHost, Tray, notify, on_wayland, wayland_socket};
 use crate::x11::DisplayError;
 use crate::{wayland, x11};
+
+const PANEL_PLACE: &str = "top bar";
 
 #[derive(Debug)]
 pub enum RunError {
@@ -91,13 +95,41 @@ impl DerefMut for Options {
     }
 }
 
-fn withhold_paste_only(report: Report) -> Report {
+fn tell_once(app: &str, told: &Mutex<HashSet<String>>) {
+    let first = told
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(app.to_string());
+    if first {
+        log(&format!(
+            "not suggesting in {app}: it can only take text by paste and Pith has no paste on Wayland yet"
+        ));
+        notify(format!(
+            "Pith does not suggest in {app} on Wayland yet. It can only insert there by pasting, and Pith has no paste on Wayland. Other apps are not affected."
+        ));
+    }
+}
+
+fn withhold_paste_only(report: Report, told: &Mutex<HashSet<String>>) -> Report {
     match report {
         Report::Reading(Reading::Field(field), served) if APPS.inserts_by_paste(&field.app) => {
+            tell_once(&field.app, told);
             Report::Reading(Reading::Nothing, served)
         }
         other => other,
     }
+}
+
+fn tray_panel(inbox: &Inbox, options: &mut Options) -> Option<Box<dyn TrayPanel + Send>> {
+    let panel = wayland_socket()
+        .then(|| wayland::panel(inbox, options.autostart.as_ref()))
+        .flatten();
+    if panel.is_some() {
+        options.shell.tray_place = PANEL_PLACE;
+        return panel;
+    }
+    Tray::spawn(inbox.clone(), options.autostart.take())
+        .map(|tray| Box::new(tray) as Box<dyn TrayPanel + Send>)
 }
 
 pub fn run(
@@ -105,7 +137,7 @@ pub fn run(
     inference: Box<dyn Inference + Send>,
     inbox: Inbox,
     inbound: Receiver<Inbound>,
-    options: Options,
+    mut options: Options,
 ) -> Result<(), RunError> {
     let held = Held::default();
     let current = Current::default();
@@ -118,9 +150,10 @@ pub fn run(
     forward_signals(&inbox, Some(&quit))?;
     let reports = inbox.clone();
     let cannot_paste = backend.paster.is_none();
+    let told = Mutex::new(HashSet::new());
     let fields = match Reader::spawn(
         config.clone(),
-        options.consent,
+        options.consent.take(),
         backend.monitors,
         backend.frames,
         held.clone(),
@@ -128,7 +161,7 @@ pub fn run(
         Box::new(move |report| {
             let report = report.map(|report| {
                 if cannot_paste {
-                    withhold_paste_only(report)
+                    withhold_paste_only(report, &told)
                 } else {
                     report
                 }
@@ -139,7 +172,7 @@ pub fn run(
         Err(ReaderError::Stopped) if quit.is_requested() => return Ok(()),
         outcome => outcome?,
     };
-    let tray = Tray::spawn(inbox.clone(), options.autostart);
+    let tray = tray_panel(&inbox, &mut options);
     let ports = Ports {
         apps: &APPS,
         host: Box::new(LinuxHost),
@@ -148,7 +181,7 @@ pub fn run(
         fields: Box::new(fields),
         capture: backend.capture,
         paster: backend.paster,
-        tray: tray.map(|tray| Box::new(tray) as Box<dyn TrayPanel + Send>),
+        tray,
         held,
         current,
     };

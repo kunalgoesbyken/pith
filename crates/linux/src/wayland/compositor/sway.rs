@@ -16,6 +16,7 @@ const RUN_COMMAND: u32 = 0;
 const GET_TREE: u32 = 4;
 const IO_LIMIT: Duration = Duration::from_millis(500);
 const MODIFIERS: [&str; 4] = ["Control", "Shift", "Mod1", "Mod4"];
+const UNBIND_TOOL: &str = "swaymsg";
 
 pub struct Sway {
     socket: PathBuf,
@@ -110,7 +111,11 @@ impl Compositor for Sway {
         let Some(spelled) = spelled(chord) else {
             return false;
         };
-        self.run(&format!("bindsym --no-warn {spelled} exec {}", command(id)))
+        let rescue = format!("{UNBIND_TOOL} unbindsym {spelled}");
+        self.run(&format!(
+            "bindsym --no-warn {spelled} exec {}",
+            command(id, &rescue)
+        ))
     }
 
     fn unbind(&self, _: i32, chord: &Chord) {

@@ -3,8 +3,8 @@ use std::process::ExitCode;
 
 use pith_core::{Config, Diagnostics, init_log, log, log_panics};
 use pith_linux::{
-    APPS, Autostart, Consent, Options, hardware, install_gnome_extension, os_name, run,
-    single_instance, unsupported_session,
+    APPS, Autostart, Consent, Options, hardware, install_gnome_extension, notify_blocking, os_name,
+    run, single_instance, unsupported_session,
 };
 use pith_shell::{Inbound, Inbox, Start};
 
@@ -93,9 +93,6 @@ fn start() -> Result<(), String> {
     if cli.has(INSTALL_GNOME_EXTENSION) {
         return gnome_extension();
     }
-    if let Some(reason) = unsupported_session() {
-        return Err(reason);
-    }
     let roots = Roots::resolve(|_| false)?;
     let paths = Paths::of(&roots);
     let (inbox, receiver) = Inbox::channel();
@@ -107,6 +104,9 @@ fn start() -> Result<(), String> {
     }
     init_log(&paths.log);
     log_panics();
+    if let Some(reason) = unsupported_session() {
+        return Err(reason);
+    }
     let instance = instance?;
     if let Some(reason) = instance.as_ref().and_then(|held| held.unchecked()) {
         log(&format!(
@@ -156,6 +156,7 @@ pub fn launch() -> ExitCode {
         Err(error) => {
             eprintln!("{error}");
             log(&format!("fatal: {error}"));
+            notify_blocking(&error);
             ExitCode::FAILURE
         }
     }

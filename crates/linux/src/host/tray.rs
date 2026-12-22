@@ -68,10 +68,7 @@ impl Menu {
         let Some(autostart) = &self.autostart else {
             return;
         };
-        if let Err(error) = autostart
-            .enabled()
-            .and_then(|enabled| autostart.set(!enabled))
-        {
+        if let Err(error) = autostart.toggle() {
             log(&format!("start at login not changed: {error}"));
         }
     }

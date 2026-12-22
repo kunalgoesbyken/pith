@@ -18,6 +18,11 @@ pub fn uuid() -> Option<String> {
     metadata.get("uuid")?.as_str().map(str::to_owned)
 }
 
+pub fn version() -> Option<u32> {
+    let metadata: Value = serde_json::from_str(METADATA).ok()?;
+    u32::try_from(metadata.get("version")?.as_u64()?).ok()
+}
+
 fn directory(uuid: &str) -> Option<PathBuf> {
     Some(
         BaseDirs::new()?
@@ -117,9 +122,19 @@ fn place(directory: &Path) -> Result<bool, String> {
     Ok(changed)
 }
 
-pub fn run() -> Result<String, String> {
+fn home() -> Result<(String, PathBuf), String> {
     let uuid = uuid().ok_or("the bundled extension has no name")?;
     let directory = directory(&uuid).ok_or("there is no home directory to put it in")?;
+    Ok((uuid, directory))
+}
+
+pub fn refresh() -> Result<bool, String> {
+    let (_, directory) = home()?;
+    place(&directory)
+}
+
+pub fn run() -> Result<String, String> {
+    let (uuid, directory) = home()?;
     if gnome(&["get", SCHEMA, SWITCH])? == "true" {
         return Err("extensions are switched off in GNOME (disable-user-extensions). Turn them on in the Extensions app and run this again".to_string());
     }

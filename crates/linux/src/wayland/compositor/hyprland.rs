@@ -15,6 +15,7 @@ const DIRECTORY: &str = "hypr";
 const OK: &str = "ok";
 const IO_LIMIT: Duration = Duration::from_millis(500);
 const MODIFIERS: [&str; 4] = ["CTRL", "SHIFT", "ALT", "SUPER"];
+const UNBIND_TOOL: &str = "hyprctl";
 
 pub struct Hyprland {
     socket: PathBuf,
@@ -73,7 +74,8 @@ impl Compositor for Hyprland {
         let Some(spelled) = spelled(chord) else {
             return false;
         };
-        self.keyword(&format!("bind {spelled},exec,{}", command(id)))
+        let rescue = format!("{UNBIND_TOOL} keyword unbind '{spelled}'");
+        self.keyword(&format!("bind {spelled},exec,{}", command(id, &rescue)))
     }
 
     fn unbind(&self, _: i32, chord: &Chord) {

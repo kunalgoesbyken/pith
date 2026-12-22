@@ -80,7 +80,10 @@ install_pith() {
     say "An older Pith is running. Quit it from the tray and open Pith again to use this version."
   fi
   if [ "${XDG_SESSION_TYPE:-}" = wayland ]; then
-    say "This is a Wayland session. Pith works on GNOME, KDE Plasma, sway and Hyprland. On GNOME run 'pith --install-gnome-extension' once, then log out and back in. Other desktops need an X11 (Xorg) session."
+    say "This is a Wayland session. Pith works on GNOME, KDE Plasma, sway and Hyprland. On GNOME run '$binary --install-gnome-extension' once, then log out and back in. Other desktops need an X11 (Xorg) session."
+    if ! command -v dbus-send >/dev/null 2>&1; then
+      say "On sway and Hyprland Pith also needs dbus-send, from the dbus package (dbus-tools on Fedora)."
+    fi
   fi
 }
 

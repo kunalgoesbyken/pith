@@ -42,8 +42,23 @@ APP_XML = f"""
 <node><interface name="{APP}">
 <method name="Press"><arg type="i" direction="in" name="id"/></method>
 <method name="Open"/>
+<method name="Activate"><arg type="i" direction="in" name="index"/></method>
 </interface></node>"""
 PHASES = ("install", "run")
+EXTENSION_SOURCE = pathlib.Path(harness.__file__).resolve().parents[1] / "src/wayland/compositor/gnome"
+MENU = [
+    ("Pith is ready", 1, False, False),
+    ("", 2, False, False),
+    ("Pause", 0, True, False),
+    ("Start at login", 3, True, True),
+]
+MAX_MENU = 32
+PANEL_ITEMS = (
+    "(() => { const button = Main.panel.statusArea.pith; "
+    "return JSON.stringify(button ? button.menu._getMenuItems()"
+    ".map(item => item.label ? item.label.text : '') : null); })()"
+)
+STALE_STUB = str(pathlib.Path(harness.__file__).resolve().parent / "extension-stub.py")
 
 
 def require_session():
@@ -73,6 +88,8 @@ class Bus:
     def __init__(self):
         self.connection = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         self.presses = []
+        self.activations = []
+        self.changes = []
 
     def call(self, name, path, interface, method, parameters=None, reply=None):
         return self.connection.call_sync(
@@ -93,6 +110,8 @@ class Bus:
         def handle(_c, _s, _p, _i, method, parameters, invocation):
             if method == "Press":
                 self.presses.append(parameters.unpack()[0])
+            if method == "Activate":
+                self.activations.append(parameters.unpack()[0])
             invocation.return_value(None)
 
         self.connection.register_object(APP_PATH, node.interfaces[0], handle, None, None)
@@ -100,6 +119,26 @@ class Bus:
             self.connection, APP, Gio.BusNameOwnerFlags.NONE, None, None
         )
         threading.Thread(target=GLib.MainLoop().run, daemon=True).start()
+
+    def watch_focus(self):
+        self.connection.signal_subscribe(
+            EXTENSION,
+            EXTENSION,
+            "FocusedChanged",
+            EXTENSION_PATH,
+            None,
+            Gio.DBusSignalFlags.NONE,
+            lambda *_: self.changes.append(time.monotonic()),
+        )
+
+    def stranger(self):
+        address = Gio.dbus_address_get_for_bus_sync(Gio.BusType.SESSION, None)
+        return Gio.DBusConnection.new_for_address_sync(
+            address,
+            Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,
+            None,
+            None,
+        )
 
     def disown_app(self):
         Gio.bus_unown_name(self.registration)
@@ -158,6 +197,12 @@ class Extension:
     def ungrab(self, ident):
         self.call("Ungrab", GLib.Variant("(i)", (ident,)))
 
+    def version(self):
+        return self.call("Version", None, "(u)").unpack()[0]
+
+    def menu(self, items):
+        self.call("SetMenu", GLib.Variant("(a(subb))", (items,)))
+
     def show(self, x, y, width, height, pixels):
         self.call("Show", GLib.Variant("(iiiiay)", (x, y, width, height, list(pixels))))
 
@@ -184,7 +229,108 @@ class Extension:
         return False
 
 
+def shipped(name):
+    return (EXTENSION_SOURCE / name).read_text()
+
+
+def shipped_version():
+    return json.loads(shipped("metadata.json"))["version"]
+
+
+def panel_labels(bus):
+    found = bus.evaluate(PANEL_ITEMS)
+    return json.loads(json.loads(found)) if found else None
+
+
+def choose(bus, index):
+    bus.evaluate(
+        f"Main.panel.statusArea.pith.menu._getMenuItems()[{index}].emit('activate', null); 1"
+    )
+
+
+def menu_refused(shell, items):
+    try:
+        shell.menu(items)
+    except GLib.Error:
+        return True
+    return False
+
+
+def stranger_denied(bus):
+    other = bus.stranger()
+    try:
+        other.call_sync(
+            EXTENSION,
+            EXTENSION_PATH,
+            EXTENSION,
+            "SetMenu",
+            GLib.Variant("(a(subb))", (MENU,)),
+            None,
+            Gio.DBusCallFlags.NONE,
+            CALL_MS,
+            None,
+        )
+    except GLib.Error as error:
+        return "AccessDenied" in str(error)
+    finally:
+        other.close_sync(None)
+    return False
+
+
+def move_fixture(bus, script):
+    bus.evaluate(
+        "global.get_window_actors().map(a => a.meta_window)"
+        f".filter(w => w.title === '{FIXTURE_TITLE}').forEach(w => {{ const r = w.get_frame_rect(); {script} }}); 1"
+    )
+
+
+def panel_rows(bus, shell):
+    rows = []
+    rows.append(("Panel", "the extension reports the version in its metadata", shell.version() == shipped_version(), f"{shell.version()}"))
+    rows.append(("Panel", "a second connection may not set the menu", stranger_denied(bus), ""))
+    shell.menu(MENU)
+    labels = wait_for(lambda: panel_labels(bus), 5.0)
+    rows.append(("Panel", "SetMenu puts a Pith menu in the top bar", labels is not None and len(labels) == len(MENU) and labels[0] == "Pith is ready" and labels[2] == "Pause", f"{labels}"))
+    choose(bus, 2)
+    choose(bus, 3)
+    picked = wait_for(lambda: len(bus.activations) == 2 and bus.activations, 5.0)
+    rows.append(("Panel", "choosing an item tells Pith its position", picked == [2, 3], f"{bus.activations}"))
+    choose(bus, 0)
+    time.sleep(SETTLE_SECONDS / 2)
+    rows.append(("Panel", "a status line is not a choice", bus.activations == [2, 3], f"{bus.activations}"))
+    hostile = [[("x", 0, True, False)] * (MAX_MENU + 1), [("x", 9, True, False)]]
+    rows.append(("Panel", "a menu that is too long or has an unknown kind is refused", all(menu_refused(shell, items) for items in hostile), ""))
+    rows.append(("Panel", "a refused menu leaves the last one", panel_labels(bus) is not None and len(panel_labels(bus)) == len(MENU), f"{panel_labels(bus)}"))
+    shell.menu([("y" * 500, 0, True, False)])
+    cut = wait_for(lambda: panel_labels(bus), 5.0)
+    rows.append(("Panel", "a long label is cut", cut is not None and 0 < len(cut[0]) <= 120, f"{[len(label) for label in cut or []]}"))
+    shell.menu([])
+    rows.append(("Panel", "an empty menu takes the button away", wait_for(lambda: panel_labels(bus) is None, 5.0) is True, f"{panel_labels(bus)}"))
+    shell.menu(MENU)
+    rows.append(("Panel", "the menu can be shown again", wait_for(lambda: panel_labels(bus), 5.0) is not None, ""))
+    return rows
+
+
+def moved_rows(bus, shell):
+    rows = []
+    bus.watch_focus()
+    before = shell.focused()
+    seen = len(bus.changes)
+    move_fixture(bus, "w.move_frame(true, r.x + 40, r.y + 30);")
+    shifted = wait_for(lambda: shell.focused()["x"] != before["x"], 5.0)
+    rows.append(("Extension", "FocusedChanged follows a move", wait_for(lambda: len(bus.changes) > seen, 5.0) is True, f"{len(bus.changes) - seen} signals"))
+    rows.append(("Extension", "Focused reports the moved window", bool(shifted), f"{before} then {shell.focused()}"))
+    seen = len(bus.changes)
+    moved = shell.focused()
+    move_fixture(bus, "w.move_resize_frame(true, r.x, r.y, r.width + 60, r.height + 30);")
+    grown = wait_for(lambda: shell.focused()["width"] != moved["width"], 5.0)
+    rows.append(("Extension", "FocusedChanged follows a resize", wait_for(lambda: len(bus.changes) > seen, 5.0) is True, f"{len(bus.changes) - seen} signals"))
+    rows.append(("Extension", "Focused reports the resized window", bool(grown), f"{moved} then {shell.focused()}"))
+    return rows
+
+
 def leave_overview(bus):
+
     wait_for(lambda: bus.evaluate("Main.layoutManager._startingUp") == "false", WINDOW_SECONDS)
 
     def left():
@@ -450,6 +596,8 @@ def extension_rows(bus, keyboard, scratch):
         ):
             rows.append(("Access", f"{method} from another connection is denied", from_a_stranger(method, *arguments), ""))
         rows.append(("Access", "the owner of org.pith.Pith is served", shell.focused()["width"] > 0, ""))
+        rows += moved_rows(bus, shell)
+        rows += panel_rows(bus, shell)
         unsafe = ["a", "space", "<Control><Alt>x", "<Control>Delete", "Tab<Control>", "<Control><Control>Tab", "<Hyper>Tab", "", "F25", "F0", "<Shift>a", "Fx", "<Control><Alt>F2", "<Alt>F4", "<Alt>Tab", "<Shift><Alt>Tab", "<Alt>Escape", "<Super>Escape", "<Control><Alt>Tab"]
         rows.append(("Access", "keys that type text or are not Pith's are not grabbed", not any(shell.accepts("Grab", GLib.Variant("(si)", (key, 40))) for key in unsafe), f"{unsafe}"))
         safe = ["Tab", "<Shift>Tab", "<Control>Right", "Escape", "F1", "F12", "<Control><Shift>space", "<Alt>j"]
@@ -492,7 +640,31 @@ def extension_rows(bus, keyboard, scratch):
     return rows
 
 
+def stale_rows(support):
+    target = pathlib.Path(os.environ["XDG_DATA_HOME"]) / "gnome-shell/extensions" / json.loads(shipped("metadata.json"))["uuid"]
+    current = shipped_version()
+    rows = []
+
+    def asked(version):
+        done = subprocess.run(
+            ["dbus-run-session", "--", sys.executable, STALE_STUB, str(version), support],
+            capture_output=True,
+            text=True,
+        )
+        return done.stdout.strip()
+
+    for label, version in (("has no Version method", "none"), ("is older", current - 1), ("is newer", current + 1)):
+        text = asked(version)
+        rows.append(("Stale", f"an extension that {label} is refused", "different copy" in text and "Log out and back in" in text, text))
+    (target / "extension.js").write_text("// old\n")
+    text = asked(current)
+    rows.append(("Stale", "an extension at this version is accepted", text == "supported", text))
+    rows.append(("Stale", "an old placed copy is refreshed without the log out", (target / "extension.js").read_text() == shipped("extension.js"), str(target)))
+    return rows
+
+
 def run_rows(options, scratch):
+
     bus = Bus()
     bus.own_app()
     ready = wait_for(lambda: bus.owned(EXTENSION), WINDOW_SECONDS)
@@ -506,6 +678,8 @@ def run_rows(options, scratch):
     rows += extension_rows(bus, keyboard, scratch)
     bus.disown_app()
     rows.append(("Access", "the stub gave org.pith.Pith back", wait_for(lambda: not bus.owned(APP), WINDOW_SECONDS), ""))
+    rows.append(("Panel", "the button goes when Pith does", wait_for(lambda: panel_labels(bus) is None, WINDOW_SECONDS) is True, f"{panel_labels(bus)}"))
+    rows += stale_rows(options.support)
     rows += ghost_rows(options.ghost, bus, scratch)
     rows += keys_rows(options.keys, bus, keyboard)
     return rows
