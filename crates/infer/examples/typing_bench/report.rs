@@ -706,6 +706,25 @@ pub fn dump(records: &[Record], config: &Config, path: &str) {
     std::fs::write(path, out).expect("write dump");
 }
 
+pub fn trace(records: &[Record], path: &str) {
+    let mut out = String::new();
+    for record in records {
+        let completion = &record.completion;
+        out += &format!(
+            "{}\t{}\t{:?}\t{}\t{:?}\t{}\t{}\t{}\n",
+            record.sample,
+            record.position,
+            completion.text,
+            completion.tokens,
+            completion.stop,
+            completion.first_word_logprob.unwrap_or(f32::NAN),
+            completion.mean_logprob.unwrap_or(f32::NAN),
+            record.evaluated,
+        );
+    }
+    std::fs::write(path, out).expect("write trace");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

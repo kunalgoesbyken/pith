@@ -60,8 +60,8 @@ jobs:
               3 as $shards
               | [range(0; $shards) | {name: "all-\(.)", only: "", shard: "\(.)/\($shards)"}]
               + [
-                {name: "real-keys", only: "chord", shard: ""},
-                {name: "clipboard-and-downloads", only: "pastefocus,pasteclip,voicetoggle,netfail,damaged,loadfail,erase", shard: ""},
+                {name: "real-keys", only: "chord,slowtab", shard: ""},
+                {name: "clipboard-and-downloads", only: "pastefocus,pasteclip,pasteread,voicetoggle,netfail,damaged,loadfail,modelswap,erase", shard: ""},
                 {name: "held-files", only: "heldfiles", shard: ""}
               ]')
           fi

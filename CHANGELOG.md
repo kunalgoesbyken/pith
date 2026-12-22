@@ -18,6 +18,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - "Pause until tomorrow" is now called "Pause until midnight", which is when it ends.
 - Windows: a text box that nobody touches is read about once a second instead of four times, which cuts Pith's background work there by about 80 percent.
 - Windows: Notepad++ and other Scintilla editors are read up to the caret instead of copying the whole document each time.
+- Changing only the thread count or the context size reloads in about 0.2 seconds instead of 0.8, and changing only the idle unload time no longer reloads the model.
+- `context_chars` can be at most 20000.
 
 ### Fixed
 
@@ -54,6 +56,9 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Windows: when replacing a misspelled word fails, the word is no longer left selected, so the next key does not delete it.
 - Windows: in apps that answer slowly, Tab keeps the suggestion instead of moving to the next field.
 - Windows: keeping several suggestions in a row no longer stalls for ten seconds in apps that read the clipboard from a helper process.
+- Changing the model no longer stops suggestions while the new one downloads. The old model keeps working until the new one is ready to load.
+- With your own server, a request that is out of date no longer holds up the next one.
+- Preparing one text box stops as soon as you move to another, so its first suggestion comes sooner.
 
 ## [0.4.4] - 2026-12-14
 

@@ -16,6 +16,7 @@ use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IDOK, IDYES, PostMessageW, WM_COMMAND};
 use windows::core::{PCWSTR, w};
 
+use crate::harness::fixtures::PROSE;
 use crate::harness::rig::Rig;
 use crate::harness::slow::{normal_network, slow_network};
 
@@ -32,12 +33,14 @@ const POLL: Duration = Duration::from_millis(2);
 const SLOW_BYTES_PER_SECOND: usize = 3 * 1024 * 1024;
 const GAP: Duration = Duration::from_millis(150);
 const DAMAGED_BYTES: usize = 200_000;
+const DAMAGED_PIECES: usize = 10;
+const SLOW_PIECE_GAP: Duration = Duration::from_millis(700);
 const HEADER_END: &[u8] = b"\r\n\r\n";
 const NO_SUCH_SHA256: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
 static DAMAGED_SERVER: Mutex<Option<String>> = Mutex::new(None);
 
-fn answer_with_damaged_file(mut client: TcpStream) {
+fn answer_with_damaged_file(mut client: TcpStream, gap: Duration) {
     let mut request = Vec::new();
     let mut byte = [0u8; 1];
     while !request.ends_with(HEADER_END) {
@@ -49,10 +52,18 @@ fn answer_with_damaged_file(mut client: TcpStream) {
     let head =
         format!("HTTP/1.1 200 OK\r\nContent-Length: {DAMAGED_BYTES}\r\nConnection: close\r\n\r\n");
     let _ = client.write_all(head.as_bytes());
-    let _ = client.write_all(&vec![7u8; DAMAGED_BYTES]);
+    for _ in 0..DAMAGED_PIECES {
+        if client
+            .write_all(&vec![7u8; DAMAGED_BYTES / DAMAGED_PIECES])
+            .is_err()
+        {
+            return;
+        }
+        std::thread::sleep(gap);
+    }
 }
 
-fn serve_damaged_file() -> String {
+fn serve_damaged_file(gap: Duration) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").expect("damaged file server");
     let url = format!(
         "http://{}/model.gguf",
@@ -60,7 +71,7 @@ fn serve_damaged_file() -> String {
     );
     std::thread::spawn(move || {
         for client in listener.incoming().flatten() {
-            std::thread::spawn(move || answer_with_damaged_file(client));
+            std::thread::spawn(move || answer_with_damaged_file(client, gap));
         }
     });
     url
@@ -210,7 +221,7 @@ pub(crate) fn damaged_download_keeps_the_choice(rig: &mut Rig) {
     let _ = fs::create_dir_all(&models);
     let planted = File::create(&kept).and_then(|file| file.set_len(previous.bytes));
     if let Ok(mut served) = DAMAGED_SERVER.lock() {
-        *served = Some(serve_damaged_file());
+        *served = Some(serve_damaged_file(Duration::ZERO));
     }
     let before = rig.attempts.lock().map_or(0, |attempts| attempts.len());
     rig.apply(Setting::Model(ModelPreset::Large));
@@ -249,6 +260,38 @@ pub(crate) fn damaged_download_keeps_the_choice(rig: &mut Rig) {
         "a damaged download leaves no part behind for Retry to trip over",
         !left.iter().any(|name| name.ends_with(PART_SUFFIX)),
         format!("{left:?}"),
+    );
+    rig.apply(Setting::Model(ModelPreset::Standard));
+    std::thread::sleep(SETTLES);
+}
+
+pub(crate) fn model_swap_keeps_answering(rig: &mut Rig) {
+    let attempted = |rig: &Rig| rig.attempts.lock().map_or(0, |attempts| attempts.len());
+    if let Ok(mut served) = DAMAGED_SERVER.lock() {
+        *served = Some(serve_damaged_file(SLOW_PIECE_GAP));
+    }
+    let before = attempted(rig);
+    rig.apply(Setting::Model(ModelPreset::Large));
+    let field = rig.a;
+    let started = Instant::now();
+    let shown = rig.suggestion_for(field, &PROSE, 1);
+    let still_downloading = attempted(rig) == before;
+    rig.check(
+        "the working model keeps suggesting while the new model downloads",
+        shown.is_some() && still_downloading,
+        format!(
+            "{shown:?} after {:?}, download still running {still_downloading}",
+            started.elapsed()
+        ),
+    );
+    let finished = wait_until(DOWNLOAD_FINISHES, || attempted(rig) > before);
+    if let Ok(mut served) = DAMAGED_SERVER.lock() {
+        *served = None;
+    }
+    rig.check(
+        "the new model's download ends on its own after the suggestions",
+        finished,
+        String::new(),
     );
     rig.apply(Setting::Model(ModelPreset::Standard));
     std::thread::sleep(SETTLES);

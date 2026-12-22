@@ -35,6 +35,7 @@ const MAX_THREADS: usize = 256;
 const MAX_TYPING_WPM: u32 = 500;
 const MAX_CONTEXT_TOKENS: u32 = 16_384;
 pub const MAX_TYPO_SKIP_WORDS: usize = 100;
+const MAX_CONTEXT_CHARS: usize = 20_000;
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -361,6 +362,10 @@ impl Config {
                 "reply_max_tokens must be at least 1".into(),
             ),
             (self.context_chars >= 1, "context_chars must be at least 1".into()),
+            (
+                self.context_chars <= MAX_CONTEXT_CHARS,
+                format!("context_chars must be at most {MAX_CONTEXT_CHARS}").into(),
+            ),
             (
                 self.context_tokens as usize >= self.max_tokens + MIN_CONTEXT_HEADROOM as usize,
                 format!("context_tokens must exceed max_tokens by at least {MIN_CONTEXT_HEADROOM}").into(),

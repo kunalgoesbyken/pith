@@ -19,7 +19,8 @@ use crate::checks::diagnostics::copy_diagnostics;
 use crate::checks::document::{long_document, read_cost};
 use crate::checks::downloads::{
     choice_survives_a_network_failure, damaged_download_keeps_the_choice, erase_during_a_download,
-    prepare_other_model, rapid_voice_toggle, unloadable_model_falls_back,
+    model_swap_keeps_answering, prepare_other_model, rapid_voice_toggle,
+    unloadable_model_falls_back,
 };
 use crate::checks::expand::{
     acronyms_are_not_notes, drifting_rewrites_fall_back, expand_notes,
@@ -404,11 +405,12 @@ fn main() {
             rig.resume_target();
             files_that_cannot_open(&mut rig);
         }
-        let downloads: [(&str, Scenario); 5] = [
+        let downloads: [(&str, Scenario); 6] = [
             ("voicetoggle", rapid_voice_toggle),
             ("netfail", choice_survives_a_network_failure),
             ("damaged", damaged_download_keeps_the_choice),
             ("loadfail", unloadable_model_falls_back),
+            ("modelswap", model_swap_keeps_answering),
             ("erase", erase_during_a_download),
         ];
         for (name, scenario) in downloads {
