@@ -10,7 +10,7 @@ pub const APP_PAUSE_MINUTES: u32 = 15;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PauseSpan {
     Minutes(u32),
-    UntilTomorrow,
+    UntilMidnight,
     UntilResumed,
 }
 
@@ -18,14 +18,14 @@ impl PauseSpan {
     pub const CHOICES: [Self; 4] = [
         Self::Minutes(15),
         Self::Minutes(60),
-        Self::UntilTomorrow,
+        Self::UntilMidnight,
         Self::UntilResumed,
     ];
 
     pub const MEMORY_CHOICES: [Self; 4] = [
         Self::Minutes(30),
         Self::Minutes(60),
-        Self::UntilTomorrow,
+        Self::UntilMidnight,
         Self::UntilResumed,
     ];
 
@@ -38,14 +38,14 @@ impl PauseSpan {
                 }
             }
             Self::Minutes(minutes) => format!("{minutes} min"),
-            Self::UntilTomorrow => "Until tomorrow".to_string(),
+            Self::UntilMidnight => "Until midnight".to_string(),
             Self::UntilResumed => "Until I resume".to_string(),
         }
     }
 
     fn duration_phrase(self) -> String {
         match self {
-            Self::UntilTomorrow => "until tomorrow".to_string(),
+            Self::UntilMidnight => "until midnight".to_string(),
             Self::UntilResumed => "until I resume".to_string(),
             Self::Minutes(_) => format!("for {}", self.short_label()),
         }
@@ -62,7 +62,7 @@ impl PauseSpan {
     fn minutes(self, clock: (u32, u32)) -> Option<u32> {
         match self {
             Self::Minutes(minutes) => Some(minutes),
-            Self::UntilTomorrow => {
+            Self::UntilMidnight => {
                 Some(MINUTES_PER_DAY - ((clock.0 % 24) * MINUTES_PER_HOUR + clock.1 % 60))
             }
             Self::UntilResumed => None,
@@ -265,13 +265,13 @@ mod tests {
     }
 
     #[test]
-    fn memory_offers_half_an_hour_an_hour_tomorrow_and_until_resumed() {
+    fn memory_offers_half_an_hour_an_hour_midnight_and_until_resumed() {
         assert_eq!(
             PauseSpan::MEMORY_CHOICES.map(PauseSpan::memory_label),
             [
                 "Pause memory for 30 min",
                 "Pause memory for 1 hour",
-                "Pause memory until tomorrow",
+                "Pause memory until midnight",
                 "Pause memory until I resume",
             ]
         );
@@ -280,7 +280,7 @@ mod tests {
             [
                 "Pause for 15 min",
                 "Pause for 1 hour",
-                "Pause until tomorrow",
+                "Pause until midnight",
                 "Pause until I resume",
             ]
         );
@@ -291,9 +291,9 @@ mod tests {
         for (span, clock, until) in [
             (PauseSpan::Minutes(30), (14, 20), "14:50"),
             (PauseSpan::Minutes(60), (23, 50), "00:50"),
-            (PauseSpan::UntilTomorrow, (14, 20), "00:00"),
-            (PauseSpan::UntilTomorrow, (23, 59), "00:00"),
-            (PauseSpan::UntilTomorrow, (0, 0), "00:00"),
+            (PauseSpan::UntilMidnight, (14, 20), "00:00"),
+            (PauseSpan::UntilMidnight, (23, 59), "00:00"),
+            (PauseSpan::UntilMidnight, (0, 0), "00:00"),
         ] {
             let pauses = memory_pause(span, clock);
             assert_eq!(
@@ -309,9 +309,9 @@ mod tests {
     }
 
     #[test]
-    fn until_tomorrow_lasts_the_minutes_left_in_the_day() {
+    fn until_midnight_lasts_the_minutes_left_in_the_day() {
         for (clock, minutes) in [((14, 20), 580), ((23, 59), 1), ((0, 0), 24 * 60)] {
-            let mut pauses = memory_pause(PauseSpan::UntilTomorrow, clock);
+            let mut pauses = memory_pause(PauseSpan::UntilMidnight, clock);
             assert!(!pauses.expire(at(START + minutes * SECONDS_PER_MINUTE - 1)));
             assert!(pauses.memory_paused(), "{clock:?}");
             assert!(pauses.expire(after_minutes(minutes)));

@@ -40,6 +40,18 @@ pub(crate) fn idle_unload(rig: &mut Rig, unload_after: Duration) {
     rig.type_slowly(field.edit, PROSE[2], 10);
     let started = Instant::now();
     let shown = rig.wait_show(Duration::from_secs(15));
+    let mut reload = Vec::new();
+    while let Ok(status) = rig.statuses.try_recv() {
+        reload.push(status);
+    }
+    rig.check(
+        "the status reads loading while the model comes back",
+        reload.iter().any(|status| status.ends_with("Loading"))
+            && reload
+                .last()
+                .is_some_and(|status| status.ends_with("Loaded")),
+        format!("{reload:?}"),
+    );
     rig.check(
         "suggestion returns after the model was unloaded",
         shown.is_some(),

@@ -411,12 +411,12 @@ fn switching_the_use_choice_changes_the_next_prompt_without_a_restart() {
     let mut engine = Engine::new(enabled());
     engine.handle(Event::Memory(memory_with(FLIGHT)));
     assert!(request_prompt(&mut engine, ASK).1.contains(FLIGHT));
-    let out = engine.handle(Event::SetConfig(Config {
+    let out = engine.handle(Event::SetConfig(Box::new(Config {
         memory_unused_apps: vec!["notepad".into()],
         ..enabled()
-    }));
+    })));
     assert!(!prompt_after(&mut engine, out).1.contains(FLIGHT));
-    let out = engine.handle(Event::SetConfig(enabled()));
+    let out = engine.handle(Event::SetConfig(Box::new(enabled())));
     assert!(prompt_after(&mut engine, out).1.contains(FLIGHT));
 }
 

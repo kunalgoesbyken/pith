@@ -134,6 +134,7 @@ impl App {
                 Action::Learn(sample) => self.learn(sample),
                 Action::Noticed(sign_off) => self.note_sign_off(sign_off),
                 Action::Asked(_) => {}
+                Action::SkipWord(word) => self.skip_word(word),
                 Action::Remember(notes) => self.remember(notes),
                 Action::Hide => self.overlay.hide(),
                 Action::Insert(text) => self.effects.insert(text),

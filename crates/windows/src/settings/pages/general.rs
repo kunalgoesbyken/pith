@@ -1,6 +1,4 @@
-use pith_core::{
-    Length, MAX_GHOST_OPACITY, MIN_GHOST_OPACITY, Setting, Suggestions, TabAccepts, TriggerMode,
-};
+use pith_core::{Length, MAX_GHOST_OPACITY, Setting, Suggestions, TabAccepts, TriggerMode};
 
 use pith_infer::speech_bytes;
 
@@ -68,13 +66,9 @@ fn suggestion_rows(model: &Model) -> Vec<Row> {
         Setting::TabAccepts,
     );
     vec![
-        Row::titled("Suggest as I type")
-            .caption("Show the rest of your sentence in grey.")
-            .control(switch(
-                "Suggest as I type",
-                config.enabled,
-                Setting::Enabled,
-            )),
+        Row::titled("Turn Pith on")
+            .caption("Turn off to stop every suggestion, including Suggest now.")
+            .control(switch("Turn Pith on", config.enabled, Setting::Enabled)),
         Row::titled("When to suggest")
             .caption("Ask with your Suggest now shortcut.")
             .segments(triggers),
@@ -120,6 +114,26 @@ fn writing_rows(model: &Model) -> Vec<Row> {
     ]
 }
 
+fn skipped_rows(model: &Model) -> Vec<Row> {
+    model
+        .config
+        .typo_skip_words
+        .iter()
+        .map(|word| {
+            Row::titled(word)
+                .caption("Pith does not offer to fix this word.")
+                .control(
+                    Item::button(
+                        "Forget",
+                        Tone::Standard,
+                        Action::Apply(Setting::TypoUnskip(word.clone())),
+                    )
+                    .named(&format!("Forget {word}")),
+                )
+        })
+        .collect()
+}
+
 fn percent(opacity: u8) -> String {
     format!("{}%", number(u64::from(opacity)))
 }
@@ -128,12 +142,12 @@ fn ghost_rows(model: &Model) -> Vec<Row> {
     let opacity = model.opacity();
     vec![
         Row::titled("Ghost text opacity")
-            .caption("Make suggestions fainter or clearer.")
+            .caption("Make suggestions fainter or clearer. Pith keeps them readable, so the bar starts where they would get too faint.")
             .control(Item::slider(
                 "Ghost text opacity",
                 (
                     i32::from(opacity),
-                    i32::from(MIN_GHOST_OPACITY),
+                    i32::from(model.opacity_floor()),
                     i32::from(MAX_GHOST_OPACITY),
                 ),
                 Action::None,
@@ -233,6 +247,11 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
     notice(model, sheet);
     sheet.heading("Writing");
     sheet.list(writing_rows(model));
+    let skipped = skipped_rows(model);
+    if !skipped.is_empty() {
+        sheet.heading("Words Pith leaves alone");
+        sheet.list(skipped);
+    }
     sheet.heading("Ghost text");
     sheet.list(ghost_rows(model));
     sheet.heading("Dictation");

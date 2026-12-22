@@ -144,7 +144,7 @@ fn a_skinned_control_never_paints_itself_in_the_native_style() {
     let window = open(&Config::default());
     show_on_screen(&window);
     let mut native = Vec::new();
-    for name in ["General", "Suggest as I type"] {
+    for name in ["General", "Turn Pith on"] {
         let control = control(&window, name);
         let rest = picture_of(control);
         assert!(
@@ -171,7 +171,7 @@ fn a_skinned_control_keeps_its_own_check_state_and_asks_for_the_radio_keys() {
     let _ui = ui::one_window_at_a_time();
     let window = open(&Config::default());
     let radio = control(&window, "General");
-    let toggle = control(&window, "Suggest as I type");
+    let toggle = control(&window, "Turn Pith on");
     for control in [radio, toggle] {
         send(control, BM_SETCHECK, 1, 0);
         assert_eq!(send(control, BM_GETCHECK, 0, 0), 1);
@@ -289,7 +289,7 @@ fn a_skinned_control_is_announced_as_a_radio_button_or_a_check_box_with_its_stat
     }
     let window = open(&Config::default());
     let radio = control(&window, "General");
-    let toggle = control(&window, "Suggest as I type");
+    let toggle = control(&window, "Turn Pith on");
     assert_eq!(control_type(radio), UIA_RadioButtonControlTypeId.0);
     assert_eq!(control_type(toggle), UIA_CheckBoxControlTypeId.0);
     send(toggle, BM_SETCHECK, 1, 0);

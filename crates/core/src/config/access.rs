@@ -1,5 +1,5 @@
-use super::Config;
 use super::setting::Setting;
+use super::{AppsMode, Config, MAX_TYPO_SKIP_WORDS};
 use crate::apps::{Access, Surface, app_name};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,8 +18,10 @@ impl Config {
             Some(Surface::Secure | Surface::Terminal) => Access::Off,
             _ if listed(&self.blocked_apps) => Access::Off,
             Some(Surface::Editor) if listed(&self.allowed_apps) => Access::OptedIn,
-            Some(Surface::Editor) => Access::OffByDefault,
             None if self.apps.is_unlisted_id(app) && listed(&self.allowed_apps) => Access::OptedIn,
+            _ if self.apps_mode == AppsMode::Only && listed(&self.only_apps) => Access::On,
+            _ if self.apps_mode == AppsMode::Only => Access::OffByDefault,
+            Some(Surface::Editor) => Access::OffByDefault,
             None if self.apps.is_unlisted_id(app) => Access::OffByDefault,
             None => Access::On,
         }
@@ -54,6 +56,33 @@ impl Config {
             })
     }
 
+    pub fn skips_typo(&self, word: &str) -> bool {
+        let word = word.to_lowercase();
+        self.typo_skip_words
+            .iter()
+            .any(|skipped| skipped.to_lowercase() == word)
+    }
+
+    pub fn skip_typo(&mut self, word: &str) -> bool {
+        let word = word.trim();
+        if word.is_empty() || word.contains(char::is_whitespace) || self.skips_typo(word) {
+            return false;
+        }
+        if self.typo_skip_words.len() == MAX_TYPO_SKIP_WORDS {
+            self.typo_skip_words.remove(0);
+        }
+        self.typo_skip_words.push(word.to_string());
+        true
+    }
+
+    pub fn unskip_typo(&mut self, word: &str) -> bool {
+        let before = self.typo_skip_words.len();
+        let word = word.to_lowercase();
+        self.typo_skip_words
+            .retain(|skipped| skipped.to_lowercase() != word);
+        self.typo_skip_words.len() != before
+    }
+
     pub fn remembers(&self, app: &str) -> bool {
         !self.apps.is_listed(&self.memory_skip_apps, app)
     }
@@ -80,6 +109,9 @@ impl Config {
 
     pub fn block_app(&mut self, app: &str) -> bool {
         match self.access(app) {
+            Access::On if self.apps_mode == AppsMode::Only => {
+                self.apps.remove_listed(&mut self.only_apps, app)
+            }
             Access::On => {
                 self.blocked_apps.push(app_name(app).to_string());
                 true
@@ -97,6 +129,9 @@ impl Config {
     }
 
     pub fn allow_app(&mut self, app: &str) -> bool {
+        if self.apps_mode == AppsMode::Only && self.access(app) == Access::OffByDefault {
+            return self.apps.add_listed(&mut self.only_apps, app);
+        }
         let Some(editor) = self
             .apps
             .editor(app)
@@ -109,9 +144,11 @@ impl Config {
     }
 
     pub fn disallow_app(&mut self, app: &str) -> bool {
-        let before = self.allowed_apps.len();
+        let before = self.allowed_apps.len() + self.only_apps.len();
         self.allowed_apps
             .retain(|allowed| !self.apps.same_app(allowed, app));
-        self.allowed_apps.len() != before
+        self.only_apps
+            .retain(|listed| !self.apps.same_app(listed, app));
+        self.allowed_apps.len() + self.only_apps.len() != before
     }
 }

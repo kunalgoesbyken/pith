@@ -2,10 +2,10 @@ use windows::Win32::Foundation::RECT;
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 
 use super::layout::{
-    CLASH_NOTE, HINT, KEYS_NOTE, Layout, TITLE, TRAY_NOTE, TRY_LABEL, status_text,
+    CLASH_NOTE, HINT, KEYS_NOTE, Layout, TITLE, TRAY_NOTE, TRY_LABEL, USE_FILE_LABEL, status_text,
 };
 use super::model::Model;
-use super::{DONE_ID, HINT_ID, KEYS_ID, PROGRESS_ID, STATUS_ID};
+use super::{DONE_ID, HINT_ID, KEYS_ID, PROGRESS_ID, STATUS_ID, USE_FILE_ID};
 use crate::ui::{
     self, Canvas, Corner, KeyColumn, Look, Role, Text, Tone, paint_backdrop, paint_key_columns,
     paint_mark, width,
@@ -42,11 +42,13 @@ pub fn paint_page(canvas: &Canvas, model: &Model, layout: &Layout, focused: bool
         ui::field::paint_frame(canvas, &model.theme, model.scale, layout.field, focused);
     }
     rule(canvas, model, layout.rule_footer);
-    canvas.text(
-        layout.tray_note,
-        TRAY_NOTE,
-        Text::new(Role::Caption, palette.text_tertiary),
-    );
+    if !model.step.offers_file() {
+        canvas.text(
+            layout.tray_note,
+            TRAY_NOTE,
+            Text::new(Role::Caption, palette.text_tertiary),
+        );
+    }
 }
 
 fn paint_progress(canvas: &Canvas, model: &Model, bounds: RECT) {
@@ -116,6 +118,14 @@ pub fn draw_item(item: &DRAWITEMSTRUCT, model: &Model) {
             Look::Button {
                 tone: Tone::Primary,
                 label: model.step.action_label(),
+            },
+        ),
+        USE_FILE_ID => ui::draw(
+            item,
+            &surface,
+            Look::Button {
+                tone: Tone::Standard,
+                label: USE_FILE_LABEL,
             },
         ),
         STATUS_ID => paint_backdrop(item, &surface, |canvas, local| {

@@ -35,7 +35,7 @@ pub enum Event {
     Memory(Arc<Memory>),
     Seen(Glimpse),
     Wipe,
-    SetConfig(Config),
+    SetConfig(Box<Config>),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -91,6 +91,7 @@ pub enum Action {
     ArmKeys,
     DisarmKeys,
     AutoPaused(Vec<String>),
+    SkipWord(String),
     Learn(Sample),
     Noticed(SignOff),
     Remember(Vec<Note>),

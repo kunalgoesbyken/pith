@@ -130,11 +130,7 @@ fn preset_row(model: &Model, preset: ModelPreset) -> Row {
         RowState::Downloading(transfer) => row
             .caption(&format!("{DOWNLOADING} {}", transfer.describe()))
             .status(SELECTED),
-        RowState::Failed(error) => row.voiced(&error, Voice::Alert).control(Item::button(
-            RETRY_LABEL,
-            Tone::Primary,
-            Action::Emit(UiEvent::Command(TrayCommand::Retry)),
-        )),
+        RowState::Failed(error) => row.voiced(&error, Voice::Alert).control(retry_button()),
         RowState::Saved => row
             .caption(&described(false))
             .buttons(vec![button("Use", preset, choose.clone()), delete()]),
@@ -164,6 +160,14 @@ fn choose_file_button() -> Item {
         .named("Choose a model file")
 }
 
+fn retry_button() -> Item {
+    Item::button(
+        RETRY_LABEL,
+        Tone::Primary,
+        Action::Emit(UiEvent::Command(TrayCommand::Retry)),
+    )
+}
+
 fn external_row(model: &Model, backend: &Backend) -> Row {
     let config = &model.config;
     let title = match (backend, config.reach()) {
@@ -171,29 +175,38 @@ fn external_row(model: &Model, backend: &Backend) -> Row {
         (Backend::Remote { .. }, Reach::ThisPc) => "Using a server on this PC".to_string(),
         _ => "Using your own model file".to_string(),
     };
-    let row = Row::titled(&title);
-    let Backend::File(path) = backend else {
-        return row.caption("Change it in the settings file.").control(
-            Item::button(
-                "Open file",
-                Tone::Standard,
-                Action::Emit(UiEvent::OpenConfigFile),
-            )
-            .named("Open settings file"),
-        );
-    };
-    let row = match &model.overview.models.stage {
-        Stage::Failed(error) => row.voiced(error, Voice::Alert),
-        _ => row.caption(&file_name(path)),
-    };
-    row.buttons(vec![
-        choose_file_button(),
-        Item::button(
-            "Use the built-in models",
-            Tone::Standard,
-            Action::Apply(Setting::ModelPath(None)),
+    let (caption, mut buttons) = match backend {
+        Backend::File(path) => (
+            file_name(path),
+            vec![
+                choose_file_button(),
+                Item::button(
+                    "Use the built-in models",
+                    Tone::Standard,
+                    Action::Apply(Setting::ModelPath(None)),
+                ),
+            ],
         ),
-    ])
+        _ => (
+            "Change it in the settings file.".to_string(),
+            vec![
+                Item::button(
+                    "Open file",
+                    Tone::Standard,
+                    Action::Emit(UiEvent::OpenConfigFile),
+                )
+                .named("Open settings file"),
+            ],
+        ),
+    };
+    let row = Row::titled(&title);
+    match &model.overview.models.stage {
+        Stage::Failed(error) => {
+            buttons.insert(0, retry_button());
+            row.voiced(error, Voice::Alert).buttons(buttons)
+        }
+        _ => row.caption(&caption).buttons(buttons),
+    }
 }
 
 fn storage_rows(model: &Model) -> Vec<Row> {

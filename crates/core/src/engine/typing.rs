@@ -114,7 +114,7 @@ impl Engine {
             }
         }
         if self.typed_past(&field) && !self.continues_number(&field) {
-            self.decline_offer(false);
+            self.decline_offer(false, out);
         }
         self.reset(out);
         if let Some(app) = ignored {
@@ -235,6 +235,7 @@ impl Engine {
             },
             shown_at: shown.shown_at.unwrap_or_else(Instant::now),
             from_completion: true,
+            spelled: false,
         })
     }
 }

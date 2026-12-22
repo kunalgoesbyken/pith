@@ -35,6 +35,11 @@ struct Disk {
     read_at: Instant,
 }
 
+pub enum Wanted {
+    Retry,
+    File(PathBuf),
+}
+
 pub struct Presenter {
     tray: Option<Tray>,
     settings: Option<SettingsWindow>,
@@ -206,19 +211,18 @@ impl Presenter {
             .is_some_and(Onboarding::suggestion_wanted)
     }
 
-    pub fn finish_onboarding(&mut self, prefs: &Preferences) -> bool {
-        let Some(onboarding) = &mut self.onboarding else {
-            return false;
-        };
+    pub fn finish_onboarding(&mut self, prefs: &Preferences) -> Option<Wanted> {
+        let onboarding = self.onboarding.as_mut()?;
         match onboarding.poll() {
-            Outcome::Pending => return false,
-            Outcome::Retry => return true,
+            Outcome::Pending => return None,
+            Outcome::Retry => return Some(Wanted::Retry),
+            Outcome::UseFile(file) => return Some(Wanted::File(file)),
             Outcome::Finished | Outcome::Closed => {}
         }
         self.onboarding = None;
         self.notify(self.standing.model().welcome_closed_notice());
         self.open_settings(prefs);
-        false
+        None
     }
 
     pub fn handles_dialog(&self, message: &MSG) -> bool {

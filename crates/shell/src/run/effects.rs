@@ -131,7 +131,10 @@ impl App {
                 | Action::Overwrite(_)
                 | Action::Collapse { .. } => {}
                 Action::Learn(sample) => self.learn(sample),
-                Action::Noticed(_) | Action::Remember(_) | Action::Asked(_) => {}
+                Action::Noticed(_)
+                | Action::Remember(_)
+                | Action::Asked(_)
+                | Action::SkipWord(_) => {}
                 Action::Hide => self.presenter.hide(),
                 Action::Insert(text) => self.insert(text),
                 Action::AutoPaused(apps) => {

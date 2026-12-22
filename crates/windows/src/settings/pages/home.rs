@@ -1,5 +1,5 @@
 use pith_core::{
-    Access, Counts, ForegroundApp, HISTORY_DAYS, Pause, PauseSpan, RESUME_LABEL, Setting,
+    Access, AppsMode, Counts, ForegroundApp, HISTORY_DAYS, Pause, PauseSpan, RESUME_LABEL, Setting,
     TrayCommand, duration,
 };
 
@@ -52,7 +52,7 @@ fn problem_row(problem: &ConfigProblem) -> Row {
 fn detail(model: &Model) -> String {
     format!(
         "{}. {}",
-        model.overview.status,
+        model.overview.status.trim_end_matches('.'),
         backend_name(&model.config.backend(model.recommended))
     )
 }
@@ -91,10 +91,13 @@ fn pause_row(model: &Model) -> Row {
     }
 }
 
-fn app_caption(app: &ForegroundApp) -> &'static str {
+fn app_caption(app: &ForegroundApp, mode: AppsMode) -> &'static str {
     match (app.access, app.switch.is_some()) {
         (Access::On, _) => "Pith suggests here.",
         (Access::OptedIn, _) => "You turned Pith on in this editor.",
+        (Access::OffByDefault, _) if mode == AppsMode::Only => {
+            "Pith is only on in the apps you picked."
+        }
         (Access::OffByDefault, _) => "Code editors start turned off.",
         (Access::Off, true) => "You turned Pith off here.",
         (Access::Off, false) => "Pith never runs here.",
@@ -113,7 +116,7 @@ fn app_row(model: &Model) -> Row {
     let toggle =
         Item::toggle(&title, on, command(TrayCommand::ChangeApp)).enabled(app.switch.is_some());
     Row::titled(&title)
-        .caption(app_caption(app))
+        .caption(app_caption(app, model.config.apps_mode))
         .control(toggle)
 }
 
@@ -178,7 +181,7 @@ fn activity(model: &Model, sheet: &mut Sheet) {
 }
 
 pub fn build(model: &Model, sheet: &mut Sheet) {
-    let switch = switch("Suggest as I type", model.config.enabled, Setting::Enabled);
+    let switch = switch("Turn Pith on", model.config.enabled, Setting::Enabled);
     sheet.banner(headline(model), &detail(model), switch);
     if let Some(problem) = &model.overview.config_problem {
         sheet.list(vec![problem_row(problem)]);

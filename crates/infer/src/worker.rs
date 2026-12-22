@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -27,10 +27,18 @@ pub type DoneCallback = Box<dyn Fn(u64, Result<Completion, String>) + Send>;
 pub type ReadyCallback = Box<dyn Fn(Result<Ready, Failure>) + Send>;
 pub type Prepare = Box<dyn Fn(&Config, &dyn Fn() -> bool) -> Result<Backend, Failure> + Send>;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    Loading,
+    Loaded,
+    Unloaded,
+}
+
 #[derive(Debug)]
 pub struct Ready {
     pub name: String,
     pub local_runtime: Option<InferenceRuntime>,
+    pub phase: Phase,
 }
 
 const RETRY_AFTER: Duration = Duration::from_secs(30);
@@ -227,7 +235,7 @@ fn serve(
     completer: &mut dyn Completer,
     rx: &Receiver<Message>,
     latest: &AtomicU64,
-    on_done: &DoneCallback,
+    on_done: &dyn Fn(u64, Result<Completion, String>),
     idle: Option<Duration>,
     mut pending: Option<Job>,
 ) -> Exit {
@@ -346,17 +354,34 @@ fn run(
     match backend {
         Backend::Remote { url, model } => {
             signals.gate.open(pending, &signals.latest);
-            on_ready(Ok(Ready {
-                name: "remote server".into(),
-                local_runtime: None,
-            }));
+            let remote_ready = || {
+                on_ready(Ok(Ready {
+                    name: "remote server".into(),
+                    local_runtime: None,
+                    phase: Phase::Loaded,
+                }))
+            };
+            remote_ready();
+            let failing = AtomicBool::new(false);
+            let watched = |generation: u64, result: Result<Completion, String>| {
+                match &result {
+                    Err(error) if !failing.swap(true, Ordering::SeqCst) => {
+                        on_ready(Err(Failure::download(format!(
+                            "Could not get a suggestion from the server: {error}"
+                        ))));
+                    }
+                    Ok(_) if failing.swap(false, Ordering::SeqCst) => remote_ready(),
+                    _ => {}
+                }
+                on_done(generation, result);
+            };
             let mut completer = RemoteCompleter::new(&url, model);
             loop {
                 match serve(
                     &mut completer,
                     rx,
                     &signals.latest,
-                    on_done,
+                    &watched,
                     None,
                     pending.take(),
                 ) {
@@ -379,8 +404,16 @@ fn run(
                 .unwrap_or_default();
             let idle = (idle_unload_secs > 0).then(|| Duration::from_secs(idle_unload_secs));
             let mut active_runtime = runtime;
+            let mut reloading = false;
             loop {
                 signals.gate.close();
+                if reloading {
+                    on_ready(Ok(Ready {
+                        name: name.clone(),
+                        local_runtime: None,
+                        phase: Phase::Loading,
+                    }));
+                }
                 let mut serve_local = |active| -> Result<Exit, String> {
                     let handle = crate::LlamaModelHandle::load_with_runtime(&model_path, active)?;
                     let mut session = handle.session(threads, context_tokens)?;
@@ -393,6 +426,7 @@ fn run(
                     on_ready(Ok(Ready {
                         name: format!("{name}, {runtime_name}"),
                         local_runtime: Some(active),
+                        phase: Phase::Loaded,
                     }));
                     Ok(serve(
                         &mut session,
@@ -423,9 +457,13 @@ fn run(
                 on_ready(Ok(Ready {
                     name: format!("{name}, unloaded"),
                     local_runtime: None,
+                    phase: Phase::Unloaded,
                 }));
                 match next_job(rx) {
-                    Ok(job) => *pending = Some(job),
+                    Ok(job) => {
+                        *pending = Some(job);
+                        reloading = true;
+                    }
                     Err(exit) => return Ok(exit.reload()),
                 }
             }

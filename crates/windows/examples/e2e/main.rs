@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pith_core::{Chord, Config, ModelPreset, Observer, TrayCommand, init_log};
-use pith_infer::{Backend, Worker, models_dir, resolve_backend};
+use pith_infer::{Backend, Phase, Ready, Stage, Worker, models_dir, resolve_backend};
 use pith_windows::{
     AudioInput, Faults, Gateway, Inbound, Inbox, InsertMode, Options, Reader, Source, Start, run,
 };
@@ -192,9 +192,16 @@ fn main() {
         Box::new(move |status| {
             println!("worker status: {status:?}");
             if let Ok(ready) = &status {
-                let _ = status_tx.send(ready.name.clone());
+                let _ = status_tx.send(format!("{} {:?}", ready.name, ready.phase));
             }
-            ready_inbox.post(Inbound::Ready(status));
+            match status {
+                Ok(Ready {
+                    name,
+                    phase: Phase::Loading,
+                    ..
+                }) => ready_inbox.post(Inbound::Preparing(Stage::Loading { file: name })),
+                status => ready_inbox.post(Inbound::Ready(status)),
+            }
             let _ = ready_tx.send(());
         }),
         Box::new(move |generation, result| {

@@ -97,7 +97,7 @@ fn dismissals_pause_one_app_through_config_changes_until_resumed() {
     assert_eq!(paused_in(&out), Some(&vec!["Slack".to_string()]));
 
     let config = engine.config().clone();
-    engine.handle(Event::SetConfig(config));
+    engine.handle(Event::SetConfig(Box::new(config)));
     let out = engine.handle(Event::Field(Some(in_app("Slack", "Please sign thex"))));
     assert!(out.is_empty(), "{out:?}");
 

@@ -214,7 +214,7 @@ impl Engine {
             }
             Event::Wipe => self.wipe_recent(),
             Event::SetConfig(config) => {
-                self.config = config;
+                self.config = *config;
                 self.apply_recent_policy();
                 self.harvest.clear();
                 self.writer.clear();

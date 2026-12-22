@@ -32,6 +32,9 @@ pub fn confirm_warning(owner: Option<HWND>, title: PCWSTR, text: PCWSTR) -> bool
     answer == IDYES
 }
 
+const MODEL_FILE_LABEL: &str = "Model files";
+const MODEL_FILE_PATTERN: &str = "*.gguf";
+
 pub struct FileKind<'a> {
     pub label: &'a str,
     pub pattern: &'a str,
@@ -124,6 +127,16 @@ pub fn choose_folder(owner: HWND, start: &Path) -> Option<PathBuf> {
 
 pub fn choose_file(owner: HWND, kind: FileKind) -> Option<PathBuf> {
     choose(|| show(owner, Some(kind), None))
+}
+
+pub fn choose_model_file(owner: HWND) -> Option<PathBuf> {
+    choose_file(
+        owner,
+        FileKind {
+            label: MODEL_FILE_LABEL,
+            pattern: MODEL_FILE_PATTERN,
+        },
+    )
 }
 
 pub fn choose_save_path(owner: HWND, save: SaveAs) -> Option<PathBuf> {

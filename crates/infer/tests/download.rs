@@ -395,3 +395,20 @@ fn a_refused_file_is_not_retried_by_itself_but_a_busy_server_is() {
     assert!(busy.message.contains("few minutes") && busy.retry_automatically);
     server.finish();
 }
+
+#[test]
+fn a_model_larger_than_the_free_space_is_refused_before_any_request() {
+    let dir = folder("room");
+    let server = serve(&[]);
+    let spec = spec(server.url.clone(), good_sha(), usize::MAX / 2);
+    let (result, _) = run(&spec, &dir);
+    let refused = result.unwrap_err();
+    assert!(
+        refused
+            .message
+            .starts_with("There is not enough free disk space")
+    );
+    assert!(!refused.retry_automatically);
+    assert!(!partial_path(&spec, &dir).exists());
+    assert_eq!(server.finish(), Vec::<Option<u64>>::new());
+}

@@ -14,6 +14,22 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Starting Pith while it already runs no longer touches `pith.log`.
 - The home page download buttons now give the installer, `pith-setup.exe`, instead of the portable `pith.exe`, which does not update itself.
 - Docs: the network-call list in the verification guide now includes the search model, the speech model and the calendar address. The notices page covers llama.cpp and the search model, and a script writes the list of crates with their licences. The pause, battery saver, GPU and model-size details are corrected, and winget is removed until the package is accepted.
+- Windows: the first download works on company networks that inspect traffic, because Pith now trusts the certificates in the Windows store.
+- The model download checks for free disk space before it starts, and says how much is missing.
+- The status says "Loading model" while a model that was unloaded to save memory comes back, instead of "Ready".
+- A remote server that stops answering now shows as an error with a Retry button, and the error clears by itself when the server answers again.
+- Windows: the ghost text opacity bar starts at the faintest readable level, so every position on it changes something.
+
+### Changed
+
+- "Suggest as I type" is now called "Turn Pith on", because switching it off also stops Suggest now.
+- "Pause until tomorrow" is now called "Pause until midnight", which is when it ends.
+
+### Added
+
+- Windows: Settings, Apps has "Only in the apps I pick". Pith then stays off everywhere else, including in apps you install later.
+- Windows: pressing Esc on a spelling fix now keeps that word quiet after a restart too. Settings, General lists these words, each with a Forget button.
+- Windows: when the first download fails, the welcome window offers "Use a model file" next to Retry.
 
 ## [0.4.4] - 2026-12-14
 

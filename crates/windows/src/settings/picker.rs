@@ -1,4 +1,4 @@
-use pith_core::{Config, Setting};
+use pith_core::{AppsMode, Config, Setting};
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -107,7 +107,9 @@ pub fn choose_app(window: HWND, button: i32, config: &Config) -> Option<Setting>
         .iter()
         .map(|(app, choice)| {
             let name = config.apps.display_name(app);
-            if choice.off_by_default {
+            if choice.off_by_default && config.apps_mode == AppsMode::Only {
+                format!("{name} (not picked)")
+            } else if choice.off_by_default {
                 format!("{name} (off by default)")
             } else {
                 name

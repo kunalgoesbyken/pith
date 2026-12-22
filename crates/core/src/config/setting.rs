@@ -6,7 +6,8 @@ use crate::files::{exclusive, write_atomically_held};
 use crate::input::keybind::ensure_bindable;
 use crate::sources::Kind;
 use crate::{
-    AppCatalog, Chord, Config, InferenceRuntime, KeyAction, ModelPreset, TabAccepts, TriggerMode,
+    AppCatalog, AppsMode, Chord, Config, InferenceRuntime, KeyAction, ModelPreset, TabAccepts,
+    TriggerMode,
 };
 
 pub const IDLE_UNLOAD_CHOICES: [u64; 4] = [60, 300, 900, 0];
@@ -141,6 +142,9 @@ pub enum Setting {
     Unblock(String),
     Allow(String),
     Disallow(String),
+    AppsMode(AppsMode),
+    TypoSkip(String),
+    TypoUnskip(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -232,6 +236,13 @@ impl Setting {
             }
             Self::Disallow(app) => {
                 config.disallow_app(app);
+            }
+            Self::AppsMode(mode) => config.apps_mode = *mode,
+            Self::TypoSkip(word) => {
+                config.skip_typo(word);
+            }
+            Self::TypoUnskip(word) => {
+                config.unskip_typo(word);
             }
         }
     }

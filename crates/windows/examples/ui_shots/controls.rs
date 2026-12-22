@@ -77,8 +77,8 @@ fn draw_state(window: HWND, control: HWND, state: u32, dc: HDC, at: (i32, i32)) 
 
 pub(crate) fn states(name: &str, card: [u8; 3]) {
     const SAMPLES: [(Page, &str, bool); 10] = [
-        (Page::Home, "Suggest as I type", false),
-        (Page::Home, "Suggest as I type", true),
+        (Page::Home, "Turn Pith on", false),
+        (Page::Home, "Turn Pith on", true),
         (Page::General, "Fewer", false),
         (Page::General, "Normal", false),
         (Page::General, "Ghost text opacity", false),

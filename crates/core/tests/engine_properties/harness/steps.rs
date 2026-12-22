@@ -46,7 +46,7 @@ impl Harness {
                     min_context_chars: if self.rng.chance(50) { 3 } else { 6 },
                     ..self.config.clone()
                 };
-                self.send(Event::SetConfig(config));
+                self.send(Event::SetConfig(Box::new(config)));
             }
             92..=93 => self.spell(),
             94 => self.select(),

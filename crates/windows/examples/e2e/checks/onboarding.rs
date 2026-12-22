@@ -145,8 +145,8 @@ fn onboarding_failure() -> usize {
         window_title(controls.status),
     );
     report.check(
-        "the failed window offers Retry",
-        window_title(controls.done) == "Retry",
+        "the failed window offers Retry and a way to use a model file",
+        window_title(controls.done) == "Retry" && shown(controls.file),
         window_title(controls.done),
     );
     unsafe {
@@ -156,7 +156,8 @@ fn onboarding_failure() -> usize {
         "Retry asks the app to try again and starts over",
         window.poll() == Outcome::Retry
             && window.step() == OnboardingStep::Preparing
-            && window_title(controls.done) == "Done",
+            && window_title(controls.done) == "Done"
+            && !shown(controls.file),
         format!("{:?}", window.step()),
     );
     window.event(OnboardingEvent::Close);

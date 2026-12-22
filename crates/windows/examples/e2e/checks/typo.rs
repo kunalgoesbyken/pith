@@ -1,8 +1,8 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use pith_core::{Action, Correction};
-use pith_windows::KeyAction;
+use pith_core::{Action, Config, Correction, Setting};
+use pith_windows::{APPS, KeyAction};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Controls::{EM_SETSEL, EM_UNDO};
 
@@ -180,6 +180,13 @@ pub(crate) fn dismiss_and_decline(rig: &mut Rig) {
             && get_text(field.edit) == "I think teh ",
         format!("{seen:?}"),
     );
+    let saved = std::fs::read_to_string(rig.data_dir.join("config.toml")).unwrap_or_default();
+    let kept = Config::from_toml(&saved, &APPS).is_ok_and(|config| config.skips_typo("teh"));
+    rig.check(
+        "typo dismiss: escape saves the word so it stays quiet after a restart",
+        kept,
+        saved,
+    );
     let end = text_length(field.edit);
     select_range(field.edit, end - 1, end);
     send_text(field.edit, "");
@@ -203,6 +210,7 @@ pub(crate) fn dismiss_and_decline(rig: &mut Rig) {
             .is_some_and(|c| c.word == "recieve" && c.replacement == "receive"),
         format!("{offer:?}"),
     );
+    rig.apply(Setting::TypoUnskip("teh".into()));
 }
 
 pub(crate) fn stale_accept(rig: &mut Rig) {

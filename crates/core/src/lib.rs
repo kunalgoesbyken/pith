@@ -34,7 +34,8 @@ pub use config::setting::{
     Backend, IDLE_UNLOAD_CHOICES, Length, Setting, Suggestions, thread_choices,
 };
 pub use config::{
-    Config, InferenceRuntime, Keymap, MAX_GHOST_OPACITY, MIN_GHOST_OPACITY, TabAccepts, TriggerMode,
+    AppsMode, Config, InferenceRuntime, Keymap, MAX_GHOST_OPACITY, MAX_TYPO_SKIP_WORDS,
+    MIN_GHOST_OPACITY, TabAccepts, TriggerMode,
 };
 pub use context::after_caret::only_closers_after;
 pub use context::budget::estimate_tokens;
@@ -59,7 +60,9 @@ pub use recent::{
 pub use redact::{hide_paths, hide_remote};
 pub use render::color::{CHANNEL_MAX, Rgb, argb};
 pub use render::emphasis::Emphasis;
-pub use render::ink::{blend, contrast, ink, median_by_luminance, next_word_alpha};
+pub use render::ink::{
+    blend, contrast, ink, median_by_luminance, next_word_alpha, readable_opacity,
+};
 pub use render::layout::{Flow, is_rtl, layout, lines_that_fit, strong_span};
 pub use render::mark::{
     CREAM, CUT, CUT_16, CUT_24, Disc, Drawing, INK, Look, ORANGE, PAUSED_GREY, drawing, render_mark,

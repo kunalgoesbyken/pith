@@ -163,7 +163,7 @@ fn manual_mode_never_asks_on_its_own_and_stays_manual_after_a_trigger() {
     }
     assert!(engine.handle(Event::DebounceElapsed(0)).is_empty());
     let unchanged = engine.config().clone();
-    let out = engine.handle(Event::SetConfig(unchanged));
+    let out = engine.handle(Event::SetConfig(Box::new(unchanged)));
     assert!(no_model_work(&out), "{out:?}");
     let out = engine.handle(Event::Field(None));
     assert!(out.is_empty(), "{out:?}");

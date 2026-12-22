@@ -30,5 +30,12 @@ candle-core.workspace = true
 candle-nn.workspace = true
 candle-transformers.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+ureq = { workspace = true, features = ["platform-verifier"] }
+windows = { workspace = true, features = ["Win32_Storage_FileSystem"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
 [dev-dependencies]
 toml_edit.workspace = true

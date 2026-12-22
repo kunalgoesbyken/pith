@@ -1,5 +1,6 @@
 use pith_core::{
     Config, KeyAction, Model as Stage, ModelPreset, Tidied, TrayCommand, available_cores,
+    readable_opacity,
 };
 use windows::Win32::Foundation::POINT;
 
@@ -111,8 +112,15 @@ impl Model {
         true
     }
 
+    pub fn opacity_floor(&self) -> u8 {
+        let palette = &self.theme.palette;
+        readable_opacity(Some(palette.text), palette.field)
+    }
+
     pub fn opacity(&self) -> u8 {
-        self.preview.unwrap_or(self.config.ghost_opacity)
+        self.preview
+            .unwrap_or(self.config.ghost_opacity)
+            .max(self.opacity_floor())
     }
 
     pub fn go(&mut self, page: Page) -> bool {
