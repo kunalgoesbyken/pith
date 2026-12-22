@@ -11,6 +11,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::w;
 
+use super::storage::confirm;
 use crate::common::wide;
 use crate::harness::actions::is_request;
 use crate::harness::fixtures::rig_config;
@@ -318,9 +319,20 @@ fn expect_recalled(rig: &mut Rig, name: &str, wanted: bool) {
     rig.check(name, used == wanted, format!("used: {used}"));
 }
 
-fn scopes(rig: &mut Rig, app: &str) {
+fn start_empty(rig: &mut Rig) {
+    let answered = confirm(rig, UiEvent::ForgetAllMemory, w!("Forget my memory"));
+    rig.check(
+        "reply recall scopes: Forget all memory asks first and is answered",
+        answered,
+        String::new(),
+    );
+    rig.apply(Setting::RecentWork(false));
     rig.apply(Setting::RecentWork(true));
+}
+
+fn scopes(rig: &mut Rig, app: &str) {
     rig.apply(Setting::LongMemory(true));
+    start_empty(rig);
     let window = "Calendar - Google Chrome";
     let seen = |rig: &mut Rig, title: &str| {
         rig.inbox.post(glimpse("chrome", title, RECENT_TEXT));
@@ -329,12 +341,10 @@ fn scopes(rig: &mut Rig, app: &str) {
     seen(rig, window);
     expect_recalled(
         rig,
-        "reply recall scopes: control, an ordinary window is used",
+        "reply recall scopes: control, a window kept in both Recent work and Memory is used",
         true,
     );
-    rig.inbox.post(Inbound::Ui(UiEvent::ForgetAllMemory));
-    rig.apply(Setting::RecentWork(false));
-    rig.apply(Setting::RecentWork(true));
+    start_empty(rig);
     for title in [
         "Kalender - Google Chrome (anonym)",
         "Calendrier - Google Chrome (Navigation priv\u{e9}e)",

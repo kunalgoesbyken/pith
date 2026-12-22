@@ -78,21 +78,38 @@ pub(crate) fn auto_pause_on_ignore(rig: &mut Rig) {
         !seen.iter().any(is_auto_paused) && !seen.iter().any(is_request),
         format!("{seen:?}"),
     );
+    rig.resume(app.clone());
+    let seen = rig.settle(Duration::from_millis(2000));
+    rig.check(
+        "resume reports an empty pause list and asks the model again",
+        is_released(&seen) && seen.iter().any(is_request),
+        format!("{seen:?}"),
+    );
+    let paused_again = (0..limit * 3).any(|attempt| {
+        let text = PROSE[attempt % PROSE.len()];
+        if rig.type_and_wait(field, text, 10).is_none() {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+        rig.key(KeyAction::Dismiss);
+        rig.settle(Duration::from_millis(400))
+            .iter()
+            .any(is_auto_paused)
+    });
     let seen = rig.apply_seen(Setting::AutoPause(false));
     rig.check(
         "turning the setting off releases the paused app",
-        seen.iter()
-            .any(|a| matches!(a, Action::AutoPaused(apps) if apps.is_empty())),
-        format!("{seen:?}"),
+        paused_again && is_released(&seen),
+        format!("paused again {paused_again}, {seen:?}"),
     );
     rig.apply(Setting::AutoPause(true));
     rig.resume(app);
-    let seen = rig.settle(Duration::from_millis(2000));
-    rig.check(
-        "resume asks the model again",
-        seen.iter().any(is_request),
-        format!("{seen:?}"),
-    );
+    rig.settle(Duration::from_millis(500));
+}
+
+fn is_released(seen: &[Action]) -> bool {
+    seen.iter()
+        .any(|a| matches!(a, Action::AutoPaused(apps) if apps.is_empty()))
 }
 
 pub(crate) fn toggle_hotkey(rig: &mut Rig) {

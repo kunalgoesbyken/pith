@@ -942,9 +942,9 @@ fn wait_for(limit: Duration, ready: impl Fn() -> bool) -> bool {
     ready()
 }
 
-fn confirm(rig: &Rig, event: UiEvent, title: windows::core::PCWSTR) {
+pub(crate) fn confirm(rig: &Rig, event: UiEvent, title: windows::core::PCWSTR) -> bool {
     rig.inbox.post(Inbound::Ui(event));
-    wait_for(Duration::from_secs(10), || answer_dialog(title, IDYES.0));
+    wait_for(Duration::from_secs(10), || answer_dialog(title, IDYES.0))
 }
 
 pub(crate) fn files_that_cannot_open(rig: &mut Rig) {
