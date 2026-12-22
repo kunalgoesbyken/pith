@@ -143,6 +143,33 @@ Memory (long-term, Windows) measured on the replay with `earlier=true`: 7 sample
 - Hindi and mixed text use word matching only. In the Hindi sample 39.8% were saved against 29.6% with Memory off; in the Hinglish sample 36.5% against 9.4%. The Hindi control, where nothing should match, stays at 33.3%.
 - Speed, at the 2,000 item cap (2,019 items): finding the items takes 2.4 ms at p50 and 3.4 ms at p90 on the standard samples (0.9 and 1.3 ms on the shorter memory samples), including the 4 word rule and the BM25 score of every item. Indexing 2,019 items with the search model takes 9 ms; with words only, 6 ms. Typing latency did not move on the standard samples (p90 113 ms off, 108 ms on); on the memory samples p90 rose from 101 to 126 ms, the one time the prompt changes when an item is picked.
 
+## Numbers in suggestions
+
+`typing_bench <model> 2 nearby=on earlier=true memory=words warm=true figures=true`, `standard`, 2 threads. 301 requests from the 14 standard samples, the memory samples and 7 more (Hindi, Arabic-Indic, Japanese full-width and Chinese digits, German and Spanish text with numbers, and a numbered list). A suggestion counts as right when the text up to its last digit is what was typed next. A suggestion that holds a number, date, price or time is shown only when the same figure is already in the prompt (what you typed, nearby text or a recalled note) or when the model is very sure (mean log-probability of at least -0.1).
+
+| | Shown | Right | Wrong |
+|---|---|---|---|
+| Before: every suggestion with a digit | 90 | 33 | 57 |
+| After: figure is in the prompt | 9 | 6 | 3 |
+| After: figure is not in the prompt, model very sure | 3 | 3 | 0 |
+| After: both | 12 | 9 | 3 |
+| Hidden by the rule | 78 | 24 | 54 |
+
+Shown suggestions with a number go from 37% right to 75% right, and 54 of the 57 wrong ones are gone, at the cost of 24 right ones. The same table for the floor (`mean >= -0.5, -0.3, -0.2, -0.1, -0.05`) is printed by the bench: -0.5 keeps 45 (19 right, 26 wrong), -0.2 keeps 20 (10 right, 10 wrong), -0.1 keeps 12 (9 right, 3 wrong). The first-word signal gives nearly the same rows, so the mean is used. A variant that cut the suggestion back to the words before the figure kept 3 suggestions and none was right, so the whole suggestion is dropped. List numbering (`figures-steps`: 3 shown, 3 right) and a fact copied from a recalled note (`memory-contract`: 1 shown, 1 right) are untouched. Digits in other scripts are covered: of the Hindi, Arabic-Indic and Chinese suggestions with digits, 18 were hidden and none was shown; Japanese full-width digits showed 1 and hid 1; German showed 1. The force key shows the best guess as before. Total keystrokes saved on the whole replay: 44.5%.
+
+## Replies
+
+`typing_bench <model> 2 reply=true nearby=on`, `standard`, 2 threads: 30 incoming messages (8 English, 5 German, 5 Spanish, 4 Hindi, 4 Japanese, 4 Chinese) with the reply asked for once each. Before the checks every reply the model gave was shown (30 of 30). Now a reply is dropped when it is cut off at the length limit, repeats a sentence or a run of words, starts with a list number, a bullet or a form label from the box, holds a `[placeholder]`, is written in another script than the message, copies the message, or holds a number, date or time that is neither in the message nor in a recalled note.
+
+| | Shown | Dropped | Why dropped |
+|---|---|---|---|
+| Before | 30 | 0 | |
+| After | 10 (33%) | 20 | 6 copied the message, 5 other script, 3 looped, 2 form label, 2 invented figure, 1 placeholder, 1 cut off |
+
+The 0.6B base model is a weak replier, so most of what it writes is not fit to show, and showing nothing is better than showing that. Per language shown: English 3 of 8, German 2 of 5, Spanish 3 of 5, Hindi 0 of 4, Japanese 1 of 4, Chinese 1 of 4. A reply ends at the first blank line after a full sentence and at the first line that repeats a label from the box (`Subject:`, `To:`), because the model then goes on with an unrelated text; only the first part is kept and checked. What is not caught: a reply in another language that uses the same script (English to a German message), and a reply that claims something you did. A reply with no recalled source is labelled `draft, read it before you send it`. Confidence does not separate good replies from bad ones on this set (the 10 shown have a mean log-probability from -1.29 to -0.20, the 20 dropped ones from -1.78 to -0.14), so replies get no confidence floor.
+
+Three prompt changes were tried to stop replies that claim things and to keep the language, and none was ported. A neutral lead ("a short reply that only acknowledges the message and promises nothing") gave 15 shown of 30, but the model wrote about the instruction ("I'm sorry, but I cannot make a short reply...", "A short reply that only acknowledges the message and promises nothing:") and put its reply in quotes. Three worked examples gave 22 shown of 30, but the model copied them: English and Chinese messages got "Danke für die Nachricht. Ich melde mich bald bei Ihnen." and "Gracias por avisar. Te confirmo pronto." Both together gave 18 of 30 with the same copying. `reply_variant=0..3` runs each.
+
 ## Tone per person did not help on the replay
 
 `typing_bench tone=true people=false|true only=tone- warm=true`, `standard`, 4 threads: three samples (about 260 characters each), the same mixed global style in both runs (casual and formal sentences interleaved, 40 each) and, for `people=true`, the same sentences filed under two people. `tone-friend` is a casual chat with Priya, `tone-manager` a formal message to Alicia, `tone-control` a message to a channel where no person is found. The person comes from the chat title and the greeting.

@@ -3,8 +3,9 @@ use crate::context::field::FieldKey;
 use crate::context::policy::enough_context;
 use crate::{FieldSnapshot, Placement, SkipReason, check};
 
-enum Release {
+pub(super) enum Release {
     Edit,
+    Nothing,
     EditOrMove(Option<Placement>),
     Crowded,
 }
@@ -16,7 +17,7 @@ pub(super) struct Dismissal {
 }
 
 impl Dismissal {
-    fn of(field: &FieldSnapshot, release: Release) -> Self {
+    pub(super) fn of(field: &FieldSnapshot, release: Release) -> Self {
         Self {
             field: FieldKey::of(field),
             before: field.before.clone(),
@@ -28,7 +29,7 @@ impl Dismissal {
         self.field.matches(field)
             && self.before == field.before
             && match self.release {
-                Release::Edit | Release::Crowded => true,
+                Release::Edit | Release::Nothing | Release::Crowded => true,
                 Release::EditOrMove(placement) => placement == field.placement,
             }
     }
@@ -55,10 +56,15 @@ impl Engine {
             _ => {}
         }
         verdict.err().or_else(|| {
-            let crowded = self.dismissed.as_ref().is_some_and(|dismissal| {
-                !matches!(dismissal.release, Release::Edit) && dismissal.holds(field)
-            });
-            crowded.then_some(SkipReason::NoRoom)
+            let held = self
+                .dismissed
+                .as_ref()
+                .filter(|dismissal| dismissal.holds(field))?;
+            match held.release {
+                Release::Edit => None,
+                Release::Nothing => Some(SkipReason::NothingGood),
+                Release::EditOrMove(_) | Release::Crowded => Some(SkipReason::NoRoom),
+            }
         })
     }
 

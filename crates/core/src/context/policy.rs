@@ -13,6 +13,7 @@ pub enum SkipReason {
     TooShort,
     NotProse,
     NoRoom,
+    NothingGood,
     Elevated,
     AutoPaused,
     Unreadable,

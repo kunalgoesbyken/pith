@@ -1,12 +1,14 @@
 use std::time::Instant;
 
+use super::dismissal::{Dismissal, Release};
 use super::show::Shown;
 use super::{Action, Engine, Phase};
 use crate::context::expand::build_expansion;
 use crate::context::policy::enough_context;
+use crate::context::reply::checked_reply;
 use crate::{
-    Completion, CompletionRequest, FieldSnapshot, Gate, Primer, Recalled, build, build_reply,
-    reply_suggestion, suggestion,
+    Attribution, Completion, CompletionRequest, FieldSnapshot, Gate, Primer, Recalled, StopReason,
+    build, build_reply, log, suggestion,
 };
 
 impl Engine {
@@ -43,10 +45,12 @@ impl Engine {
         if field.placement.is_none() || self.suppressed(field) {
             return;
         }
+        let request = self.request(field);
+        self.sent = Some(request.prompt.clone());
         self.phase = Phase::Requested;
         out.push(Action::StartCompletion {
             generation,
-            request: self.request(field),
+            request,
         });
     }
 
@@ -90,6 +94,9 @@ impl Engine {
             return;
         }
         self.phase = Phase::Idle;
+        let Some(sent) = self.sent.take() else {
+            return;
+        };
         let Ok(completion) = result else { return };
         let Some(field) = &self.field else { return };
         if let Some(note) = self.note_of(field).cloned() {
@@ -104,16 +111,31 @@ impl Engine {
             }
         };
         let text = if reply {
-            reply_suggestion(&completion, &field.before, &field.after, &self.config)
+            checked_reply(&completion, field, &self.config, &sent)
+                .inspect_err(|dropped| log(&format!("reply dropped: {}", dropped.name())))
+                .ok()
         } else {
-            suggestion(&completion, &field.before, &field.after, &self.config, gate)
+            suggestion(
+                &completion,
+                &field.before,
+                &field.after,
+                &self.config,
+                gate,
+                &sent,
+            )
         };
-        let Some(text) = text else { return };
+        let Some(text) = text else {
+            if gate == Gate::Asked && completion.stop != StopReason::Cancelled {
+                self.dismissed = Some(Dismissal::of(field, Release::Nothing));
+            }
+            return;
+        };
         if field.placement.is_none() {
             return;
         }
         let source = if reply {
-            self.recall.borrow().source_of_reply(field, &text)
+            let recalled = self.recall.borrow().source_of_reply(field, &text);
+            recalled.or_else(|| Some(Attribution::draft()))
         } else {
             self.recall.borrow().source_of(field, &text)
         };

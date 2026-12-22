@@ -41,10 +41,12 @@ pub use config::{
 pub use context::after_caret::only_closers_after;
 pub use context::budget::estimate_tokens;
 pub use context::field::{AFTER_CHARS, FieldParts, Surrounding, is_redacted, normalize};
+pub use context::figures::{FIGURE_SURE_LOGPROB, figures, invented_figure};
+pub use context::flaws::{Flaw, flaw};
 pub use context::nearby::{CueKind, Nearby, NearbyCache, RawCue, WALK};
 pub use context::policy::{SkipReason, check};
-pub use context::prompt::{CompletionRequest, Gate, build, suggestion};
-pub use context::reply::{build_reply, reply_suggestion};
+pub use context::prompt::{CompletionRequest, Gate, build, confident_text, suggestion};
+pub use context::reply::{Dropped, build_reply, checked_reply, reply_suggestion};
 pub use context::title::key as window_key;
 pub use engine::{Action, AskReport, Engine, Event, MAX_ASK_HITS, SelectOutcome};
 pub use files::{SetAside, erase_owned, expire_copies, set_aside_notice, take_set_aside};

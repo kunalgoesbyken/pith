@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
 use pith_core::{
-    Action, AppText, CompletionRequest, Glimpse, Primer, Recalled, Setting, build_reply,
-    estimate_tokens,
+    Action, AppText, Attribution, CompletionRequest, Glimpse, Primer, Recalled, Setting,
+    build_reply, estimate_tokens,
 };
 use pith_windows::{Inbound, KeyAction, UiEvent};
 use windows::Win32::Foundation::{HWND, LPARAM};
@@ -32,6 +32,7 @@ const ASK_WAIT: Duration = Duration::from_secs(4);
 struct Reply {
     request: CompletionRequest,
     label: Option<String>,
+    shown: bool,
 }
 
 fn set_message(field: Field, text: &str) {
@@ -57,6 +58,10 @@ fn open_thread(rig: &mut Rig, message: &str) {
 }
 
 fn ask(rig: &Rig, text: &str) -> Option<Reply> {
+    ask_stopped(rig, text, pith_core::StopReason::Sentence)
+}
+
+fn ask_stopped(rig: &Rig, text: &str, stop: pith_core::StopReason) -> Option<Reply> {
     let (action, _) = (0..ASK_ATTEMPTS).find_map(|_| {
         rig.key(KeyAction::Trigger);
         rig.wait_for(ASK_WAIT, is_request)
@@ -69,6 +74,7 @@ fn ask(rig: &Rig, text: &str) -> Option<Reply> {
         return None;
     };
     let mut label = None;
+    let mut shown = false;
     rig.inbox.post(Inbound::Done(
         generation,
         Ok(pith_core::Completion {
@@ -77,18 +83,23 @@ fn ask(rig: &Rig, text: &str) -> Option<Reply> {
             first_word_logprob: Some(-0.1),
             tokens: text.split_whitespace().count(),
             prompt_tokens_evaluated: 0,
-            stop: pith_core::StopReason::Sentence,
+            stop,
         }),
     ));
     if !text.is_empty() {
-        let shown = rig.wait_for(Duration::from_secs(5), |a| matches!(a, Action::Show { .. }));
-        if let Some((Action::Show { source, .. }, _)) = shown {
+        let seen = rig.wait_for(Duration::from_secs(5), |a| matches!(a, Action::Show { .. }));
+        if let Some((Action::Show { source, .. }, _)) = seen {
+            shown = true;
             label = source.map(|source| source.label);
         }
     }
     rig.key(KeyAction::Dismiss);
     rig.settle(Duration::from_millis(400));
-    Some(Reply { request, label })
+    Some(Reply {
+        request,
+        label,
+        shown,
+    })
 }
 
 fn prompt(reply: &Option<Reply>) -> &str {
@@ -139,6 +150,7 @@ pub(crate) fn reply_uses_recall(rig: &mut Rig) {
         format!("{plain:?} / {:?}", prompt(&none)),
     );
     about(rig, &plain);
+    checks(rig);
     recent(rig, &plain);
     memory(rig, &app, &plain);
     gates(rig, &app);
@@ -172,8 +184,10 @@ fn about(rig: &mut Rig, plain: &str) {
     );
     let repeated = ask(rig, "Sure, I will ask Priya tomorrow.");
     rig.check(
-        "reply recall about: a reply that only repeats the message has no source label",
-        repeated.as_ref().is_some_and(|reply| reply.label.is_none()),
+        "reply recall about: a reply that only repeats the message is labelled a draft",
+        repeated.as_ref().is_some_and(|reply| {
+            reply.label.as_deref() == Some(Attribution::draft().label.as_str())
+        }),
         format!("{:?}", repeated.map(|reply| reply.label)),
     );
     open_thread(rig, OTHER_MESSAGE);
@@ -192,6 +206,47 @@ fn about(rig: &mut Rig, plain: &str) {
         !prompt(&off).contains("Priya Nair") && prompt(&off) == plain,
         format!("{:?}", prompt(&off)),
     );
+}
+
+fn checks(rig: &mut Rig) {
+    open_thread(rig, REPLY_MESSAGE);
+    let good = ask(rig, "Sure, I will ask Priya tomorrow.");
+    let rows = [
+        (
+            "a [placeholder] in the reply",
+            "Dear [Name], I will ask Priya tomorrow.",
+            pith_core::StopReason::Sentence,
+        ),
+        (
+            "a sentence cut off at the length limit",
+            "Sure, I will ask Priya about the kickoff and then",
+            pith_core::StopReason::MaxTokens,
+        ),
+        (
+            "a looped sentence",
+            "I will ask Priya tomorrow. I will ask Priya tomorrow.",
+            pith_core::StopReason::Sentence,
+        ),
+        (
+            "a time the message and notes never gave",
+            "The kickoff is at 7:45 pm in Room Z.",
+            pith_core::StopReason::Sentence,
+        ),
+    ];
+    rig.check(
+        "reply checks: a plain good reply is still shown",
+        good.as_ref().is_some_and(|reply| reply.shown),
+        format!("{:?}", good.map(|reply| reply.shown)),
+    );
+    for (name, text, stop) in rows {
+        open_thread(rig, REPLY_MESSAGE);
+        let reply = ask_stopped(rig, text, stop);
+        rig.check(
+            &format!("reply checks: {name} is not shown"),
+            reply.as_ref().is_some_and(|reply| !reply.shown),
+            format!("{text:?} / {:?}", reply.map(|reply| reply.shown)),
+        );
+    }
 }
 
 fn recent(rig: &mut Rig, plain: &str) {

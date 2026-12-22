@@ -246,6 +246,10 @@ impl Nearby {
         Self(others.into_iter().chain(messages).cloned().collect())
     }
 
+    pub fn heard(&self) -> String {
+        self.for_reply().lines().collect::<Vec<_>>().join("\n")
+    }
+
     pub fn has_message(&self) -> bool {
         self.0.iter().any(|cue| cue.kind == CueKind::Message)
     }

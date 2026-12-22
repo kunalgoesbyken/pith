@@ -13,8 +13,9 @@ pub struct Retrieval {
     pub picked: usize,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct Prompt {
+    pub text: String,
     pub tokens: usize,
     pub estimate: usize,
     pub retrieval: Retrieval,
@@ -127,6 +128,7 @@ pub fn show(record: &Record, config: &Config) -> Option<Shown> {
         Gate::Auto {
             ignored_in_a_row: 0,
         },
+        &record.prompt.text,
     )?;
     Some(Shown::new(text, &record.rest, config.tab_accepts))
 }
@@ -275,6 +277,7 @@ impl Stats {
                 Gate::Auto {
                     ignored_in_a_row: 0,
                 },
+                &record.prompt.text,
             );
             self.held += usize::from(!record.after.text().is_empty() && unconstrained.is_some());
             return;

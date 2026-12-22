@@ -153,32 +153,33 @@ fn a_cut_reply_keeps_whole_sentences_and_one_line_while_the_asked_path_is_unchan
         stop: StopReason::MaxTokens,
         ..completion(" Yes I can send it today. I will also copy Daniel and then we")
     };
-    let asked = suggestion(&cut, "", &after, &config, Gate::Asked);
+    let asked = suggestion(&cut, "", &after, &config, Gate::Asked, "");
     assert_eq!(
         asked.as_deref(),
         Some(" Yes I can send it today. I will also copy Daniel and")
     );
     let rows = [
-        (cut, " Yes I can send it today."),
+        (cut, Some(" Yes I can send it today.")),
         (
             Completion {
                 stop: StopReason::MaxTokens,
                 ..completion(" Yes I can send it today and then we")
             },
-            " Yes I can send it today and then",
+            None,
         ),
         (
             completion(" Yes. I will copy Daniel. Thanks."),
-            " Yes. I will copy Daniel. Thanks.",
+            Some(" Yes. I will copy Daniel. Thanks."),
         ),
         (
             completion(" Dear Sarah,\n\nYes I can send it today."),
-            " Dear Sarah, Yes I can send it today.",
+            Some(" Dear Sarah, Yes I can send it today."),
         ),
     ];
+    let field = FieldSnapshot::default();
     for (reply, expected) in rows {
-        let text = reply_suggestion(&reply, "", &after, &config);
-        assert_eq!(text.as_deref(), Some(expected), "{:?}", reply.text);
+        let text = reply_suggestion(&reply, &field, &config, "");
+        assert_eq!(text.as_deref(), expected, "{:?}", reply.text);
     }
 }
 

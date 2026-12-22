@@ -74,8 +74,8 @@ jobs:
         run: |
           $bench = ".\target\release\examples\typing_bench.exe"
           New-Item -ItemType Directory $env:OUT | Out-Null
-          "| model | load | TOTAL row |" >> $env:GITHUB_STEP_SUMMARY
-          "|---|---|---|" >> $env:GITHUB_STEP_SUMMARY
+          "| model | load | TOTAL row | replies shown |" >> $env:GITHUB_STEP_SUMMARY
+          "|---|---|---|---|" >> $env:GITHUB_STEP_SUMMARY
           $ids = if ($env:MODELS) { $env:MODELS -split ' ' } else { & $bench catalog }
           foreach ($id in $ids) {
             $log = "$env:OUT\$id.txt"
@@ -83,7 +83,11 @@ jobs:
             if ($LASTEXITCODE -ne 0) { Get-Content $log -Tail 20; throw "$id failed" }
             $load = (Select-String -Path $log -Pattern "load (\d+) ms").Matches[0].Groups[1].Value
             $total = (Select-String -Path $log -Pattern "^TOTAL ").Line
-            "| $id | $load ms | ``$total`` |" >> $env:GITHUB_STEP_SUMMARY
+            $replyLog = "$env:OUT\$id-replies.txt"
+            & $bench $id "models=$env:RUNNER_TEMP\pith-bench-models" reply=true nearby=on *> $replyLog
+            if ($LASTEXITCODE -ne 0) { Get-Content $replyLog -Tail 20; throw "$id replies failed" }
+            $replies = (Select-String -Path $replyLog -Pattern "^REPLIES \d+ messages").Line
+            "| $id | $load ms | ``$total`` | ``$replies`` |" >> $env:GITHUB_STEP_SUMMARY
             Write-Host "$id load $load ms"
             Write-Host $total
           }

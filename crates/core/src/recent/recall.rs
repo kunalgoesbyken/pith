@@ -33,6 +33,17 @@ pub struct Attribution {
     pub item: Option<Remembered>,
 }
 
+const DRAFT_LABEL: &str = "draft, read it before you send it";
+
+impl Attribution {
+    pub fn draft() -> Self {
+        Self {
+            label: DRAFT_LABEL.to_string(),
+            item: None,
+        }
+    }
+}
+
 impl Source {
     pub(super) fn label(&self) -> String {
         let app = &self.name;

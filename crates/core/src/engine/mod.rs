@@ -49,6 +49,7 @@ pub struct Engine {
     field: Option<FieldSnapshot>,
     generation: u64,
     phase: Phase,
+    sent: Option<String>,
     space_recovery: bool,
     dismissed: Option<Dismissal>,
     crowded_at: Option<(FieldKey, String)>,
@@ -82,6 +83,7 @@ impl Engine {
             field: None,
             generation: 0,
             phase: Phase::Idle,
+            sent: None,
             space_recovery: false,
             dismissed: None,
             crowded_at: None,
@@ -173,6 +175,7 @@ impl Engine {
         self.last_accept = None;
         self.recent.clear();
         self.recall.get_mut().clear();
+        self.sent = None;
     }
 
     fn apply_recent_policy(&mut self) {

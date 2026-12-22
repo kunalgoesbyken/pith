@@ -1,4 +1,5 @@
 use super::budget::{estimate_tokens, room};
+use super::figures::{FIGURE_SURE_LOGPROB, invented_figure};
 use crate::recent::{RECALL_TOKENS, Recalled};
 use crate::style::{Primer, STYLE_TOKENS, spaces_words};
 use crate::text::suffix::fit;
@@ -151,7 +152,17 @@ pub(super) fn cut_to_sentences(completion: &Completion) -> (String, bool) {
     }
 }
 
-pub fn suggestion(
+fn is_very_sure(completion: &Completion) -> bool {
+    completion
+        .mean_logprob
+        .is_some_and(|mean| mean >= FIGURE_SURE_LOGPROB)
+}
+
+fn invents_a_figure(text: &str, (before, support): (&str, &str), completion: &Completion) -> bool {
+    !is_very_sure(completion) && invented_figure(text, before, support).is_some()
+}
+
+pub fn confident_text(
     completion: &Completion,
     before: &str,
     after: &After,
@@ -174,6 +185,20 @@ pub fn suggestion(
         text
     };
     fit(&text, after)
+}
+
+pub fn suggestion(
+    completion: &Completion,
+    before: &str,
+    after: &After,
+    config: &Config,
+    gate: Gate,
+    support: &str,
+) -> Option<String> {
+    let text = confident_text(completion, before, after, config, gate)?;
+    let invented =
+        matches!(gate, Gate::Auto { .. }) && invents_a_figure(&text, (before, support), completion);
+    (!invented).then_some(text)
 }
 
 #[cfg(test)]

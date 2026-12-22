@@ -78,10 +78,12 @@ impl Engine {
         }
         let Some(field) = &self.field else { return };
         self.generation += 1;
+        let request = self.asked_request(field);
+        self.sent = Some(request.prompt.clone());
         self.phase = Phase::Requested;
         out.push(Action::StartCompletion {
             generation: self.generation,
-            request: self.asked_request(field),
+            request,
         });
     }
 
@@ -106,9 +108,11 @@ impl Engine {
         self.forced = Some(asked);
         self.phase = Phase::Requested;
         if let Some(field) = &self.field {
+            let request = self.asked_request(field);
+            self.sent = Some(request.prompt.clone());
             out.push(Action::StartCompletion {
                 generation: self.generation,
-                request: self.asked_request(field),
+                request,
             });
         }
     }

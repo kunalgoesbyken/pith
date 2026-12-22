@@ -15,6 +15,9 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Pith tells you once when it stops suggesting in an app because you ignored its suggestions. The status names the reason, Home has a Resume button, and the pause ends by itself after an hour.
 - Windows: after a crash Pith restarts once on its own, and the next start says so and points to Copy diagnostics.
 - Windows: starting a different version while Pith runs names both versions and offers to switch.
+- Windows: Settings, Apps has one choice for each app: Normal, Not kept or Private. Not kept saves nothing from the app; Private also keeps text from other apps out of its suggestions. You can set it before anything was saved.
+- Windows: you can list words that keep a window out, in any language, or pick "Keep nothing from this window" in the tray menu. Suggestions there still work.
+- Windows: Settings, Memory can forget the last hour, today, one window or every search result. What you forget also leaves Recent work at once and does not come back from the same window.
 
 ### Changed
 
@@ -29,6 +32,10 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Copy diagnostics always lists the apps Pith has seen and why it stayed quiet there.
 - Windows: uninstalling the installed copy removes the downloaded models, the logs and what Pith learned. Your settings and a Models folder you chose stay. Updates never remove anything.
 - Windows: Tab and Shift+Tab keep their normal job in single-line fields, dialogs, table cells and lists. Pith uses another accept key there (Ctrl+Right by default) and the key hint shows it. Boxes with more than one line, and chat boxes, keep Tab.
+- Pith no longer suggests a number, date, price or phone number that is not in the text around it, unless the model is nearly sure. Numbers you typed, or that are in a remembered note, still complete.
+- Replies are checked before they show. Pith shows nothing for a reply that repeats itself, copies the message, holds a placeholder, is in another script, is cut off or states a number it was never given. A reply with no source is marked as a draft.
+- When the Suggest now key finds nothing good to show, the status says "nothing good to suggest this time".
+- An app you told Pith not to remember is now also left out of Recent work and Your style, and what it had learned there is removed.
 
 ### Fixed
 
@@ -81,6 +88,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Windows: when an app ignores an accepted suggestion, Pith says so once, does not count it, and carries on.
 - After you undo an accepted suggestion, the same suggestion does not come back until you type.
 - Windows: Pith no longer risks a crash or a lost clipboard when Ask copies its sources at the same moment as Pith gives your clipboard back.
+- Private browser windows and sign-in pages are recognised in every language Chrome, Edge, Firefox and Brave ship, not only in English.
 
 ## [0.4.4] - 2026-12-14
 

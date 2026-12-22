@@ -1,8 +1,10 @@
 mod about;
 mod cues;
+mod figures;
 mod memory;
 mod personas;
 mod recall;
+mod reply;
 mod report;
 mod samples;
 mod tone;
@@ -16,8 +18,8 @@ use memory::Mode as MemoryMode;
 use personas::Style;
 use pith_core::{
     After, AppCatalog, Completer, Completion, CompletionRequest, Config, FieldParts, FieldSnapshot,
-    InferenceRuntime, ModelPreset, Nearby, Primer, Profile, RawCue, Recall, Recalled, Recent,
-    StyleMemory, Surrounding, TabAccepts, build, build_reply, estimate_tokens, reply_suggestion,
+    InferenceRuntime, ModelPreset, Primer, Profile, RawCue, Recall, Recent, StyleMemory,
+    Surrounding, TabAccepts, build, estimate_tokens,
 };
 use pith_infer::{LlamaModelHandle, LlamaSession, download};
 use recall::Corpus;
@@ -57,12 +59,15 @@ struct Options {
     remembered: pith_core::Memory,
     about: About,
     about_samples: bool,
+    figure_samples: bool,
     profile: Profile,
     recent: Recent,
     style: Style,
     eval: Style,
     sweep: bool,
     reply: bool,
+    reply_least: Option<f64>,
+    reply_variant: usize,
     probe: bool,
     verbose: bool,
     warm: bool,
@@ -126,12 +131,15 @@ fn options() -> Options {
         remembered: pith_core::Memory::default(),
         about: About::Off,
         about_samples: false,
+        figure_samples: false,
         profile: Profile::default(),
         recent: Recent::default(),
         style: Style::Off,
         eval: Style::Off,
         sweep: false,
         reply: false,
+        reply_least: None,
+        reply_variant: 0,
         probe: false,
         verbose: false,
         warm: false,
@@ -178,10 +186,13 @@ fn options() -> Options {
             "fill" => options.fill = parse(key, value),
             "about" => options.about = parse(key, value),
             "facts" => options.about_samples = parse(key, value),
+            "figures" => options.figure_samples = parse(key, value),
             "style" => options.style = parse(key, value),
             "eval" => options.eval = parse(key, value),
             "sweep" => options.sweep = parse(key, value),
             "reply" => options.reply = parse(key, value),
+            "reply_least" => options.reply_least = Some(parse(key, value)),
+            "reply_variant" => options.reply_variant = parse(key, value),
             "probe" => options.probe = parse(key, value),
             "verbose" => options.verbose = parse(key, value),
             "warm" => options.warm = parse(key, value),
@@ -285,6 +296,7 @@ fn ask(
 ) -> (Completion, f64, Prompt, Primer) {
     let (request, primer, retrieval) = request_for(config, memory, query);
     let prompt = Prompt {
+        text: request.prompt.clone(),
         tokens: session.count_tokens(&request.prompt),
         estimate: estimate_tokens(&request.prompt),
         retrieval,
@@ -297,51 +309,6 @@ fn ask(
         prompt,
         primer,
     )
-}
-
-fn reply_field(config: &Config, sample: &Sample, cues: Vec<RawCue>) -> FieldSnapshot {
-    FieldSnapshot::from_parts(
-        config,
-        FieldParts {
-            field_id: SAMPLE_FIELD,
-            app: Some("bench".into()),
-            window_title: sample.title.into(),
-            surrounding: Some(Surrounding {
-                before: String::new(),
-                after: String::new(),
-            }),
-            has_selection: false,
-            is_password: false,
-            composing: false,
-            private_window: false,
-            language: None,
-            placement: None,
-            style: Default::default(),
-            after_color: None,
-            nearby: cues,
-        },
-    )
-}
-
-fn replies(session: &mut LlamaSession, config: &Config) {
-    for sample in samples::all() {
-        let cues = cues::raw(&sample.name, Mode::On);
-        let field = reply_field(config, &sample, cues.clone());
-        if !Nearby::shape(cues, sample.title, "").has_message() {
-            continue;
-        }
-        let request = build_reply(&field, config, &Primer::default(), &Recalled::default());
-        for _ in 0..2 {
-            let started = Instant::now();
-            let completion = session.complete(&request, &|| false).expect("complete");
-            let ms = started.elapsed().as_secs_f64() * 1e3;
-            let text = reply_suggestion(&completion, "", &After::default(), config);
-            println!(
-                "{:<14} {:>6.0} ms {:>3} tok {:?} {:?}",
-                sample.name, ms, completion.tokens, completion.stop, text
-            );
-        }
-    }
 }
 
 fn title_of(sample: &Sample, options: &Options) -> &'static str {
@@ -524,9 +491,7 @@ fn replay(
                 record.rest.chars().take(24).collect::<String>(),
             );
         }
-        if options.sweep || options.dump.is_some() || options.trace.is_some() {
-            all.push(record);
-        }
+        all.push(record);
         position += moved;
         step += 1;
     }
@@ -541,6 +506,7 @@ enum Group {
     Recall,
     Facts,
     Misses,
+    Figures,
     Memory,
     MemoryControl,
     Tone,
@@ -582,6 +548,13 @@ fn cases(options: &Options) -> Vec<Case> {
             memory: memory.clone(),
             group: memory::group(&sample.name),
             sample,
+        }));
+    }
+    if options.figure_samples {
+        cases.extend(figures::samples().into_iter().map(|sample| Case {
+            sample,
+            memory: memory.clone(),
+            group: Group::Figures,
         }));
     }
     if options.about_samples {
@@ -703,7 +676,12 @@ fn main() {
         options.people,
     );
     if options.reply {
-        replies(&mut session, &options.config);
+        reply::run(
+            &mut session,
+            &options.config,
+            (options.reply_least, options.reply_variant),
+            options.verbose,
+        );
         return;
     }
     let mut total = Stats::default();
@@ -714,6 +692,7 @@ fn main() {
     let mut toned = Stats::default();
     let mut facts = Stats::default();
     let mut misses = Stats::default();
+    let mut figured = Stats::default();
     let mut earlier = Stats::default();
     let mut earlier_control = Stats::default();
     let mut overall = Stats::default();
@@ -737,6 +716,7 @@ fn main() {
             (Group::Recall, _) => &mut recalled,
             (Group::Facts, _) => &mut facts,
             (Group::Misses, _) => &mut misses,
+            (Group::Figures, _) => &mut figured,
             (Group::Memory, _) => &mut earlier,
             (Group::MemoryControl, _) => &mut earlier_control,
             (Group::Tone, _) => &mut toned,
@@ -757,6 +737,7 @@ fn main() {
     print_row("RECALL", &recalled);
     print_row("ABOUT-FACTS", &facts);
     print_row("ABOUT-MISSES", &misses);
+    print_row("FIGURES", &figured);
     print_row("MEMORY", &earlier);
     print_row("MEMORY-CONTROL", &earlier_control);
     print_row("TONE", &toned);
@@ -788,6 +769,7 @@ fn main() {
             );
         }
     }
+    figures::print(&records, &options.config);
     if options.sweep {
         print_sweep(&records, &options.config);
     }

@@ -2,6 +2,8 @@ pub(crate) mod after_caret;
 pub(crate) mod budget;
 pub(crate) mod expand;
 pub(crate) mod field;
+pub(crate) mod figures;
+pub(crate) mod flaws;
 pub(crate) mod nearby;
 pub(crate) mod policy;
 pub(crate) mod prompt;
