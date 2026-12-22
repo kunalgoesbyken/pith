@@ -166,13 +166,13 @@ pub(crate) fn set_clipboard_unrenderable(owner: isize, text: &str, name: &str) -
             .chain(Some(0))
             .flat_map(u16::to_le_bytes)
             .collect();
-        let stored = unsafe {
+        unsafe {
             let _ = EmptyClipboard();
             store(CF_UNICODETEXT.0 as u32, &units);
-            SetClipboardData(private_format(name), None).is_ok()
-        };
-        let _ = unsafe { CloseClipboard() };
-        return stored;
+            let _ = SetClipboardData(private_format(name), None);
+            let _ = CloseClipboard();
+        }
+        return format_present(name);
     }
     false
 }
