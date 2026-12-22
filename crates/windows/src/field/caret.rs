@@ -302,6 +302,10 @@ fn uia_caret(
     None
 }
 
+pub fn caret_probe(caret: &IUIAutomationTextRange) -> Option<Rect> {
+    uia_caret(caret, None, true)
+}
+
 unsafe fn take_safe_array<T: Copy>(array: *mut SAFEARRAY) -> Vec<T> {
     if array.is_null() {
         return Vec::new();

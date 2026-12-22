@@ -13,6 +13,7 @@ pub enum SkipReason {
     TooShort,
     NotProse,
     NoRoom,
+    Elevated,
 }
 
 pub fn check(field: &FieldSnapshot, config: &Config) -> Result<(), SkipReason> {

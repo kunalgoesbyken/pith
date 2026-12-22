@@ -16,9 +16,12 @@ use windows::Win32::UI::Accessibility::{
     UIA_IsReadOnlyAttributeId, UIA_TextPatternId, UIA_ValuePatternId,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_ESCAPE, VK_TAB, VK_Z};
-use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN, SW_MAXIMIZE, SW_RESTORE, SWP_NOACTIVATE,
+    SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, ShowWindow,
+};
 
-use crate::common::{overlay_visible, screenshot, tail, window_rect};
+use crate::common::{overlay_visible, overlay_window, screenshot, tail, window_rect};
 use crate::input::{POLL, chord, focus_field, press, type_text, visible_titles, wait_for_window};
 use crate::launch::{Target, launch, marker};
 use crate::report::{Case, Field, Row, Variant};
@@ -35,6 +38,11 @@ const CONTINUED: &str = " Let me know if that works for";
 const TAIL_CHARS: usize = 40;
 const SAVED_SENTENCE: &str = "revised contract";
 const SAME_SIZE_PX: f32 = 1.0;
+const FOLLOW_SETTLE: Duration = Duration::from_millis(1500);
+const FOLLOW_SHIFT_PX: i32 = 120;
+const FOLLOW_SLACK_PX: i32 = 12;
+const FOLLOW_WITHIN: Duration = Duration::from_millis(1500);
+const FOLLOW_SAMPLE: Duration = Duration::from_millis(10);
 
 pub struct Rig {
     pub config: Config,
@@ -335,6 +343,71 @@ fn field_ready(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row)
     false
 }
 
+fn ghost_left() -> Option<i32> {
+    overlay_window()
+        .filter(|_| overlay_visible())
+        .map(|ghost| window_rect(ghost).left)
+}
+
+fn move_window(hwnd: HWND, left: i32, top: i32) {
+    unsafe {
+        let _ = SetWindowPos(
+            hwnd,
+            None,
+            left,
+            top,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER,
+        );
+    }
+}
+
+fn follow_cell(row: &mut Row, hwnd: HWND) {
+    unsafe {
+        let _ = ShowWindow(hwnd, SW_RESTORE);
+    }
+    std::thread::sleep(FOLLOW_SETTLE);
+    let Some(start) = ghost_left() else {
+        row.follow = "not tried, the ghost was gone after the window was restored".to_string();
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_MAXIMIZE);
+        }
+        return;
+    };
+    let rect = window_rect(hwnd);
+    move_window(hwnd, rect.left + FOLLOW_SHIFT_PX, rect.top);
+    let moved = Instant::now();
+    let followed = loop {
+        if ghost_left()
+            .is_some_and(|left| (left - start - FOLLOW_SHIFT_PX).abs() <= FOLLOW_SLACK_PX)
+        {
+            break Some(moved.elapsed());
+        }
+        if moved.elapsed() > FOLLOW_WITHIN {
+            break None;
+        }
+        std::thread::sleep(FOLLOW_SAMPLE);
+    };
+    match followed {
+        Some(took) => row.follow = format!("yes, after {} ms", took.as_millis()),
+        None => {
+            row.follow = format!(
+                "no, ghost at {:?} after {} ms, expected {}",
+                ghost_left(),
+                FOLLOW_WITHIN.as_millis(),
+                start + FOLLOW_SHIFT_PX
+            );
+            row.fail("the ghost did not follow the moved window");
+        }
+    }
+    move_window(hwnd, rect.left, rect.top);
+    unsafe {
+        let _ = ShowWindow(hwnd, SW_MAXIMIZE);
+    }
+    std::thread::sleep(FOLLOW_SETTLE);
+}
+
 fn exact_cell(snapshot: Option<&FieldSnapshot>, config: &Config) -> Result<(), String> {
     let snapshot = snapshot.ok_or_else(|| "the reader returned nothing".to_string())?;
     let request = build(snapshot, config, &Primer::default(), &Recalled::default());
@@ -584,6 +657,8 @@ fn exercise(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row, fi
     );
     if !visible {
         row.fail("overlay not visible");
+    } else {
+        follow_cell(row, hwnd);
     }
     rig.drain();
     press(VK_TAB);

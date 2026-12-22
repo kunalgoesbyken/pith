@@ -48,7 +48,7 @@ In Windows Notepad first, then in every app in section 5:
 - [ ] A password manager and the Windows sign-in screen: nothing shows.
 - [ ] Windows Terminal: nothing shows.
 - [ ] VS Code: off until you choose Allow Pith in that app in the tray.
-- [ ] An app run as administrator: nothing shows, and nothing breaks.
+- [ ] An app run as administrator: nothing shows, nothing breaks, and the tray status says `Skipped: app runs as administrator` until you switch away.
 - [ ] Google Docs: nothing shows. It is listed as not supported yet.
 
 ## 5. Apps

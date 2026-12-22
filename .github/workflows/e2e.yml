@@ -29,7 +29,7 @@ env:
   CARGO_TERM_COLOR: always
   LIBCLANG_PATH: C:\Program Files\LLVM\bin
   OUT: e2e-out
-  SCENARIOS: capture,expand,replyrecall,onboarding,cfgrecover,cfgnotice,storeage,storeerase,storeaside,endsession,hidesettings
+  SCENARIOS: capture,expand,replyrecall,onboarding,cfgrecover,cfgnotice,storeage,storeerase,storeaside,endsession,hidesettings,idlereads,elevated
 
 jobs:
   scenarios:

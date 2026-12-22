@@ -14,6 +14,13 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Starting Pith while it already runs no longer touches `pith.log`.
 - The home page download buttons now give the installer, `pith-setup.exe`, instead of the portable `pith.exe`, which does not update itself.
 - Docs: the network-call list in the verification guide now includes the search model, the speech model and the calendar address. The notices page covers llama.cpp and the search model, and a script writes the list of crates with their licences. The pause, battery saver, GPU and model-size details are corrected, and winget is removed until the package is accepted.
+- Windows: the suggestion follows the text when you move or resize the window or scroll, and hides at once when you switch or minimize the window.
+- Windows: when the app in front runs as administrator, the status says so instead of "Ready".
+
+### Changed
+
+- Windows: a text box that nobody touches is read about once a second instead of four times, which cuts Pith's background work there by about 80 percent.
+- Windows: Notepad++ and other Scintilla editors are read up to the caret instead of copying the whole document each time.
 
 ## [0.4.4] - 2026-12-14
 

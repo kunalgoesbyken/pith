@@ -4,7 +4,7 @@ use std::io::Write;
 use std::path::Path;
 
 const RESULTS_FILE: &str = "results.md";
-const RESULTS_HEADER: &str = "| App | Field | Variant | Reads text before caret | Caret | Ghost suggestion | Accept inserts | Undo | Memory | Empty box | Nearby text | Result |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n";
+const RESULTS_HEADER: &str = "| App | Field | Variant | Reads text before caret | Caret | Ghost suggestion | Ghost follows a window move | Accept inserts | Undo | Memory | Empty box | Nearby text | Result |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
 const NONE: &str = "-";
 
 #[derive(Clone, Copy)]
@@ -200,6 +200,7 @@ pub struct Row {
     pub reads: String,
     pub caret: String,
     pub ghost: String,
+    pub follow: String,
     pub accept: String,
     pub undo: String,
     pub memory: String,
@@ -216,6 +217,7 @@ impl Row {
             reads: NONE.to_string(),
             caret: NONE.to_string(),
             ghost: NONE.to_string(),
+            follow: NONE.to_string(),
             accept: NONE.to_string(),
             undo: NONE.to_string(),
             memory: NONE.to_string(),
@@ -256,6 +258,7 @@ impl Row {
             self.reads.clone(),
             self.caret.clone(),
             self.ghost.clone(),
+            self.follow.clone(),
             self.accept.clone(),
             self.undo.clone(),
             self.memory.clone(),

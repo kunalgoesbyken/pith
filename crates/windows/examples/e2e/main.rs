@@ -26,6 +26,7 @@ use crate::checks::expand::{
     tab_takes_the_phrase_over_an_abbreviation,
 };
 use crate::checks::fact::{cue_applies, cue_stays_quiet};
+use crate::checks::idle::{elevated_app_shows_in_the_status, idle_reads_are_spaced_out};
 use crate::checks::input::{
     paste_clipboard_care, paste_follows_focus, session_end_hides_the_overlay,
     suggest_chord_reaches_the_app,
@@ -166,6 +167,7 @@ fn main() {
         .unwrap_or(0);
     let attempts = Attempts::default();
     let faults = Faults::default();
+    faults.poll_every_tick(true);
     let planned_faults = faults.clone();
     let attempted = attempts.clone();
     let models = models_dir(&data_dir);
@@ -252,7 +254,7 @@ fn main() {
             attempts,
             faults: planned_faults,
         };
-        let scenarios: [(&str, Scenario); 61] = [
+        let scenarios: [(&str, Scenario); 63] = [
             ("basic", basic_suggestions),
             ("accept", accept_word_then_rest),
             ("undo", accept_is_one_undo_step),
@@ -314,6 +316,8 @@ fn main() {
             ("storeaside", set_aside_rules),
             ("endsession", end_of_session),
             ("hidesettings", settings_capture_exclusion),
+            ("idlereads", idle_reads_are_spaced_out),
+            ("elevated", elevated_app_shows_in_the_status),
         ];
         for (name, scenario) in scenarios {
             if !selected(only.as_deref(), name) {

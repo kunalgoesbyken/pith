@@ -2,8 +2,8 @@
 
 ## Windows
 
-- **Reads text** through Windows UI Automation on a background thread with 250 ms timeouts, so a hung app never freezes Pith.
-- **Notices typing** through WinEvents (focus, value, caret), not a keyboard hook.
+- **Reads text** through Windows UI Automation on a background thread with 250 ms timeouts, so a hung app never freezes Pith. Text, caret and selection are read fresh every time; only the font is kept for 2 seconds. A field that nothing touches is re-read once per second, not four times. Scintilla editors (Notepad++) are read up to the caret plus a short tail, not the whole document.
+- **Notices typing** through WinEvents (focus, value, caret, window move and resize), not a keyboard hook. Switching or minimizing the window hides the suggestion at once; scrolling under a still caret is caught by a short caret check after any input that did not move the mouse.
 - **Captures the accept keys and Esc** with `RegisterHotKey` only while a suggestion is visible, and releases them right after. Right at a caret that is not at the end of the text goes to the app untouched.
 - **Draws** the suggestion in a click-through, non-activating layered window, in the field's own font and text colour at reduced opacity.
 - **Predicts** with llama.cpp in-process. The KV cache is reused across keystrokes. A half-typed word is removed from the prompt and forced as the start of the generation, so the suggestion finishes the word. Low-confidence suggestions are dropped.

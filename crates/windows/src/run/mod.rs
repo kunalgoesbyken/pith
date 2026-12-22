@@ -279,7 +279,7 @@ impl App {
         self.scheduled_update_check();
         self.presenter.poll(&self.prefs);
         if self.engine.config().enabled {
-            self.reader.activity();
+            self.reader.tick();
         }
         self.drain()
     }
@@ -424,7 +424,8 @@ pub fn run(
         options.source,
         Box::new(move |glimpse| seen.post(Inbound::Seen(glimpse))),
     );
-    let _hooks = Hooks::install(reader.changes());
+    let left = inbox.clone();
+    let _hooks = Hooks::install(reader.changes(), move || left.post(Inbound::Left));
     let _power_watch = power::watch(control);
     unsafe {
         SetTimer(

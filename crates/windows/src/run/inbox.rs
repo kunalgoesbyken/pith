@@ -36,6 +36,7 @@ pub enum Inbound {
     Update(UpdateCheck, CheckOrigin),
     Ui(UiEvent),
     InsertFailed,
+    Left,
 }
 
 #[derive(Clone)]
@@ -95,6 +96,7 @@ impl App {
                 Inbound::Update(result, origin) => self.update_done(result, origin),
                 Inbound::Ui(event) => quit |= self.ui_event(event),
                 Inbound::InsertFailed => self.dispatch(Event::InsertFailed),
+                Inbound::Left => self.snapshot_read(None, None),
             }
         }
         quit
@@ -151,6 +153,7 @@ impl App {
     }
 
     fn snapshot_read(&mut self, snapshot: Option<FieldSnapshot>, served: Option<u64>) {
+        self.presenter.standing.set_elevated(self.reader.blocked());
         self.dictation.remember_field(snapshot.as_ref());
         let app = snapshot.as_ref().map(|field| {
             if field.app.is_empty() {
