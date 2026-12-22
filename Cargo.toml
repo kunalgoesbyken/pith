@@ -28,16 +28,16 @@ semver = "1"
 velopack = "1.2.161"
 url = "2.5.9"
 sha2 = "0.11"
-earshot = "1.2.2"
+earshot = "2.0.0"
 candle-core = { version = "0.11.1", default-features = false }
 candle-transformers = { version = "0.11.1", default-features = false }
 tokenizers = { version = "0.23.1", default-features = false, features = ["fancy-regex"] }
 safetensors = "0.8"
 directories = "6"
-windows = "0.62"
-windows-core = "0.62"
-windows-numerics = "0.3"
-tray-icon = "0.26"
+windows = "0.101"
+windows-core = "0.101"
+windows-numerics = "0.101"
+tray-icon = "0.28"
 png = "0.18"
 winresource = "0.1"
 atspi = { version = "0.30", default-features = false, features = ["connection", "proxies", "wrappers"] }
@@ -47,7 +47,7 @@ async-channel = "2"
 async-io = "2"
 x11rb = { version = "0.14", default-features = false, features = ["randr", "resource_manager", "shape", "xfixes", "xkb", "xtest"] }
 cosmic-text = "0.19"
-signal-hook = "0.3"
+signal-hook = "0.4"
 libc = "0.2"
 ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
 objc2 = "0.6"
