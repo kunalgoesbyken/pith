@@ -169,7 +169,6 @@ const model = data.model.replace(/\.gguf$/, '').replace(/-Base\..*$/, '').replac
 
     const sync = (): void => {
       pause.textContent = wanted ? 'Pause' : 'Play';
-      pause.setAttribute('aria-pressed', String(!wanted));
       if (active()) {
         release?.();
         release = null;

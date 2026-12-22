@@ -25,6 +25,7 @@ import { linuxDesktops } from '../content/linux';
         <div class="get__command">
           <code id="install-command">{links.install}</code>
           <button class="btn btn--quiet get__copy" type="button" data-copy="install-command" hidden>Copy</button>
+          <span class="visually-hidden" role="status" data-copy-status></span>
         </div>
         <p>No sudo. Adds Pith to your app menu.</p>
         <div class="actions">
@@ -40,16 +41,23 @@ import { linuxDesktops } from '../content/linux';
 <script>
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
     const source = document.getElementById(button.dataset.copy ?? '');
+    const status = button.parentElement?.querySelector<HTMLElement>('[data-copy-status]');
     if (!source || !navigator.clipboard) continue;
     button.hidden = false;
     button.addEventListener('click', async () => {
+      let message: string;
       try {
         await navigator.clipboard.writeText(source.textContent ?? '');
-        button.textContent = 'Copied';
+        message = 'Copied';
       } catch {
-        button.textContent = 'Select and copy';
+        message = 'Select and copy';
       }
-      window.setTimeout(() => { button.textContent = 'Copy'; }, 2000);
+      button.textContent = message;
+      if (status) status.textContent = message;
+      window.setTimeout(() => {
+        button.textContent = 'Copy';
+        if (status) status.textContent = '';
+      }, 2000);
     });
   }
 </script>

@@ -21,6 +21,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Linux: Pith now notices when GNOME Shell is running an older copy of its extension, updates the placed files and asks you to log out and back in.
 - Linux: GNOME no longer needs a window-position call for every field read, and the extension no longer breaks on GNOME Shell 47.0 and 47.1.
 - Linux: on sway and Hyprland, a Pith that is killed hard no longer leaves Tab and Esc dead; the dead binding removes itself on its first press. Pith refuses to start there without `dbus-send`, and the deb and AUR package depend on `dbus`.
+- Website: screen readers no longer hear the replay Pause button as a pressed toggle, and they now announce when the Linux install command has been copied. The logo in the top bar and footer no longer shares one id.
 
 ## [0.4.4] - 2026-12-14
 
