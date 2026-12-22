@@ -33,7 +33,7 @@ pub(super) fn fuse<'a>(
         let share = gain(index + 1);
         match fused
             .iter_mut()
-            .find(|known| std::ptr::eq(known.snippet, candidate.snippet))
+            .find(|known| known.snippet.text == candidate.snippet.text)
         {
             Some(known) => known.score += share,
             None => fused.push(Candidate {

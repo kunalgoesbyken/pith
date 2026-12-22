@@ -39,6 +39,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- With Recent work and Memory both on, Pith again uses what you just read or wrote. The same sentence was kept twice, so its words looked too common to count.
 - Windows: Settings choice buttons now tell screen readers which setting they belong to, such as "How often: Fewer" instead of just "Fewer", so choices like "Normal", "Never" and "4" are clear on their own. The buttons look the same as before.
 - Windows: Pith now works in Notepad++ and other editors built on Scintilla. Their text box does not offer a text caret to Windows accessibility, so Pith used to skip them. When that happens Pith now reads the text around the caret straight from the editor, for documents up to 1,000,000 bytes, and it still reads nothing in password fields or apps you blocked. Pith needs the same rights as the editor, so an editor started as administrator is still skipped unless Pith runs as administrator too. Thanks to Probrogit for the first version.
 - macOS: Pith now says when the key tap cannot start or Accessibility is turned off, with a button that opens the right System Settings page, and asks for Input Monitoring when macOS needs it.

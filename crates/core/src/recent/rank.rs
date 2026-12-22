@@ -361,16 +361,19 @@ impl<'a> Ranked<'a> {
     }
 }
 
-fn distinct<'a>(documents: Vec<(&'a Window, &'a Snippet)>) -> Vec<(&'a Window, &'a Snippet)> {
+fn distinct<'a>(
+    documents: Vec<(&'a Window, &'a Snippet)>,
+    intent: Intent,
+) -> Vec<(&'a Window, &'a Snippet)> {
     let mut seen: HashSet<(&str, &str, &str)> = HashSet::new();
     documents
         .into_iter()
         .filter(|(window, snippet)| {
-            seen.insert((
-                window.app.as_str(),
-                window.title.as_str(),
-                snippet.text.as_str(),
-            ))
+            let place = match intent {
+                Intent::Typing => ("", ""),
+                Intent::Asking => (window.app.as_str(), window.title.as_str()),
+            };
+            seen.insert((place.0, place.1, snippet.text.as_str()))
         })
         .collect()
 }
@@ -407,11 +410,7 @@ fn rank<'a>(
         .filter(|window| !is_own(config, window, field))
         .flat_map(|window| window.snippets.iter().map(move |snippet| (window, snippet)))
         .collect();
-    let documents = if intent == Intent::Asking {
-        distinct(documents)
-    } else {
-        documents
-    };
+    let documents = distinct(documents, intent);
     let query = query_of(field);
     if query.is_empty() || documents.is_empty() {
         return empty;
