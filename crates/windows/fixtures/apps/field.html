@@ -37,6 +37,7 @@
   #quill .ql-toolbar { display: flex; gap: 8px; padding: 8px 15px; font: 16px "Segoe UI", system-ui, sans-serif; }
   #quill .ql-toolbar button { font: inherit; }
   #bar, #foot { display: none; }
+  #next { display: none; position: fixed; right: 0; bottom: 0; }
   .compose { background: #fff; color: #1f1f1f; font-family: "Segoe UI", system-ui, sans-serif; }
   .compose #bar { display: flex; align-items: center; height: 76px; padding: 0 32px; background: #f2f6fc; font-size: 28px; font-weight: 500; }
   .compose #email { font: 30px "Segoe UI", system-ui, sans-serif; }
@@ -75,6 +76,7 @@
 <div id="editable" contenteditable="true"></div>
 <input id="password" type="password" aria-label="Password">
 <input id="input" type="text" aria-label="Subject line">
+<button id="next" type="button">Next</button>
 <footer id="foot"><b>Send</b></footer>
 <script>
   const params = new URLSearchParams(location.search);
@@ -127,6 +129,7 @@
       target.classList.toggle("ql-blank", target.textContent === "");
     });
   }
+  if (field === "input") document.getElementById("next").style.display = "block";
   target.style.display = "block";
   target.focus();
 </script>

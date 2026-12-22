@@ -104,10 +104,11 @@ fn aria_multiline(element: &IUIAutomationElement) -> Option<bool> {
     let value: VARIANT =
         unsafe { element.GetCurrentPropertyValue(UIA_AriaPropertiesPropertyId) }.ok()?;
     let properties = BSTR::try_from(&value).ok()?.to_string();
-    Some(properties.split(';').any(|pair| {
-        pair.split_once('=')
-            .is_some_and(|(key, value)| key.trim() == ARIA_MULTILINE && value.trim() == ARIA_TRUE)
-    }))
+    properties
+        .split(';')
+        .filter_map(|pair| pair.split_once('='))
+        .find(|(key, _)| key.trim() == ARIA_MULTILINE)
+        .map(|(_, value)| value.trim() == ARIA_TRUE)
 }
 
 fn in_cell_or_row(
