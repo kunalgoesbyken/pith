@@ -24,12 +24,13 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          components: clippy
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - run: cargo build --locked -p pith-macos -p pith --all-targets
-      - run: cargo clippy --locked -p pith-macos -p pith --all-targets -- -D warnings
+      - run: cargo clippy --locked -p pith-core -p pith-infer -p pith-shell -p pith-macos -p pith --all-targets -- -D warnings
+      - run: cargo clippy --locked -p pith-core -p pith-infer -p pith-shell -p pith-macos -p pith --lib --bins -- -D clippy::unwrap_used
 
   engine:
     runs-on: macos-15
@@ -38,8 +39,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - run: cargo test --locked -p pith-core -p pith-infer -p pith-shell
 
   package:

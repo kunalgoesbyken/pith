@@ -18,6 +18,7 @@ use windows::Win32::UI::Accessibility::{
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_ESCAPE, VK_TAB, VK_Z};
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
 
+use crate::clipboard::{clipboard_text, set_clipboard_text};
 use crate::common::{overlay_visible, screenshot, tail, window_rect};
 use crate::input::{POLL, chord, focus_field, press, type_text, visible_titles, wait_for_window};
 use crate::launch::{Target, launch, marker};
@@ -34,6 +35,7 @@ const QUIET_WAIT: Duration = Duration::from_secs(10);
 const CONTINUED: &str = " Let me know if that works for";
 const TAIL_CHARS: usize = 40;
 const SAVED_SENTENCE: &str = "revised contract";
+const CLIPBOARD_SENTINEL: &str = "text the harness left on the clipboard";
 const SAME_SIZE_PX: f32 = 1.0;
 
 pub struct Rig {
@@ -586,15 +588,18 @@ fn exercise(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row, fi
         row.fail("overlay not visible");
     }
     rig.drain();
+    let clipboard_set = set_clipboard_text(CLIPBOARD_SENTINEL);
     press(VK_TAB);
     let after_accept = rig.settle(ACCEPT_SETTLE);
     let insert = inserted(&after_accept);
     let after = rig.read_until(TEXT_READ_WAIT, |snapshot| {
         snapshot.before.len() > before.len()
     });
+    let expected = format!("{before}{insert}");
     let landed = after
         .as_ref()
-        .is_some_and(|snapshot| snapshot.before.trim_end().ends_with(insert.trim()));
+        .is_some_and(|snapshot| snapshot.before == expected);
+    let clipboard = clipboard_text();
     if insert.is_empty() {
         row.accept = "no, Pith did not insert".to_string();
         row.fail("accept inserted nothing");
@@ -605,8 +610,16 @@ fn exercise(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row, fi
         }
     } else {
         let got = after.map(|snapshot| tail(&snapshot.before, TAIL_CHARS));
-        row.accept = format!("no, expected `{}` got {got:?}", tail(&insert, TAIL_CHARS));
+        row.accept = format!("no, expected `{}` got {got:?}", tail(&expected, TAIL_CHARS));
         row.fail("accepted text did not land");
+    }
+    if !clipboard_set {
+        row.fail("the harness could not put text on the clipboard");
+    } else if clipboard.as_deref() != Some(CLIPBOARD_SENTINEL) {
+        row.fail(format!(
+            "the clipboard was not put back after the accept: {:?}",
+            clipboard.map(|text| tail(&text, TAIL_CHARS))
+        ));
     }
 }
 

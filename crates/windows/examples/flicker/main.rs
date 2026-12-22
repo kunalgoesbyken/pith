@@ -15,6 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 #[path = "../common/mod.rs"]
 mod common;
 mod drive;
+mod ghost;
 mod layout_check;
 mod live;
 mod model_page;

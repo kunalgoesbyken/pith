@@ -31,6 +31,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{BOOL, w};
 
 use crate::common::{announced_role, window_rect, window_title};
+use crate::ghost::Ghost;
 use crate::report::Row;
 use crate::sampler::Sampler;
 
@@ -484,6 +485,7 @@ fn wheel_page(session: &Session) -> Row {
 }
 
 fn typing(session: &Session, notepad: HWND) -> Vec<Row> {
+    let ghost = Ghost::start();
     let mut rows = Vec::new();
     for (page, id) in [PAGES[0], PAGES[1]] {
         session.go(id);
@@ -498,6 +500,7 @@ fn typing(session: &Session, notepad: HWND) -> Vec<Row> {
             }
         }));
     }
+    rows.push(ghost.finish("typing-elsewhere-ghost"));
     rows
 }
 

@@ -24,10 +24,10 @@ serde.workspace = true
 serde_json.workspace = true
 semver.workspace = true
 sha2.workspace = true
-model2vec-rs.workspace = true
+tokenizers.workspace = true
+safetensors.workspace = true
 earshot.workspace = true
 candle-core.workspace = true
-candle-nn.workspace = true
 candle-transformers.workspace = true
 
 [dev-dependencies]

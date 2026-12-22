@@ -1,3 +1,6 @@
+#[allow(dead_code)]
+#[path = "../e2e/harness/clipboard.rs"]
+mod clipboard;
 #[path = "../common/mod.rs"]
 mod common;
 mod demo;

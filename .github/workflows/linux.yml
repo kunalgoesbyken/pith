@@ -25,13 +25,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          components: rustfmt, clippy
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - run: cargo build --locked -p pith-linux --all-targets --features e2e
-      - run: cargo clippy --locked -p pith -p pith-linux -p pith-shell --all-targets -- -D warnings
+      - run: cargo clippy --locked -p pith -p pith-core -p pith-infer -p pith-linux -p pith-shell --all-targets -- -D warnings
       - run: cargo clippy --locked -p pith -p pith-linux -p pith-shell --all-targets --features e2e -- -D warnings
+      - run: cargo clippy --locked -p pith -p pith-core -p pith-infer -p pith-linux -p pith-shell --lib --bins -- -D clippy::unwrap_used
       - run: cargo fmt --all --check
 
   engine:
@@ -41,8 +42,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libclang-18-dev
       - run: cargo build --locked -p pith-core -p pith-infer -p pith-shell
       - run: cargo test --locked -p pith-core -p pith-infer -p pith-shell -p pith-linux
@@ -54,8 +57,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: linux-examples
+          save-if: false
       - run: >
           sudo apt-get update && sudo apt-get install -y --no-install-recommends
           xvfb xdotool x11-utils openbox dbus-x11 at-spi2-core
@@ -80,8 +86,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: pith-data/pith/models
@@ -124,8 +132,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: linux-examples
+          save-if: false
       - run: >
           sudo apt-get update && sudo apt-get install -y --no-install-recommends
           sway weston wtype grim imagemagick dbus dbus-x11 at-spi2-core
@@ -155,8 +166,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: linux-examples
+          save-if: false
       - run: >
           sudo apt-get update && sudo apt-get install -y --no-install-recommends
           gnome-shell dbus dbus-x11 at-spi2-core python3-gi gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0
@@ -183,8 +197,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: linux-examples
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - run: cargo build --locked -p pith-linux --example probe --example ghost --example keys --example support --example frame --example fakekey --features e2e
       - name: KWin headless
         run: >
