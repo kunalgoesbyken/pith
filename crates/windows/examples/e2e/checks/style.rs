@@ -14,9 +14,10 @@ use crate::harness::rig::Rig;
 use crate::harness::window::{Field, set_title};
 
 pub(crate) const TARGET_TITLE: &str = "Pith e2e target";
-const SECRET_TEXTS: [&str; 2] = [
+const SECRET_TEXTS: [&str; 3] = [
     "Please do not share the api key with anyone outside the",
     "Remember that the secret password should be rotated every",
+    "The secret password expires after 6 months, so remember that it should be rotated every",
 ];
 
 fn finish_and_wait(rig: &mut Rig, field: Field, accepted: &str) -> Option<Action> {

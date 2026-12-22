@@ -16,7 +16,7 @@ use windows::Win32::UI::Accessibility::{
     UIA_IsReadOnlyAttributeId, UIA_TextPatternId, UIA_ValuePatternId,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    VK_CONTROL, VK_END, VK_ESCAPE, VK_RIGHT, VK_TAB, VK_Z,
+    VK_A, VK_BACK, VK_CONTROL, VK_ESCAPE, VK_RIGHT, VK_TAB, VK_Z,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN, SW_MAXIMIZE, SW_RESTORE, SWP_NOACTIVATE,
@@ -697,9 +697,13 @@ fn exercise_single_line(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: 
         row.accept = "Tab moved focus".to_string();
     }
     focus_field(hwnd);
-    press(VK_END);
+    chord(VK_CONTROL, VK_A);
+    press(VK_BACK);
+    if empty_box(rig, row).is_none() {
+        return;
+    }
     rig.drain();
-    type_text(CONTINUED);
+    type_typed(rig, row, window, Field::Input);
     let (_, back) = rig.until_show();
     if back.is_none() {
         row.fail("no suggestion after returning to the single-line field");

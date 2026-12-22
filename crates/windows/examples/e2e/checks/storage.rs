@@ -730,19 +730,28 @@ pub(crate) fn set_aside_rules(rig: &mut Rig) {
     let path = dir.join("memory.bin");
     let first = b"first damaged file \xff";
     std::fs::write(&path, first).unwrap();
+    pith_core::take_set_aside();
     let opened = MemoryStore::open(path.clone(), Box::new(DpapiVault), now());
     rig.check(
-        "a damaged store is set aside under the real DPAPI vault and the store opens empty",
+        "a store this Windows account cannot open is kept as .locked and the store opens empty",
         opened.as_ref().is_ok_and(|store| store.items().is_empty())
-            && std::fs::read(dir.join("memory.bin.bad")).is_ok_and(|kept| kept == first),
+            && std::fs::read(dir.join("memory.bin.locked")).is_ok_and(|kept| kept == first),
         format!("{:?}", names(&dir)),
+    );
+    let notice = pith_core::set_aside_notice(&pith_core::take_set_aside());
+    rig.check(
+        "a file Pith cannot open produces one notice that names it and the kept copy",
+        notice
+            .as_deref()
+            .is_some_and(|text| text.contains("memory.bin.locked")),
+        format!("{notice:?}"),
     );
     std::fs::write(&path, b"second damaged file \xfe").unwrap();
     let _ = MemoryStore::open(path.clone(), Box::new(DpapiVault), now());
     rig.check(
-        "a second corrupt open does not overwrite the first .bad",
-        std::fs::read(dir.join("memory.bin.bad")).is_ok_and(|kept| kept == first)
-            && std::fs::read(dir.join("memory.bin.bad.1"))
+        "a second file Pith cannot open does not overwrite the first copy",
+        std::fs::read(dir.join("memory.bin.locked")).is_ok_and(|kept| kept == first)
+            && std::fs::read(dir.join("memory.bin.locked.1"))
                 .is_ok_and(|kept| kept == b"second damaged file \xfe"),
         format!("{:?}", names(&dir)),
     );
@@ -752,8 +761,8 @@ pub(crate) fn set_aside_rules(rig: &mut Rig) {
     let mut old_store = MemoryStore::open(old_file.clone(), Box::new(DpapiVault), now()).unwrap();
     let _ = old_store.expire(now());
     rig.check(
-        "a damaged file that was last written 40 days ago is kept as a fresh .bad, stamped now, through the next trim",
-        dir.join("old.bin.bad").exists() && just_now(&dir.join("old.bin.bad")),
+        "a locked file that was last written 40 days ago is still kept after the next trim",
+        dir.join("old.bin.locked").exists(),
         format!("{:?}", names(&dir)),
     );
     let skewed = dir.join("skewed.bin");
