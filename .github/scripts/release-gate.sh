@@ -9,9 +9,11 @@ missing_seconds=${MISSING_SECONDS:-300}
 apps_file=${APPS_WORKFLOW:-apps.yml}
 apps_max_age_days=${APPS_MAX_AGE_DAYS:-8}
 
+trusted='select(.event != "pull_request" and .event != "pull_request_target" and .head_repository.full_name == .repository.full_name)'
+
 state_of() {
   jq -r --arg name "$1" '
-    [.workflow_runs[] | select(.name == $name)] as $runs
+    [.workflow_runs[] | '"$trusted"' | select(.name == $name)] as $runs
     | if ($runs | length) == 0 then "missing"
       elif any($runs[]; .conclusion == "success") then "ok"
       elif any($runs[]; .status != "completed") then "wait"
@@ -37,7 +39,7 @@ while true; do
 done
 
 apps=$(gh api "repos/$repo/actions/workflows/$apps_file/runs?branch=master&status=completed&per_page=30" \
-  --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")] | first // empty | [.conclusion, .updated_at, .html_url] | @tsv')
+  --jq '[.workflow_runs[] | '"$trusted"' | select(.conclusion == "success" or .conclusion == "failure")] | first // empty | [.conclusion, .updated_at, .html_url] | @tsv')
 if [ -z "$apps" ]; then echo "::error::no finished Apps run on master"; exit 1; fi
 IFS=$'\t' read -r conclusion updated url <<<"$apps"
 age_days=$(( ($(date +%s) - $(date -d "$updated" +%s)) / 86400 ))
