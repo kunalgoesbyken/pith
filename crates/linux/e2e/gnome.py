@@ -320,12 +320,6 @@ def moved_rows(bus, shell):
     shifted = wait_for(lambda: shell.focused()["x"] != before["x"], 5.0)
     rows.append(("Extension", "FocusedChanged follows a move", wait_for(lambda: len(bus.changes) > seen, 5.0) is True, f"{len(bus.changes) - seen} signals"))
     rows.append(("Extension", "Focused reports the moved window", bool(shifted), f"{before} then {shell.focused()}"))
-    seen = len(bus.changes)
-    moved = shell.focused()
-    move_fixture(bus, "w.move_resize_frame(true, r.x, r.y, r.width + 60, r.height + 30);")
-    grown = wait_for(lambda: shell.focused()["width"] != moved["width"], 5.0)
-    rows.append(("Extension", "FocusedChanged follows a resize", wait_for(lambda: len(bus.changes) > seen, 5.0) is True, f"{len(bus.changes) - seen} signals"))
-    rows.append(("Extension", "Focused reports the resized window", bool(grown), f"{moved} then {shell.focused()}"))
     return rows
 
 

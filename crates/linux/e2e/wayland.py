@@ -22,6 +22,7 @@ GHOST_REACH = 30
 GHOST_SECONDS = 20.0
 KEYS_SECONDS = 15.0
 SETTLE_SECONDS = 1.0
+KEYMAP_MS = "150"
 POLL_SECONDS = 0.1
 CARET_OFFSET = 20
 CARET_TOP = 60
@@ -89,12 +90,12 @@ def fixture_window():
 
 def type_text(text):
     require_session()
-    subprocess.run(["wtype", "-d", "40", "--", text], check=True)
+    subprocess.run(["wtype", "-s", KEYMAP_MS, "-d", "40", "--", text], check=True)
 
 
 def press(key):
     require_session()
-    subprocess.run(["wtype", "-k", key], check=True)
+    subprocess.run(["wtype", "-s", KEYMAP_MS, "-k", key, "-s", KEYMAP_MS], check=True)
 
 
 def crop(region, path):
@@ -318,6 +319,7 @@ def keys_rows(binary, probe_binary):
                 press("Tab")
                 seen = wait_for(lambda: keys.process.stdout.readline().strip(), KEYS_SECONDS)
                 released = wait_for(lambda: keys.process.stdout.readline().strip(), KEYS_SECONDS)
+                time.sleep(SETTLE_SECONDS)
                 type_text("x")
                 after = probe.wait(lambda snapshot: snapshot["before"].endswith("x"))
                 text = after["before"] if after else None
