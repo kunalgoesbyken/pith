@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 use pith_core::log;
@@ -53,6 +53,7 @@ const WAKE: u32 = WM_APP;
 static REFUSE_NEXT_OFFER: AtomicBool = AtomicBool::new(false);
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static WORKER: OnceLock<Worker> = OnceLock::new();
+static TURN: Mutex<()> = Mutex::new(());
 const OWNER_CLASS: PCWSTR = w!("PithPasteOwner");
 const PRIVACY_FORMATS: [&str; 3] = [
     "ExcludeClipboardContentFromMonitorProcessing",
@@ -138,14 +139,32 @@ fn serve_sent_messages(limit: Duration) {
     }
 }
 
-fn open(owner: Option<HWND>) -> bool {
+pub struct Opened {
+    _turn: MutexGuard<'static, ()>,
+}
+
+impl Opened {
+    pub fn once(owner: Option<HWND>) -> Option<Self> {
+        let turn = TURN.try_lock().ok()?;
+        unsafe { OpenClipboard(owner) }.ok()?;
+        Some(Self { _turn: turn })
+    }
+}
+
+impl Drop for Opened {
+    fn drop(&mut self) {
+        let _ = unsafe { CloseClipboard() };
+    }
+}
+
+fn open(owner: Option<HWND>) -> Option<Opened> {
     for _ in 0..OPEN_TRIES {
-        if unsafe { OpenClipboard(owner) }.is_ok() {
-            return true;
+        if let Some(opened) = Opened::once(owner) {
+            return Some(opened);
         }
         serve_sent_messages(POLL);
     }
-    false
+    None
 }
 
 fn ours() -> bool {
@@ -263,12 +282,8 @@ fn read_all() -> Option<Vec<Piece>> {
 }
 
 fn save() -> Option<(Vec<Piece>, u32)> {
-    if !open(None) {
-        return None;
-    }
-    let saved = read_all().map(|pieces| (pieces, unsafe { GetClipboardSequenceNumber() }));
-    let _ = unsafe { CloseClipboard() };
-    saved
+    let _opened = open(None)?;
+    read_all().map(|pieces| (pieces, unsafe { GetClipboardSequenceNumber() }))
 }
 
 fn put(format: u32, data: &[u8]) {
@@ -338,15 +353,14 @@ fn offer_refused() -> bool {
 }
 
 pub fn copy(text: &str) -> bool {
-    if !open(None) {
+    let Some(_opened) = open(None) else {
         return false;
-    }
+    };
     unsafe {
         let _ = EmptyClipboard();
     }
     put(id(CF_UNICODETEXT), &unicode_bytes(text));
     mark_private();
-    let _ = unsafe { CloseClipboard() };
     true
 }
 
@@ -372,11 +386,10 @@ fn offer(text: &str, basis: Basis) -> bool {
         offer.lost.set(false);
         HWND(offer.window.get() as _)
     });
-    if !open(Some(window)) {
+    let Some(_opened) = open(Some(window)) else {
         return false;
-    }
+    };
     if !basis.holds() {
-        let _ = unsafe { CloseClipboard() };
         return false;
     }
     empty();
@@ -386,25 +399,21 @@ fn offer(text: &str, basis: Basis) -> bool {
         }
     }
     mark_private();
-    let delayed = unsafe { IsClipboardFormatAvailable(id(CF_UNICODETEXT)) }.is_ok();
-    let _ = unsafe { CloseClipboard() };
-    delayed
+    unsafe { IsClipboardFormatAvailable(id(CF_UNICODETEXT)) }.is_ok()
 }
 
 fn restore(saved: &[Piece]) {
-    if !open(None) {
+    let Some(_opened) = open(None) else {
         log("could not give the clipboard back");
         return;
-    }
+    };
     if !ours() {
-        let _ = unsafe { CloseClipboard() };
         return;
     }
     empty();
     for piece in saved {
         put_piece(piece);
     }
-    let _ = unsafe { CloseClipboard() };
 }
 
 fn rendered() -> bool {

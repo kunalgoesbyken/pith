@@ -1,8 +1,7 @@
 use std::time::{Duration, Instant};
 
-use windows::Win32::System::DataExchange::{
-    CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
-};
+use pith_windows::Opened;
+use windows::Win32::System::DataExchange::{GetClipboardData, IsClipboardFormatAvailable};
 use windows::Win32::System::Memory::{GlobalLock, GlobalUnlock};
 use windows::Win32::System::Ole::CF_UNICODETEXT;
 
@@ -27,10 +26,8 @@ fn read_clipboard_text() -> Option<String> {
 
 pub(crate) fn clipboard_text() -> Option<String> {
     for _ in 0..50 {
-        if unsafe { OpenClipboard(None) }.is_ok() {
-            let text = read_clipboard_text();
-            let _ = unsafe { CloseClipboard() };
-            return text;
+        if let Some(_opened) = Opened::once(None) {
+            return read_clipboard_text();
         }
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -43,10 +40,10 @@ pub(crate) fn set_clipboard_text(text: &str) -> bool {
     use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc};
 
     for _ in 0..50 {
-        if unsafe { OpenClipboard(None) }.is_err() {
+        let Some(_opened) = Opened::once(None) else {
             std::thread::sleep(Duration::from_millis(5));
             continue;
-        }
+        };
         let units: Vec<u16> = text.encode_utf16().chain(Some(0)).collect();
         let stored = unsafe {
             let _ = EmptyClipboard();
@@ -57,7 +54,6 @@ pub(crate) fn set_clipboard_text(text: &str) -> bool {
                 SetClipboardData(CF_UNICODETEXT.0 as u32, Some(HANDLE(global.0))).is_ok()
             })
         };
-        let _ = unsafe { CloseClipboard() };
         return stored;
     }
     false
@@ -72,14 +68,14 @@ fn private_format(name: &str) -> u32 {
     }
 }
 
-fn open_clipboard() -> bool {
+fn open_clipboard() -> Option<Opened> {
     for _ in 0..50 {
-        if unsafe { OpenClipboard(None) }.is_ok() {
-            return true;
+        if let Some(opened) = Opened::once(None) {
+            return Some(opened);
         }
         std::thread::sleep(Duration::from_millis(5));
     }
-    false
+    None
 }
 
 fn store(format: u32, bytes: &[u8]) {
@@ -101,9 +97,9 @@ fn store(format: u32, bytes: &[u8]) {
 pub(crate) fn set_clipboard_with(text: &str, name: &str, bytes: &[u8]) -> bool {
     use windows::Win32::System::DataExchange::EmptyClipboard;
 
-    if !open_clipboard() {
+    let Some(_opened) = open_clipboard() else {
         return false;
-    }
+    };
     unsafe {
         let _ = EmptyClipboard();
     }
@@ -114,16 +110,13 @@ pub(crate) fn set_clipboard_with(text: &str, name: &str, bytes: &[u8]) -> bool {
         .collect();
     store(CF_UNICODETEXT.0 as u32, &units);
     store(private_format(name), bytes);
-    let _ = unsafe { CloseClipboard() };
     true
 }
 
 pub(crate) fn clipboard_bytes(name: &str) -> Option<Vec<u8>> {
-    if !open_clipboard() {
-        return None;
-    }
+    let _opened = open_clipboard()?;
     let format = private_format(name);
-    let bytes = unsafe {
+    unsafe {
         GetClipboardData(format).ok().and_then(|handle| {
             let global = windows::Win32::Foundation::HGLOBAL(handle.0);
             let pointer = GlobalLock(global) as *const u8;
@@ -135,20 +128,17 @@ pub(crate) fn clipboard_bytes(name: &str) -> Option<Vec<u8>> {
             let _ = GlobalUnlock(global);
             Some(bytes)
         })
-    };
-    let _ = unsafe { CloseClipboard() };
-    bytes
+    }
 }
 
 pub(crate) fn set_clipboard_object() -> bool {
     use windows::Win32::System::DataExchange::EmptyClipboard;
 
-    if !open_clipboard() {
+    let Some(_opened) = open_clipboard() else {
         return false;
-    }
+    };
     let _ = unsafe { EmptyClipboard() };
     store(GDI_OBJECT_FORMAT, b"object");
-    let _ = unsafe { CloseClipboard() };
     object_format_present()
 }
 
@@ -157,10 +147,10 @@ pub(crate) fn set_clipboard_unrenderable(owner: isize, text: &str, name: &str) -
     use windows::Win32::System::DataExchange::{EmptyClipboard, SetClipboardData};
 
     for _ in 0..50 {
-        if unsafe { OpenClipboard(Some(HWND(owner as _))) }.is_err() {
+        let Some(_opened) = Opened::once(Some(HWND(owner as _))) else {
             std::thread::sleep(Duration::from_millis(5));
             continue;
-        }
+        };
         let units: Vec<u8> = text
             .encode_utf16()
             .chain(Some(0))
@@ -170,7 +160,6 @@ pub(crate) fn set_clipboard_unrenderable(owner: isize, text: &str, name: &str) -
             let _ = EmptyClipboard();
             store(CF_UNICODETEXT.0 as u32, &units);
             let _ = SetClipboardData(private_format(name), None);
-            let _ = CloseClipboard();
         }
         return format_present(name);
     }
@@ -194,9 +183,7 @@ pub(crate) fn empty_while_held(
 ) -> Option<Duration> {
     use windows::Win32::System::DataExchange::EmptyClipboard;
 
-    if !open_clipboard() {
-        return None;
-    }
+    let _opened = open_clipboard()?;
     once_open();
     std::thread::sleep(hold);
     println!("[INFO] clipboard owner before emptying: {}", owner_class());
@@ -211,7 +198,6 @@ pub(crate) fn empty_while_held(
         .flat_map(u16::to_le_bytes)
         .collect();
     store(CF_UNICODETEXT.0 as u32, &units);
-    let _ = unsafe { CloseClipboard() };
     Some(took)
 }
 

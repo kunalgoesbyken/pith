@@ -4,6 +4,32 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- Windows: Settings, Apps has "Only in the apps I pick". Pith then stays off everywhere else, including in apps you install later.
+- Windows: pressing Esc on a spelling fix now keeps that word quiet after a restart too. Settings, General lists these words, each with a Forget button.
+- Windows: when the first download fails, the welcome window offers "Use a model file" next to Retry.
+- Windows: the suggestion follows the text when you move or resize the window or scroll, and hides at once when you switch or minimize the window.
+- Windows: when the app in front runs as administrator, the status says so instead of "Ready".
+- Windows: the welcome window offers "Start Pith when I sign in", already on for the installed copy. Older installs get one notice about it.
+- Pith tells you once when it stops suggesting in an app because you ignored its suggestions. The status names the reason, Home has a Resume button, and the pause ends by itself after an hour.
+- Windows: after a crash Pith restarts once on its own, and the next start says so and points to Copy diagnostics.
+- Windows: starting a different version while Pith runs names both versions and offers to switch.
+
+### Changed
+
+- "Suggest as I type" is now called "Turn Pith on", because switching it off also stops Suggest now.
+- "Pause until tomorrow" is now called "Pause until midnight", which is when it ends.
+- Windows: a text box that nobody touches is read about once a second instead of four times, which cuts Pith's background work there by about 80 percent.
+- Windows: Notepad++ and other Scintilla editors are read up to the caret instead of copying the whole document each time.
+- Changing only the thread count or the context size reloads in about 0.2 seconds instead of 0.8, and changing only the idle unload time no longer reloads the model.
+- `context_chars` can be at most 20000.
+- Only typing something other than the suggestion counts as ignoring it, and so does Esc. Backspace, clicking and pasting do not.
+- A pause you choose, for suggestions or for memory, now lasts through a restart and still ends at the time you picked.
+- Copy diagnostics always lists the apps Pith has seen and why it stayed quiet there.
+- Windows: uninstalling the installed copy removes the downloaded models, the logs and what Pith learned. Your settings and a Models folder you chose stay. Updates never remove anything.
+- Windows: Tab and Shift+Tab keep their normal job in single-line fields, dialogs, table cells and lists. Pith uses another accept key there (Ctrl+Right by default) and the key hint shows it. Boxes with more than one line, and chat boxes, keep Tab.
+
 ### Fixed
 
 - Windows: Settings choice buttons now tell screen readers which setting they belong to, such as "How often: Fewer" instead of just "Fewer", so choices like "Normal", "Never" and "4" are clear on their own. The buttons look the same as before.
@@ -54,32 +80,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Windows: the suggestion wraps at the edge of the text box, not the page window.
 - Windows: when an app ignores an accepted suggestion, Pith says so once, does not count it, and carries on.
 - After you undo an accepted suggestion, the same suggestion does not come back until you type.
-
-### Changed
-
-- "Suggest as I type" is now called "Turn Pith on", because switching it off also stops Suggest now.
-- "Pause until tomorrow" is now called "Pause until midnight", which is when it ends.
-- Windows: a text box that nobody touches is read about once a second instead of four times, which cuts Pith's background work there by about 80 percent.
-- Windows: Notepad++ and other Scintilla editors are read up to the caret instead of copying the whole document each time.
-- Changing only the thread count or the context size reloads in about 0.2 seconds instead of 0.8, and changing only the idle unload time no longer reloads the model.
-- `context_chars` can be at most 20000.
-- Only typing something other than the suggestion counts as ignoring it, and so does Esc. Backspace, clicking and pasting do not.
-- A pause you choose, for suggestions or for memory, now lasts through a restart and still ends at the time you picked.
-- Copy diagnostics always lists the apps Pith has seen and why it stayed quiet there.
-- Windows: uninstalling the installed copy removes the downloaded models, the logs and what Pith learned. Your settings and a Models folder you chose stay. Updates never remove anything.
-- Windows: Tab and Shift+Tab keep their normal job in single-line fields, dialogs, table cells and lists. Pith uses another accept key there (Ctrl+Right by default) and the key hint shows it. Boxes with more than one line, and chat boxes, keep Tab.
-
-### Added
-
-- Windows: Settings, Apps has "Only in the apps I pick". Pith then stays off everywhere else, including in apps you install later.
-- Windows: pressing Esc on a spelling fix now keeps that word quiet after a restart too. Settings, General lists these words, each with a Forget button.
-- Windows: when the first download fails, the welcome window offers "Use a model file" next to Retry.
-- Windows: the suggestion follows the text when you move or resize the window or scroll, and hides at once when you switch or minimize the window.
-- Windows: when the app in front runs as administrator, the status says so instead of "Ready".
-- Windows: the welcome window offers "Start Pith when I sign in", already on for the installed copy. Older installs get one notice about it.
-- Pith tells you once when it stops suggesting in an app because you ignored its suggestions. The status names the reason, Home has a Resume button, and the pause ends by itself after an hour.
-- Windows: after a crash Pith restarts once on its own, and the next start says so and points to Copy diagnostics.
-- Windows: starting a different version while Pith runs names both versions and offers to switch.
+- Windows: Pith no longer risks a crash or a lost clipboard when Ask copies its sources at the same moment as Pith gives your clipboard back.
 
 ## [0.4.4] - 2026-12-14
 

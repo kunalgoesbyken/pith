@@ -30,7 +30,7 @@ pub use host::shortcut::ensure_start_menu_shortcut;
 pub use host::single::{single_instance, wait_for_instance};
 pub use host::vault::DpapiVault;
 #[cfg(feature = "testing")]
-pub use input::clipboard::fail_next_offer;
+pub use input::clipboard::{Opened, fail_next_offer};
 pub use input::clipboard::{Trigger, paste, paste_reporting};
 pub use input::keys::KeyAction;
 pub use onboarding::{
