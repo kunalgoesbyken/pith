@@ -51,7 +51,7 @@ mod probe {
         }
     }
 
-    fn describe(field: &FieldSnapshot) -> String {
+    fn describe(field: &FieldSnapshot, element: Option<Rect>) -> String {
         serde_json::json!({
             "field_id": field.field_id,
             "app": field.app,
@@ -63,6 +63,7 @@ mod probe {
             "private_window": field.private_window,
             "language": field.language,
             "placement": field.placement.map(placement),
+            "field": element.map(rect),
             "nearby": field.nearby.fit(usize::MAX),
         })
         .to_string()
@@ -106,7 +107,9 @@ mod probe {
         for reading in received {
             match reading {
                 Ok(Report::Inserted(_)) => {}
-                Ok(Report::Reading(Reading::Field(field), _)) => println!("{}", describe(&field)),
+                Ok(Report::Reading(Reading::Field(field, element), _)) => {
+                    println!("{}", describe(&field, element))
+                }
                 Ok(Report::Reading(Reading::Nothing, _)) => println!("null"),
                 Err(error) => {
                     eprintln!("{error}");

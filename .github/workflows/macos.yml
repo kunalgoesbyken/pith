@@ -88,6 +88,63 @@ jobs:
           [ "$(key "$RUNNER_TEMP/french.txt" w)" = 6 ]
           [ "$(key "$RUNNER_TEMP/french.txt" m)" = 41 ]
 
+      - name: Marked text and the text box are seen in a real text view
+        continue-on-error: true
+        run: |
+          cat > "$RUNNER_TEMP/field.swift" <<'SWIFT'
+          import AppKit
+          let marked = CommandLine.arguments[1] == "marked"
+          let app = NSApplication.shared
+          app.setActivationPolicy(.regular)
+          let window = NSWindow(contentRect: NSRect(x: 200, y: 300, width: 420, height: 160), styleMask: [.titled], backing: .buffered, defer: false)
+          let view = NSTextView(frame: NSRect(x: 0, y: 0, width: 420, height: 160))
+          window.contentView = view
+          window.makeKeyAndOrderFront(nil)
+          window.makeFirstResponder(view)
+          app.activate(ignoringOtherApps: true)
+          view.insertText("good morning ", replacementRange: NSRange(location: NSNotFound, length: 0))
+          if marked {
+              view.setMarkedText("ni", selectedRange: NSRange(location: 2, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+          }
+          app.run()
+          SWIFT
+          swiftc "$RUNNER_TEMP/field.swift" -o "$RUNNER_TEMP/field"
+          probe() {
+            "$RUNNER_TEMP/field" "$1" &
+            field=$!
+            sleep 4
+            target/debug/examples/probe | tee "$RUNNER_TEMP/$1.txt"
+            kill "$field"
+          }
+          probe plain
+          if grep -q '^accessibility trusted: false' "$RUNNER_TEMP/plain.txt"; then
+            echo "::notice::accessibility is not granted on this runner, nothing to check"
+            exit 0
+          fi
+          probe marked
+          grep -q '^focused field: composing false' "$RUNNER_TEMP/plain.txt"
+          grep -q '^focused field: box Some' "$RUNNER_TEMP/plain.txt"
+          grep -q '^focused field: composing true' "$RUNNER_TEMP/marked.txt"
+      - name: A composing input source is told apart from a plain layout
+        continue-on-error: true
+        run: |
+          cat > "$RUNNER_TEMP/source.swift" <<'SWIFT'
+          import Carbon
+          let id = CommandLine.arguments[1]
+          let filter = [kTISPropertyInputSourceID as String: id] as CFDictionary
+          guard let list = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource], let source = list.first else {
+              print("no input source \(id)")
+              exit(1)
+          }
+          TISEnableInputSource(source)
+          exit(TISSelectInputSource(source) == noErr ? 0 : 1)
+          SWIFT
+          flag() { target/debug/examples/probe | grep '^input source builds words:' | awk '{ print $5 }'; }
+          swift "$RUNNER_TEMP/source.swift" com.apple.keylayout.ABC
+          [ "$(flag)" = false ]
+          swift "$RUNNER_TEMP/source.swift" com.apple.inputmethod.SCIM.ITABC
+          [ "$(flag)" = true ]
+
   signing:
     runs-on: macos-26
     timeout-minutes: 15

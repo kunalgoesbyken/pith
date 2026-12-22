@@ -31,6 +31,9 @@ pub trait Focused {
     fn glyph(&self, offset: i32) -> Option<Rect>;
     fn element(&self) -> Option<Rect>;
     fn has_selection(&self) -> bool;
+    fn composing(&self) -> bool {
+        false
+    }
     fn style(&self, caret: i32) -> TextStyle;
     fn window_title(&self) -> String;
 }
@@ -176,16 +179,14 @@ pub fn read_focused(
         .as_ref()
         .is_some_and(|text| text.before.ends_with(LINE_BREAKS));
     let rect = caret_rect(field, view.caret, view.count, previous_breaks_line);
-    let element = match rect {
-        Some(_) => None,
-        None => field.element(),
-    };
+    let element = field.element();
+    let anchor = rect.is_none().then_some(element).flatten();
     let window_title = if redacted {
         String::new()
     } else {
         field.window_title()
     };
-    Reading::Field(Box::new(FieldSnapshot::from_parts(
+    let snapshot = FieldSnapshot::from_parts(
         config,
         FieldParts {
             field_id: field.id(),
@@ -194,13 +195,14 @@ pub fn read_focused(
             surrounding: view.surrounding,
             has_selection: field.has_selection(),
             is_password,
-            composing: false,
+            composing: field.composing(),
             private_window: false,
             language: None,
-            placement: place(rect, element, works),
+            placement: place(rect, anchor, works),
             style: field.style(view.caret),
             after_color: None,
             nearby: Vec::new(),
         },
-    )))
+    );
+    Reading::Field(Box::new(snapshot), element)
 }

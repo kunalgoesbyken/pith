@@ -11,7 +11,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use pith_core::{
-    AppCatalog, Config, Engine, ModelPreset, Observer, Preferences, StyleStore, UpdateWatch,
+    AppCatalog, Config, Engine, ModelPreset, Observer, Preferences, Rect, StyleStore, UpdateWatch,
 };
 
 use crate::current::Current;
@@ -101,6 +101,7 @@ struct App {
     host: Box<dyn Host>,
     presenter: Box<dyn Presenter>,
     current: Current,
+    field: Option<Rect>,
     style: Option<StyleStore>,
     updates: UpdateWatch,
     inbox: Inbox,
@@ -187,6 +188,7 @@ pub fn run(
         host,
         presenter,
         current,
+        field: None,
         style,
         updates: UpdateWatch::open(options.data_dir.as_deref()),
         inbox,

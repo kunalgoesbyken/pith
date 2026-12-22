@@ -6,6 +6,7 @@ use pith_core::{Rect, TextStyle};
 use pith_shell::{Area, Focused, Role, Space};
 
 use super::attr;
+use crate::input_source;
 
 pub(crate) struct AxField {
     pub(crate) element: CFRetained<AXUIElement>,
@@ -95,6 +96,14 @@ impl Focused for AxField {
 
     fn has_selection(&self) -> bool {
         self.selection().is_some_and(|(_, length)| length > 0)
+    }
+
+    fn composing(&self) -> bool {
+        match attr::marked(&self.element) {
+            attr::Marked::Text => true,
+            attr::Marked::Nothing => false,
+            attr::Marked::Unknown => input_source::composes(),
+        }
     }
 
     fn style(&self, _caret: i32) -> TextStyle {

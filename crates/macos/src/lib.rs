@@ -4,6 +4,7 @@ mod bitmap;
 mod consent;
 mod events;
 mod host;
+mod input_source;
 mod keyboard;
 mod main_thread;
 mod overlay;

@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
@@ -15,12 +16,27 @@ use pith_shell::{
 
 const COMPLETION: &str = "world";
 const WAIT: Duration = Duration::from_secs(10);
-const KEY_DEADLINE_FLOOR: Duration = Duration::from_millis(140);
+const KEY_WAIT_FLOOR: Duration = Duration::from_millis(390);
+const KEY_WAIT_LIMIT: Duration = Duration::from_millis(990);
+const SLOW_READ: Duration = Duration::from_millis(300);
+const MEASURED_READ_MS: u64 = 500;
+const SLOWER_READ: Duration = Duration::from_millis(800);
+const TOO_SLOW_READ: Duration = Duration::from_millis(1300);
+const LATE: Duration = Duration::from_millis(500);
+const FIRST_BINDING: i32 = 1;
+const BOX: Rect = Rect {
+    x: 0,
+    y: 0,
+    width: 300,
+    height: 40,
+};
 
 #[derive(Clone, Debug, PartialEq)]
 enum Seen {
-    Shown(Vec<String>),
+    Shown(Vec<String>, Option<Rect>),
+    Hidden,
     Registered(i32, Chord),
+    Unregistered(i32),
     Requested(u64),
     Inserted(String),
     Released(Verdict),
@@ -34,9 +50,10 @@ fn record(log: &Log, seen: Seen) {
         .push(seen);
 }
 
-fn snapshot() -> FieldSnapshot {
+fn snapshot(composing: bool) -> FieldSnapshot {
     FieldSnapshot {
         field_id: 1,
+        composing,
         app: "editor".into(),
         before: "The quick brown fox jumps over the lazy dog and ".into(),
         placement: Some(Placement::Inline(Rect {
@@ -52,38 +69,68 @@ fn snapshot() -> FieldSnapshot {
 struct Screen(Log);
 
 impl Presenter for Screen {
-    fn show(&mut self, cuts: &[String], _: Placement, _: &TextStyle) -> Drawn {
-        record(&self.0, Seen::Shown(cuts.to_vec()));
+    fn show(&mut self, cuts: &[String], _: Placement, _: &TextStyle, field: Option<Rect>) -> Drawn {
+        record(&self.0, Seen::Shown(cuts.to_vec(), field));
         Drawn::Shown(0)
     }
 
-    fn hide(&mut self) {}
+    fn hide(&mut self) {
+        record(&self.0, Seen::Hidden);
+    }
 }
 
 struct Field {
     log: Log,
     inbox: Inbox,
-    answers: bool,
+    answer: Answer,
+    composing: Arc<AtomicBool>,
 }
 
-impl Field {
-    fn report(&self, served: Option<u64>) {
-        let reading = Reading::Field(Box::new(snapshot()));
-        self.inbox
-            .post(Inbound::Report(Ok(Report::Reading(reading, served))));
-    }
+#[derive(Clone, Copy)]
+struct Answer {
+    after: Option<Duration>,
+    read_ms: u64,
+}
+
+impl Answer {
+    const NOW: Self = Self {
+        after: Some(Duration::ZERO),
+        read_ms: 0,
+    };
+    const NEVER: Self = Self {
+        after: None,
+        read_ms: 0,
+    };
+}
+
+fn report(inbox: &Inbox, composing: bool, served: Option<u64>) {
+    let reading = Reading::Field(Box::new(snapshot(composing)), Some(BOX));
+    inbox.post(Inbound::Report(Ok(Report::Reading(reading, served))));
 }
 
 impl Fields for Field {
     fn request(&self, id: u64) {
         record(&self.log, Seen::Requested(id));
-        if self.answers {
-            self.report(Some(id));
+        let Some(after) = self.answer.after else {
+            return;
+        };
+        let (inbox, composing) = (self.inbox.clone(), self.composing.clone());
+        if after.is_zero() {
+            report(&inbox, composing.load(Ordering::SeqCst), Some(id));
+            return;
         }
+        std::thread::spawn(move || {
+            std::thread::sleep(after);
+            report(&inbox, composing.load(Ordering::SeqCst), Some(id));
+        });
     }
 
     fn refresh(&self) {
-        self.report(None);
+        report(&self.inbox, self.composing.load(Ordering::SeqCst), None);
+    }
+
+    fn read_ms(&self) -> u64 {
+        self.answer.read_ms
     }
 
     fn insert(&self, text: String, _: Target) {
@@ -104,7 +151,9 @@ impl Registrar for Keys {
         true
     }
 
-    fn unregister(&self, _: i32) {}
+    fn unregister(&self, id: i32) {
+        record(&self.0, Seen::Unregistered(id));
+    }
 }
 
 impl KeyCapture for Keys {
@@ -169,6 +218,7 @@ struct Session {
     inbox: Inbox,
     log: Log,
     accept: Chord,
+    composing: Arc<AtomicBool>,
     thread: JoinHandle<Result<(), Fault>>,
 }
 
@@ -185,7 +235,8 @@ fn drive(
     inbox: Inbox,
     inbound: Receiver<Inbound>,
     log: Log,
-    answers: bool,
+    answer: Answer,
+    composing: Arc<AtomicBool>,
 ) -> Result<(), Fault> {
     let apps = config.apps;
     let ports = Ports {
@@ -196,7 +247,8 @@ fn drive(
         fields: Box::new(Field {
             log: log.clone(),
             inbox: inbox.clone(),
-            answers,
+            answer,
+            composing,
         }),
         capture: Capture::new(Keys(log)),
         paster: None,
@@ -211,24 +263,23 @@ fn drive(
     pith_shell::run(config, ports, inbox, inbound, options)
 }
 
-fn start(answers: bool) -> Session {
+fn start(answer: Answer, composing: bool) -> Session {
     let config = config();
     let accept = config.keymap().accept_all[0];
     let log = Log::default();
+    let composing = Arc::new(AtomicBool::new(composing));
     let (inbox, inbound) = Inbox::channel();
     let thread = {
-        let (inbox, log) = (inbox.clone(), log.clone());
-        std::thread::spawn(move || drive(config, inbox, inbound, log, answers))
+        let (inbox, log, composing) = (inbox.clone(), log.clone(), composing.clone());
+        std::thread::spawn(move || drive(config, inbox, inbound, log, answer, composing))
     };
     inbox.post(Inbound::Ready(Ok("fake".into())));
-    inbox.post(Inbound::Report(Ok(Report::Reading(
-        Reading::Field(Box::new(snapshot())),
-        None,
-    ))));
+    report(&inbox, composing.load(Ordering::SeqCst), None);
     Session {
         inbox,
         log,
         accept,
+        composing,
         thread,
     }
 }
@@ -256,12 +307,14 @@ impl Session {
         }
     }
 
-    fn press_accept(&self) -> Instant {
-        let id = self.wait_for(|seen| match seen {
+    fn accept_id(&self) -> i32 {
+        self.wait_for(|seen| match seen {
             Seen::Registered(id, chord) if *chord == self.accept => Some(*id),
             _ => None,
-        });
-        self.wait_for(|seen| matches!(seen, Seen::Shown(_)).then_some(()));
+        })
+    }
+
+    fn press(&self, id: i32) -> Instant {
         let pressed = Instant::now();
         self.inbox.post(Inbound::Key(Stroke {
             keycode: u32::try_from(id).unwrap_or_default(),
@@ -269,6 +322,39 @@ impl Session {
             time: 1,
         }));
         pressed
+    }
+
+    fn press_accept(&self) -> Instant {
+        let id = self.accept_id();
+        self.wait_for(|seen| matches!(seen, Seen::Shown(..)).then_some(()));
+        self.press(id)
+    }
+
+    fn released(&self) -> Verdict {
+        self.wait_for(|seen| match seen {
+            Seen::Released(verdict) => Some(*verdict),
+            _ => None,
+        })
+    }
+
+    fn inserted(&self) -> Vec<String> {
+        self.seen()
+            .into_iter()
+            .filter_map(|seen| match seen {
+                Seen::Inserted(text) => Some(text),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn verdicts(&self) -> Vec<Verdict> {
+        self.seen()
+            .into_iter()
+            .filter_map(|seen| match seen {
+                Seen::Released(verdict) => Some(verdict),
+                _ => None,
+            })
+            .collect()
     }
 
     fn finish(self) {
@@ -279,13 +365,9 @@ impl Session {
 
 #[test]
 fn accept_key_inserts_the_suggestion_and_consumes_the_key() {
-    let session = start(true);
+    let session = start(Answer::NOW, false);
     session.press_accept();
-    let verdict = session.wait_for(|seen| match seen {
-        Seen::Released(verdict) => Some(*verdict),
-        _ => None,
-    });
-    assert_eq!(verdict, Verdict::Consume);
+    assert_eq!(session.released(), Verdict::Consume);
     let inserted = session.wait_for(|seen| match seen {
         Seen::Inserted(text) => Some(text.clone()),
         _ => None,
@@ -295,20 +377,106 @@ fn accept_key_inserts_the_suggestion_and_consumes_the_key() {
 }
 
 #[test]
-fn accept_key_passes_through_when_the_field_does_not_answer() {
-    let session = start(false);
-    let pressed = session.press_accept();
-    let verdict = session.wait_for(|seen| match seen {
-        Seen::Released(verdict) => Some(*verdict),
+fn the_suggestion_is_drawn_against_the_text_box() {
+    let session = start(Answer::NOW, false);
+    let field = session.wait_for(|seen| match seen {
+        Seen::Shown(_, field) => Some(*field),
         _ => None,
     });
-    assert_eq!(verdict, Verdict::Replay);
-    assert!(pressed.elapsed() >= KEY_DEADLINE_FLOOR);
-    assert!(
-        !session
-            .seen()
-            .iter()
-            .any(|seen| matches!(seen, Seen::Inserted(_)))
+    assert_eq!(field, Some(BOX));
+    session.finish();
+}
+
+#[test]
+fn accept_key_passes_through_when_the_field_does_not_answer() {
+    let session = start(Answer::NEVER, false);
+    let pressed = session.press_accept();
+    assert_eq!(session.released(), Verdict::Replay);
+    assert!(pressed.elapsed() >= KEY_WAIT_FLOOR);
+    assert!(session.inserted().is_empty());
+    session.finish();
+}
+
+#[test]
+fn a_slow_read_still_gets_the_key_and_the_app_never_sees_the_tab() {
+    let session = start(
+        Answer {
+            after: Some(SLOW_READ),
+            read_ms: 0,
+        },
+        false,
     );
+    session.press_accept();
+    assert_eq!(session.released(), Verdict::Consume);
+    session.wait_for(|seen| matches!(seen, Seen::Inserted(_)).then_some(()));
+    std::thread::sleep(LATE);
+    assert_eq!(session.verdicts(), vec![Verdict::Consume]);
+    session.finish();
+}
+
+#[test]
+fn a_measured_slow_reader_gets_longer_to_answer() {
+    let session = start(
+        Answer {
+            after: Some(SLOWER_READ),
+            read_ms: MEASURED_READ_MS,
+        },
+        false,
+    );
+    session.press_accept();
+    assert_eq!(session.released(), Verdict::Consume);
+    session.wait_for(|seen| matches!(seen, Seen::Inserted(_)).then_some(()));
+    std::thread::sleep(LATE);
+    assert_eq!(session.verdicts(), vec![Verdict::Consume]);
+    session.finish();
+}
+
+#[test]
+fn an_answer_after_the_limit_gives_the_tab_to_the_app_and_inserts_nothing() {
+    let session = start(
+        Answer {
+            after: Some(TOO_SLOW_READ),
+            read_ms: MEASURED_READ_MS,
+        },
+        false,
+    );
+    let pressed = session.press_accept();
+    assert_eq!(session.released(), Verdict::Replay);
+    let waited = pressed.elapsed();
+    assert!(waited >= KEY_WAIT_LIMIT, "{waited:?}");
+    std::thread::sleep(LATE);
+    assert!(session.inserted().is_empty());
+    assert_eq!(session.verdicts(), vec![Verdict::Replay]);
+    session.finish();
+}
+
+#[test]
+fn a_composing_field_gets_no_suggestion_and_keeps_its_tab() {
+    let session = start(Answer::NOW, true);
+    session.press(FIRST_BINDING);
+    assert_eq!(session.released(), Verdict::Replay);
+    std::thread::sleep(LATE);
+    let seen = session.seen();
+    assert!(!seen.iter().any(|seen| matches!(seen, Seen::Shown(..))));
+    assert!(
+        !seen
+            .iter()
+            .any(|seen| matches!(seen, Seen::Registered(_, chord) if *chord == session.accept))
+    );
+    assert!(session.inserted().is_empty());
+    session.finish();
+}
+
+#[test]
+fn composing_that_starts_under_a_suggestion_hides_it_and_hands_the_tab_back() {
+    let session = start(Answer::NOW, false);
+    let id = session.accept_id();
+    session.wait_for(|seen| matches!(seen, Seen::Shown(..)).then_some(()));
+    session.composing.store(true, Ordering::SeqCst);
+    session.press(id);
+    assert_eq!(session.released(), Verdict::Replay);
+    session.wait_for(|seen| (*seen == Seen::Unregistered(id)).then_some(()));
+    assert!(session.seen().contains(&Seen::Hidden));
+    assert!(session.inserted().is_empty());
     session.finish();
 }

@@ -25,6 +25,14 @@ Pith is not notarized: that needs a paid Apple developer account.
 
 There is no settings window and no hot reload yet: Open settings opens `config.toml`, and edits apply the next time Pith starts. These settings do nothing on macOS yet, and Pith says so in `pith.log` and in one notice at start when you have turned any of them on: `dictation`, `ask`, `recent_work`, `about_you`, `long_memory`, `memory_meaning`, `fact_check`, `source_calendar`, `source_outlook`, `source_thunderbird`. `typo_fix`, `expand_notes` and `hide_from_capture` default to on and also do nothing here, so the suggestion is visible in screen sharing.
 
+## Input methods
+
+Pith treats a field as composing, so it shows nothing and leaves Tab to the input method, while the field reports marked text (`AXTextInputMarkedRange`), which AppKit text views and Safari do. Chromium, Electron and Java apps do not answer that question. In them Pith falls back to the selected input source: while it is an input method mode (Pinyin, Kana, Hangul and similar) other than the Roman sub-mode of a Japanese input method, Pith stays quiet for the whole time, even between words. A plain keyboard layout, including Devanagari layouts, never counts as composing.
+
+## Accept key wait
+
+A held accept key waits for a fresh read of the field: three times the last read time, at least 400 ms and at most 1,000 ms. If the read has not come by then the key goes to the app and the suggestion is not inserted.
+
 ## Keys
 
 Tab, Right, Esc, Space and the function keys sit at the same place on every keyboard. A letter in a key such as `Ctrl+J` is looked up in the current keyboard layout (the ASCII capable one, like the system shortcuts), so it is the key labelled J on Dvorak or AZERTY. If the lookup fails, the US positions are used. Digits keep their US positions. The paste that inserts a suggestion into a field that refuses the direct insert uses the same lookup for the V key.

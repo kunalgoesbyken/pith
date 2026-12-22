@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -20,9 +21,17 @@ const TYPED: &str = "good morning every wor";
 const FIELD: u64 = 7;
 const WAIT: Duration = Duration::from_secs(20);
 const ACCEPT_RACE: Duration = Duration::from_millis(400);
+const QUIET: Duration = Duration::from_millis(800);
+const BOX: Rect = Rect {
+    x: 80,
+    y: 150,
+    width: 400,
+    height: 120,
+};
 
 struct TextBox {
     typed: String,
+    marked: bool,
 }
 
 impl Focused for TextBox {
@@ -67,7 +76,11 @@ impl Focused for TextBox {
     }
 
     fn element(&self) -> Option<Rect> {
-        None
+        Some(BOX)
+    }
+
+    fn composing(&self) -> bool {
+        self.marked
     }
 
     fn has_selection(&self) -> bool {
@@ -85,6 +98,7 @@ impl Focused for TextBox {
 
 struct Desk {
     typed: Arc<Mutex<String>>,
+    marked: Arc<AtomicBool>,
 }
 
 impl Accessibility for Desk {
@@ -97,6 +111,7 @@ impl Accessibility for Desk {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .clone(),
+            marked: self.marked.load(Ordering::SeqCst),
         })
     }
 
@@ -123,7 +138,7 @@ impl Accessibility for Desk {
 
 #[derive(Default)]
 struct Observed {
-    shown: Mutex<Vec<Vec<String>>>,
+    shown: Mutex<Vec<(Vec<String>, Option<Rect>)>>,
     released: Mutex<Vec<(Verdict, u32)>>,
 }
 
@@ -167,12 +182,18 @@ impl KeyCapture for Keys {
 struct Screen(Arc<Observed>);
 
 impl Presenter for Screen {
-    fn show(&mut self, cuts: &[String], _placement: Placement, _style: &TextStyle) -> Drawn {
+    fn show(
+        &mut self,
+        cuts: &[String],
+        _placement: Placement,
+        _style: &TextStyle,
+        field: Option<Rect>,
+    ) -> Drawn {
         self.0
             .shown
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .push(cuts.to_vec());
+            .push((cuts.to_vec(), field));
         Drawn::Shown(0)
     }
 
@@ -227,9 +248,18 @@ fn wait_for(what: &str, ready: impl Fn() -> bool) {
     }
 }
 
-#[test]
-fn a_mac_field_is_read_suggested_and_filled_by_tab_through_the_shared_loop() {
+struct Loop {
+    typed: Arc<Mutex<String>>,
+    marked: Arc<AtomicBool>,
+    observed: Arc<Observed>,
+    table: Arc<Table<MacLayout>>,
+    driver: Inbox,
+    looped: std::thread::JoinHandle<Result<(), Fault>>,
+}
+
+fn start(marked: bool) -> Loop {
     let typed = Arc::new(Mutex::new(TYPED.to_string()));
+    let marked = Arc::new(AtomicBool::new(marked));
     let observed = Arc::new(Observed::default());
     let table = Arc::new(Table::new(MacLayout));
     let config = Config {
@@ -239,16 +269,16 @@ fn a_mac_field_is_read_suggested_and_filled_by_tab_through_the_shared_loop() {
     let (inbox, inbound) = Inbox::channel();
     let driver = inbox.clone();
     let looped = {
-        let (typed, observed, table, config) = (
+        let (typed, marked, observed, table) = (
             typed.clone(),
+            marked.clone(),
             observed.clone(),
             table.clone(),
-            config.clone(),
         );
         std::thread::spawn(move || {
             let reports = inbox.clone();
             let fields = PollingFields::spawn(
-                move || Desk { typed },
+                move || Desk { typed, marked },
                 config.clone(),
                 0,
                 move |report| reports.post(Inbound::Report(report)),
@@ -272,43 +302,74 @@ fn a_mac_field_is_read_suggested_and_filled_by_tab_through_the_shared_loop() {
             run(config, ports, inbox, inbound, options)
         })
     };
-    wait_for("a suggestion on screen", || {
-        !observed
+    Loop {
+        typed,
+        marked,
+        observed,
+        table,
+        driver,
+        looped,
+    }
+}
+
+impl Loop {
+    fn shown(&self) -> Vec<(Vec<String>, Option<Rect>)> {
+        self.observed
             .shown
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .is_empty()
-    });
-    assert_eq!(
-        observed
-            .shown
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)[0]
-            .first()
-            .map(String::as_str),
-        Some(COMPLETION)
-    );
-    wait_for("Tab to be taken over", || table.holds(TAB));
+            .clone()
+    }
+
+    fn finish(self) {
+        self.driver.post(Inbound::Quit);
+        assert!(self.looped.join().is_ok_and(|outcome| outcome.is_ok()));
+    }
+}
+
+#[test]
+fn a_mac_field_is_read_suggested_and_filled_by_tab_through_the_shared_loop() {
+    let session = start(false);
+    wait_for("a suggestion on screen", || !session.shown().is_empty());
+    let (cuts, field) = session.shown()[0].clone();
+    assert_eq!(cuts.first().map(String::as_str), Some(COMPLETION));
+    assert_eq!(field, Some(BOX));
+    wait_for("Tab to be taken over", || session.table.holds(TAB));
     std::thread::sleep(ACCEPT_RACE);
-    driver.post(Inbound::Key(Stroke {
+    session.driver.post(Inbound::Key(Stroke {
         keycode: TAB,
         state: 0,
         time: 1,
     }));
     wait_for("the text to be inserted", || {
-        typed
+        session
+            .typed
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .as_str()
             == "good morning every world"
     });
     wait_for("Tab to be given up", || {
-        observed
+        session
+            .observed
             .released
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .contains(&(Verdict::Consume, TAB))
     });
-    driver.post(Inbound::Quit);
-    assert!(looped.join().is_ok_and(|outcome| outcome.is_ok()));
+    session.finish();
+}
+
+#[test]
+fn a_mac_field_with_marked_text_is_left_alone_until_the_text_is_committed() {
+    let session = start(true);
+    std::thread::sleep(QUIET);
+    assert!(session.shown().is_empty());
+    assert!(!session.table.holds(TAB));
+    session.marked.store(false, Ordering::SeqCst);
+    wait_for("a suggestion once nothing is marked", || {
+        !session.shown().is_empty()
+    });
+    wait_for("Tab to be taken over", || session.table.holds(TAB));
+    session.finish();
 }

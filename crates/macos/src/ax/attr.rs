@@ -18,6 +18,7 @@ pub(crate) const WINDOW: &str = "AXWindow";
 pub(crate) const TITLE: &str = "AXTitle";
 pub(crate) const STRING_FOR_RANGE: &str = "AXStringForRange";
 pub(crate) const BOUNDS_FOR_RANGE: &str = "AXBoundsForRange";
+pub(crate) const MARKED_RANGE: &str = "AXTextInputMarkedRange";
 pub(crate) const MANUAL_ACCESSIBILITY: &str = "AXManualAccessibility";
 pub(crate) const SECURE_SUBROLE: &str = "AXSecureTextField";
 pub(crate) const TEXT_ROLES: [&str; 3] = ["AXTextField", "AXTextArea", "AXComboBox"];
@@ -38,6 +39,39 @@ pub(crate) fn copy(element: &AXUIElement, name: &str) -> Option<CFRetained<CFTyp
         return None;
     }
     NonNull::new(out.cast_mut()).map(|raw| unsafe { CFRetained::from_raw(raw) })
+}
+
+pub(crate) enum Marked {
+    Text,
+    Nothing,
+    Unknown,
+}
+
+pub(crate) fn marked(element: &AXUIElement) -> Marked {
+    let key = CFString::from_str(MARKED_RANGE);
+    let mut out: *const CFType = null();
+    let error = unsafe { element.copy_attribute_value(&key, NonNull::from(&mut out)) };
+    if error == AXError::NoValue {
+        return Marked::Nothing;
+    }
+    if error != AXError::Success {
+        return Marked::Unknown;
+    }
+    let length = NonNull::new(out.cast_mut())
+        .map(|raw| unsafe { CFRetained::from_raw(raw) })
+        .and_then(|value| {
+            let empty = CFRange {
+                location: 0,
+                length: 0,
+            };
+            unwrap(&value, AXValueType::CFRange, empty)
+        })
+        .map_or(0, |range| range.length);
+    if length > 0 {
+        Marked::Text
+    } else {
+        Marked::Nothing
+    }
 }
 
 fn copy_parameterized(

@@ -112,7 +112,7 @@ fn tell_once(app: &str, told: &Mutex<HashSet<String>>) {
 
 fn withhold_paste_only(report: Report, told: &Mutex<HashSet<String>>) -> Report {
     match report {
-        Report::Reading(Reading::Field(field), served) if APPS.inserts_by_paste(&field.app) => {
+        Report::Reading(Reading::Field(field, _), served) if APPS.inserts_by_paste(&field.app) => {
             tell_once(&field.app, told);
             Report::Reading(Reading::Nothing, served)
         }

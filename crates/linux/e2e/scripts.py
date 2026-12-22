@@ -17,6 +17,10 @@ CARET_TOP = 60
 CARET_HEIGHT = 20
 INK_THRESHOLD = 0.9
 WINDOW_TITLE = "pith-gtk3-entry"
+NARROW_WIDTH = 160
+EDGE = 12
+LONG_TEXT = " thank you for your patience while we look into this and get back to you soon"
+INK_STRONG = 0.6
 
 
 def darkest(window):
@@ -57,6 +61,50 @@ def render(ghost_binary, label, text, field):
         process.wait()
 
 
+def stays_inside(ghost_binary, field):
+    box = {
+        "x": field["x"],
+        "y": field["y"],
+        "width": NARROW_WIDTH,
+        "height": field["height"],
+    }
+    beside = {
+        "x": field["x"] + NARROW_WIDTH + EDGE,
+        "y": field["y"] + EDGE,
+        "width": field["width"] - NARROW_WIDTH - 2 * EDGE,
+        "height": field["height"] - 2 * EDGE,
+    }
+    caret = f"{field['x'] + CARET_OFFSET},{field['y'] + CARET_TOP},1,{CARET_HEIGHT}"
+    process = subprocess.Popen(
+        [
+            ghost_binary,
+            "inline",
+            caret,
+            "--field",
+            f"{box['x']},{box['y']},{box['width']},{box['height']}",
+            LONG_TEXT,
+        ],
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        ready = process.stderr.readline().strip() == READY_LINE
+        window = wait_for(ghost, GHOST_SECONDS) if ready else None
+        screenshot("script-narrow-field")
+        inside = darkest(box) if window else None
+        outside = darkest(beside) if window else None
+        return (
+            "ghost stays inside the text box",
+            window is not None
+            and inside < INK_STRONG
+            and outside > INK_STRONG,
+            f"ghost {window} darkest inside {inside} beside the box {outside}",
+        )
+    finally:
+        process.kill()
+        process.wait()
+
+
 def main():
     inject.require_ci()
     parser = argparse.ArgumentParser()
@@ -69,6 +117,7 @@ def main():
         field = harness.find_window(WINDOW_TITLE)
         for label, text in SAMPLES.items():
             rows.append(("Shaping", *render(options.ghost, label, text, field)))
+        rows.append(("Text box", *stays_inside(options.ghost, field)))
     finally:
         app.kill()
         app.wait()

@@ -8,8 +8,11 @@ mod ghost {
     const READY_LINE: &str = "shown";
     const OPACITY_PERCENT: u8 = 60;
 
+    const FIELD_FLAG: &str = "--field";
+
     struct Options {
         placement: Placement,
+        field: Option<Rect>,
         cuts: Vec<String>,
     }
 
@@ -38,9 +41,17 @@ mod ghost {
             "anchored" => Placement::Anchored(target),
             other => return Err(format!("unknown placement {other}")),
         };
+        let mut rest = args.peekable();
+        let field = match rest.next_if_eq(FIELD_FLAG) {
+            Some(_) => Some(rect(
+                &rest.next().ok_or("needs x,y,width,height after --field")?,
+            )?),
+            None => None,
+        };
         Ok(Options {
             placement,
-            cuts: args.collect(),
+            field,
+            cuts: rest.collect(),
         })
     }
 
@@ -59,7 +70,12 @@ mod ghost {
                 return ExitCode::FAILURE;
             }
         };
-        match overlay.show(&options.cuts, options.placement, &TextStyle::default()) {
+        match overlay.show(
+            &options.cuts,
+            options.placement,
+            &TextStyle::default(),
+            options.field,
+        ) {
             Drawn::Shown(_) => eprintln!("{READY_LINE}"),
             Drawn::Nothing => return ExitCode::FAILURE,
         }

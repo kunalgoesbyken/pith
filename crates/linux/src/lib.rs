@@ -8,6 +8,7 @@ mod bounded;
 mod e2e;
 mod error;
 mod host;
+mod input_method;
 mod keysym;
 mod run;
 mod wayland;

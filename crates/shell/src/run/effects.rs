@@ -118,7 +118,7 @@ impl App {
                     style,
                     source,
                 } => {
-                    let outcome = self.presenter.show(&cuts, placement, &style);
+                    let outcome = self.presenter.show(&cuts, placement, &style, self.field);
                     self.effects
                         .observer
                         .observe_shown(outcome, cuts, placement, style, source);

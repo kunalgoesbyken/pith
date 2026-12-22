@@ -1,5 +1,5 @@
 use pith_core::{
-    Completion, Event, FieldSnapshot, MODEL_READY_NOTICE, Model, log, model_failed_notice,
+    Completion, Event, FieldSnapshot, MODEL_READY_NOTICE, Model, Rect, log, model_failed_notice,
 };
 use pith_infer::Stage;
 
@@ -40,10 +40,11 @@ impl App {
     }
 
     fn reading(&mut self, reading: Reading, served: Option<u64>) {
-        let snapshot: Option<FieldSnapshot> = match reading {
-            Reading::Field(field) => Some(*field),
-            Reading::Nothing => None,
+        let (snapshot, field): (Option<FieldSnapshot>, Option<Rect>) = match reading {
+            Reading::Field(snapshot, field) => (Some(*snapshot), field),
+            Reading::Nothing => (None, None),
         };
+        self.field = field;
         self.current.set(snapshot.as_ref().map(|field| Target {
             field_id: field.field_id,
             app: field.app.clone(),

@@ -105,6 +105,7 @@ pub(crate) async fn read(
     config: &Config,
     works: &[Rect],
     space: Space,
+    composing: bool,
 ) -> Result<Reading, AtspiError> {
     let target = focus.target.clone();
     let node = target.as_accessible_proxy(connection).await?;
@@ -132,10 +133,8 @@ pub(crate) async fn read(
         .as_ref()
         .is_some_and(|text| text.before.ends_with(LINE_BREAKS));
     let rect = caret::rect(&text, view.caret, view.count, previous_breaks_line, space).await;
-    let element = match rect {
-        Some(_) => None,
-        None => caret::element(&node, space).await,
-    };
+    let element = caret::element(&node, space).await;
+    let anchor = rect.is_none().then_some(element).flatten();
     let window_title = title_unless_redacted(connection, &target, redacted).await;
     let field = field_id(&target);
     let nearby = if redacted || !config.uses_nearby() {
@@ -149,7 +148,7 @@ pub(crate) async fn read(
         let key = (field, window_title.clone());
         nearby::cues(connection, &mut focus.nearby, &target, key, before_empty).await
     };
-    Ok(Reading::Field(Box::new(FieldSnapshot::from_parts(
+    let snapshot = FieldSnapshot::from_parts(
         config,
         FieldParts {
             field_id: field,
@@ -158,13 +157,14 @@ pub(crate) async fn read(
             surrounding: view.surrounding,
             has_selection: caret::has_selection(&text).await,
             is_password,
-            composing: false,
+            composing,
             private_window: false,
             language: None,
-            placement: place(rect, element, works),
+            placement: place(rect, anchor, works),
             style: style::read(&text, view.caret).await,
             after_color: None,
             nearby,
         },
-    ))))
+    );
+    Ok(Reading::Field(Box::new(snapshot), element))
 }

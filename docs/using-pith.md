@@ -31,7 +31,7 @@ On Windows, Pith's suggestions and windows are hidden from screen capture by def
 - It works only while the Desktop Window Manager draws the desktop, and it does not stop someone from photographing your screen.
 - Settings and the welcome window are hidden too, because they can show saved Memory sentences and the practice text. The tray menu is not hidden.
 - Turn it off if you record demos of Pith itself.
-- Linux (X11) has no way to exclude one window from a capture, so the setting does nothing there.
+- Linux (X11 and Wayland) and macOS have no way to exclude one window from a capture, so the setting does nothing there.
 
 ## First run
 
@@ -68,7 +68,7 @@ On Windows, press the force-trigger key (Ctrl+Shift+Space) at the end of a short
 - Nothing is invented. The model is asked to write the same message out, but a small model adds details. Pith drops the result when it contains a number that is not in your line, a number you wrote that it left out, a word of yours (after your abbreviations are written out, so `lmk` counts as `let me know`) that has no match in the result, or a word in the result that is not in your line and is not a small linking word such as `the`, `is` or `you`. `mtg tmrw ok?` can become `Can we meet tomorrow?` but never gains `at 3 PM`, and `btw deploy is done, lmk if u r free` never gains `Let me know if you want any changes`. When the check rejects the model's text, Pith asks the model again for a normal suggestion at the caret, as the key does on any other line.
 - It needs text only before the caret on that line (nothing after it), no selection, and an app Pith may read. Password fields, blocked apps and pauses apply as for suggestions. It is only asked for with the force-trigger key, so typing is not slowed down.
 - It uses the same model and the same nearby text as a reply, but not Recent work, About you, Memory or Your style, because those could add details that are not in your line.
-- The Write out rough notes toggle in Settings, General, or `expand_notes = false`, turns it off. It is always off on Linux, where Pith cannot replace text.
+- The Write out rough notes toggle in Settings, General, or `expand_notes = false`, turns it off. It is always off on Linux and macOS, where Pith cannot replace text.
 
 ## Dictation
 

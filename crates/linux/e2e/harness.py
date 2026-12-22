@@ -215,6 +215,17 @@ def typing_rows(app, probe, window, multiline, caret_rect):
             table.record(
                 "caret rect near the window", inside(window, typed), short(typed)
             )
+            box = typed["field"]
+            rect = caret(typed)
+            table.record(
+                "text box holds the caret",
+                None
+                if box is None
+                else rect is not None
+                and box["x"] <= rect["x"] <= box["x"] + box["width"]
+                and box["y"] <= rect["y"] <= box["y"] + box["height"],
+                f"field {box} caret {rect}",
+            )
             start = caret(typed)["x"] if caret(typed) else 0
             table.step(
                 "caret follows typing",

@@ -5,6 +5,7 @@ use pith_shell::macos::MacLayout;
 use pith_shell::{Accessibility, Focused, Geometry, Layout};
 
 use crate::ax::Ax;
+use crate::input_source;
 use crate::keyboard::typed_key;
 use crate::{consent, events};
 
@@ -27,6 +28,11 @@ pub fn probe() -> String {
         "input monitoring allowed: {}",
         consent::listen_allowed()
     );
+    let _ = writeln!(
+        report,
+        "input source builds words: {}",
+        input_source::composes()
+    );
     for letter in SAMPLE_LETTERS {
         let _ = writeln!(
             report,
@@ -40,6 +46,8 @@ pub fn probe() -> String {
             let _ = writeln!(report, "focused field: app {:?}", field.app());
             let _ = writeln!(report, "focused field: role {:?}", field.role());
             let _ = writeln!(report, "focused field: caret {:?}", field.position());
+            let _ = writeln!(report, "focused field: composing {}", field.composing());
+            let _ = writeln!(report, "focused field: box {:?}", field.element());
             let _ = writeln!(
                 report,
                 "focused field: characters before the caret {:?}",

@@ -27,7 +27,7 @@ impl Settling {
         if changed {
             self.left = SETTLE_RETRIES;
         }
-        let unplaced = matches!(reading, Reading::Field(field) if field.placement.is_none());
+        let unplaced = matches!(reading, Reading::Field(field, _) if field.placement.is_none());
         self.due = ((unplaced || loss_pending) && self.left > 0).then(|| {
             self.left -= 1;
             Instant::now() + SETTLE_DELAY

@@ -48,7 +48,13 @@ pub trait Backdrop {
 }
 
 pub trait Presenter {
-    fn show(&mut self, cuts: &[String], placement: Placement, style: &TextStyle) -> Drawn;
+    fn show(
+        &mut self,
+        cuts: &[String],
+        placement: Placement,
+        style: &TextStyle,
+        field: Option<Rect>,
+    ) -> Drawn;
     fn hide(&mut self);
 }
 
@@ -96,7 +102,13 @@ impl Presenter for Overlay {
         }
     }
 
-    fn show(&mut self, cuts: &[String], placement: Placement, style: &TextStyle) -> Drawn {
+    fn show(
+        &mut self,
+        cuts: &[String],
+        placement: Placement,
+        style: &TextStyle,
+        field: Option<Rect>,
+    ) -> Drawn {
         let translucent = self.canvas.has_alpha() && self.monitors.compositing();
         let form = Form::of(placement, translucent);
         let Some(monitor) = self.monitors.nearest(form.target()) else {
@@ -108,7 +120,7 @@ impl Presenter for Overlay {
         let surface = Surface {
             work: monitor.work,
             scale: monitor.scale,
-            field: None,
+            field,
             line_height: font.line_height(),
             measure: &measure,
             elevated: translucent,

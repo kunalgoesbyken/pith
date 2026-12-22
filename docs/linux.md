@@ -24,6 +24,7 @@ Every file is on the GitHub release, listed in `SHA256SUMS`, and each one has a 
 ## Behaviour
 
 - **Reads text** through AT-SPI from the focused field. The accessibility bus delivers focus, caret and selection events from every app, but they carry object references and no text. While `nearby_context` is on (the default) Pith also reads the label and the text of the fields and messages next to the focused field, for example the question above a reply box. It never does that for a password field, a blocked app or a remote URL, and it never reads the text of a field in another window. Set `nearby_context = false` to read the focused field only.
+- **Waits for the read when you press an accept key.** A held key waits for a fresh read of the field: three times the last read time, at least 400 ms and at most 1,000 ms. If the read has not come by then the key goes to the app and the suggestion is not inserted, so the app never gets both a Tab and the suggestion.
 - **Captures the accept keys and Esc** with an X key grab only while a suggestion is shown, plus the force-suggestion chord while a field Pith may read is focused. A key it does not act on is handed back to the app unchanged; if Pith does not answer within 150 ms the key goes to the app.
 - **Draws** the suggestion in an override-redirect window that never takes the focus or the mouse. With a compositing manager it is inline at the caret, in the field's font and colour at reduced opacity. Without one it is a pill below the caret.
 - **Inserts** through the accessibility interface. It falls back to the clipboard only when the field has no editable text interface or refuses the insert. Once a field has accepted an insert Pith never pastes, even if the text cannot be confirmed; it re-reads the field once and takes whatever is there. Firefox, Thunderbird, LibreWolf and Tor Browser accept the insert call but ignore it, so Pith pastes in them from the start. Before either path Pith checks that the focused field and app are still the ones the suggestion was made for.
@@ -48,7 +49,8 @@ Known gaps:
 
 - No settings window yet; no battery-saver pause, and no rival-tool detection on Linux.
 - GTK 4 does not report the caret position, so there is no placement in GTK 4 fields.
-- The inline ghost wraps against the monitor, not the field.
+- The inline ghost wraps at the right edge of the text box and stops at its bottom, when the app reports the box. Wrapped lines start at the box edge, not at its inner padding.
+- Pith cannot see whether an input method has text open. IBus and Fcitx5 hand the pre-edit text to the app over the app's own connection, on X11 and on Wayland alike, so no other program can read it. Pith therefore asks which input method is active. While it is an IBus engine whose name does not start with `xkb:`, or a Fcitx5 method whose name does not start with `keyboard-`, Pith treats the field as composing: it shows nothing and leaves Tab to the input method, for the whole time that method is selected, even between words. Switch to a plain keyboard layout and Pith suggests again. IBus is found through `IBUS_ADDRESS` or the `ibus address` command, Fcitx5 on the session bus. Fcitx 4, SCIM, uim and an IBus that a sandbox hides are not detected, and Pith behaves as if no input method were there.
 
 ## Wayland
 

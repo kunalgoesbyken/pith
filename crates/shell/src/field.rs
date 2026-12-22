@@ -1,10 +1,10 @@
 use std::fmt;
 
-use pith_core::{Config, FieldSnapshot};
+use pith_core::{Config, FieldSnapshot, Rect};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Reading {
-    Field(Box<FieldSnapshot>),
+    Field(Box<FieldSnapshot>, Option<Rect>),
     Nothing,
 }
 
@@ -53,6 +53,9 @@ pub trait Fields {
     fn refresh(&self);
     fn insert(&self, text: String, target: Target);
     fn set_config(&self, config: &Config);
+    fn read_ms(&self) -> u64 {
+        0
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,4 +1,6 @@
 use std::pin::pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -20,6 +22,7 @@ use super::insert::insert;
 use super::settle::Settling;
 use crate::bounded::{Bounded, STARTUP_DEADLINE, bounded, stop_requested, within};
 use crate::error::ReaderError;
+use crate::input_method::InputMethod;
 use pith_shell::{
     Command, Fault, Fields, Frames, Held, InsertError, Inserted, Monitors, Pending, Quit, Reading,
     Report, Target,
@@ -32,6 +35,7 @@ const SPAWN_POLL: Duration = Duration::from_millis(100);
 pub type ReportCallback = Box<dyn Fn(Result<Report, Fault>) + Send>;
 
 pub struct Reader {
+    read_ms: Arc<AtomicU64>,
     stop: Sender<()>,
     commands: Sender<Command>,
     thread: Option<JoinHandle<()>>,
@@ -48,6 +52,7 @@ struct Setup {
     desktop: Box<dyn Monitors + Send>,
     frames: Option<Box<dyn Frames + Send>>,
     held: Held,
+    read_ms: Arc<AtomicU64>,
 }
 
 struct Session {
@@ -57,6 +62,7 @@ struct Session {
     desktop: Box<dyn Monitors + Send>,
     frames: Option<Box<dyn Frames + Send>>,
     held: Held,
+    read_ms: Arc<AtomicU64>,
 }
 
 enum Exit {
@@ -89,6 +95,8 @@ impl Reader {
             stopped,
             commands: received,
         };
+        let read_ms = Arc::new(AtomicU64::new(0));
+        let timing = read_ms.clone();
         let thread = std::thread::Builder::new()
             .name("pith-atspi".into())
             .spawn(move || {
@@ -100,6 +108,7 @@ impl Reader {
                         desktop,
                         frames,
                         held,
+                        read_ms: timing,
                     },
                     ready,
                     on_report,
@@ -111,6 +120,7 @@ impl Reader {
             match started.recv_timeout(SPAWN_POLL) {
                 Ok(Ok(())) => {
                     return Ok(Self {
+                        read_ms,
                         stop,
                         commands,
                         thread: Some(thread),
@@ -153,6 +163,10 @@ impl Fields for Reader {
     fn set_config(&self, config: &Config) {
         let _ = self.commands.try_send(Command::config(config));
     }
+
+    fn read_ms(&self) -> u64 {
+        self.read_ms.load(Ordering::Relaxed)
+    }
 }
 
 impl Drop for Reader {
@@ -182,6 +196,7 @@ impl Session {
             desktop,
             frames,
             held,
+            read_ms,
         } = setup;
         let lease = Lease::acquire(consent).await?;
         match within(STARTUP_DEADLINE, connect()).await {
@@ -192,6 +207,7 @@ impl Session {
                 desktop,
                 frames,
                 held,
+                read_ms,
             }),
             Some(Err(error)) => {
                 lease.release().await;
@@ -210,6 +226,7 @@ impl Session {
         let mut tracker = Tracker::default();
         let mut last: Option<Reading> = None;
         let mut settling = Settling::new();
+        let mut method = InputMethod::default();
         let mut config = self.config.clone();
         loop {
             let mut pending = Pending::default();
@@ -285,7 +302,23 @@ impl Session {
                         Some(frames) => Space::Window(frames.focused()),
                         None => Space::Screen,
                     };
-                    match snapshot(bus, &control.stopped, focus, &config, &works, space).await {
+                    let started = Instant::now();
+                    let composing = method.composes(pending.served.is_some()).await;
+                    let reading = snapshot(
+                        bus,
+                        &control.stopped,
+                        focus,
+                        &config,
+                        &works,
+                        space,
+                        composing,
+                    )
+                    .await;
+                    self.read_ms.store(
+                        u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+                        Ordering::Relaxed,
+                    );
+                    match reading {
                         Some(reading) => reading,
                         None => return Exit::Stopped,
                     }
@@ -309,9 +342,10 @@ async fn snapshot(
     config: &Config,
     works: &[pith_core::Rect],
     space: Space,
+    composing: bool,
 ) -> Option<Reading> {
     for _ in 0..READ_ATTEMPTS {
-        match bounded(stopped, read(bus, focus, config, works, space)).await {
+        match bounded(stopped, read(bus, focus, config, works, space, composing)).await {
             Bounded::Done(Ok(reading)) => return Some(reading),
             Bounded::Done(Err(error)) => log(&format!("atspi read failed: {error}")),
             Bounded::TimedOut => log("atspi read timed out"),

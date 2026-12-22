@@ -1,15 +1,13 @@
 use std::ptr::NonNull;
-use std::sync::mpsc;
 use std::time::Duration;
 
-use objc2::MainThreadMarker;
 use objc2_core_foundation::{CFData, CFRetained, CFString, CFType};
 use objc2_core_graphics::{CGEventSource, CGEventSourceStateID};
 use pith_core::{Chord, Key};
 use pith_shell::Layout;
 use pith_shell::macos::MacLayout;
 
-use crate::main_thread::later;
+use crate::main_thread::call;
 
 const KEY_CODE_COUNT: u16 = 128;
 const DISPLAY_ACTION: u16 = 3;
@@ -21,7 +19,7 @@ const WAIT: Duration = Duration::from_millis(500);
 #[link(name = "Carbon", kind = "framework")]
 unsafe extern "C" {
     fn TISCopyCurrentASCIICapableKeyboardInputSource() -> *mut CFType;
-    fn TISGetInputSourceProperty(source: *mut CFType, key: &CFString) -> *const CFData;
+    pub(crate) fn TISGetInputSourceProperty(source: *mut CFType, key: &CFString) -> *const CFType;
     static kTISPropertyUnicodeKeyLayoutData: &'static CFString;
     fn UCKeyTranslate(
         layout: *const u8,
@@ -70,7 +68,7 @@ fn lookup(wanted: char) -> Option<u32> {
             kTISPropertyUnicodeKeyLayoutData,
         )
     };
-    let layout = unsafe { data.as_ref() }?.byte_ptr();
+    let layout = unsafe { data.cast::<CFData>().as_ref() }?.byte_ptr();
     let events = CGEventSource::new(CGEventSourceStateID::HIDSystemState);
     let keyboard = CGEventSource::keyboard_type(events.as_deref());
     (0..KEY_CODE_COUNT)
@@ -79,14 +77,7 @@ fn lookup(wanted: char) -> Option<u32> {
 }
 
 pub(crate) fn typed_key(wanted: char) -> Option<u32> {
-    if MainThreadMarker::new().is_some() {
-        return lookup(wanted);
-    }
-    let (sender, receiver) = mpsc::channel();
-    later(move |_| {
-        let _ = sender.send(lookup(wanted));
-    });
-    receiver.recv_timeout(WAIT).ok().flatten()
+    call(WAIT, move || lookup(wanted)).flatten()
 }
 
 #[derive(Clone, Copy, Default)]

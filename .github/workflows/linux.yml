@@ -66,6 +66,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends
           xvfb xdotool x11-utils openbox dbus-x11 at-spi2-core
           python3-gi gir1.2-gtk-3.0 gir1.2-gtk-4.0
+          ibus ibus-hangul fcitx5 fcitx5-hangul
       - run: cargo build --locked -p pith-linux --example probe --features e2e
       - name: GTK 4
         run: sh crates/linux/e2e/session.sh crates/linux/e2e/harness.py --ci-runner --probe target/debug/examples/probe --target gtk4
@@ -75,6 +76,12 @@ jobs:
       - name: Firefox
         if: ${{ !cancelled() }}
         run: sh crates/linux/e2e/session.sh crates/linux/e2e/harness.py --ci-runner --probe target/debug/examples/probe --target firefox
+      - name: IBus input method
+        if: ${{ !cancelled() }}
+        run: sh crates/linux/e2e/session.sh crates/linux/e2e/ime.py --ci-runner --probe target/debug/examples/probe --method ibus
+      - name: Fcitx5 input method
+        if: ${{ !cancelled() }}
+        run: sh crates/linux/e2e/session.sh crates/linux/e2e/ime.py --ci-runner --probe target/debug/examples/probe --method fcitx
 
   app:
     runs-on: ubuntu-24.04

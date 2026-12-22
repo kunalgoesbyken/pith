@@ -1,3 +1,5 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -42,6 +44,7 @@ pub trait Accessibility {
 }
 
 pub struct PollingFields {
+    read_ms: Arc<AtomicU64>,
     commands: Sender<Command>,
     thread: Option<JoinHandle<()>>,
     finished: Receiver<()>,
@@ -73,6 +76,7 @@ fn serve<A: Accessibility>(
     mut config: Config,
     own_pid: u32,
     commands: Receiver<Command>,
+    read_ms: &AtomicU64,
     on_report: impl Fn(Result<Report, Fault>),
 ) {
     let mut last: Option<Reading> = None;
@@ -111,6 +115,7 @@ fn serve<A: Accessibility>(
             pending.forced = true;
             active_until = Instant::now() + ACTIVE_FOR;
         }
+        let started = Instant::now();
         let reading = match accessibility.focused() {
             Some(field) => {
                 if is_readable(&field, &config) {
@@ -121,6 +126,10 @@ fn serve<A: Accessibility>(
             }
             None => Reading::Nothing,
         };
+        read_ms.store(
+            u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            Ordering::Relaxed,
+        );
         let changed = last.as_ref() != Some(&reading);
         if changed || pending.forced || pending.served.is_some() {
             if changed {
@@ -141,14 +150,17 @@ impl PollingFields {
     ) -> Result<Self, Fault> {
         let (commands, received) = channel();
         let (done, finished) = channel();
+        let read_ms = Arc::new(AtomicU64::new(0));
+        let timing = read_ms.clone();
         let thread = std::thread::Builder::new()
             .name("pith-reader".into())
             .spawn(move || {
-                serve(make(), config, own_pid, received, on_report);
+                serve(make(), config, own_pid, received, &timing, on_report);
                 let _ = done.send(());
             })
             .map_err(|error| Fault::new(format!("reader thread: {error}")))?;
         Ok(Self {
+            read_ms,
             commands,
             thread: Some(thread),
             finished,
@@ -171,6 +183,10 @@ impl Fields for PollingFields {
 
     fn set_config(&self, config: &Config) {
         let _ = self.commands.send(Command::config(config));
+    }
+
+    fn read_ms(&self) -> u64 {
+        self.read_ms.load(Ordering::Relaxed)
     }
 }
 
