@@ -14,6 +14,14 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Starting Pith while it already runs no longer touches `pith.log`.
 - The home page download buttons now give the installer, `pith-setup.exe`, instead of the portable `pith.exe`, which does not update itself.
 - Docs: the network-call list in the verification guide now includes the search model, the speech model and the calendar address. The notices page covers llama.cpp and the search model, and a script writes the list of crates with their licences. The pause, battery saver, GPU and model-size details are corrected, and winget is removed until the package is accepted.
+- Changing the model no longer stops suggestions while the new one downloads. The old model keeps working until the new one is ready to load.
+- With your own server, a request that is out of date no longer holds up the next one.
+- Preparing one text box stops as soon as you move to another, so its first suggestion comes sooner.
+
+### Changed
+
+- Changing only the thread count or the context size reloads in about 0.2 seconds instead of 0.8, and changing only the idle unload time no longer reloads the model.
+- `context_chars` can be at most 20000.
 
 ## [0.4.4] - 2026-12-14
 

@@ -1,6 +1,7 @@
+use std::cell::Cell;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -34,11 +35,16 @@ pub struct Ready {
 }
 
 const RETRY_AFTER: Duration = Duration::from_secs(30);
+const PREPARE_POLL: Duration = Duration::from_millis(50);
+
+type Shared = Arc<Mutex<Prepare>>;
+type Prepared = Result<Backend, Failure>;
 
 pub struct Worker {
     jobs: Sender<Message>,
     latest: Arc<AtomicU64>,
     reloads: Arc<AtomicU64>,
+    arrivals: Arc<AtomicU64>,
     gate: Arc<Gate>,
     exited: Receiver<()>,
 }
@@ -53,24 +59,29 @@ impl Worker {
         let (jobs, rx) = channel();
         let latest = Arc::new(AtomicU64::new(0));
         let reloads = Arc::new(AtomicU64::new(0));
+        let arrivals = Arc::new(AtomicU64::new(0));
         let gate = Arc::new(Gate::default());
         let signals = Signals {
             latest: latest.clone(),
             reloads: reloads.clone(),
+            arrivals: arrivals.clone(),
             gate: gate.clone(),
         };
         let (alive, exited) = channel::<()>();
+        let prepare: Shared = Arc::new(Mutex::new(prepare));
         std::thread::Builder::new()
             .name("pith-infer".into())
             .spawn(move || {
                 let _alive = alive;
-                work(config, prepare, rx, signals, on_ready, on_done)
+                work(config, &prepare, rx, signals, on_ready, on_done);
+                drop(prepare.lock());
             })
             .expect("spawn inference thread");
         Self {
             jobs,
             latest,
             reloads,
+            arrivals,
             gate,
             exited,
         }
@@ -86,6 +97,7 @@ impl Worker {
     }
 
     fn send(&self, job: Job) {
+        self.arrivals.fetch_add(1, Ordering::SeqCst);
         let mut parking = self.gate.held();
         if !parking.loading {
             let _ = self.jobs.send(Message::Job(job));
@@ -101,6 +113,7 @@ impl Worker {
     pub fn reload(&self, config: Config) {
         self.latest.store(0, Ordering::SeqCst);
         let epoch = self.reloads.fetch_add(1, Ordering::SeqCst) + 1;
+        self.arrivals.fetch_add(1, Ordering::SeqCst);
         let _ = self.jobs.send(Message::Reload(Reload {
             config: Box::new(config),
             epoch,
@@ -194,21 +207,93 @@ enum Message {
 struct Signals {
     latest: Arc<AtomicU64>,
     reloads: Arc<AtomicU64>,
+    arrivals: Arc<AtomicU64>,
     gate: Arc<Gate>,
+}
+
+struct Handoff {
+    reload: Reload,
+    prepared: Option<Prepared>,
 }
 
 enum Exit {
     Unload,
     Closed,
     Reload(Reload),
+    Prepared(Prepared),
 }
 
 impl Exit {
-    fn reload(self) -> Option<Reload> {
+    fn handoff(self) -> Option<Handoff> {
         match self {
-            Self::Reload(reload) => Some(reload),
+            Self::Reload(reload) => Some(Handoff {
+                reload,
+                prepared: None,
+            }),
+            Self::Unload | Self::Closed | Self::Prepared(_) => None,
+        }
+    }
+}
+
+enum Course {
+    Unload,
+    Closed,
+    Switch(Reload, Prepared),
+}
+
+impl Course {
+    fn handoff(self) -> Option<Handoff> {
+        match self {
+            Self::Switch(reload, prepared) => Some(Handoff {
+                reload,
+                prepared: Some(prepared),
+            }),
             Self::Unload | Self::Closed => None,
         }
+    }
+}
+
+struct Ahead {
+    reload: Reload,
+    reloads: Arc<AtomicU64>,
+    answer: Receiver<Prepared>,
+    taken: bool,
+}
+
+impl Ahead {
+    fn start(prepare: &Shared, reload: Reload, reloads: &Arc<AtomicU64>) -> Self {
+        let (sent, answer) = channel();
+        let (config, epoch) = (reload.config.clone(), reload.epoch);
+        let (prepare, seen) = (prepare.clone(), reloads.clone());
+        std::thread::Builder::new()
+            .name("pith-prepare".into())
+            .spawn(move || {
+                let superseded = || seen.load(Ordering::SeqCst) != epoch;
+                let prepare = prepare.lock().unwrap_or_else(PoisonError::into_inner);
+                let _ = sent.send((*prepare)(&config, &superseded));
+            })
+            .expect("spawn model preparation thread");
+        Self {
+            reload,
+            reloads: reloads.clone(),
+            answer,
+            taken: false,
+        }
+    }
+
+    fn arrived(&mut self) -> Option<Prepared> {
+        if self.taken {
+            return None;
+        }
+        let prepared = match self.answer.try_recv() {
+            Ok(prepared) => prepared,
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => {
+                Err(Failure::once("preparing the model stopped unexpectedly"))
+            }
+        };
+        self.taken = true;
+        (self.reloads.load(Ordering::SeqCst) == self.reload.epoch).then_some(prepared)
     }
 }
 
@@ -226,30 +311,35 @@ fn next_job(rx: &Receiver<Message>) -> Result<Job, Exit> {
 fn serve(
     completer: &mut dyn Completer,
     rx: &Receiver<Message>,
-    latest: &AtomicU64,
+    signals: &Signals,
     on_done: &DoneCallback,
     idle: Option<Duration>,
     mut pending: Option<Job>,
+    mut ahead: Option<&mut Ahead>,
 ) -> Exit {
+    let latest = &signals.latest;
     loop {
         let mut job = match pending.take() {
             Some(job) => job,
             None => {
-                let message = match idle {
-                    Some(limit) => match rx.recv_timeout(limit) {
-                        Ok(message) => message,
-                        Err(RecvTimeoutError::Timeout) => return Exit::Unload,
-                        Err(RecvTimeoutError::Disconnected) => return Exit::Closed,
-                    },
-                    None => match rx.recv() {
-                        Ok(message) => message,
-                        Err(_) => return Exit::Closed,
-                    },
+                let message = match (&ahead, idle) {
+                    (Some(_), _) => rx.recv_timeout(PREPARE_POLL),
+                    (None, Some(limit)) => rx.recv_timeout(limit),
+                    (None, None) => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
                 };
                 match message {
-                    Message::Job(job) => job,
-                    Message::Unload => return Exit::Unload,
-                    Message::Reload(reload) => return Exit::Reload(reload),
+                    Ok(Message::Job(job)) => job,
+                    Ok(Message::Unload) if ahead.is_none() => return Exit::Unload,
+                    Ok(Message::Unload) => continue,
+                    Ok(Message::Reload(reload)) => return Exit::Reload(reload),
+                    Err(RecvTimeoutError::Timeout) => match ahead.as_mut() {
+                        Some(ahead) => match ahead.arrived() {
+                            Some(prepared) => return Exit::Prepared(prepared),
+                            None => continue,
+                        },
+                        None => return Exit::Unload,
+                    },
+                    Err(RecvTimeoutError::Disconnected) => return Exit::Closed,
                 }
             }
         };
@@ -257,7 +347,7 @@ fn serve(
         while let Ok(newer) = rx.try_recv() {
             match newer {
                 Message::Job(newer) => job = job.or_newer(newer, latest.load(Ordering::SeqCst)),
-                Message::Unload => unload = true,
+                Message::Unload => unload = ahead.is_none(),
                 Message::Reload(reload) => return Exit::Reload(reload),
             }
         }
@@ -272,11 +362,54 @@ fn serve(
             Job::Complete(..) => {}
             Job::Warm(request) => {
                 let at = latest.load(Ordering::SeqCst);
-                completer.warm(&request, &|| latest.load(Ordering::SeqCst) != at);
+                let seen = signals.arrivals.load(Ordering::SeqCst);
+                completer.warm(&request, &|| {
+                    latest.load(Ordering::SeqCst) != at
+                        || signals.arrivals.load(Ordering::SeqCst) != seen
+                });
             }
         }
         if unload {
             return Exit::Unload;
+        }
+        if let Some(prepared) = ahead.as_mut().and_then(|ahead| ahead.arrived()) {
+            return Exit::Prepared(prepared);
+        }
+    }
+}
+
+fn serve_through(
+    completer: &mut dyn Completer,
+    rx: &Receiver<Message>,
+    (signals, prepare): (&Signals, &Shared),
+    on_done: &DoneCallback,
+    idle: Option<Duration>,
+    pending: Option<Job>,
+) -> Course {
+    let mut ahead: Option<Ahead> = None;
+    let mut pending = pending;
+    loop {
+        let wait = if ahead.is_some() { None } else { idle };
+        match serve(
+            completer,
+            rx,
+            signals,
+            on_done,
+            wait,
+            pending.take(),
+            ahead.as_mut(),
+        ) {
+            Exit::Unload => return Course::Unload,
+            Exit::Closed => return Course::Closed,
+            Exit::Reload(reload) => {
+                ahead = Some(Ahead::start(prepare, reload, &signals.reloads));
+            }
+            Exit::Prepared(prepared) => {
+                return match ahead.take() {
+                    Some(ahead) => Course::Switch(ahead.reload, prepared),
+                    None => Course::Closed,
+                };
+            }
         }
     }
 }
@@ -287,7 +420,7 @@ fn retry_due(retry_automatically: bool, since_failure: Duration) -> bool {
 
 fn work(
     config: Config,
-    prepare: Prepare,
+    prepare: &Shared,
     rx: Receiver<Message>,
     signals: Signals,
     on_ready: ReadyCallback,
@@ -297,17 +430,35 @@ fn work(
         config: Box::new(config),
         epoch: 0,
     };
+    let mut prepared: Option<Prepared> = None;
     let mut pending = None;
+    let epoch = Cell::new(0);
     loop {
-        let superseded = || signals.reloads.load(Ordering::SeqCst) != active.epoch;
+        epoch.set(active.epoch);
+        let superseded = || signals.reloads.load(Ordering::SeqCst) != epoch.get();
         let mut retry_automatically = true;
         signals.gate.close();
-        let outcome = prepare(&active.config, &superseded)
-            .and_then(|backend| run(backend, &rx, &signals, &on_ready, &on_done, &mut pending));
+        let backend = match prepared.take() {
+            Some(prepared) => prepared,
+            None => {
+                let prepare = prepare.lock().unwrap_or_else(PoisonError::into_inner);
+                (*prepare)(&active.config, &superseded)
+            }
+        };
+        let outcome = backend.and_then(|backend| {
+            run(
+                backend,
+                &rx,
+                (&signals, prepare, &epoch),
+                (&on_ready, &on_done),
+                &mut pending,
+            )
+        });
         match outcome {
             Ok(None) => return,
-            Ok(Some(reload)) => {
-                active = reload;
+            Ok(Some(handoff)) => {
+                active = handoff.reload;
+                prepared = handoff.prepared;
                 continue;
             }
             Err(failure) if !superseded() => {
@@ -335,14 +486,25 @@ fn work(
     }
 }
 
+#[cfg(feature = "llama")]
+struct Tuning {
+    threads: usize,
+    context_tokens: u32,
+    idle: Option<Duration>,
+}
+
+#[cfg(feature = "llama")]
+fn idle_after(seconds: u64) -> Option<Duration> {
+    (seconds > 0).then(|| Duration::from_secs(seconds))
+}
+
 fn run(
     backend: Backend,
     rx: &Receiver<Message>,
-    signals: &Signals,
-    on_ready: &ReadyCallback,
-    on_done: &DoneCallback,
+    (signals, prepare, epoch): (&Signals, &Shared, &Cell<u64>),
+    (on_ready, on_done): (&ReadyCallback, &DoneCallback),
     pending: &mut Option<Job>,
-) -> Result<Option<Reload>, Failure> {
+) -> Result<Option<Handoff>, Failure> {
     match backend {
         Backend::Remote { url, model } => {
             signals.gate.open(pending, &signals.latest);
@@ -355,13 +517,14 @@ fn run(
                 match serve(
                     &mut completer,
                     rx,
-                    &signals.latest,
+                    signals,
                     on_done,
                     None,
                     pending.take(),
+                    None,
                 ) {
                     Exit::Unload => {}
-                    exit => return Ok(exit.reload()),
+                    exit => return Ok(exit.handoff()),
                 }
             }
         }
@@ -377,31 +540,65 @@ fn run(
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_default();
-            let idle = (idle_unload_secs > 0).then(|| Duration::from_secs(idle_unload_secs));
+            let mut tuning = Tuning {
+                threads,
+                context_tokens,
+                idle: idle_after(idle_unload_secs),
+            };
             let mut active_runtime = runtime;
             loop {
                 signals.gate.close();
-                let mut serve_local = |active| -> Result<Exit, String> {
+                let mut serve_local = |active| -> Result<Course, String> {
                     let handle = crate::LlamaModelHandle::load_with_runtime(&model_path, active)?;
-                    let mut session = handle.session(threads, context_tokens)?;
+                    let mut session = handle.session(tuning.threads, tuning.context_tokens)?;
                     let runtime_name = match active {
                         InferenceRuntime::Cpu if runtime == InferenceRuntime::Gpu => "CPU fallback",
                         InferenceRuntime::Cpu => "CPU",
                         InferenceRuntime::Gpu => "GPU",
                     };
+                    let announce = || {
+                        on_ready(Ok(Ready {
+                            name: format!("{name}, {runtime_name}"),
+                            local_runtime: Some(active),
+                        }))
+                    };
                     signals.gate.open(pending, &signals.latest);
-                    on_ready(Ok(Ready {
-                        name: format!("{name}, {runtime_name}"),
-                        local_runtime: Some(active),
-                    }));
-                    Ok(serve(
-                        &mut session,
-                        rx,
-                        &signals.latest,
-                        on_done,
-                        idle,
-                        pending.take(),
-                    ))
+                    announce();
+                    loop {
+                        let course = serve_through(
+                            &mut session,
+                            rx,
+                            (signals, prepare),
+                            on_done,
+                            tuning.idle,
+                            pending.take(),
+                        );
+                        match course {
+                            Course::Switch(
+                                reload,
+                                Ok(Backend::Local {
+                                    model_path: next_path,
+                                    threads: next_threads,
+                                    runtime: next_runtime,
+                                    context_tokens: next_context,
+                                    idle_unload_secs: next_idle,
+                                }),
+                            ) if next_path == model_path && next_runtime == runtime => {
+                                epoch.set(reload.epoch);
+                                tuning.idle = idle_after(next_idle);
+                                if (next_threads, next_context)
+                                    != (tuning.threads, tuning.context_tokens)
+                                {
+                                    drop(session);
+                                    session = handle.session(next_threads, next_context)?;
+                                    tuning.threads = next_threads;
+                                    tuning.context_tokens = next_context;
+                                }
+                                announce();
+                            }
+                            other => return Ok(other),
+                        }
+                    }
                 };
                 let outcome = match serve_local(active_runtime) {
                     Err(gpu_error) if active_runtime == InferenceRuntime::Gpu => {
@@ -414,11 +611,11 @@ fn run(
                     }
                     result => result,
                 };
-                let exit = outcome
+                let course = outcome
                     .inspect_err(|error| crate::resolve::note_load_failure(&model_path, error))?;
-                match exit {
-                    Exit::Unload => {}
-                    exit => return Ok(exit.reload()),
+                match course {
+                    Course::Unload => {}
+                    course => return Ok(course.handoff()),
                 }
                 on_ready(Ok(Ready {
                     name: format!("{name}, unloaded"),
@@ -426,7 +623,7 @@ fn run(
                 }));
                 match next_job(rx) {
                     Ok(job) => *pending = Some(job),
-                    Err(exit) => return Ok(exit.reload()),
+                    Err(exit) => return Ok(exit.handoff()),
                 }
             }
         }
@@ -555,8 +752,13 @@ mod tests {
             sink.lock().unwrap().push(result.unwrap().text);
         });
         drop(tx);
-        let latest = AtomicU64::new(1);
-        serve(&mut Echo, &rx, &latest, &on_done, None, None)
+        let signals = Signals {
+            latest: Arc::new(AtomicU64::new(1)),
+            reloads: Arc::default(),
+            arrivals: Arc::default(),
+            gate: Arc::default(),
+        };
+        serve(&mut Echo, &rx, &signals, &on_done, None, None, None)
     }
 
     #[test]

@@ -11,7 +11,7 @@ Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` 
 | `threads` | 0 | 0 = half the logical cores, at most 4 |
 | `context_tokens` | 1024 | model context; at most 16384 and at least `max_tokens` + 64 |
 | `inference_runtime` | `"cpu"` | `"cpu"` or `"gpu"` for local text suggestions. On Windows, a build made with the `vulkan` feature (see [GPU inference](architecture.md#gpu-inference)) shows it in Settings → Model → Performance; the releases are not built with it, and there `"gpu"` stops the model from loading with the error "this build does not include GPU support". In a GPU build, GPU falls back to CPU if it cannot start. On Linux, edit this setting in `config.toml` and restart Pith. |
-| `context_chars` | 1200 | characters before the caret used as the prompt |
+| `context_chars` | 1200 | characters before the caret used as the prompt; at most 20000 |
 | `min_context_chars` | 12 | characters of text before the caret needed before suggesting automatically |
 | `debounce_ms` | 120 | pause before asking the model |
 | `max_words` | 6 | longest suggestion; set by Suggestion length |

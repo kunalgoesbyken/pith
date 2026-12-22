@@ -207,6 +207,14 @@ pub(crate) fn config_recovery(rig: &mut Rig) {
         clash.keys() == ["accept_word_keys"] && clash.config.ghost_opacity == 70,
         format!("{:?}", clash.ignored),
     );
+    let oversized = Config::recover("context_chars = 100000\nghost_opacity = 70\n", &APPS);
+    rig.check(
+        "a context_chars far above the limit is dropped and named, and the other keys stay",
+        oversized.keys() == ["context_chars"]
+            && oversized.config.context_chars == Config::default().context_chars
+            && oversized.config.ghost_opacity == 70,
+        format!("{:?}", oversized.ignored),
+    );
     let clean = Config::recover(
         "\u{feff}ghost_opacity = 70\r\n# note\r\nblocked_apps = []\r\n",
         &APPS,

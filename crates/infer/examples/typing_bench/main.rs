@@ -23,7 +23,7 @@ use pith_infer::{LlamaModelHandle, LlamaSession, download};
 use recall::Corpus;
 use report::{
     Prompt, Record, Retrieval, Shown, Stats, Tab, dump, print_estimator, print_header,
-    print_positions, print_recall, print_row, print_stops, print_sweep, show,
+    print_positions, print_recall, print_row, print_stops, print_sweep, show, trace,
 };
 use samples::Sample;
 
@@ -69,6 +69,7 @@ struct Options {
     start: Option<usize>,
     titles: bool,
     dump: Option<String>,
+    trace: Option<String>,
 }
 
 fn parse<T: std::str::FromStr>(key: &str, value: &str) -> T {
@@ -137,6 +138,7 @@ fn options() -> Options {
         start: None,
         titles: true,
         dump: None,
+        trace: None,
     };
     for arg in args {
         let Some((key, value)) = arg.split_once('=') else {
@@ -186,6 +188,7 @@ fn options() -> Options {
             "start" => options.start = Some(parse(key, value)),
             "titles" => options.titles = parse(key, value),
             "dump" => options.dump = Some(value.to_string()),
+            "trace" => options.trace = Some(value.to_string()),
             "models" => options.models = PathBuf::from(value),
             _ => panic!("unknown option {key}"),
         }
@@ -521,7 +524,7 @@ fn replay(
                 record.rest.chars().take(24).collect::<String>(),
             );
         }
-        if options.sweep || options.dump.is_some() {
+        if options.sweep || options.dump.is_some() || options.trace.is_some() {
             all.push(record);
         }
         position += moved;
@@ -790,5 +793,8 @@ fn main() {
     }
     if let Some(path) = &options.dump {
         dump(&records, &options.config, path);
+    }
+    if let Some(path) = &options.trace {
+        trace(&records, path);
     }
 }
