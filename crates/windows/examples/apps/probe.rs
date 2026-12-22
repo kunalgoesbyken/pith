@@ -678,6 +678,10 @@ fn exercise_single_line(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: 
         return;
     }
     row.ghost = "yes".to_string();
+    rig.settle(SHOW_SETTLE);
+    if !overlay_visible() {
+        row.fail("single-line field: overlay not visible before Tab");
+    }
     let hint = rig.read().is_some_and(|snapshot| snapshot.tab_moves_on);
     if !hint {
         row.fail("single-line field: Pith did not read that Tab moves on here");
@@ -709,11 +713,17 @@ fn exercise_single_line(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: 
         row.fail("no suggestion after returning to the single-line field");
         return;
     }
-    rig.drain();
+    rig.settle(SHOW_SETTLE);
+    let visible = overlay_visible();
     chord(VK_CONTROL, VK_RIGHT);
     let after_key = rig.settle(ACCEPT_SETTLE);
     if inserted(&after_key).is_empty() {
-        row.fail("Ctrl+Right did not accept in a single-line field");
+        let read = rig
+            .read()
+            .map(|snapshot| tail(&snapshot.before, TAIL_CHARS));
+        row.fail(format!(
+            "Ctrl+Right did not accept in a single-line field: overlay visible {visible}, text now {read:?}"
+        ));
     } else {
         row.accept = format!("{}, Ctrl+Right accepted", row.accept);
     }
