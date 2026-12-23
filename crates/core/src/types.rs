@@ -43,6 +43,7 @@ pub struct FieldSnapshot {
     pub single_line: bool,
     pub caret_moves: u32,
     pub typed_here: bool,
+    pub arriving: usize,
 }
 
 impl FieldSnapshot {

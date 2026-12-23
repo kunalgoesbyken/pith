@@ -104,6 +104,7 @@ impl FieldSnapshot {
             single_line: false,
             caret_moves: 0,
             typed_here: false,
+            arriving: 0,
         }
     }
 }

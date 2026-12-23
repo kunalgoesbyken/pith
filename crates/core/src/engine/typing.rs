@@ -49,6 +49,7 @@ impl Engine {
         if focused && self.warmable(&field) {
             out.push(Action::Warm(self.request(&field)));
         }
+        field.typed_here = false;
         if let Some(previous) = &self.field
             && FieldKey::of(previous).matches(&field)
         {
@@ -57,14 +58,8 @@ impl Engine {
                 &field.before,
                 self.config.lookback_chars(),
             );
+            field.follow(previous);
         }
-        field.typed_here = self.same_spot(&field).is_some_and(|previous| {
-            if field.before == previous.before {
-                previous.typed_here
-            } else {
-                !previous.before.starts_with(field.before.as_str())
-            }
-        });
         if let Some(sample) = self.harvest.observe(&field, &self.config) {
             out.push(Action::Learn(sample));
         }
