@@ -35,6 +35,7 @@ const FIX_READS: [(Duration, &[&str]); 2] = [
 const HELD_FIXES: [&str; 2] = ["Honestly, I think the ", "Honestly, I think teh "];
 const GAPS_MS: [u64; 2] = [15, 120];
 const HOLD_SETTLE_MS: u64 = 80;
+const KEYS_READY: Duration = Duration::from_millis(500);
 const HELD_REPEATS: usize = 4;
 const LONG_PASTE_MS: u64 = 1500;
 const LETTER_GAP_MS: u64 = 90;
@@ -246,6 +247,7 @@ pub(crate) fn a_pending_fix_keeps_the_typed_word(rig: &mut Rig) {
             offered.is_some(),
             format!("{offered:?}"),
         );
+        rig.settle(KEYS_READY);
         rig.faults.slow_reads(delay);
         rig.drain();
         chord(&[VK_TAB]);
@@ -267,6 +269,7 @@ pub(crate) fn a_pending_fix_keeps_the_typed_word(rig: &mut Rig) {
         offered.is_some(),
         format!("{offered:?}"),
     );
+    rig.settle(KEYS_READY);
     rig.faults.slow_reads(SLOW_READ);
     rig.drain();
     hold(VK_TAB);
