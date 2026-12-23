@@ -19,6 +19,7 @@ const PARTIAL_TAG_CHARS: usize = 8;
 const RANGE_HEADER: &str = "Range";
 const CONTENT_RANGE_HEADER: &str = "Content-Range";
 const RANGE_UNIT: &str = "bytes=";
+const WEB_PAGE: &str = "text/html";
 const CONTENT_RANGE_UNIT: &str = "bytes ";
 const PARTIAL_CONTENT: u16 = 206;
 const REQUEST_TIMEOUT: u16 = 408;
@@ -399,6 +400,13 @@ fn first_byte(header: &str) -> Option<u64> {
         .ok()
 }
 
+fn is_web_page(response: &Response<ureq::Body>) -> bool {
+    response
+        .body()
+        .mime_type()
+        .is_some_and(|kind| kind.eq_ignore_ascii_case(WEB_PAGE))
+}
+
 fn accepted_start(
     response: &Response<ureq::Body>,
     spec: &ModelSpec,
@@ -407,8 +415,9 @@ fn accepted_start(
     let length = response.body().content_length();
     if response.status().as_u16() != PARTIAL_CONTENT {
         return match length {
-            Some(length) if length == spec.bytes => Ok(0),
-            _ => Err(Fault::halted(WRONG_SIZE)),
+            Some(length) if length != spec.bytes => Err(Fault::halted(WRONG_SIZE)),
+            None if is_web_page(response) => Err(Fault::halted(WRONG_SIZE)),
+            _ => Ok(0),
         };
     }
     let first = response
