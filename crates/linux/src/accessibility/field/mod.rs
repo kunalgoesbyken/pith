@@ -11,7 +11,8 @@ use atspi::proxy::proxy_ext::ProxyExt;
 use atspi::proxy::text::TextProxy;
 use atspi::{AtspiError, ObjectRefOwned, Role, State};
 use pith_core::{
-    Config, FieldParts, FieldSnapshot, LINE_BREAKS, Rect, Surrounding, is_redacted, place,
+    Config, FieldParts, FieldSnapshot, LINE_BREAKS, Rect, Surrounding, has_text_after, is_redacted,
+    place,
 };
 use pith_shell::{Reading, TEAR_RETRIES, around_bounds, without_astral_fillers};
 use zbus::Connection;
@@ -150,6 +151,15 @@ pub(crate) async fn read(
         let key = (field, window_title.clone());
         nearby::cues(connection, &mut focus.nearby, &target, key, before_empty).await
     };
+    let ahead = if view
+        .surrounding
+        .as_ref()
+        .is_some_and(|text| has_text_after(&text.after))
+    {
+        style::after_color(&text, view.caret).await
+    } else {
+        None
+    };
     let mut snapshot = FieldSnapshot::from_parts(
         config,
         FieldParts {
@@ -164,7 +174,7 @@ pub(crate) async fn read(
             language: None,
             placement: place(rect, anchor, works),
             style: style::read(&text, view.caret).await,
-            after_color: None,
+            after_color: ahead,
             nearby,
         },
     );

@@ -67,7 +67,7 @@ fn trigger_is_ignored_when_it_cannot_help() {
         |f| f.composing = true,
         |f| f.has_selection = true,
         |f| f.app = crate::apps::TERMINAL.into(),
-        |f| f.after = " tail".into(),
+        |f| f.after = "tail".into(),
         |f| f.before = "  ".into(),
     ] {
         let mut blocked = field("Hi");

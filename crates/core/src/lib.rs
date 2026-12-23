@@ -39,7 +39,7 @@ pub use config::{
     AppsMode, Config, InferenceRuntime, Keymap, MAX_GHOST_OPACITY, MAX_PRIVATE_TITLE_CHARS,
     MAX_PRIVATE_TITLES, MAX_TYPO_SKIP_WORDS, MIN_GHOST_OPACITY, TabAccepts, TriggerMode,
 };
-pub use context::after_caret::only_closers_after;
+pub use context::after_caret::has_text_after;
 pub use context::budget::estimate_tokens;
 pub use context::field::{AFTER_CHARS, FieldParts, Surrounding, is_redacted, normalize};
 pub use context::figures::{FIGURE_SURE_LOGPROB, figures, invented_figure};

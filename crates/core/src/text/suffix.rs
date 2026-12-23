@@ -9,6 +9,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use super::is_word_like;
 use crate::LINE_BREAKS;
+use crate::style::spaces_words;
 
 pub(crate) const CATEGORIES: CodePointMapDataBorrowed<'static, GeneralCategory> =
     CodePointMapData::new();
@@ -161,11 +162,48 @@ pub(crate) fn candidates(text: &str, after: &After) -> Vec<String> {
     cuts
 }
 
+fn runs_into(candidate: &str, head: &str) -> Option<usize> {
+    let first = head.split_word_bounds().next().unwrap_or_default();
+    candidate
+        .split_word_bound_indices()
+        .map(|(at, _)| at)
+        .filter(|at| !candidate[*at..].starts_with(char::is_whitespace))
+        .find(|at| {
+            let tail = candidate[*at..].to_lowercase();
+            head.starts_with(&tail) || tail.split_word_bounds().next() == Some(first)
+        })
+}
+
+fn between(candidate: &str, after: &After) -> Option<String> {
+    let line = after.text().split(LINE_BREAKS).next().unwrap_or_default();
+    if line.chars().next().is_some_and(joins_previous) {
+        return None;
+    }
+    let head = line.trim_start().to_lowercase();
+    let candidate = candidate.trim_end();
+    let kept = &candidate[..runs_into(candidate, &head).unwrap_or(candidate.len())];
+    let kept = kept.trim_end();
+    let kept = if line.trim_start().starts_with(char::is_uppercase) {
+        kept
+    } else {
+        kept.trim_end_matches(|c| SENTENCE.contains(c)).trim_end()
+    };
+    let shape = brackets(kept);
+    let acceptable =
+        is_word_like(kept) && shape.unopened == 0 && shape.unclosed == 0 && !spans_sentences(kept);
+    let glue = if spaces_words(kept) && line.starts_with(char::is_alphanumeric) {
+        " "
+    } else {
+        ""
+    };
+    acceptable.then(|| format!("{kept}{glue}"))
+}
+
 pub(crate) fn fit(candidate: &str, after: &After) -> Option<String> {
     let run = match after.suffix() {
         Suffix::Blank => return (!candidate.is_empty()).then(|| candidate.to_string()),
         Suffix::Closing(run) => run,
-        Suffix::Text => return None,
+        Suffix::Text => return between(candidate, after),
     };
     let candidate = candidate.trim_end();
     let candidate = candidate

@@ -404,7 +404,7 @@ pub(crate) fn skips(rig: &mut Rig) {
     let seen = rig.settle(Duration::from_millis(900));
     rig.check(
         "typo skip: text after the caret is never touched",
-        offered(&seen).is_none() && requests(&seen).is_empty(),
+        offered(&seen).is_none() && replaced(&seen).is_none(),
         format!("{seen:?}"),
     );
     let locked = rig.locked;

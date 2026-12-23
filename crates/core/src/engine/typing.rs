@@ -36,6 +36,9 @@ impl Engine {
             self.overwriting = None;
         }
         let landing = !self.unlanded.is_empty();
+        field.typed_here = self
+            .same_spot(&field)
+            .is_some_and(|previous| previous.typed_here);
         if self.insert_pending(&field, out) {
             return;
         }
@@ -55,6 +58,13 @@ impl Engine {
                 self.config.lookback_chars(),
             );
         }
+        field.typed_here = self.same_spot(&field).is_some_and(|previous| {
+            if field.before == previous.before {
+                previous.typed_here
+            } else {
+                !previous.before.starts_with(field.before.as_str())
+            }
+        });
         if let Some(sample) = self.harvest.observe(&field, &self.config) {
             out.push(Action::Learn(sample));
         }
@@ -139,6 +149,12 @@ impl Engine {
         } else if !self.start_check(finished, out) {
             self.schedule(out);
         }
+    }
+
+    fn same_spot(&self, field: &FieldSnapshot) -> Option<&FieldSnapshot> {
+        self.field.as_ref().filter(|previous| {
+            FieldKey::of(previous).matches(field) && previous.after == field.after
+        })
     }
 
     fn offer_sign_off(&self, offer: Option<SignOff>, out: &mut Vec<Action>) {
@@ -259,6 +275,7 @@ impl Engine {
             || !shown.counted
             || shown.reply
             || field.after != previous.after
+            || field.mid_line()
             || field.before.strip_prefix(&previous.before) != Some(" ")
             || shown.text.starts_with(char::is_whitespace)
         {

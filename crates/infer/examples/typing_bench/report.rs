@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use pith_core::{
-    After, Completion, Config, Gate, Primer, TabAccepts, exceeds_words, next_phrase, next_word,
-    split_partial, suggestion,
+    After, Completion, Config, Gate, LINE_BREAKS, Primer, TabAccepts, exceeds_words, next_phrase,
+    next_word, split_partial, suggestion,
 };
 
 pub const MISS_TOKENS: usize = 16;
@@ -133,6 +133,50 @@ pub fn show(record: &Record, config: &Config) -> Option<Shown> {
     Some(Shown::new(text, &record.rest, config.tab_accepts))
 }
 
+fn is_cjk(c: char) -> bool {
+    matches!(c, '\u{3040}'..='\u{30ff}' | '\u{4e00}'..='\u{9fff}')
+}
+
+fn boundaries(text: &str) -> Vec<usize> {
+    let mut previous: Option<char> = None;
+    let mut found = Vec::new();
+    for (index, c) in text.char_indices() {
+        if previous.is_none_or(|p| p.is_whitespace() || is_cjk(p) || is_cjk(c)) {
+            found.push(index);
+        }
+        previous = Some(c);
+    }
+    found
+}
+
+pub fn clashes(suggestion: &str, after: &After) -> bool {
+    let line = after.text().split(LINE_BREAKS).next().unwrap_or_default();
+    let head = line.trim_start().to_lowercase();
+    let text = suggestion.trim().to_lowercase();
+    if head.is_empty() || text.is_empty() {
+        return false;
+    }
+    let key: String = match head.chars().next() {
+        Some(c) if is_cjk(c) => head.chars().take(2).collect(),
+        _ => head
+            .split(|c: char| !c.is_alphanumeric())
+            .next()
+            .unwrap_or_default()
+            .to_string(),
+    };
+    boundaries(&text).into_iter().any(|at| {
+        let tail = &text[at..];
+        let runs_in = at > 0
+            && key.chars().count() >= 2
+            && tail.starts_with(&key)
+            && tail[key.len()..]
+                .chars()
+                .next()
+                .is_none_or(|c| is_cjk(c) || !c.is_alphanumeric());
+        head.starts_with(tail) || runs_in
+    })
+}
+
 fn copies(suggestion: &str, primer: &Primer) -> bool {
     let text = suggestion.trim();
     exceeds_words(text, 1) && primer.lines().iter().any(|line| line.contains(text))
@@ -209,6 +253,9 @@ pub struct Stats {
     wrong: usize,
     word_wrong: usize,
     held: usize,
+    clashed: usize,
+    raw_shown: usize,
+    raw_clashed: usize,
     copied: usize,
     prompts: usize,
     undercounts: usize,
@@ -268,21 +315,29 @@ impl Stats {
                 shown.is_some_and(|s| !wanted.is_empty() && next_word(&s.text).trim() == wanted);
             self.word_hits += usize::from(hit);
         }
+        let unconstrained = suggestion(
+            &record.completion,
+            &record.before,
+            &After::default(),
+            config,
+            Gate::Auto {
+                ignored_in_a_row: 0,
+            },
+            &record.prompt.text,
+        );
+        if let Some(raw) = unconstrained
+            .as_ref()
+            .filter(|_| !record.after.text().is_empty())
+        {
+            self.raw_shown += 1;
+            self.raw_clashed += usize::from(clashes(raw, &record.after));
+        }
         let Some(shown) = shown else {
-            let unconstrained = suggestion(
-                &record.completion,
-                &record.before,
-                &After::default(),
-                config,
-                Gate::Auto {
-                    ignored_in_a_row: 0,
-                },
-                &record.prompt.text,
-            );
             self.held += usize::from(!record.after.text().is_empty() && unconstrained.is_some());
             return;
         };
         self.shown += 1;
+        self.clashed += usize::from(clashes(&shown.text, &record.after));
         let right = first_word_right(&shown.text, &record.rest);
         self.word_wrong += usize::from(!right);
         precision.shown += 1;
@@ -319,6 +374,9 @@ impl Stats {
         self.wrong += other.wrong;
         self.word_wrong += other.word_wrong;
         self.held += other.held;
+        self.clashed += other.clashed;
+        self.raw_shown += other.raw_shown;
+        self.raw_clashed += other.raw_clashed;
         self.copied += other.copied;
         self.prompts += other.prompts;
         self.retrieve.extend(&other.retrieve);
@@ -405,6 +463,45 @@ pub fn print_row(name: &str, stats: &Stats) {
                 .saturating_sub(stats.presses + stats.inserted_wrong),
             stats.chars
         ),
+    );
+}
+
+pub fn print_edit_header() {
+    println!(
+        "{:<14} {:>4} {:>6} {:>7} {:>9} {:>8} {:>7} {:>6} {:>9} {:>6} {:>6}",
+        "edit",
+        "req",
+        "shown",
+        "shown%",
+        "1stword%",
+        "saved%",
+        "net%",
+        "clash%",
+        "rawclash%",
+        "p50",
+        "p90"
+    );
+}
+
+pub fn print_edit_row(name: &str, stats: &Stats) {
+    println!(
+        "{:<14} {:>4} {:>6} {:>7.1} {:>9.1} {:>8.1} {:>7.1} {:>6.1} {:>9.1} {:>6.0} {:>6.0}",
+        name,
+        stats.requests,
+        stats.shown,
+        ratio(stats.shown, stats.requests),
+        100.0 - ratio(stats.word_wrong, stats.shown),
+        ratio(stats.saved, stats.chars),
+        ratio(
+            stats
+                .saved
+                .saturating_sub(stats.presses + stats.inserted_wrong),
+            stats.chars
+        ),
+        ratio(stats.clashed, stats.shown),
+        ratio(stats.raw_clashed, stats.raw_shown),
+        percentile(&stats.ms, 0.5),
+        percentile(&stats.ms, 0.9),
     );
 }
 

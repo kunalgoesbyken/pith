@@ -87,6 +87,7 @@ impl Engine {
             return false;
         };
         let wanted = self.config.typo_fix
+            && !field.mid_line()
             && self.autosuggestible_by_check(field)
             && !self.config.skips_typo(finished.word())
             && !self.declined.contains(finished.word());

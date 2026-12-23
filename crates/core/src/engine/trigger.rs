@@ -30,8 +30,7 @@ impl Engine {
     }
 
     fn rough_note_of(&self, field: &FieldSnapshot) -> Option<RoughNote> {
-        self.config
-            .expand_notes
+        (self.config.expand_notes && !field.mid_line())
             .then(|| rough_note(&field.before))
             .flatten()
     }
@@ -45,6 +44,7 @@ impl Engine {
 
     fn replies_to(&self, field: &FieldSnapshot) -> bool {
         self.config.can_reply()
+            && !field.mid_line()
             && field.nearby.has_message()
             && !enough_context(field, &self.config)
     }

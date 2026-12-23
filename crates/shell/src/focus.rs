@@ -1,6 +1,6 @@
 use pith_core::{
-    AFTER_CHARS, Config, FieldParts, FieldSnapshot, LINE_BREAKS, Rect, Surrounding, TextStyle,
-    is_redacted, place,
+    AFTER_CHARS, Config, FieldParts, FieldSnapshot, LINE_BREAKS, Rect, Rgb, Surrounding, TextStyle,
+    has_text_after, is_redacted, place,
 };
 
 use crate::field::Reading;
@@ -35,6 +35,9 @@ pub trait Focused {
         false
     }
     fn style(&self, caret: i32) -> TextStyle;
+    fn after_color(&self, _caret: i32) -> Option<Rgb> {
+        None
+    }
     fn window_title(&self) -> String;
 }
 
@@ -180,6 +183,11 @@ pub fn read_focused(
         .is_some_and(|text| text.before.ends_with(LINE_BREAKS));
     let rect = caret_rect(field, view.caret, view.count, previous_breaks_line);
     let element = field.element();
+    let ahead = view
+        .surrounding
+        .as_ref()
+        .filter(|text| has_text_after(&text.after))
+        .and_then(|_| field.after_color(view.caret));
     let anchor = rect.is_none().then_some(element).flatten();
     let window_title = if redacted {
         String::new()
@@ -200,7 +208,7 @@ pub fn read_focused(
             language: None,
             placement: place(rect, anchor, works),
             style: field.style(view.caret),
-            after_color: None,
+            after_color: ahead,
             nearby: Vec::new(),
         },
     );

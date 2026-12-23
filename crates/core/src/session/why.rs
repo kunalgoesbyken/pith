@@ -116,8 +116,11 @@ impl Why {
             SkipReason::BlockedApp => return Self::blocked(quiet),
             SkipReason::Selection => Self::said("Some text is selected."),
             SkipReason::OtherSuggestion => Self::said("Another tool is already suggesting here."),
-            SkipReason::TextAfterCaret => {
-                Self::said("There is text after the cursor. Pith suggests at the end of a line.")
+            SkipReason::TextAfterCaret => Self::said(
+                "There is text after the cursor. Pith suggests there only while you type at that spot, or when you press the Suggest now key.",
+            ),
+            SkipReason::InsideWord => {
+                Self::said("The cursor is inside a word. Pith waits for a gap between words.")
             }
             SkipReason::TooShort => {
                 Self::said("There is not enough text yet. Type a few more words.")

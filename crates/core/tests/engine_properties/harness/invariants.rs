@@ -49,7 +49,26 @@ impl Harness {
                 if let Some(field) = field {
                     self.declined.retain(|(app, _)| *app == field.app);
                 }
+                let typed_here = field.as_ref().is_some_and(|field| {
+                    self.sent
+                        .as_ref()
+                        .filter(|previous| {
+                            previous.field_id == field.field_id
+                                && previous.app == field.app
+                                && previous.after == field.after
+                        })
+                        .is_some_and(|previous| {
+                            if previous.before == field.before {
+                                previous.typed_here
+                            } else {
+                                !previous.before.starts_with(field.before.as_str())
+                            }
+                        })
+                });
                 self.sent = field.clone();
+                if let Some(sent) = &mut self.sent {
+                    sent.typed_here = typed_here;
+                }
             }
             Event::SetConfig(config) => self.config = (**config).clone(),
             _ => {}

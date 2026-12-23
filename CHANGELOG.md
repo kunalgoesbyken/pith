@@ -6,6 +6,9 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- Suggestions in the middle of a line. With words after the caret, Pith suggests words that fit between what you wrote and what follows, in the pill under the caret. It does this only while you type at that spot, never inside a word, and Tab leaves the text after the caret where it is. Clicking or arrowing into old text starts nothing, and Ctrl+Shift+Space still asks right away (not inside a word). Typo fixes, rough notes and reply drafts still work only at the end of a line, and a sentence finished this way is not added to Your style.
+- The status says `Skipped: text after the cursor, not typing here` after you move into text without typing, and `Skipped: cursor is inside a word` inside a word.
+- Pith now also stays quiet when another tool shows grey text, not only a grey closing mark, after the caret. Linux reads that colour too. macOS and Scintilla editors give none, so Pith cannot see the other tool there.
 - Windows: Settings, Home has a "Why is nothing showing?" row for the app you were just using. It says in plain words what Pith knows, with one button to fix it where there is one, and Report this opens the bug form with your version, system and that reason filled in. You read it and press Send yourself; no text you typed, window title or file path is in it. Copy diagnostics gets the same reason on a "Why nothing shows" line.
 - The status now says `Skipped: nothing good to suggest this time` also when the model offered nothing worth showing while you type (it used to stay `Ready`), `Skipped: the model gave an error` when the model or a remote server answered with an error, and `Skipped: cannot find the text cursor` when the app gives no cursor position.
 - The bug report form starts its Operating system and Type of text field lists on "Choose one", so a list you skip is no longer read as Windows 11 or a search bar.

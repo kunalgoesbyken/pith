@@ -1,5 +1,5 @@
-use super::after_caret::foreign_suggestion;
-use crate::{Config, FieldSnapshot, LINE_BREAKS, Suffix};
+use super::after_caret::{foreign_suggestion, inside_word};
+use crate::{Config, FieldSnapshot, LINE_BREAKS};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SkipReason {
@@ -10,6 +10,7 @@ pub enum SkipReason {
     Selection,
     OtherSuggestion,
     TextAfterCaret,
+    InsideWord,
     TooShort,
     NotProse,
     NoRoom,
@@ -56,8 +57,13 @@ fn evaluate(field: &FieldSnapshot, config: &Config, forced: bool) -> Result<(), 
     if foreign_suggestion(field) {
         return Err(SkipReason::OtherSuggestion);
     }
-    if matches!(field.after.suffix(), Suffix::Text) {
-        return Err(SkipReason::TextAfterCaret);
+    if field.mid_line() {
+        if inside_word(&field.before, field.after.text()) {
+            return Err(SkipReason::InsideWord);
+        }
+        if !forced && !field.typed_here {
+            return Err(SkipReason::TextAfterCaret);
+        }
     }
     let current_line = field.before.rsplit(LINE_BREAKS).next().unwrap_or_default();
     let has_context = !field.before.trim().is_empty();
@@ -110,6 +116,34 @@ mod tests {
             check(&field("Hello the", " world"), &config),
             Err(SkipReason::TextAfterCaret)
         );
+        for (before, after, inside) in [
+            ("Hello the", " world", false),
+            ("Hello ", "world", false),
+            ("Hello the", ", and then go", false),
+            ("Hello the", "\nnext line", false),
+            ("We should shou", "ld meet", true),
+            ("We don'", "t meet", true),
+            ("Hello the", "x", true),
+            ("3", "5", true),
+            ("Meet at $", "5", false),
+            ("你好", "世界", false),
+            ("Hello 你好", " 世界", false),
+        ] {
+            let mut typed = field(before, after);
+            typed.typed_here = true;
+            let verdict = check(&typed, &config);
+            let expected = if inside {
+                Err(SkipReason::InsideWord)
+            } else {
+                Ok(())
+            };
+            assert_eq!(verdict, expected, "{before:?} | {after:?}");
+            assert_eq!(
+                check_forced(&field(before, after), &config),
+                expected,
+                "forced {before:?} | {after:?}"
+            );
+        }
         assert_eq!(check(&field("long first line\nhi", ""), &config), Ok(()));
         assert_eq!(check(&field("long first line\r\nhi", ""), &config), Ok(()));
         assert_eq!(check(&field("", ""), &config), Err(SkipReason::TooShort));
@@ -181,14 +215,14 @@ mod tests {
                 |f| f.app = crate::apps::TERMINAL.into(),
                 SkipReason::BlockedApp,
             ),
-            (|f| f.after = " tail".into(), SkipReason::TextAfterCaret),
+            (|f| f.after = "tail".into(), SkipReason::InsideWord),
             (
                 |f| {
                     f.after = " link".into();
                     f.style.color = Some(crate::Rgb::BLACK);
-                    f.after_color = Some(crate::Rgb(0x00_00EE));
+                    f.after_color = Some(crate::Rgb(0xA6_A6A6));
                 },
-                SkipReason::TextAfterCaret,
+                SkipReason::OtherSuggestion,
             ),
             (
                 |f| {
@@ -203,6 +237,10 @@ mod tests {
             change(&mut f);
             assert_eq!(check_forced(&f, &config), Err(reason));
         }
+        let mut f = field("Hi", " link");
+        f.style.color = Some(crate::Rgb::BLACK);
+        f.after_color = Some(crate::Rgb(0x00_00EE));
+        assert_eq!(check_forced(&f, &config), Ok(()));
         let disabled = Config {
             enabled: false,
             ..Config::default()

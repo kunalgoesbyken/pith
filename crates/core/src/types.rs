@@ -1,7 +1,7 @@
 use crate::context::nearby::Nearby;
 use crate::render::placement::Placement;
 use crate::style::Recipient;
-use crate::text::suffix::After;
+use crate::text::suffix::{After, Suffix};
 use crate::{CompletionRequest, Rgb};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -42,6 +42,13 @@ pub struct FieldSnapshot {
     pub tab_moves_on: bool,
     pub single_line: bool,
     pub caret_moves: u32,
+    pub typed_here: bool,
+}
+
+impl FieldSnapshot {
+    pub fn mid_line(&self) -> bool {
+        matches!(self.after.suffix(), Suffix::Text)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

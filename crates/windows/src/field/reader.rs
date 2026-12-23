@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use pith_core::{
     AFTER_CHARS, Config, FieldParts, FieldSnapshot, NearbyCache, Rect, SelectOutcome, Surrounding,
-    TextStyle, is_redacted, is_rtl, log_app, log_once, only_closers_after, place,
+    TextStyle, has_text_after, is_redacted, is_rtl, log_app, log_once, place,
 };
 use windows::Win32::Foundation::{E_FAIL, HWND};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
@@ -841,7 +841,7 @@ fn read(
         };
         let ahead = surrounding
             .as_ref()
-            .filter(|text| only_closers_after(&text.after))
+            .filter(|text| has_text_after(&text.after))
             .and_then(|_| after_color(&caret, bounds.as_ref()));
         let title = window_title(root);
         let private_window = config.watches_private_windows()

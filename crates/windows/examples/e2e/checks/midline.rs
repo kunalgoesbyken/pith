@@ -5,8 +5,10 @@ use pith_windows::KeyAction;
 use windows::Win32::Foundation::{HWND, RECT};
 
 use crate::common::{overlay_visible, window_rect};
-use crate::harness::actions::{inserted, is_request, is_show, last_show, requests, visible_text};
-use crate::harness::edit::{get_text, select, send_text, set_text};
+use crate::harness::actions::{
+    inserted, is_hide, is_request, is_show, last_show, requests, visible_text,
+};
+use crate::harness::edit::{get_text, select, select_range, send_text, set_text};
 use crate::harness::fixtures::PROSE;
 use crate::harness::fixtures::rig_config;
 use crate::harness::rig::Rig;
@@ -27,6 +29,14 @@ const MIDLINE_SUFFIXES: [&str; 3] = [".", "?", "."];
 
 const CLOSING_SUFFIXES: [&str; 8] = [")", "」", "）。", "”", ". ", "?!", "؟", "\""];
 
+const TYPED_WORD: &str = " really";
+
+const TEXT_AFTERS: [&str; 3] = [
+    " so we can move on.",
+    " tomorrow morning",
+    " and I will follow up.",
+];
+
 const TEXT_SUFFIXES: [&str; 9] = [
     " world",
     ", and then",
@@ -44,7 +54,31 @@ pub(crate) fn text_after_caret(rig: &mut Rig) {
     rig.fresh_at(field, "We should schedule the review for next week", 10);
     let seen = rig.settle(Duration::from_millis(1500));
     rig.check(
-        "no suggestion when text follows the caret",
+        "no suggestion when the caret is put in front of text and nothing is typed",
+        !seen.iter().any(is_show) && !seen.iter().any(is_request),
+        format!("{seen:?}"),
+    );
+    rig.key(KeyAction::Trigger);
+    let seen = rig.settle(Duration::from_millis(1500));
+    rig.check(
+        "the Suggest now key asks even when nothing was typed in front of the text",
+        seen.iter().any(is_request),
+        format!("{} requests", requests(&seen).len()),
+    );
+    rig.fresh_at(field, "We should schedule the review for next week", 10);
+    rig.type_slowly(field.edit, "really ", 20);
+    let seen = rig.settle(Duration::from_millis(1500));
+    rig.check(
+        "typing in front of a word asks for a suggestion",
+        seen.iter().any(is_request),
+        format!("{} requests", requests(&seen).len()),
+    );
+    rig.fresh_at(field, "We should schedule the review for next week", 14);
+    rig.type_slowly(field.edit, "x", 20);
+    rig.key(KeyAction::Trigger);
+    let seen = rig.settle(Duration::from_millis(1500));
+    rig.check(
+        "typing inside a word asks for nothing, the Suggest now key included",
         !seen.iter().any(is_show) && !seen.iter().any(is_request),
         format!("{seen:?}"),
     );
@@ -105,11 +139,22 @@ fn midline_reader(rig: &mut Rig) {
     }
     for suffix in TEXT_SUFFIXES {
         rig.fresh_at(field, &format!("{prefix}{suffix}"), utf16_len(prefix));
-        let verdict = rig.read(field).map(|s| check(&s, &config));
+        let snapshot = rig.read(field);
+        let inside = suffix.starts_with(char::is_alphanumeric);
+        let placed = snapshot.as_ref().map(|s| check(s, &config));
+        let typed = snapshot.map(|mut s| {
+            s.typed_here = true;
+            check(&s, &config)
+        });
+        let (placed_expected, typed_expected) = if inside {
+            (Err(SkipReason::InsideWord), Err(SkipReason::InsideWord))
+        } else {
+            (Err(SkipReason::TextAfterCaret), Ok(()))
+        };
         rig.check(
-            &format!("reader skips {suffix:?} after the caret"),
-            verdict == Some(Err(SkipReason::TextAfterCaret)),
-            format!("{verdict:?}"),
+            &format!("reader reads {suffix:?} after the caret and the verdict follows typing"),
+            placed == Some(placed_expected) && typed == Some(typed_expected),
+            format!("placed {placed:?}, typed {typed:?}"),
         );
     }
 }
@@ -213,6 +258,86 @@ pub(crate) fn midline_fit(rig: &mut Rig) {
         "suggesting goes on after an accept from a cut pill",
         seen.iter().any(is_request),
         format!("{} requests", requests(&seen).len()),
+    );
+}
+
+fn typed_midline_suggestion<'a>(
+    rig: &mut Rig,
+    cases: &[(&'a str, &'a str)],
+) -> Option<(&'a str, &'a str, Vec<Action>)> {
+    let field = rig.a;
+    for &(prefix, after) in cases {
+        rig.fresh_at(field, &format!("{prefix}{after}"), utf16_len(prefix));
+        rig.type_slowly(field.edit, TYPED_WORD, 15);
+        if let Some((first, _)) = rig.wait_for(Duration::from_secs(5), is_show) {
+            let mut seen = vec![first];
+            seen.extend(rig.settle(Duration::from_millis(500)));
+            if last_show(&seen).is_some() {
+                return Some((prefix, after, seen));
+            }
+        }
+    }
+    None
+}
+
+pub(crate) fn midline_typed(rig: &mut Rig) {
+    let field = rig.a;
+    let cases: Vec<(&str, &str)> = PROSE
+        .into_iter()
+        .zip(TEXT_AFTERS.into_iter().cycle())
+        .collect();
+    let Some((prefix, after, seen)) = typed_midline_suggestion(rig, &cases) else {
+        return rig.check("typed mid-line setup", false, "no suggestion".into());
+    };
+    let suggestion = last_show(&seen).unwrap_or_default();
+    let first_after = after.split_whitespace().next().unwrap_or_default();
+    rig.check(
+        "typing in front of text shows a suggestion in the pill that does not repeat that text",
+        matches!(last_placement(&seen), Some(Placement::BelowCaret(_)))
+            && !suggestion.trim_end().ends_with(first_after),
+        format!(
+            "{suggestion:?} before {after:?}, {:?}",
+            last_placement(&seen)
+        ),
+    );
+    rig.key(KeyAction::Accept);
+    let seen = rig.settle(Duration::from_millis(1500));
+    let landed = inserted(&seen).concat();
+    let text = get_text(field.edit);
+    rig.check(
+        "accepting inserts at the caret, keeps the text after it and leaves one space at each join",
+        !landed.is_empty()
+            && text == format!("{prefix}{TYPED_WORD}{landed}{after}")
+            && !text.contains("  "),
+        format!("inserts {:?}, text {:?}", inserted(&seen), tail(&text)),
+    );
+    rig.check(
+        "a full accept in front of text asks for nothing until you type again",
+        visible_text(&seen).is_some() || requests(&seen).is_empty(),
+        format!("{} requests", requests(&seen).len()),
+    );
+    let Some((prefix, after, _)) = typed_midline_suggestion(rig, &cases) else {
+        return rig.check("typed mid-line move setup", false, "no suggestion".into());
+    };
+    select(field.edit, 0);
+    let seen = rig.settle(Duration::from_millis(1000));
+    rig.check(
+        "moving the caret into the text hides the suggestion and asks for nothing",
+        seen.iter().any(is_hide)
+            && !seen.iter().any(is_show)
+            && !seen.iter().any(is_request)
+            && !overlay_visible(),
+        format!("{seen:?}"),
+    );
+    let end = utf16_len(prefix) + utf16_len(TYPED_WORD);
+    rig.fresh_at(field, &format!("{prefix}{TYPED_WORD}{after}"), end);
+    select_range(field.edit, end - 1, end);
+    send_text(field.edit, "");
+    let seen = rig.settle(Duration::from_millis(1500));
+    rig.check(
+        "deleting a letter in front of text asks for nothing",
+        !seen.iter().any(is_show) && !seen.iter().any(is_request),
+        format!("{seen:?}"),
     );
 }
 

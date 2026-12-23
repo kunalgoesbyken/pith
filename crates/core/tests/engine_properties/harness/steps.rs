@@ -291,7 +291,11 @@ impl Harness {
         self.world = Some(next.clone());
         self.send(Event::Field(Some(next.clone())));
         let rest = &suggestion[typed.len()..];
-        let eligible = check(&next, &self.config).is_ok() && next.placement.is_some();
+        let eligible = self
+            .sent
+            .as_ref()
+            .is_some_and(|sent| check(sent, &self.config).is_ok())
+            && next.placement.is_some();
         let expected = (eligible && !rest.trim().is_empty()).then_some(rest);
         self.expect(
             self.engine.suggestion() == expected,
@@ -367,7 +371,7 @@ impl Harness {
             "weak result was shown",
         );
         self.expect(
-            done.text.trim_start().starts_with(shown.trim_start()),
+            done.text.trim_start().starts_with(shown.trim()),
             "shown text is not a prefix of the completion",
         );
         let count = shown

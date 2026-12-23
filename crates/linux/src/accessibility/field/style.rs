@@ -23,6 +23,11 @@ fn color(value: &str) -> Option<Rgb> {
     ]))
 }
 
+pub(crate) async fn after_color(text: &TextProxy<'_>, caret: i32) -> Option<Rgb> {
+    let (attributes, ..) = text.get_attribute_run(caret, true).await.ok()?;
+    attributes.get(FOREGROUND).and_then(|value| color(value))
+}
+
 pub(crate) async fn read(text: &TextProxy<'_>, caret: i32) -> TextStyle {
     let Ok((attributes, ..)) = text
         .get_attribute_run(caret.saturating_sub(1).max(0), true)

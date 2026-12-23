@@ -222,6 +222,37 @@ fn caret_keys_only_accept_at_the_end_of_the_text() {
         assert!(engine.can_accept(Instant::now(), false), "{after:?}");
         assert_eq!(engine.can_accept(Instant::now(), true), at_end, "{after:?}");
     }
+    let mut engine = Engine::new(Config {
+        accept_race_ms: 0,
+        ..Config::default()
+    });
+    let mut moved = field("Please sign th");
+    moved.after = " by Friday".into();
+    let out = engine.handle(Event::Field(Some(moved.clone())));
+    assert!(
+        !out.iter()
+            .any(|a| matches!(a, Action::ScheduleDebounce { .. }))
+    );
+    moved.before = "Please sign the".into();
+    let out = engine.handle(Event::Field(Some(moved)));
+    let Some(Action::ScheduleDebounce { generation, .. }) = out.last().cloned() else {
+        panic!("{out:?}")
+    };
+    engine.handle(Event::DebounceElapsed(generation));
+    engine.handle(Event::Completed {
+        generation,
+        result: Ok(completion(" contract")),
+    });
+    engine.handle(Event::Drawn(Drawn::Shown(0)));
+    assert_eq!(engine.suggestion(), Some(" contract"));
+    assert!(engine.can_accept(Instant::now(), false));
+    assert!(!engine.can_accept(Instant::now(), true));
+    let out = engine.handle(Event::Accept);
+    assert!(out.contains(&Action::Insert(" contract".into())), "{out:?}");
+    assert!(
+        !out.iter()
+            .any(|a| matches!(a, Action::ScheduleDebounce { .. }))
+    );
 }
 
 fn tab(span: TabAccepts) -> Config {

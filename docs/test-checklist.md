@@ -29,7 +29,8 @@ In Windows Notepad first, then in every app in section 5:
 - [ ] Esc hides the suggestion and types nothing.
 - [ ] Typing the same letters as the grey text keeps the suggestion going. Typing something else replaces it.
 - [ ] Ctrl+Shift+Space asks for a suggestion right away.
-- [ ] With text after the cursor in the middle of a line, nothing shows and the tray reads `Skipped: text after the cursor`.
+- [ ] Click into the middle of a line, or arrow into it: nothing shows and the tray reads `Skipped: text after the cursor, not typing here`. Type a letter at a gap between words: a suggestion shows in the pill, Tab inserts it and the text after the cursor stays, with one space at each join.
+- [ ] Put the cursor inside a word and type: nothing shows and the tray reads `Skipped: cursor is inside a word`, also after Ctrl+Shift+Space.
 - [ ] Before closing punctuation, such as the cursor before `?`, the suggestion shows in a pill below the line, and Tab inserts it before the `?`.
 - [ ] Selecting text hides the suggestion.
 - [ ] Tab works normally when no suggestion is showing.
@@ -56,9 +57,9 @@ In Windows Notepad first, then in every app in section 5:
 
 Before Word and Outlook, turn off their own text predictions (File, Options, see [troubleshooting.md](troubleshooting.md#tab-already-does-something-else)), because Pith cannot see them and both use Tab.
 
-For each app, check: grey text shows in the right place, Tab, Shift+Tab and Esc work, and it stays quiet with text after the cursor. Write pass, fail (with what happened) or not tested.
+For each app, check: grey text shows in the right place, Tab, Shift+Tab and Esc work, and it stays quiet when you click into text. Write pass, fail (with what happened) or not tested.
 
-| App | Shows in the right place | Tab / Shift+Tab / Esc | Quiet with text after the cursor | Notes |
+| App | Shows in the right place | Tab / Shift+Tab / Esc | Quiet when you click into text | Notes |
 |---|---|---|---|---|
 | Windows Notepad | | | | |
 | Chrome: a plain text box | | | | |

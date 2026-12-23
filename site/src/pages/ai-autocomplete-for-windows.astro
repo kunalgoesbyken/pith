@@ -42,7 +42,7 @@ const models = [
     <li><kbd>Esc</kbd> hides it.</li>
     <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> asks for a suggestion right away.</li>
   </ul>
-  <p>After a misspelled word, Pith offers the fix instead (<code>teh → the</code>), and Tab applies it. It only suggests at the end of your text, or before closing punctuation, not in the middle of a line.</p>
+  <p>After a misspelled word, Pith offers the fix instead (<code>teh → the</code>), and Tab applies it. With words after the caret, it suggests words that fit between, only while you type at that spot and never inside a word.</p>
 
   <h2>Privacy</h2>
   <ul>
@@ -56,7 +56,7 @@ const models = [
 
   <h2>Which apps</h2>
   <p><strong>Works:</strong> Gmail in Chrome, Windows Notepad, Discord, Teams, Slack, and text boxes, search boxes and rich text boxes in Chrome and Edge. Automated tests also cover an Electron app.</p>
-  <p><strong>Not yet:</strong> Google Docs, and suggestions in the middle of a line.</p>
+  <p><strong>Not yet:</strong> Google Docs.</p>
   <p><strong>Never:</strong> password fields, password managers and sign-in screens.</p>
 
   <h2>Models and speed</h2>
