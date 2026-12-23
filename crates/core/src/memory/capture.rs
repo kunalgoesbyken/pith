@@ -58,7 +58,9 @@ impl Writer {
             return Vec::new();
         };
         if field.before.is_empty() {
-            let sent = self.aligned.then(|| note(&run.typed, field)).flatten();
+            let sent = (self.aligned && run.is_settled())
+                .then(|| note(&run.typed, field))
+                .flatten();
             self.begin(field);
             return sent.into_iter().collect();
         }
@@ -85,7 +87,7 @@ impl Writer {
     }
 
     fn finished(&mut self, field: &FieldSnapshot) -> Vec<Note> {
-        let Some(run) = self.run.as_mut() else {
+        let Some(run) = self.run.as_mut().filter(|run| run.is_settled()) else {
             return Vec::new();
         };
         let pieces: Vec<&str> = run.typed.unicode_sentences().collect();

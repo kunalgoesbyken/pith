@@ -168,7 +168,7 @@ impl Notice {
     }
 
     pub(crate) fn lost(&mut self) -> Option<SignOff> {
-        let run = self.run.take()?;
+        let run = self.run.take().filter(TypedRun::is_settled)?;
         self.count(SignOff::from_typed(&run.typed)?)
     }
 

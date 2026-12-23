@@ -262,7 +262,6 @@ struct Moves<'a> {
     total: &'a AtomicU32,
     counted: u32,
     earlier: u32,
-    around: Option<(u32, u32)>,
 }
 
 impl<'a> Moves<'a> {
@@ -272,23 +271,14 @@ impl<'a> Moves<'a> {
             total,
             counted: now,
             earlier: now,
-            around: None,
         }
-    }
-
-    fn during<T>(&mut self, read: impl FnOnce() -> T) -> T {
-        let before = self.total.load(Ordering::Acquire);
-        let text = read();
-        self.around = Some((before, self.total.load(Ordering::Acquire)));
-        text
     }
 
     fn take(&mut self, changed: bool) -> u32 {
         let now = self.total.load(Ordering::Acquire);
-        let (before, after) = self.around.take().unwrap_or((now, self.counted));
-        let moved = after.wrapping_sub(self.counted);
-        self.counted = if changed { before } else { self.earlier };
-        self.earlier = before;
+        let moved = now.wrapping_sub(self.counted);
+        self.counted = if changed { now } else { self.earlier };
+        self.earlier = now;
         moved
     }
 }
@@ -497,7 +487,6 @@ fn serve(
             faults.counted_read();
             held.blocked = false;
             held.unreadable = false;
-            held.moves.around = None;
             outcome = if !current.enabled {
                 Ok(None)
             } else if served.is_some() && faults.take_failed_read() {
@@ -826,14 +815,12 @@ fn read(
             None
         } else {
             let lookback = config.lookback_chars();
-            let (before, after) = held.moves.during(|| {
-                text_around(
-                    &caret,
-                    bounds.as_ref(),
-                    i32::try_from(lookback).unwrap_or(i32::MAX),
-                    i32::try_from(AFTER_CHARS).unwrap_or(i32::MAX),
-                )
-            })?;
+            let (before, after) = text_around(
+                &caret,
+                bounds.as_ref(),
+                i32::try_from(lookback).unwrap_or(i32::MAX),
+                i32::try_from(AFTER_CHARS).unwrap_or(i32::MAX),
+            )?;
             Some(Surrounding { before, after })
         };
         let ahead = surrounding

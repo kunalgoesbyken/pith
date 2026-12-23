@@ -2,16 +2,16 @@ use super::field::FieldKey;
 use crate::FieldSnapshot;
 
 const TYPED_STEP_CHARS: usize = 8;
+const PASTE_CHARS_PER_MOVE: usize = 4;
+const SETTLE_READS: u32 = 4;
 
 pub(crate) struct TypedRun {
     key: FieldKey,
     last: String,
     pub(crate) typed: String,
     inserted: bool,
-}
-
-fn typed_at_most(field: &FieldSnapshot) -> usize {
-    TYPED_STEP_CHARS.max(field.caret_moves as usize)
+    unmatched: usize,
+    unsettled_reads: u32,
 }
 
 fn tail(text: &str, chars: usize) -> String {
@@ -26,6 +26,8 @@ impl TypedRun {
             last: field.before.clone(),
             typed: String::new(),
             inserted: false,
+            unmatched: 0,
+            unsettled_reads: 0,
         }
     }
 
@@ -35,6 +37,8 @@ impl TypedRun {
             last: field.before.clone(),
             typed: field.before.clone(),
             inserted: false,
+            unmatched: 0,
+            unsettled_reads: 0,
         })
     }
 
@@ -58,15 +62,36 @@ impl TypedRun {
         field.before.len() > self.last.len() && field.before.starts_with(self.last.as_str())
     }
 
+    pub(crate) fn is_settled(&self) -> bool {
+        self.unmatched == 0
+    }
+
+    fn moved_with(&mut self, chars: usize, field: &FieldSnapshot) -> bool {
+        let moves = field.caret_moves as usize;
+        if chars > TYPED_STEP_CHARS && moves * PASTE_CHARS_PER_MOVE < chars {
+            return false;
+        }
+        if chars <= TYPED_STEP_CHARS && self.is_settled() {
+            return true;
+        }
+        self.unmatched = (self.unmatched + chars).saturating_sub(moves);
+        self.unsettled_reads = if self.is_settled() {
+            0
+        } else {
+            self.unsettled_reads + 1
+        };
+        self.unsettled_reads <= SETTLE_READS
+    }
+
     pub(crate) fn follow(&mut self, field: &FieldSnapshot, keep_chars: usize) -> bool {
         if let Some(delta) = field.before.strip_prefix(self.last.as_str()) {
-            if delta.chars().count() > typed_at_most(field) {
+            if !self.moved_with(delta.chars().count(), field) {
                 return false;
             }
             self.typed = tail(&format!("{}{delta}", self.typed), keep_chars);
         } else if let Some(removed) = self.last.strip_prefix(field.before.as_str()) {
             let removed = removed.chars().count();
-            if removed > typed_at_most(field) || field.before.is_empty() {
+            if field.before.is_empty() || !self.moved_with(removed, field) {
                 return false;
             }
             let keep = self.typed.chars().count().saturating_sub(removed);
