@@ -4,6 +4,14 @@ use crate::FieldSnapshot;
 const TYPED_STEP_CHARS: usize = 8;
 const PASTE_CHARS_PER_MOVE: usize = 4;
 const SETTLE_READS: u32 = 20;
+const EARLIER_READS: usize = 2;
+const CHARS_PER_MISSING_MOVE: usize = 8;
+
+#[derive(Clone, Copy, Default)]
+struct Step {
+    chars: usize,
+    moves: usize,
+}
 
 pub(crate) struct TypedRun {
     key: FieldKey,
@@ -11,7 +19,7 @@ pub(crate) struct TypedRun {
     pub(crate) typed: String,
     inserted: bool,
     unmatched: usize,
-    spare_moves: usize,
+    earlier: [Step; EARLIER_READS],
     unsettled_reads: u32,
 }
 
@@ -28,7 +36,7 @@ impl TypedRun {
             typed: String::new(),
             inserted: false,
             unmatched: 0,
-            spare_moves: 0,
+            earlier: [Step::default(); EARLIER_READS],
             unsettled_reads: 0,
         }
     }
@@ -40,7 +48,7 @@ impl TypedRun {
             typed: field.before.clone(),
             inserted: false,
             unmatched: 0,
-            spare_moves: 0,
+            earlier: [Step::default(); EARLIER_READS],
             unsettled_reads: 0,
         })
     }
@@ -69,12 +77,17 @@ impl TypedRun {
         self.unmatched == 0
     }
 
+    fn spare_moves(&self) -> usize {
+        let moves: usize = self.earlier.iter().map(|step| step.moves).sum();
+        let chars: usize = self.earlier.iter().map(|step| step.chars).sum();
+        moves.saturating_sub(chars)
+    }
+
     fn moved_with(&mut self, chars: usize, field: &FieldSnapshot) -> bool {
         let moves = field.caret_moves as usize;
-        let spare = std::mem::replace(
-            &mut self.spare_moves,
-            moves.saturating_sub(chars + TYPED_STEP_CHARS),
-        );
+        let spare = self.spare_moves();
+        self.earlier.rotate_left(1);
+        self.earlier[EARLIER_READS - 1] = Step { chars, moves };
         if chars > TYPED_STEP_CHARS && moves * PASTE_CHARS_PER_MOVE + spare < chars {
             return false;
         }
@@ -82,7 +95,7 @@ impl TypedRun {
             return true;
         }
         self.unmatched = (self.unmatched + chars).saturating_sub(moves + spare);
-        if self.unmatched <= TYPED_STEP_CHARS {
+        if self.unmatched <= TYPED_STEP_CHARS.max(chars / CHARS_PER_MISSING_MOVE) {
             self.unmatched = 0;
         }
         self.unsettled_reads = if self.is_settled() {

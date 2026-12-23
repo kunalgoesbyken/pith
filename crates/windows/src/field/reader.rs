@@ -524,6 +524,7 @@ fn serve(
         if pace.following() {
             baseline = placement_probe(&automation, source);
         }
+        let failed = outcome.is_err();
         let snapshot = match outcome {
             Ok(snapshot) => {
                 read_ms.store(started.elapsed().as_millis() as u64, Ordering::Relaxed);
@@ -548,7 +549,7 @@ fn serve(
         let verdict_changed = (flags.blocked.swap(held.blocked, Ordering::AcqRel) != held.blocked)
             | (flags.unreadable.swap(held.unreadable, Ordering::AcqRel) != held.unreadable);
         let tell = first || served.is_some() || verdict_changed || snapshot != last;
-        let caret_moves = held.moves.take(tell);
+        let caret_moves = if failed { 0 } else { held.moves.take(tell) };
         if tell {
             first = false;
             last = snapshot.clone();
