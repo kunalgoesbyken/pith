@@ -103,7 +103,7 @@ fn aria_multiline(element: &IUIAutomationElement) -> Option<bool> {
     }
     let value: VARIANT =
         unsafe { element.GetCurrentPropertyValue(UIA_AriaPropertiesPropertyId) }.ok()?;
-    let properties = BSTR::try_from(&value).ok()?.to_string();
+    let properties = BSTR::try_from(&value).ok()?.display().to_string();
     properties
         .split(';')
         .filter_map(|pair| pair.split_once('='))

@@ -172,7 +172,7 @@ impl Walk {
             Some(Node {
                 element: element.clone(),
                 kind,
-                name: element.CachedName().ok()?.to_string(),
+                name: element.CachedName().ok()?.display().to_string(),
                 value: self.value(element, kind),
                 rect: element.CachedBoundingRectangle().ok()?,
             })
@@ -187,7 +187,7 @@ impl Walk {
             element
                 .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
                 .and_then(|pattern| pattern.CurrentValue())
-                .map(|value| value.to_string())
+                .map(|value| value.display().to_string())
                 .unwrap_or_default()
         }
     }
@@ -200,15 +200,17 @@ impl Walk {
         let labeled_by = if self.step() {
             unsafe { field.CurrentLabeledBy() }
                 .and_then(|label| unsafe { label.CurrentName() })
-                .map(|name| name.to_string())
+                .map(|name| name.display().to_string())
                 .ok()
         } else {
             None
         };
         let described = unsafe {
             [
-                cached.CachedName().map(|name| name.to_string()),
-                cached.CachedHelpText().map(|help| help.to_string()),
+                cached.CachedName().map(|name| name.display().to_string()),
+                cached
+                    .CachedHelpText()
+                    .map(|help| help.display().to_string()),
             ]
         };
         labeled_by

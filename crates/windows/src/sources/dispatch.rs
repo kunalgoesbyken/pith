@@ -76,7 +76,7 @@ fn read(variant: &VARIANT) -> Val {
         match inner.vt {
             VT_I4 => Val::Int(inner.Anonymous.lVal),
             VT_I2 => Val::Int(i32::from(inner.Anonymous.iVal)),
-            VT_BSTR => Val::Text(inner.Anonymous.bstrVal.to_string()),
+            VT_BSTR => Val::Text(inner.Anonymous.bstrVal.display().to_string()),
             VT_BOOL => Val::Flag(inner.Anonymous.boolVal.0 != 0),
             VT_DATE => Val::Date(inner.Anonymous.date),
             VT_DISPATCH => match &*inner.Anonymous.pdispVal {

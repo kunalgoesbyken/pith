@@ -184,5 +184,7 @@ pub fn announced_name(hwnd: HWND) -> Option<String> {
         let _ = UiaNodeRelease(node);
         read.ok()?;
     }
-    BSTR::try_from(&value).ok().map(|name| name.to_string())
+    BSTR::try_from(&value)
+        .ok()
+        .map(|name| name.display().to_string())
 }

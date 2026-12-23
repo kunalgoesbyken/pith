@@ -76,7 +76,7 @@ fn selected_text(element: &IUIAutomationElement, expected: &str) -> Result<Strin
     let range = selection_range(element)?;
     unsafe {
         Ok(normalize(
-            range.GetText(expected_cap(expected))?.to_string(),
+            range.GetText(expected_cap(expected))?.display().to_string(),
         ))
     }
 }
@@ -106,7 +106,14 @@ fn range_covering(
         let moved = range
             .MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -units)
             .ok()?;
-        (moved == -units && normalize(range.GetText(expected_cap(text)).ok()?.to_string()) == text)
+        (moved == -units
+            && normalize(
+                range
+                    .GetText(expected_cap(text))
+                    .ok()?
+                    .display()
+                    .to_string(),
+            ) == text)
             .then_some(range)
     }
 }
@@ -231,9 +238,11 @@ pub fn text_around(
         }
         Ok((
             left.GetText(before.saturating_mul(UNITS_PER_CHARACTER))?
+                .display()
                 .to_string(),
             right
                 .GetText(after.saturating_mul(UNITS_PER_CHARACTER))?
+                .display()
                 .to_string(),
         ))
     }
@@ -284,7 +293,7 @@ fn uia_caret(
         {
             let text = previous
                 .GetText(UNITS_PER_CHARACTER)
-                .map(|s| s.to_string())
+                .map(|s| s.display().to_string())
                 .unwrap_or_default();
             if !text.ends_with(['\r', '\n'])
                 && let Some(last) = rects(&previous).into_iter().last()

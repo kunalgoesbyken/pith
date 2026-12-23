@@ -25,6 +25,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Changed
 
+- Dictation finds speech with Earshot 2.0, the newer version of the detector it already used. Pith still counts a frame as speech at the same 0.5 score.
 - "Suggest as I type" is now called "Turn Pith on", because switching it off also stops Suggest now.
 - "Pause until tomorrow" is now called "Pause until midnight", which is when it ends.
 - Windows: a text box that nobody touches is read about once a second instead of four times, which cuts Pith's background work there by about 80 percent.

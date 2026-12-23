@@ -19,7 +19,7 @@ fn voiced_frames(samples: &[f32]) -> Vec<bool> {
         .iter()
         .map(|chunk| {
             let frame = chunk.map(|sample| sample.clamp(-1.0, 1.0));
-            detector.predict_f32(&frame) >= THRESHOLD
+            detector.predict(frame).as_f32() >= THRESHOLD
         })
         .collect()
 }

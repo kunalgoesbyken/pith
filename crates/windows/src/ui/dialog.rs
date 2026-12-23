@@ -16,7 +16,7 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::{
     IDYES, MB_DEFBUTTON2, MB_ICONWARNING, MB_YESNO, MessageBoxW,
 };
-use windows::core::{HRESULT, PCWSTR};
+use windows::core::PCWSTR;
 
 use crate::host::wide::wide;
 
@@ -63,7 +63,7 @@ fn set_kind(dialog: &IFileDialog, kind: &FileKind) -> windows::core::Result<()> 
 
 fn answer(owner: HWND, dialog: &IFileDialog) -> windows::core::Result<Option<PathBuf>> {
     match unsafe { dialog.Show(Some(owner)) } {
-        Err(error) if error.code() == HRESULT::from_win32(ERROR_CANCELLED.0) => return Ok(None),
+        Err(error) if error.code() == ERROR_CANCELLED.to_hresult() => return Ok(None),
         shown => shown?,
     }
     let item = unsafe { dialog.GetResult() }?;

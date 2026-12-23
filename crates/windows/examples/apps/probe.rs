@@ -212,12 +212,15 @@ fn empty_facts() -> String {
         let Ok(element) = automation.GetFocusedElement() else {
             return "no focused element".to_string();
         };
-        let name = element.CurrentName().map(|v| v.to_string()).ok();
-        let help = element.CurrentHelpText().map(|v| v.to_string()).ok();
+        let name = element.CurrentName().map(|v| v.display().to_string()).ok();
+        let help = element
+            .CurrentHelpText()
+            .map(|v| v.display().to_string())
+            .ok();
         let value = element
             .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
             .and_then(|pattern| pattern.CurrentValue())
-            .map(|v| v.to_string())
+            .map(|v| v.display().to_string())
             .ok();
         let document = element
             .GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)
@@ -226,7 +229,7 @@ fn empty_facts() -> String {
             .as_ref()
             .ok()
             .and_then(|range| range.GetText(-1).ok())
-            .map(|v| v.to_string());
+            .map(|v| v.display().to_string());
         let read_only = document
             .as_ref()
             .ok()
@@ -283,13 +286,13 @@ fn focused_element() -> String {
             Ok(element) => {
                 let class = element
                     .CurrentClassName()
-                    .map(|name| name.to_string())
+                    .map(|name| name.display().to_string())
                     .unwrap_or_default();
                 let control = element.CurrentControlType().map(|kind| kind.0).unwrap_or(0);
                 let text = element.GetCurrentPattern(UIA_TextPatternId).is_ok();
                 let name = element
                     .CurrentName()
-                    .map(|name| tail(&name.to_string(), TAIL_CHARS))
+                    .map(|name| tail(&name.display().to_string(), TAIL_CHARS))
                     .unwrap_or_default();
                 let rect = element.CurrentBoundingRectangle().ok();
                 let parent = automation

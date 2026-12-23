@@ -786,7 +786,7 @@ fn read(
                 || automation
                     .ElementFromHandle(root)
                     .and_then(|window| window.CurrentName())
-                    .is_ok_and(|name| config.is_private_window(&name.to_string())));
+                    .is_ok_and(|name| config.is_private_window(&name.display().to_string())));
         let own_window = matches!(source, Source::Focused) && pid == own_pid;
         let cues = if redacted || own_window || pid != owner || !config.uses_nearby() {
             held.nearby.clear();

@@ -347,7 +347,7 @@ fn read(
     let budget = Budget::start();
     unsafe {
         let root = automation.ElementFromHandle(window)?;
-        let accessible = root.CurrentName()?.to_string();
+        let accessible = root.CurrentName()?.display().to_string();
         if !admit(config, app, &accessible) || focused_is_password(automation) {
             return Ok(None);
         }
@@ -387,7 +387,11 @@ fn visible_document_text(
                 break;
             }
             let limit = i32::try_from(left).unwrap_or(i32::MAX);
-            let piece = ranges.GetElement(position)?.GetText(limit)?.to_string();
+            let piece = ranges
+                .GetElement(position)?
+                .GetText(limit)?
+                .display()
+                .to_string();
             chars += piece.chars().count();
             text.push_str(&piece);
             text.push('\n');
@@ -476,7 +480,7 @@ impl Gather<'_> {
                 return;
             }
             if element.CachedControlType() == Ok(UIA_TextControlTypeId) {
-                let name = element.CachedName().map(|name| name.to_string());
+                let name = element.CachedName().map(|name| name.display().to_string());
                 if let Ok(name) = name {
                     self.chars += name.chars().count();
                     self.text.push_str(&name);
