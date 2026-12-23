@@ -117,7 +117,7 @@ fn has_part_with_bytes(dir: &Path) -> bool {
     fs::read_dir(dir).is_ok_and(|entries| {
         entries.flatten().any(|entry| {
             entry.file_name().to_string_lossy().ends_with(PART_SUFFIX)
-                && entry.metadata().is_ok_and(|meta| meta.len() > 0)
+                && fs::metadata(entry.path()).is_ok_and(|meta| meta.len() > 0)
         })
     })
 }
