@@ -5,7 +5,7 @@ use windows::Win32::Foundation::HWND;
 
 use super::{App, TIMER_KEYS, TIMER_REARM};
 use crate::input::hold::{self, Token};
-use crate::input::keys::{Binding, Hotkeys, Keys, replay, send_tab_instead};
+use crate::input::keys::{Binding, Hotkeys, Keys, replay, send_tab_instead, virtual_key};
 
 const REARM_MS: u32 = 60;
 const KEYS_WAIT_MS: u32 = 400;
@@ -179,7 +179,7 @@ impl App {
     fn hold(&mut self, press: Press) {
         if self.keyboard.global && keeps_keys_in_order(press.action) && self.keyboard.held.is_none()
         {
-            self.keyboard.held = Some(hold::begin());
+            self.keyboard.held = Some(hold::begin(virtual_key(press.chord.key)));
         }
         let read = self.keyboard.queue.push(press);
         self.reader.request(read);

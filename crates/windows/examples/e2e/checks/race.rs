@@ -15,13 +15,13 @@ use crate::common::window_rect;
 use crate::harness::actions::{inserted, is_request, is_show};
 use crate::harness::edit::{get_text, send, send_text};
 use crate::harness::fixtures::PROSE;
-use crate::harness::focus::{chord, focus};
+use crate::harness::focus::{chord, focus, hold, release};
 use crate::harness::insert::{IGNORE_INSERTS, REAL_PASTE};
 use crate::harness::rig::Rig;
 use crate::harness::text::tail;
 use crate::harness::window::{
-    Field, TABS, forget_sent_messages, sent_messages, spawn_active_window, spawn_chat_window,
-    spawn_single_line_window,
+    Field, SHIFTED_PASTES, TABS, delay_paste, forget_sent_messages, sent_messages,
+    spawn_active_window, spawn_chat_window, spawn_single_line_window,
 };
 
 const SLOW_READ: Duration = Duration::from_millis(300);
@@ -33,6 +33,11 @@ const FIX_READS: [(Duration, &[&str]); 2] = [
     ),
 ];
 const GAPS_MS: [u64; 2] = [15, 120];
+const HOLD_SETTLE_MS: u64 = 80;
+const HELD_REPEATS: usize = 4;
+const LONG_PASTE_MS: u64 = 1500;
+const LETTER_GAP_MS: u64 = 90;
+const ORDERED_LETTERS: &str = "ABCDEFGHIJKLMNOP";
 const SETTLE: Duration = Duration::from_millis(2500);
 const SHOWN_WAIT: Duration = Duration::from_secs(10);
 const SINGLE_LINE_TEXT: &str = "Quarterly planning notes for the offsite dinner";
@@ -59,6 +64,88 @@ fn accepted_once(seen: &[Action]) -> String {
         [text] => text.clone(),
         _ => String::new(),
     }
+}
+
+fn pending_suggestion(rig: &mut Rig, field: Field, name: &str) -> Option<(String, String)> {
+    rig.faults.slow_reads(Duration::ZERO);
+    let Some((_, suggestion)) = rig.suggestion_for(field, &PROSE, 1) else {
+        rig.check(&format!("{name}: setup"), false, "no suggestion".into());
+        return None;
+    };
+    rig.faults.slow_reads(SLOW_READ);
+    std::thread::sleep(Duration::from_millis(1500));
+    rig.drain();
+    Some((get_text(field.edit), suggestion))
+}
+
+fn shift_released_during_the_wait(rig: &mut Rig, field: Field) {
+    let Some((base, suggestion)) = pending_suggestion(rig, field, "race (Shift+Tab)") else {
+        return;
+    };
+    delay_paste(field, 1);
+    SHIFTED_PASTES.store(0, Ordering::SeqCst);
+    hold(VK_SHIFT);
+    chord(&[VK_TAB]);
+    std::thread::sleep(Duration::from_millis(HOLD_SETTLE_MS));
+    release(VK_SHIFT);
+    let seen = rig.settle(SETTLE);
+    let text = get_text(field.edit);
+    let accepted = accepted_once(&seen);
+    let shifted = SHIFTED_PASTES.load(Ordering::SeqCst);
+    delay_paste(field, 0);
+    rig.check(
+        "race: Shift released while the accept waits still pastes with Ctrl alone",
+        !accepted.is_empty() && shifted == 0 && text == format!("{base}{accepted}"),
+        format!(
+            "suggestion {suggestion:?}, accepted {accepted:?}, shifted pastes {shifted}, tail {:?}",
+            tail(&text)
+        ),
+    );
+}
+
+fn held_tab_is_not_replayed(rig: &mut Rig, field: Field) {
+    let Some((base, suggestion)) = pending_suggestion(rig, field, "race (held Tab)") else {
+        return;
+    };
+    let tabs = TABS.load(Ordering::SeqCst);
+    hold(VK_TAB);
+    for _ in 0..HELD_REPEATS {
+        std::thread::sleep(Duration::from_millis(HOLD_SETTLE_MS / 2));
+        hold(VK_TAB);
+    }
+    release(VK_TAB);
+    let seen = rig.settle(SETTLE);
+    let text = get_text(field.edit);
+    let accepted = accepted_once(&seen);
+    let reached = TABS.load(Ordering::SeqCst) - tabs;
+    rig.check(
+        "race: the auto-repeat of a held Tab is not given back as Tabs",
+        !accepted.is_empty() && reached == 0 && text == format!("{base}{accepted}"),
+        format!(
+            "suggestion {suggestion:?}, accepted {accepted:?}, tabs reached {reached}, tail {:?}",
+            tail(&text)
+        ),
+    );
+}
+
+fn typing_across_the_hold_limit_stays_in_order(rig: &mut Rig, field: Field) {
+    let Some((_, suggestion)) = pending_suggestion(rig, field, "race (hold limit)") else {
+        return;
+    };
+    delay_paste(field, LONG_PASTE_MS);
+    chord(&[VK_TAB]);
+    for letter in ORDERED_LETTERS.bytes() {
+        std::thread::sleep(Duration::from_millis(LETTER_GAP_MS));
+        chord(&[VIRTUAL_KEY(u16::from(letter))]);
+    }
+    rig.settle(SETTLE);
+    let text = get_text(field.edit);
+    delay_paste(field, 0);
+    rig.check(
+        "race: letters typed across the hold limit arrive in the order typed",
+        text.ends_with(&ORDERED_LETTERS.to_lowercase()),
+        format!("suggestion {suggestion:?}, tail {:?}", tail(&text)),
+    );
 }
 
 pub(crate) fn keys_keep_their_order_around_an_accept(rig: &mut Rig) {
@@ -102,6 +189,9 @@ pub(crate) fn keys_keep_their_order_around_an_accept(rig: &mut Rig) {
             ),
         );
     }
+    shift_released_during_the_wait(rig, prose);
+    held_tab_is_not_replayed(rig, prose);
+    typing_across_the_hold_limit_stays_in_order(rig, prose);
 
     rig.faults.slow_reads(Duration::ZERO);
     rig.check(
@@ -169,6 +259,29 @@ pub(crate) fn a_pending_fix_keeps_the_typed_word(rig: &mut Rig) {
         );
         rig.faults.slow_reads(Duration::ZERO);
     }
+    finish_word(rig, field, "Honestly, I think teh");
+    let offered = offer_after(rig, field);
+    rig.check(
+        "fix setup (held Tab): the misspelled word is offered its correction",
+        offered.is_some(),
+        format!("{offered:?}"),
+    );
+    rig.faults.slow_reads(SLOW_READ);
+    rig.drain();
+    hold(VK_TAB);
+    for _ in 0..HELD_REPEATS {
+        std::thread::sleep(Duration::from_millis(HOLD_SETTLE_MS / 2));
+        hold(VK_TAB);
+    }
+    release(VK_TAB);
+    rig.settle(SETTLE);
+    let text = get_text(field.edit);
+    rig.check(
+        "fix (held Tab): the auto-repeat of the accept key adds no Tab to the text",
+        FIX_READS[1].1.contains(&text.as_str()),
+        format!("text {text:?}"),
+    );
+    rig.faults.slow_reads(Duration::ZERO);
     REAL_PASTE.store(false, Ordering::SeqCst);
 }
 

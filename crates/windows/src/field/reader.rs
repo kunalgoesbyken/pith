@@ -494,9 +494,8 @@ fn serve(
         if snapshot.is_some() {
             settling = 0;
         }
-        let verdict_changed = flags.blocked.swap(held.blocked, Ordering::AcqRel)
-            != held.blocked
-                | (flags.unreadable.swap(held.unreadable, Ordering::AcqRel) != held.unreadable);
+        let verdict_changed = (flags.blocked.swap(held.blocked, Ordering::AcqRel) != held.blocked)
+            | (flags.unreadable.swap(held.unreadable, Ordering::AcqRel) != held.unreadable);
         if first || served.is_some() || verdict_changed || snapshot != last {
             first = false;
             last = snapshot.clone();

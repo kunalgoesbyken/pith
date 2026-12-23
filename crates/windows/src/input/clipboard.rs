@@ -36,7 +36,9 @@ use crate::field::caret::gui_thread_info;
 use crate::host::process::{descends_from, process_name, window_pid, window_title};
 use crate::host::wide::wide;
 use crate::input::hold::{self, Token};
-use crate::input::keys::{modifiers_released, send_typed_then_chord, type_text};
+use crate::input::keys::{
+    let_go_of_released_modifiers, modifiers_released, send_typed_then_chord, type_text,
+};
 use crate::ui;
 
 const MODIFIER_WAIT: Duration = Duration::from_secs(2);
@@ -457,6 +459,9 @@ impl Trigger {
                     free = modifiers_released();
                     free
                 });
+                if free {
+                    let_go_of_released_modifiers();
+                }
                 free
             }
             Trigger::Message(_) => true,

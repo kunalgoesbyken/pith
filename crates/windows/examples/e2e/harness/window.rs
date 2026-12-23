@@ -21,6 +21,7 @@ pub(crate) const ES_AUTOHSCROLL: u32 = 0x0080;
 
 pub(crate) static SUGGEST_CHORDS: AtomicUsize = AtomicUsize::new(0);
 pub(crate) static TABS: AtomicUsize = AtomicUsize::new(0);
+pub(crate) static SHIFTED_PASTES: AtomicUsize = AtomicUsize::new(0);
 
 static PASTE_DELAY_MS: AtomicU64 = AtomicU64::new(0);
 static SENT: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -391,6 +392,9 @@ unsafe extern "system" fn slow_edit(
     lparam: LPARAM,
 ) -> LRESULT {
     if message == WM_KEYDOWN && wparam.0 == usize::from(VK_V.0) && is_down(VK_CONTROL) {
+        if is_down(VK_SHIFT) {
+            SHIFTED_PASTES.fetch_add(1, Ordering::SeqCst);
+        }
         std::thread::sleep(Duration::from_millis(PASTE_DELAY_MS.load(Ordering::SeqCst)));
     }
     let original = EDIT_PROCEDURE.load(Ordering::SeqCst);

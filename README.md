@@ -140,7 +140,7 @@ More in [Using Pith](docs/using-pith.md): the tray, the pill, typo fixes, nearby
 - The network is used once for the model download, one more time for the 44 MB speech model if you turn on Dictation, and for update checks: when you click Check for updates, when Pith starts and once a day (switch it off in Settings, General). Only a copy installed with `pith-setup.exe` downloads and applies updates; the others show a notice.
 - Password fields and password managers are never read, and nothing is kept from sign-in screens.
 - On Windows, suggestions are hidden from screen sharing, screenshots and recordings by default (Settings, Privacy & data).
-- On Windows there is no always-on keyboard hook. For at most one second after you accept a suggestion, a short-lived one keeps the keys you type in that moment in order behind the inserted text. It passes every key on unchanged and never logs or saves it.
+- On Windows there is no always-on keyboard hook. For one second at most after each accept, and three seconds at most in a row, a short-lived one keeps the keys you type in that moment in order behind the inserted text. It passes every key on unchanged and never logs or saves it.
 - No telemetry.
 
 The full table is in [docs/privacy.md](docs/privacy.md). To check it on your own PC, see [Check it yourself](docs/verify.md#check-it-yourself-pith-makes-no-network-calls-except-these).

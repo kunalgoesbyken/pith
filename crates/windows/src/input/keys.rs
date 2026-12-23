@@ -156,7 +156,7 @@ fn send(inputs: &[INPUT]) -> bool {
     sent as usize == inputs.len()
 }
 
-fn is_down(vk: VIRTUAL_KEY) -> bool {
+pub(super) fn is_down(vk: VIRTUAL_KEY) -> bool {
     let state = unsafe { GetAsyncKeyState(i32::from(vk.0)) };
     state < 0
 }
@@ -171,6 +171,26 @@ pub fn replay(chord: &Chord) -> bool {
         .filter(|vk| !is_down(*vk))
         .collect();
     send_chord(&to_press, VIRTUAL_KEY(virtual_key(chord.key)))
+}
+
+pub fn let_go_of_released_modifiers() {
+    let inputs: Vec<INPUT> = [
+        VK_LSHIFT,
+        VK_RSHIFT,
+        VK_LCONTROL,
+        VK_RCONTROL,
+        VK_LMENU,
+        VK_RMENU,
+        VK_LWIN,
+        VK_RWIN,
+    ]
+    .into_iter()
+    .filter(|vk| is_down(*vk) && hold::released(*vk))
+    .map(|vk| key(vk, true))
+    .collect();
+    if !inputs.is_empty() {
+        send(&inputs);
+    }
 }
 
 pub fn deselect() {

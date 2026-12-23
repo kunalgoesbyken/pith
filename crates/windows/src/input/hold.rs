@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, OnceLock};
@@ -21,11 +21,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
     QS_ALLINPUT, SetWindowsHookExW, UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_APP,
 };
 
-use super::keys::deselect;
+use super::keys::{deselect, is_down};
 
 pub const MARK: usize = 0x5049_5448;
 
 const HOLD_LIMIT: Duration = Duration::from_millis(1000);
+const HOLD_CEILING: Duration = Duration::from_millis(3000);
+const FLUSH_GRACE: Duration = Duration::from_millis(250);
 const INSTALL_WAIT: Duration = Duration::from_millis(100);
 const START_WAIT: Duration = Duration::from_secs(2);
 const QUEUE_CAP: usize = 1024;
@@ -48,11 +50,13 @@ struct Held {
 struct State {
     swallowing: bool,
     deadline: Option<Instant>,
+    ceiling: Option<Instant>,
+    accepting: Vec<u16>,
     events: Vec<Held>,
 }
 
 enum Command {
-    Begin(Sender<()>),
+    Begin(Sender<()>, u16),
     End,
 }
 
@@ -64,6 +68,8 @@ struct Worker {
 static STATE: Mutex<State> = Mutex::new(State {
     swallowing: false,
     deadline: None,
+    ceiling: None,
+    accepting: Vec::new(),
     events: Vec::new(),
 });
 static TOKENS: AtomicUsize = AtomicUsize::new(0);
@@ -104,14 +110,22 @@ fn swallow(info: &KBDLLHOOKSTRUCT) -> bool {
     let Ok(mut state) = STATE.try_lock() else {
         return false;
     };
-    let open = state
-        .deadline
-        .is_some_and(|deadline| Instant::now() < deadline);
-    if !state.swallowing || !open || state.events.len() >= QUEUE_CAP {
+    let Some(deadline) = state.deadline.filter(|_| state.swallowing) else {
+        return false;
+    };
+    let now = Instant::now();
+    let queueing = now < deadline || (!state.events.is_empty() && now < deadline + FLUSH_GRACE);
+    if !queueing || state.events.len() >= QUEUE_CAP {
         return false;
     }
     let up = info.flags.0 & LLKHF_UP.0 != 0;
     let vk = info.vkCode as u16;
+    if let Some(index) = state.accepting.iter().position(|held| *held == vk) {
+        if up {
+            state.accepting.remove(index);
+        }
+        return true;
+    }
     if let Some(bit) = modifier_bit(vk) {
         if up {
             RELEASED.fetch_or(bit, Ordering::SeqCst);
@@ -171,11 +185,24 @@ fn input_of(held: &Held) -> INPUT {
     }
 }
 
-fn replay(events: &[Held]) {
+fn already_up(held: &Held, down: &mut HashMap<u16, bool>) -> bool {
+    if modifier_bit(held.vk).is_none() {
+        return false;
+    }
+    let state = down
+        .entry(held.vk)
+        .or_insert_with(|| is_down(VIRTUAL_KEY(held.vk)));
+    let redundant = held.up && !*state;
+    *state = !held.up;
+    redundant
+}
+
+fn replay(events: &[Held], down: &mut HashMap<u16, bool>) {
     let window = foreground();
     let inputs: Vec<INPUT> = events
         .iter()
         .filter(|held| held.up || held.window == window || modifier_bit(held.vk).is_some())
+        .filter(|held| !already_up(held, down))
         .map(input_of)
         .collect();
     if inputs.is_empty() {
@@ -198,30 +225,52 @@ fn finish(hook: &mut Option<HHOOK>, expired: bool) {
     let Some(hook) = hook.take() else {
         return;
     };
+    let mut down = HashMap::new();
     for _ in 0..DRAIN_ROUNDS {
         let batch = take_events();
         if batch.is_empty() {
             break;
         }
-        if expired {
+        if expired && batch.iter().any(|held| modifier_bit(held.vk).is_none()) {
             LOST.store(true, Ordering::SeqCst);
         }
         if batch[0].window == foreground() && SELECTED.swap(false, Ordering::SeqCst) {
             deselect();
         }
-        replay(&batch);
+        replay(&batch, &mut down);
     }
     if let Ok(mut state) = STATE.lock() {
         state.swallowing = false;
+        state.accepting.clear();
     }
-    replay(&take_events());
+    replay(&take_events(), &mut down);
+    RELEASED.store(0, Ordering::SeqCst);
     unsafe {
         let _ = UnhookWindowsHookEx(hook);
     }
 }
 
-fn install(hook: &mut Option<HHOOK>) {
+fn note_accept(state: &mut State, key: u16) {
+    if is_down(VIRTUAL_KEY(key)) && !state.accepting.contains(&key) {
+        state.accepting.push(key);
+    }
+}
+
+fn extend(key: u16) {
+    if let Ok(mut state) = STATE.lock() {
+        let renewed = Instant::now() + HOLD_LIMIT;
+        state.deadline = Some(
+            state
+                .ceiling
+                .map_or(renewed, |ceiling| renewed.min(ceiling)),
+        );
+        note_accept(&mut state, key);
+    }
+}
+
+fn install(hook: &mut Option<HHOOK>, key: u16) {
     if hook.is_some() {
+        extend(key);
         return;
     }
     let instance = unsafe { GetModuleHandleW(None) }
@@ -230,11 +279,14 @@ fn install(hook: &mut Option<HHOOK>) {
     match unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(procedure), instance, 0) } {
         Ok(installed) => {
             if let Ok(mut state) = STATE.lock() {
+                let now = Instant::now();
                 state.events.clear();
-                state.deadline = Some(Instant::now() + HOLD_LIMIT);
+                state.accepting.clear();
+                state.deadline = Some(now + HOLD_LIMIT);
+                state.ceiling = Some(now + HOLD_CEILING);
                 state.swallowing = true;
+                note_accept(&mut state, key);
             }
-            RELEASED.store(0, Ordering::SeqCst);
             LOST.store(false, Ordering::SeqCst);
             text_selected(false);
             *hook = Some(installed);
@@ -286,8 +338,8 @@ fn serve(commands: Receiver<Command>, started: Sender<u32>) {
         }
         while let Some(command) = waiting.pop_front() {
             match command {
-                Command::Begin(ready) => {
-                    install(&mut hook);
+                Command::Begin(ready, key) => {
+                    install(&mut hook, key);
                     let _ = ready.send(());
                 }
                 Command::End => finish(&mut hook, false),
@@ -324,10 +376,10 @@ fn send(command: Command) {
 
 pub struct Token(());
 
-pub fn begin() -> Token {
+pub fn begin(key: u16) -> Token {
     TOKENS.fetch_add(1, Ordering::SeqCst);
     let (ready, installed) = channel();
-    send(Command::Begin(ready));
+    send(Command::Begin(ready, key));
     let _ = installed.recv_timeout(INSTALL_WAIT);
     Token(())
 }
