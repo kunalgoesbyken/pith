@@ -274,10 +274,10 @@ impl<'a> Moves<'a> {
         }
     }
 
-    fn take(&mut self, changed: bool) -> u32 {
+    fn take(&mut self, told: bool) -> u32 {
         let now = self.total.load(Ordering::Acquire);
         let moved = now.wrapping_sub(self.counted);
-        self.counted = if changed { now } else { self.earlier };
+        self.counted = if told { now } else { self.earlier };
         self.earlier = now;
         moved
     }
@@ -537,9 +537,9 @@ fn serve(
         }
         let verdict_changed = (flags.blocked.swap(held.blocked, Ordering::AcqRel) != held.blocked)
             | (flags.unreadable.swap(held.unreadable, Ordering::AcqRel) != held.unreadable);
-        let changed = snapshot != last;
-        let caret_moves = held.moves.take(changed);
-        if first || served.is_some() || verdict_changed || changed {
+        let tell = first || served.is_some() || verdict_changed || snapshot != last;
+        let caret_moves = held.moves.take(tell);
+        if tell {
             first = false;
             last = snapshot.clone();
             let snapshot = snapshot.map(|field| FieldSnapshot {
