@@ -13,6 +13,7 @@ struct Planned {
     spell_delay_ms: AtomicU64,
     read_delay_ms: AtomicU64,
     failing_reads: AtomicU32,
+    lost_reads: AtomicU32,
     reads: AtomicU64,
     elevated: AtomicBool,
     every_tick: AtomicBool,
@@ -22,6 +23,15 @@ struct Planned {
 pub struct Faults {
     #[cfg(feature = "testing")]
     planned: Arc<Planned>,
+}
+
+#[cfg(feature = "testing")]
+fn take_one(planned: &AtomicU32) -> bool {
+    planned
+        .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+            left.checked_sub(1)
+        })
+        .is_ok()
 }
 
 #[cfg(feature = "testing")]
@@ -38,6 +48,10 @@ impl Faults {
 
     pub fn fail_served_reads(&self, count: u32) {
         self.planned.failing_reads.store(count, Ordering::SeqCst);
+    }
+
+    pub fn lose_reads(&self, count: u32) {
+        self.planned.lost_reads.store(count, Ordering::SeqCst);
     }
 
     pub fn pretend_elevated(&self, elevated: bool) {
@@ -79,12 +93,11 @@ impl Faults {
     }
 
     pub(crate) fn take_failed_read(&self) -> bool {
-        self.planned
-            .failing_reads
-            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
-                left.checked_sub(1)
-            })
-            .is_ok()
+        take_one(&self.planned.failing_reads)
+    }
+
+    pub(crate) fn take_lost_read(&self) -> bool {
+        take_one(&self.planned.lost_reads)
     }
 }
 
@@ -103,6 +116,10 @@ impl Faults {
     pub(crate) fn pause_spelling(&self) {}
 
     pub(crate) fn pause_read(&self) {}
+
+    pub(crate) fn take_lost_read(&self) -> bool {
+        false
+    }
 
     pub(crate) fn take_failed_read(&self) -> bool {
         false
