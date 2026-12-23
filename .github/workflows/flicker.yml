@@ -33,7 +33,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/rust
@@ -71,7 +71,7 @@ jobs:
           if ($env:PROBE_STRICT -eq "true") { $extra += "--strict" }
           $extra += "--layout-strict"
           cargo run --locked --release -p pith-windows --example flicker --features testing -- @extra
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: flicker
@@ -82,7 +82,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/rust
@@ -94,7 +94,7 @@ jobs:
           key: ${{ steps.image.outputs.version }}
           shared-key: windows-release
           save-if: false
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}\pith-model
           key: model-${{ hashFiles('crates/core/src/config/catalog.rs') }}
@@ -117,7 +117,7 @@ jobs:
         run: |
           ./target/release/examples/flicker.exe --live ./target/release/pith.exe --theme dark --scenario hover,wheel,churn --out target/flicker-live/idle
           ./target/release/examples/flicker.exe --live ./target/release/pith.exe --theme dark --scenario hover,wheel,churn --load --out target/flicker-live/loaded
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: flicker-live
@@ -128,7 +128,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/rust
@@ -140,7 +140,7 @@ jobs:
           key: ${{ steps.image.outputs.version }}
           shared-key: windows-release
           save-if: false
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}\pith-model
           key: model-${{ hashFiles('crates/core/src/config/catalog.rs') }}
@@ -189,7 +189,7 @@ jobs:
             & ./target/release/examples/flicker.exe @options | Tee-Object -FilePath "$out/probe.log"
             python .github/scripts/video-frames.py "$out/screen.mp4" "$out/probe.log" $out $variant.theme
           }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: flicker-sweep
@@ -200,7 +200,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/rust
@@ -212,7 +212,7 @@ jobs:
           key: ${{ steps.image.outputs.version }}
           shared-key: windows-release
           save-if: false
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}\pith-model
           key: model-${{ hashFiles('crates/core/src/config/catalog.rs') }}
@@ -239,7 +239,7 @@ jobs:
           $idle = $LASTEXITCODE
           ./target/release/examples/flicker.exe @scenario --load --out target/raw/loaded | Tee-Object -FilePath target/raw-loaded.log
           if ($idle -ne 0 -or $LASTEXITCODE -ne 0) { exit 1 }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: flicker-raw
@@ -262,7 +262,7 @@ jobs:
           - { name: dark-150, theme: dark, scale: 150 }
           - { name: light-150, theme: light, scale: 150 }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/rust
@@ -274,7 +274,7 @@ jobs:
           key: ${{ steps.image.outputs.version }}
           shared-key: windows-release
           save-if: false
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}\pith-model
           key: model-${{ hashFiles('crates/core/src/config/catalog.rs') }}
@@ -309,7 +309,7 @@ jobs:
         if: always()
         shell: pwsh
         run: Remove-Item "$env:RUNNER_TEMP\pith-model\*.part" -ErrorAction SilentlyContinue
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: flicker-model-page-${{ matrix.name }}
