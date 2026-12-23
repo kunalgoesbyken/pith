@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use pith_core::{Event, Recipient, Sample, StyleMemory, StyleStore, log};
+use pith_core::{Event, Forgetting, Recipient, Sample, StyleMemory, StyleStore, log};
 
 use super::App;
 use super::store_slot::StoreSlot;
@@ -82,6 +82,12 @@ impl App {
     pub(super) fn forget_sentence(&mut self, app: &str, text: &str) {
         self.style.edit(|store| store.forget(app, text));
         self.style_changed();
+    }
+
+    pub(super) fn forget_style_by(&mut self, scope: &Forgetting, now: u64) {
+        if self.style.edit(|store| store.forget_by(scope, now)) {
+            self.style_changed();
+        }
     }
 
     pub(super) fn forget_person(&mut self, key: &str) {

@@ -133,7 +133,7 @@ pub fn choose_app(window: HWND, button: i32, config: &Config) -> Option<Setting>
 pub fn choose_hidden_app(window: HWND, button: i32, config: &Config) -> Option<Setting> {
     let apps: Vec<String> = running_apps()
         .into_iter()
-        .filter(|app| config.app_text(app) != Some(AppText::NotKept))
+        .filter(|app| config.app_text(app) == Some(AppText::Normal))
         .collect();
     let labels: Vec<String> = apps
         .iter()

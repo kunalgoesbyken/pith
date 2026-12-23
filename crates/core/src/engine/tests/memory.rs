@@ -195,6 +195,7 @@ fn memory_with(text: &str) -> Arc<Memory> {
         text: text.into(),
         app: "outlook".into(),
         title: "Re: Q3 offsite".into(),
+        full_title: String::new(),
         at: crate::memory::unix_now(),
     };
     Arc::new(Memory::default().sync(&[item]))
@@ -294,6 +295,7 @@ fn a_memory_with_a_model_but_the_meaning_switch_off_uses_words_only() {
         text: FLIGHT.into(),
         app: "outlook".into(),
         title: String::new(),
+        full_title: String::new(),
         at: crate::memory::unix_now(),
     };
     let memory = Arc::new(Memory::new(Some(Arc::new(Silent))).sync(&[item]));

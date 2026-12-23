@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use super::memory::{Sample, StyleMemory};
 use super::recipient::Recipient;
 use crate::files::{erase_owned, open_sealed, remove_asides, save_sealed};
+use crate::memory::Forgetting;
 use crate::vault::Vault;
 use crate::{AppCatalog, Config};
 
@@ -37,6 +38,11 @@ impl StyleStore {
 
     pub fn learn(&mut self, sample: Sample) -> Result<(), String> {
         let apps = self.apps;
+        let sample = if self.vault.encrypts() {
+            sample
+        } else {
+            sample.unplaced()
+        };
         self.update(|memory| {
             memory.learn(sample, apps);
             true
@@ -48,6 +54,11 @@ impl StyleStore {
         let apps = self.apps;
         self.forgetting(|memory| memory.forget(app, text, apps))
             .map(drop)
+    }
+
+    pub fn forget_by(&mut self, scope: &Forgetting, now: u64) -> Result<bool, String> {
+        let apps = self.apps;
+        self.forgetting(|memory| memory.forget_by(scope, apps, now))
     }
 
     pub fn forget_person(&mut self, recipient: &Recipient) -> Result<(), String> {

@@ -162,6 +162,7 @@ impl MemoryStore {
                 !config.is_blocked(&item.app)
                     && config.remembers(&item.app)
                     && !config.hides_title(&item.title)
+                    && !config.hides_title(&item.full_title)
             })
         })?;
         if changed {

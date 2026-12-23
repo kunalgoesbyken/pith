@@ -216,9 +216,13 @@ impl Engine {
             self.counts.forget_accept(&landing.text, landing.by_word);
         }
         self.last_accept = None;
-        if !self.told_ignored.contains(&field.app) {
-            self.told_ignored.push(field.app.clone());
-            out.push(Action::AcceptIgnored(field.app.clone()));
+        self.tell_ignored(&field.app, out);
+    }
+
+    pub(super) fn tell_ignored(&mut self, app: &str, out: &mut Vec<Action>) {
+        if !self.told_ignored.iter().any(|told| told == app) {
+            self.told_ignored.push(app.to_string());
+            out.push(Action::AcceptIgnored(app.to_string()));
         }
     }
 

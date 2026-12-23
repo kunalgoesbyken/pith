@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::recipient::Recipient;
 use super::sentence::Sentence;
 use crate::files::{check_version, lenient};
+use crate::memory::Forgetting;
 use crate::{AppCatalog, Config, app_name};
 
 pub const CAPACITY: usize = 200;
@@ -15,6 +16,9 @@ pub struct Sample {
     pub sentence: Sentence,
     pub app: String,
     pub recipient: Option<Recipient>,
+    at: u64,
+    title: String,
+    full_title: String,
 }
 
 impl Sample {
@@ -23,7 +27,23 @@ impl Sample {
             sentence,
             app: app_name(app).to_string(),
             recipient: None,
+            at: 0,
+            title: String::new(),
+            full_title: String::new(),
         }
+    }
+
+    pub fn seen(self, at: u64, title: &str, full_title: &str) -> Self {
+        Self {
+            at,
+            title: title.to_string(),
+            full_title: full_title.to_string(),
+            ..self
+        }
+    }
+
+    pub(super) fn unplaced(self) -> Self {
+        self.seen(0, "", "")
     }
 
     pub fn to(self, recipient: Option<Recipient>) -> Self {
@@ -57,6 +77,12 @@ pub struct StyleMemory {
 struct Record {
     text: String,
     app: String,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    at: u64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    full_title: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -79,6 +105,10 @@ struct Document {
     person: Vec<PersonRecord>,
 }
 
+fn is_zero(at: &u64) -> bool {
+    *at == 0
+}
+
 fn remember(entries: &mut Vec<Sample>, sample: Sample, capacity: usize, apps: &AppCatalog) {
     entries.retain(|kept| {
         !(kept.sentence == sample.sentence && apps.same_app(&kept.app, &sample.app))
@@ -95,6 +125,9 @@ fn records(samples: &[Sample]) -> Vec<Record> {
         .map(|sample| Record {
             text: sample.sentence.as_str().to_string(),
             app: sample.app.clone(),
+            at: sample.at,
+            title: sample.title.clone(),
+            full_title: sample.full_title.clone(),
         })
         .collect()
 }
@@ -128,16 +161,8 @@ impl StyleMemory {
     }
 
     pub fn learn(&mut self, sample: Sample, apps: &AppCatalog) {
-        let Sample {
-            sentence,
-            app,
-            recipient,
-        } = sample;
-        let sample = Sample {
-            sentence,
-            app,
-            recipient: None,
-        };
+        let mut sample = sample;
+        let recipient = sample.recipient.take();
         if let Some(recipient) = recipient {
             self.learn_person(recipient, sample.clone(), apps);
         }
@@ -173,6 +198,13 @@ impl StyleMemory {
         self.retain(|kept| !(kept.sentence.as_str() == text && apps.same_app(&kept.app, app)))
     }
 
+    pub fn forget_by(&mut self, scope: &Forgetting, apps: &AppCatalog, now: u64) -> bool {
+        self.retain(|kept| {
+            let place = (kept.app.as_str(), kept.title.as_str());
+            !scope.covers(apps, place, kept.sentence.as_str(), kept.at, now)
+        })
+    }
+
     pub fn forget_person(&mut self, recipient: &Recipient, apps: &AppCatalog) -> bool {
         let Some(index) = self.people.iter().position(|p| &p.recipient == recipient) else {
             return false;
@@ -188,7 +220,12 @@ impl StyleMemory {
     }
 
     pub fn forget_excluded(&mut self, config: &Config) -> bool {
-        self.retain(|kept| !config.is_blocked(&kept.app) && config.remembers(&kept.app))
+        self.retain(|kept| {
+            !config.is_blocked(&kept.app)
+                && config.remembers(&kept.app)
+                && !config.hides_title(&kept.title)
+                && !config.hides_title(&kept.full_title)
+        })
     }
 
     pub fn clear(&mut self) {
@@ -202,7 +239,12 @@ impl StyleMemory {
         let mut memory = Self::default();
         for record in document.entry {
             if let Some(sentence) = Sentence::learnable(&record.text) {
-                memory.learn(Sample::new(sentence, &record.app), apps);
+                let sample = Sample::new(sentence, &record.app).seen(
+                    record.at,
+                    &record.title,
+                    &record.full_title,
+                );
+                memory.learn(sample, apps);
             }
         }
         for person in document.person {
@@ -211,7 +253,11 @@ impl StyleMemory {
             };
             for record in person.entry {
                 if let Some(sentence) = Sentence::learnable(&record.text) {
-                    let sample = Sample::new(sentence, &record.app);
+                    let sample = Sample::new(sentence, &record.app).seen(
+                        record.at,
+                        &record.title,
+                        &record.full_title,
+                    );
                     memory.learn_person(recipient.clone(), sample, apps);
                 }
             }

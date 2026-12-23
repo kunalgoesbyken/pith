@@ -242,6 +242,7 @@ impl App {
         self.dispatch(Event::Forget(scope.clone()));
         let apps = self.prefs.saved().apps;
         self.edit_memory(|store| store.forget_by(&scope, apps, now_secs()));
+        self.forget_style_by(&scope, now_secs());
     }
 
     pub(super) fn forget_last_item(&mut self) {
@@ -419,6 +420,7 @@ mod tests {
             text: text.into(),
             app: "outlook".into(),
             title: String::new(),
+            full_title: String::new(),
         }
     }
 

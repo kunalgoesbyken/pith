@@ -21,6 +21,8 @@ pub struct Item {
     pub app: String,
     #[serde(default)]
     pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub full_title: String,
     pub at: u64,
 }
 
@@ -30,6 +32,7 @@ pub struct Note {
     pub text: String,
     pub app: String,
     pub title: String,
+    pub full_title: String,
 }
 
 impl Item {
@@ -40,7 +43,7 @@ impl Item {
     }
 
     pub(crate) fn bytes(&self) -> usize {
-        self.text.len() + self.app.len() + self.title.len()
+        self.text.len() + self.app.len() + self.title.len() + self.full_title.len()
     }
 
     pub(crate) fn key(&self) -> String {
@@ -62,6 +65,7 @@ impl Note {
             text: self.text,
             app: self.app,
             title: self.title,
+            full_title: self.full_title,
             at,
         }
     }

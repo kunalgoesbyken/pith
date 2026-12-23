@@ -17,7 +17,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Windows: starting a different version while Pith runs names both versions and offers to switch.
 - Windows: Settings, Apps has one choice for each app: Normal, Not kept or Private. Not kept saves nothing from the app; Private also keeps text from other apps out of its suggestions. You can set it before anything was saved.
 - Windows: you can list words that keep a window out, in any language, or pick "Keep nothing from this window" in the tray menu. Suggestions there still work.
-- Windows: Settings, Memory can forget the last hour, today, one window or every search result. What you forget also leaves Recent work at once and does not come back from the same window.
+- Windows: Settings, Memory can forget the last hour, today, one window or every search result. What you forget also leaves Recent work and Your style at once and does not come back from the same window. Asking to forget every search result now asks you first.
 - Every archive and installer now carries the licence texts of the libraries inside it, in `THIRD-PARTY-LICENSES.txt`.
 
 ### Changed
@@ -30,7 +30,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - `context_chars` can be at most 20000.
 - Only typing something other than the suggestion counts as ignoring it, and so does Esc. Backspace, clicking and pasting do not.
 - A pause you choose, for suggestions or for memory, now lasts through a restart and still ends at the time you picked.
-- Copy diagnostics always lists the apps Pith has seen and why it stayed quiet there.
+- Copy diagnostics always lists the apps Pith has seen and why it stayed quiet there. Your word lists (hidden window words, spelling words to skip, app lists) show only how many entries they hold.
 - Windows: uninstalling the installed copy removes the downloaded models, the logs and what Pith learned. Your settings and a Models folder you chose stay. Updates never remove anything.
 - Windows: Tab and Shift+Tab keep their normal job in single-line fields, dialogs, table cells and lists. Pith uses another accept key there (Ctrl+Right by default) and the key hint shows it. Boxes with more than one line, and chat boxes, keep Tab.
 - Pith no longer suggests a number, date, price or phone number that is not in the text around it, unless the model is nearly sure. Numbers you typed, or that are in a remembered note, still complete.
@@ -40,6 +40,18 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- Adding a word to Windows to keep out now also removes text kept earlier, and sentences Your style learned, from windows whose title has the word after the first dash, such as `Inbox - Gmail - Google Chrome` for `gmail`. Text kept by older versions has only the part before the dash and is removed only if the word is in that part.
+- Forgetting the last hour, today or one window now also removes the sentences Your style learned in that time or window. Sentences learned by older versions have no time or window and stay until you forget them one by one.
+- When Recent work and Memory both hold the same text, Forget this item in the tray is offered again, and it removes both copies.
+- Settings, Apps, Set an app apart lists only apps that are on Normal, so picking one can no longer quietly weaken Private.
+- Windows: Forget results and forgetting a connected source (a pasted Calendar link or address cannot be shown again) now ask first.
+- Linux: Pith no longer starts Fcitx5 when it is only installed. It checks that Fcitx5 is running before asking which input method is active.
+- Linux: in a one-line text box the suggestion is drawn at the caret again instead of wrapping onto a second line below the box.
+- Windows: releasing Shift or Alt while an accept waits no longer turns the paste into Ctrl+Shift+V.
+- Windows: holding the accept key no longer gives its repeats back as Tabs, and keys typed around the one-second hold limit stay in order.
+- A failed accept is now told once per app, like an ignored one.
+- macOS: holding Tab while Pith waits for a slow read no longer sends extra Tabs to the app.
+- macOS: input methods without modes now count as composing, so Pith stays quiet in them.
 - With Recent work and Memory both on, Pith again uses what you just read or wrote. The same sentence was kept twice, so its words looked too common to count.
 - Windows: Settings choice buttons now tell screen readers which setting they belong to, such as "How often: Fewer" instead of just "Fewer", so choices like "Normal", "Never" and "4" are clear on their own. The buttons look the same as before.
 - Windows: Pith now works in Notepad++ and other editors built on Scintilla. Their text box does not offer a text caret to Windows accessibility, so Pith used to skip them. When that happens Pith now reads the text around the caret straight from the editor, for documents up to 1,000,000 bytes, and it still reads nothing in password fields or apps you blocked. Pith needs the same rights as the editor, so an editor started as administrator is still skipped unless Pith runs as administrator too. Thanks to Probrogit for the first version.

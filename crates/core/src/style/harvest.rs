@@ -5,6 +5,7 @@ use super::recipient::Recipient;
 use super::sentence::Sentence;
 use crate::context::field::FieldKey;
 use crate::context::policy::check_forced;
+use crate::memory::unix_now;
 use crate::recent::may_keep;
 use crate::text::{is_finished, open_sentence};
 use crate::{Config, FieldSnapshot};
@@ -50,7 +51,11 @@ impl Harvest {
         if !may_learn(field, config, last) || !last.starts_with(&pending.anchor) {
             return None;
         }
-        let sample = Sample::new(Sentence::learnable(last)?, &field.app);
+        let sample = Sample::new(Sentence::learnable(last)?, &field.app).seen(
+            unix_now(),
+            &field.window_key,
+            &field.full_title,
+        );
         Some(sample.to(Recipient::of(field, config)))
     }
 }

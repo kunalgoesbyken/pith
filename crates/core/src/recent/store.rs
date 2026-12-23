@@ -37,6 +37,7 @@ impl Snippet {
 pub(crate) struct Window {
     pub(super) app: String,
     pub(super) title: String,
+    pub(super) full_title: String,
     pub(super) snippets: Vec<Snippet>,
     pub(super) at: Option<Instant>,
     pub(super) noted: Option<u64>,
@@ -49,6 +50,7 @@ impl Window {
         Self {
             app: app.to_string(),
             title: String::new(),
+            full_title: String::new(),
             snippets: lines.iter().cloned().map(Snippet::new).collect(),
             at: None,
             noted: None,
@@ -61,6 +63,7 @@ impl Window {
         Self {
             app: app.to_string(),
             title: title.to_string(),
+            full_title: String::new(),
             snippets: vec![Snippet::new(text.to_string())],
             at: None,
             noted: Some(noted),
@@ -78,6 +81,7 @@ impl Window {
         (!snippets.is_empty()).then(|| Self {
             app: app.to_string(),
             title: title.to_string(),
+            full_title: String::new(),
             snippets,
             at: None,
             noted: None,
@@ -96,7 +100,9 @@ impl Window {
     }
 
     fn bytes(&self) -> usize {
-        self.title.len() + self.snippets.iter().map(|s| s.text.len()).sum::<usize>()
+        self.title.len()
+            + self.full_title.len()
+            + self.snippets.iter().map(|s| s.text.len()).sum::<usize>()
     }
 }
 
@@ -141,6 +147,7 @@ impl Recent {
             !config.is_blocked(&window.app)
                 && config.remembers(&window.app)
                 && !config.hides_title(&window.title)
+                && !config.hides_title(&window.full_title)
         });
         self.windows.len() != before
     }
@@ -198,6 +205,7 @@ impl Recent {
 
     fn keep(&mut self, glimpse: Glimpse, config: &Config, admitted: bool) {
         let title = title::key(&glimpse.title);
+        let full_title = title::whole(&glimpse.title);
         let same = |window: &Window| {
             config.apps.same_app(&window.app, &glimpse.app) && window.title == title
         };
@@ -225,6 +233,7 @@ impl Recent {
         self.windows.push(Window {
             app: glimpse.app,
             title,
+            full_title,
             snippets,
             at: Some(glimpse.at),
             noted: None,

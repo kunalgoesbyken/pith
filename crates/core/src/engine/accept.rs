@@ -88,6 +88,9 @@ impl Engine {
             self.counts.forget_accept(&landing.text, landing.by_word);
         }
         self.last_accept = None;
+        if let Some(field) = self.field.as_ref().map(|field| field.app.clone()) {
+            self.tell_ignored(&field, out);
+        }
         self.reset(out);
     }
 

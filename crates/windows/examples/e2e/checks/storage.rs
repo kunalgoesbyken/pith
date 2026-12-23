@@ -123,6 +123,7 @@ fn note(text: &str) -> Note {
         text: text.to_string(),
         app: "outlook".to_string(),
         title: "Re: Q3 offsite".to_string(),
+        full_title: String::new(),
     }
 }
 

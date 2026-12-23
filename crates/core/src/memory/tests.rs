@@ -52,6 +52,7 @@ fn note(kind: Kind, text: &str, app: &str, title: &str) -> Note {
         text: text.into(),
         app: app.into(),
         title: title.into(),
+        full_title: String::new(),
     }
 }
 
@@ -348,6 +349,7 @@ fn memory_from_the_window_being_written_in_or_already_in_the_box_is_skipped() {
         text: FLIGHT.into(),
         app: "notepad".into(),
         title: "Draft".into(),
+        full_title: String::new(),
         at: now(),
     };
     let memory = Memory::new(Some(Arc::new(Topics))).sync(&[own]);

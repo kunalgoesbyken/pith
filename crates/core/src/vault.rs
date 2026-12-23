@@ -12,6 +12,9 @@ impl std::fmt::Display for VaultError {
 }
 
 pub trait Vault: Send {
+    fn encrypts(&self) -> bool {
+        true
+    }
     fn seal(&self, plain: &[u8]) -> Result<Vec<u8>, String>;
     fn open(&self, sealed: &[u8]) -> Result<Vec<u8>, VaultError>;
 }
@@ -19,6 +22,10 @@ pub trait Vault: Send {
 pub struct PlainVault;
 
 impl Vault for PlainVault {
+    fn encrypts(&self) -> bool {
+        false
+    }
+
     fn seal(&self, plain: &[u8]) -> Result<Vec<u8>, String> {
         Ok(plain.to_vec())
     }

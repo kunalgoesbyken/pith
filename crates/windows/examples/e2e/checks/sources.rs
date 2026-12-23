@@ -14,7 +14,9 @@ use pith_windows::{
     DpapiVault, Gateway, Inbound, Live, UiEvent, com_selftest, outlook_restrict_text, system_zone,
 };
 use windows::Win32::System::SystemInformation::GetLocalTime;
+use windows::core::w;
 
+use super::storage::confirm;
 use crate::harness::actions::requests;
 use crate::harness::fixtures::rig_config;
 use crate::harness::rig::Rig;
@@ -1260,8 +1262,11 @@ fn forget_rows(rig: &mut Rig, store: &Path) {
         after.iter().all(|prompt| !prompt.contains("still unpaid")),
         format!("{after:?}"),
     );
-    rig.inbox
-        .post(Inbound::Ui(UiEvent::ForgetSource(SourceKind::Calendar)));
+    confirm(
+        rig,
+        UiEvent::ForgetSource(SourceKind::Calendar),
+        w!("Forget connected source"),
+    );
     let gone = wait_until(Duration::from_secs(10), || !store.exists());
     rig.check(
         "Forget removes the items, the saved link and the file",

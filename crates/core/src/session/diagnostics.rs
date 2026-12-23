@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use toml_edit::{DocumentMut, value};
+use toml_edit::{Array, DocumentMut, Item, value};
 
 use crate::redact::HIDDEN;
 use crate::{Backend, Config, ModelPreset, app_notes, hide_paths, hide_remote, log_tail};
@@ -10,6 +10,15 @@ const MAX_LINE_CHARS: usize = 200;
 const MASKED: char = '\u{2026}';
 const QUOTES: [char; 3] = ['"', '\'', '`'];
 const ESCAPE: char = '\\';
+const COUNTED: [&str; 7] = [
+    "typo_skip_words",
+    "private_titles",
+    "blocked_apps",
+    "allowed_apps",
+    "only_apps",
+    "memory_skip_apps",
+    "memory_unused_apps",
+];
 
 pub struct Diagnostics<'a> {
     pub os: &'a str,
@@ -88,6 +97,11 @@ impl Diagnostics<'_> {
         }
         if let Some(name) = self.config.models_dir.as_deref().and_then(Path::file_name) {
             document["models_dir"] = value(name.to_string_lossy().into_owned());
+        }
+        for key in COUNTED {
+            if let Some(entries) = document.get(key).and_then(Item::as_array).map(Array::len) {
+                document[key] = value(format!("{entries} entries, not shown"));
+            }
         }
         self.hide(&document.to_string())
     }

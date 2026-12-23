@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use pith_core::SourceKind;
 use windows::Win32::Foundation::HWND;
 use windows::core::{PCWSTR, w};
 
@@ -13,6 +14,8 @@ pub(super) enum Confirm {
     DeleteData(PathBuf, bool),
     ForgetAbout,
     ForgetMemory,
+    ForgetResults(Vec<String>),
+    ForgetSource(SourceKind),
     ForgetStyle,
 }
 
@@ -33,6 +36,20 @@ impl Confirm {
             Confirm::ForgetMemory => (
                 w!("Forget my memory"),
                 "Forget everything Pith remembers from your writing and your windows? This cannot be undone.".to_string(),
+            ),
+            Confirm::ForgetResults(texts) => (
+                w!("Forget search results"),
+                format!(
+                    "Forget the {} items that match this search? This cannot be undone.",
+                    texts.len()
+                ),
+            ),
+            Confirm::ForgetSource(kind) => (
+                w!("Forget connected source"),
+                format!(
+                    "Turn off {} and erase what Pith read from it, including a saved link or address? This cannot be undone.",
+                    kind.label()
+                ),
             ),
             Confirm::ForgetStyle => (
                 w!("Forget my style"),
@@ -62,6 +79,8 @@ impl App {
             }
             Confirm::ForgetAbout => self.forget_all_about(),
             Confirm::ForgetMemory => self.forget_all_memory(),
+            Confirm::ForgetResults(texts) => self.forget_memories(texts),
+            Confirm::ForgetSource(kind) => self.forget_source(kind),
             Confirm::ForgetStyle => self.forget_all_style(),
         }
         false

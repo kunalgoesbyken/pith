@@ -253,6 +253,7 @@ fn item((kind, app, title, text, days): &Entry) -> MemoryItem {
         text: text.to_string(),
         app: app.to_string(),
         title: title.to_string(),
+        full_title: String::new(),
         at: now() - days * DAY,
     }
 }
@@ -288,6 +289,7 @@ fn filler(count: usize) -> Vec<MemoryItem> {
                 text: format!("{} {index}", text.join(" ")),
                 app: ["gmail", "slack", "chrome", "notion"][index % 4].to_string(),
                 title: format!("Thread {}", index % 37),
+                full_title: String::new(),
                 at: now() - (index as u64 % 29) * DAY,
             }
         })

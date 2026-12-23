@@ -305,11 +305,7 @@ pub(super) fn select(
         .map(|candidate| Pick {
             text: candidate.snippet.text.clone(),
             distinctive: distinctive(candidate.window, candidate.snippet, &ranked.documents),
-            item: candidate.window.noted.map(|_| Remembered {
-                text: candidate.snippet.text.clone(),
-                app: candidate.window.app.clone(),
-                name: config.apps.display_name(&candidate.window.app),
-            }),
+            item: kept_copy(candidate, stores.2, field, config),
             source: Source {
                 name: config.apps.display_name(&candidate.window.app),
                 title: candidate.window.title.clone(),
@@ -318,6 +314,34 @@ pub(super) fn select(
         })
         .collect();
     Recalled::new(picks)
+}
+
+fn kept_copy(
+    candidate: &Candidate,
+    memory: &Memory,
+    field: &FieldSnapshot,
+    config: &Config,
+) -> Option<Remembered> {
+    let window = if candidate.window.noted.is_some() {
+        candidate.window
+    } else {
+        let recalls = config.uses_memory_in(&field.app) && config.uses_memory();
+        recalls
+            .then(|| memory.windows(unix_now()))
+            .into_iter()
+            .flatten()
+            .find(|window| {
+                window
+                    .snippets
+                    .iter()
+                    .any(|snippet| snippet.text == candidate.snippet.text)
+            })?
+    };
+    Some(Remembered {
+        text: candidate.snippet.text.clone(),
+        app: window.app.clone(),
+        name: config.apps.display_name(&window.app),
+    })
 }
 
 pub(crate) fn search(

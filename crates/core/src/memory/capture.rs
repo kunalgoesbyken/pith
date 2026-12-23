@@ -33,6 +33,7 @@ fn note(text: &str, field: &FieldSnapshot) -> Option<Note> {
         text: sentence.as_str().to_string(),
         app: app_name(&field.app).to_string(),
         title: field.window_key.clone(),
+        full_title: field.full_title.clone(),
     })
 }
 
@@ -118,6 +119,7 @@ pub(crate) fn seen(glimpse: &Glimpse, config: &Config) -> Vec<Note> {
         return Vec::new();
     }
     let title = title::key(&glimpse.title);
+    let full_title = title::whole(&glimpse.title);
     snippets(&glimpse.text)
         .into_iter()
         .filter(|snippet| !is_sensitive(snippet))
@@ -127,6 +129,7 @@ pub(crate) fn seen(glimpse: &Glimpse, config: &Config) -> Vec<Note> {
             text,
             app: app_name(&glimpse.app).to_string(),
             title: title.clone(),
+            full_title: full_title.clone(),
         })
         .collect()
 }
