@@ -772,7 +772,7 @@ fn exercise_midline(
         ));
         return;
     }
-    rig.drain();
+    rig.settle(SHOW_SETTLE);
     let seen = rig.watch(MIDLINE_QUIET);
     if latest_show(&seen).is_some() || overlay_visible() {
         row.fail("Pith suggested after the caret was moved into the text without typing");
