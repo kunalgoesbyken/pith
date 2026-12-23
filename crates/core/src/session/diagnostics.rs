@@ -23,6 +23,7 @@ const COUNTED: [&str; 7] = [
 pub struct Diagnostics<'a> {
     pub os: &'a str,
     pub status: &'a str,
+    pub why: Option<&'a str>,
     pub config: &'a Config,
     pub recommended: ModelPreset,
     pub log: Option<&'a Path>,
@@ -139,12 +140,17 @@ impl Diagnostics<'_> {
         } else {
             apps.join("\n")
         };
+        let why = self
+            .why
+            .map(|why| format!("Why nothing shows: {}\n", self.hide(&mask_quoted(why))))
+            .unwrap_or_default();
         format!(
-            "Pith {}\nSystem: {}\nModel: {}\nStatus: {}\n\nNo text you typed is included.\n\nSettings:\n{}\nApps Pith has seen, and why it does or does not suggest in them:\n{}\n\nLast {} log lines:\n{}\n",
+            "Pith {}\nSystem: {}\nModel: {}\nStatus: {}\n{}\nNo text you typed is included.\n\nSettings:\n{}\nApps Pith has seen, and why it does or does not suggest in them:\n{}\n\nLast {} log lines:\n{}\n",
             env!("CARGO_PKG_VERSION"),
             self.hide(self.os),
             self.hide(&self.model()),
             self.hide(&mask_quoted(self.status)),
+            why,
             self.settings(),
             apps,
             LOG_LINES,

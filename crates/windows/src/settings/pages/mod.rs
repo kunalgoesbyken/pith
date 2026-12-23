@@ -8,6 +8,7 @@ mod privacy;
 mod shortcuts;
 mod sources;
 mod style;
+mod why;
 
 use pith_core::{Backend, Setting};
 

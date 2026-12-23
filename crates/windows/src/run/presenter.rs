@@ -351,6 +351,7 @@ impl Presenter {
             stats: self.records.view(),
             pause: view.pause,
             app: view.foreground,
+            why: view.why,
             auto_paused: self.auto_paused.borrow().clone(),
             start_with_windows: disk.start_with_windows,
             style: self.style.clone(),

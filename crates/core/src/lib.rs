@@ -90,6 +90,7 @@ pub use session::pause::{
     APP_PAUSE_MINUTES, AUTO_PAUSE_MINUTES, PAUSE_FILE, PAUSE_KEPT_NOTICE, Pause, PauseSpan, Pauses,
 };
 pub use session::preferences::Preferences;
+pub use session::report::Report;
 pub use session::standing::Standing;
 pub use session::stats::{Counts, Day, HISTORY_DAYS, Ledger, Stats};
 pub use session::status::{
@@ -101,6 +102,7 @@ pub use session::tray::{
     TrayView, auto_paused_label, menu_line,
 };
 pub use session::updates::{CheckOrigin, CheckResult, UpdateWatch};
+pub use session::why::{Fix, Quiet, Remedy, Why};
 pub use sources::{
     Appointment, CALENDAR_AHEAD_DAYS, CALENDAR_BACK_DAYS, Entry as SourceEntry, Kind as SourceKind,
     Letter, Link, MAIL_DAYS, MAX_ENTRIES, MAX_ICS_BYTES, MAX_MBOX_BYTES, SourceStore, Sources,

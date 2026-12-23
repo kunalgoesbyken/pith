@@ -60,7 +60,9 @@ impl App {
     pub(super) fn dispatch(&mut self, event: Event) {
         let actions = self.engine.handle(event);
         self.apply(actions);
-        self.presenter.standing.set_skip(self.engine.skip());
+        self.presenter
+            .standing
+            .set_skip(self.engine.skip(), self.engine.reading());
         self.refresh();
     }
 
@@ -68,7 +70,9 @@ impl App {
         let actions = self.engine.lapse_pauses(Instant::now());
         if !actions.is_empty() {
             self.apply(actions);
-            self.presenter.standing.set_skip(self.engine.skip());
+            self.presenter
+                .standing
+                .set_skip(self.engine.skip(), self.engine.reading());
             self.refresh();
         }
     }
@@ -166,6 +170,7 @@ impl App {
                 )),
                 Action::AutoPaused(apps) => {
                     log(&format!("auto-paused in {}", apps.join(", ")));
+                    self.presenter.standing.set_auto_paused(&apps);
                     self.presenter.set_auto_paused(&apps);
                 }
                 Action::Tell(text) => self.presenter.notify(&text),

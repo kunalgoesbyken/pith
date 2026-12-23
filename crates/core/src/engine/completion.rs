@@ -97,7 +97,14 @@ impl Engine {
         let Some(sent) = self.sent.take() else {
             return;
         };
-        let Ok(completion) = result else { return };
+        self.unanswered = None;
+        let Ok(completion) = result else {
+            self.unanswered = self
+                .field
+                .as_ref()
+                .map(|field| Dismissal::of(field, Release::Failed));
+            return;
+        };
         let Some(field) = &self.field else { return };
         if let Some(note) = self.note_of(field).cloned() {
             return self.offer_expansion(&completion, note, out);
@@ -125,8 +132,13 @@ impl Engine {
             )
         };
         let Some(text) = text else {
-            if gate == Gate::Asked && completion.stop != StopReason::Cancelled {
-                self.dismissed = Some(Dismissal::of(field, Release::Nothing));
+            if completion.stop != StopReason::Cancelled {
+                let nothing = Some(Dismissal::of(field, Release::Nothing));
+                if gate == Gate::Asked {
+                    self.dismissed = nothing;
+                } else {
+                    self.unanswered = nothing;
+                }
             }
             return;
         };

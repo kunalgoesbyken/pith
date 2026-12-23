@@ -66,6 +66,7 @@ fn diagnostics() -> Result<(), String> {
     let report = Diagnostics {
         os: &os_name(),
         status: &status,
+        why: None,
         config: &config,
         recommended: hardware().recommended_model(),
         log: Some(&paths.log),

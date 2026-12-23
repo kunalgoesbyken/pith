@@ -1,4 +1,4 @@
-use crate::{APP_PAUSE_MINUTES, Access, AppCatalog, Pause, PauseSpan, Setting};
+use crate::{APP_PAUSE_MINUTES, Access, AppCatalog, Pause, PauseSpan, Setting, Why};
 
 const MENU_TEXT_CHARS: usize = 100;
 
@@ -77,6 +77,7 @@ pub struct TrayView {
     pub memory_pause: Option<Pause>,
     pub forget: Option<ForgetChoice>,
     pub window: bool,
+    pub why: Option<Why>,
 }
 
 impl TrayView {

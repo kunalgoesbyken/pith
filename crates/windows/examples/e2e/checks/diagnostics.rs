@@ -19,7 +19,7 @@ pub(crate) fn fetch_report(rig: &Rig) -> String {
     copied.unwrap_or_default()
 }
 
-pub(crate) fn status_line(rig: &Rig) -> String {
+fn report_line(rig: &Rig, prefix: &str) -> String {
     let before = clipboard_text();
     let report = fetch_report(rig);
     if let Some(text) = before {
@@ -27,9 +27,17 @@ pub(crate) fn status_line(rig: &Rig) -> String {
     }
     report
         .lines()
-        .find_map(|line| line.strip_prefix("Status: "))
+        .find_map(|line| line.strip_prefix(prefix))
         .unwrap_or_default()
         .to_string()
+}
+
+pub(crate) fn status_line(rig: &Rig) -> String {
+    report_line(rig, "Status: ")
+}
+
+pub(crate) fn why_line(rig: &Rig) -> String {
+    report_line(rig, "Why nothing shows: ")
 }
 
 pub(crate) fn copy_diagnostics(rig: &mut Rig) {
@@ -47,7 +55,14 @@ pub(crate) fn copy_diagnostics(rig: &mut Rig) {
     rig.check(
         "the copied diagnostics hide the data folder and say no typed text is included",
         !report.contains(&data_dir) && report.contains("No text you typed is included."),
-        report.lines().nth(5).unwrap_or_default().to_string(),
+        report.lines().nth(6).unwrap_or_default().to_string(),
+    );
+    rig.check(
+        "the copied diagnostics say why nothing shows, in plain words and without the model's error",
+        report
+            .lines()
+            .any(|line| line.starts_with("Why nothing shows: ") && line.ends_with('.')),
+        report.lines().nth(4).unwrap_or_default().to_string(),
     );
     if let Some(text) = before {
         set_clipboard_text(&text);

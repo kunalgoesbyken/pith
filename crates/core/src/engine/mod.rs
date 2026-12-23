@@ -52,6 +52,7 @@ pub struct Engine {
     sent: Option<String>,
     space_recovery: bool,
     dismissed: Option<Dismissal>,
+    unanswered: Option<Dismissal>,
     crowded_at: Option<(FieldKey, String)>,
     armed: bool,
     ignores: IgnoreTracker,
@@ -86,6 +87,7 @@ impl Engine {
             sent: None,
             space_recovery: false,
             dismissed: None,
+            unanswered: None,
             crowded_at: None,
             armed: false,
             ignores,
@@ -130,6 +132,10 @@ impl Engine {
 
     pub fn tab_moves_on(&self) -> bool {
         self.field.as_ref().is_some_and(|field| field.tab_moves_on)
+    }
+
+    pub fn reading(&self) -> bool {
+        self.field.is_some()
     }
 
     pub fn field_bounds(&self) -> Option<crate::Rect> {

@@ -18,6 +18,8 @@ pub enum SkipReason {
     AutoPaused,
     Unreadable,
     KeysTaken,
+    NoSpot,
+    Failed,
 }
 
 pub fn check(field: &FieldSnapshot, config: &Config) -> Result<(), SkipReason> {

@@ -50,6 +50,7 @@ In Windows Notepad first, then in every app in section 5:
 - [ ] VS Code: off until you choose Allow Pith in that app in the tray.
 - [ ] An app run as administrator: nothing shows, nothing breaks, and the tray status says `Skipped: app runs as administrator` until you switch away.
 - [ ] Google Docs: nothing shows. It is listed as not supported yet.
+- [ ] After any of the above, open Settings, Home: the row Why is nothing showing in <app>? still gives that reason in plain words. Report this opens the bug form with version, system, app and reason filled in, and nothing you typed, no window title and no folder name.
 
 ## 5. Apps
 

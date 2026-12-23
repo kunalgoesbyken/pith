@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use crate::{
     Attribution, DOWNLOADING_TITLE, ForgetChoice, Model, Preferences, Remembered, SkipReason,
-    TrayView,
+    TrayView, Why,
 };
 
 pub const FORGET_WITHIN: Duration = Duration::from_secs(5 * 60);
@@ -18,6 +18,7 @@ pub struct Standing {
     downloaded: bool,
     reported: Option<String>,
     skip: Option<SkipReason>,
+    kept: Option<SkipReason>,
     elevated: bool,
     unreadable: bool,
     app: Option<String>,
@@ -37,6 +38,7 @@ impl Standing {
             downloaded: false,
             reported: None,
             skip: None,
+            kept: None,
             elevated: false,
             unreadable: false,
             app: None,
@@ -91,8 +93,22 @@ impl Standing {
         ))
     }
 
-    pub fn set_skip(&mut self, skip: Option<SkipReason>) {
+    pub fn set_skip(&mut self, skip: Option<SkipReason>, reading: bool) {
         self.skip = skip;
+        let now = self.shown_skip();
+        if now.is_some() || reading {
+            self.kept = now;
+        }
+    }
+
+    pub fn set_auto_paused(&mut self, apps: &[String]) {
+        let still = self
+            .app
+            .as_deref()
+            .is_some_and(|app| apps.iter().any(|paused| paused.eq_ignore_ascii_case(app)));
+        if !still && self.kept == Some(SkipReason::AutoPaused) {
+            self.kept = None;
+        }
     }
 
     pub fn set_elevated(&mut self, elevated: bool) {
@@ -112,6 +128,7 @@ impl Standing {
     pub fn set_app(&mut self, app: &str) {
         if self.app.as_deref() != Some(app) {
             self.app = Some(app.to_string());
+            self.kept = None;
         }
     }
 
@@ -162,6 +179,11 @@ impl Standing {
         prefs.status_summary(&self.model, self.shown_skip())
     }
 
+    pub fn why(&self, prefs: &Preferences) -> Why {
+        let app = self.app().unwrap_or_default();
+        prefs.why(&self.model, self.shown_skip().or(self.kept), app)
+    }
+
     pub fn tray_view(&self, prefs: &Preferences) -> TrayView {
         TrayView {
             status: self.status_line(prefs),
@@ -174,6 +196,7 @@ impl Standing {
             memory_pause: prefs.shown_memory_pause(),
             forget: self.forget_choice(Instant::now()),
             window: self.app().is_some(),
+            why: Some(self.why(prefs)),
         }
     }
 }

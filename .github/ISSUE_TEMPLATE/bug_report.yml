@@ -18,7 +18,9 @@ body:
     id: os
     attributes:
       label: Operating system
+      description: Pick one. "Choose one" means you have not picked yet.
       options:
+        - Choose one
         - Windows 11
         - Windows 10
         - Linux with X11
@@ -58,7 +60,9 @@ body:
     id: field
     attributes:
       label: Type of text field
+      description: Pick one. "Choose one" means you have not picked yet.
       options:
+        - Choose one
         - Search or address bar
         - Single-line text box on a web page
         - Multi-line text box on a web page

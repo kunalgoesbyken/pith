@@ -13,6 +13,7 @@ Settings changes apply at once:
 - Your stats: suggestions seen and accepted today and in total, and the time they saved you
 - The apps with their own setting: where Pith is turned off, and the code editors where you turned it on
 - Start with Windows. The welcome window offers it on its last step, already on for a copy installed with `pith-setup.exe`. It never shows for a portable copy, a Scoop copy or a bare `pith.exe`, where it stays off unless you turn it on. If you installed Pith before this choice existed and never made it, Pith shows one notice about it and does not ask again.
+- Settings, Home also has Why is nothing showing in <app>? for the app you were last in, with the reason in plain words, one button to fix it when there is one, and Report this, which opens the bug form in your browser with your version, system, the app name and that reason filled in for you to read and send.
 - Open data folder, Copy diagnostics (version, system, model, settings and the last 50 log lines, with no text you typed, for bug reports; on Linux `pith --diagnostics` prints the same), Delete model and data
 
 Settings also warns when something else suggests in the same fields: Windows text suggestions for hardware keyboards (with a button to turn them off), PhraseExpress or Lightkey.

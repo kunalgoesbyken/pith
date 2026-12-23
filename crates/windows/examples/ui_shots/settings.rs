@@ -1,4 +1,7 @@
-use pith_core::{Config, ModelPreset, Pause, Transfer};
+use pith_core::{
+    Access, Config, Fix, ForegroundApp, ModelPreset, Pause, Remedy, Setting, Transfer, TrayCommand,
+    Why,
+};
 use pith_windows::{MeaningView, MemoryView, Overview, Page, Rival, SettingsWindow};
 
 pub(crate) use crate::common::sample::{sample_memory, sample_overview};
@@ -89,6 +92,27 @@ pub(crate) fn variants(theme: &str, fallback: [u8; 3]) {
         status: "Paused until 14:35".into(),
         ..sample_overview()
     };
+    let quiet_in = |name: &str, access: Access, why: Why| Overview {
+        app: Some(ForegroundApp {
+            name: name.into(),
+            access,
+            switch: Some(Setting::Block(name.into())),
+            paused_until: None,
+        }),
+        why: Some(why),
+        ..sample_overview()
+    };
+    let password = Why {
+        reason: "This is a password box. Pith never reads these.".into(),
+        fix: None,
+    };
+    let turned_off = Why {
+        reason: "You turned Pith off in Slack.".into(),
+        fix: Some(Fix {
+            label: "Turn on in Slack".into(),
+            remedy: Remedy::Command(TrayCommand::ChangeApp),
+        }),
+    };
     let remote = Config {
         remote_url: Some("https://api.example.com/v1".into()),
         ..Config::default()
@@ -138,6 +162,20 @@ pub(crate) fn variants(theme: &str, fallback: [u8; 3]) {
             None,
         ),
         ("home-paused", Page::Home, Config::default(), paused, None),
+        (
+            "home-why-password",
+            Page::Home,
+            Config::default(),
+            quiet_in("Notepad", Access::On, password),
+            None,
+        ),
+        (
+            "home-why-off",
+            Page::Home,
+            Config::default(),
+            quiet_in("Slack", Access::Off, turned_off),
+            None,
+        ),
         (
             "home-rival",
             Page::Home,

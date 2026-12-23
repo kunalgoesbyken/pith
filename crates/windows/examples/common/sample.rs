@@ -127,6 +127,7 @@ pub fn sample_overview() -> Overview {
             switch: Some(Setting::Block("Slack".into())),
             paused_until: None,
         }),
+        why: None,
         start_with_windows: true,
     }
 }

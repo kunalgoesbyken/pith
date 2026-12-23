@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use crate::checks::diagnostics::status_line;
+use crate::checks::diagnostics::{status_line, why_line};
 use crate::common::overlay_visible;
 use crate::harness::rig::Rig;
 
@@ -50,14 +50,21 @@ pub(crate) fn elevated_app_shows_in_the_status(rig: &mut Rig) {
         blocked.contains("administrator") && !overlay_visible(),
         format!("status {blocked:?}"),
     );
+    let why = why_line(rig);
+    rig.check(
+        "the same app is explained in plain words, with no button that cannot help",
+        why.contains("more rights than Pith") && !why.contains("Resume"),
+        format!("why {why:?}"),
+    );
     rig.faults.pretend_elevated(false);
     rig.set_enabled(false);
     rig.set_enabled(true);
     std::thread::sleep(STATUS_WAIT);
     let cleared = status_line(rig);
+    let why = why_line(rig);
     rig.check(
         "the status line clears when a readable app is back in front",
-        !cleared.contains("administrator"),
-        format!("status {cleared:?}"),
+        !cleared.contains("administrator") && !why.contains("more rights than Pith"),
+        format!("status {cleared:?}, why {why:?}"),
     );
 }

@@ -41,6 +41,7 @@ impl App {
             UiEvent::DeleteModel(preset) => self.delete_model(preset),
             UiEvent::Command(command) => return self.command(command),
             UiEvent::CopyDiagnostics => self.copy_diagnostics(),
+            UiEvent::ReportProblem => self.report_problem(),
             UiEvent::OpenConfigFile => {
                 if let Some(path) = self.prefs.config_path() {
                     open_path(path);

@@ -8,6 +8,7 @@ pub(super) enum Release {
     Nothing,
     EditOrMove(Option<Placement>),
     Crowded,
+    Failed,
 }
 
 pub(super) struct Dismissal {
@@ -29,7 +30,7 @@ impl Dismissal {
         self.field.matches(field)
             && self.before == field.before
             && match self.release {
-                Release::Edit | Release::Nothing | Release::Crowded => true,
+                Release::Edit | Release::Nothing | Release::Crowded | Release::Failed => true,
                 Release::EditOrMove(placement) => placement == field.placement,
             }
     }
@@ -56,14 +57,20 @@ impl Engine {
             _ => {}
         }
         verdict.err().or_else(|| {
+            if field.placement.is_none() {
+                return Some(SkipReason::NoSpot);
+            }
+            let answered = self.unanswered.as_ref().filter(|_| self.is_idle());
             let held = self
                 .dismissed
                 .as_ref()
+                .or(answered)
                 .filter(|dismissal| dismissal.holds(field))?;
             match held.release {
                 Release::Edit => None,
                 Release::Nothing => Some(SkipReason::NothingGood),
                 Release::EditOrMove(_) | Release::Crowded => Some(SkipReason::NoRoom),
+                Release::Failed => Some(SkipReason::Failed),
             }
         })
     }

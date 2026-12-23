@@ -11,6 +11,16 @@ pub fn build() -> Option<u32> {
         .then_some(info.dwBuildNumber)
 }
 
+const FIRST_WINDOWS_11_BUILD: u32 = 22_000;
+
+pub fn edition() -> &'static str {
+    match build() {
+        Some(build) if build >= FIRST_WINDOWS_11_BUILD => "Windows 11",
+        Some(_) => "Windows 10",
+        None => "",
+    }
+}
+
 pub fn name() -> String {
     let mut info = OSVERSIONINFOW {
         dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32,

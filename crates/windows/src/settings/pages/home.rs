@@ -8,7 +8,7 @@ use super::super::layout::{Item, Row, Sheet, Voice};
 use super::super::model::Model;
 use super::super::page::Page;
 use super::super::{ConfigProblem, StatsView, UiEvent};
-use super::{backend_name, switch};
+use super::{backend_name, switch, why};
 use crate::apps::APPS;
 use crate::host::rival::Rival;
 use crate::ui::number;
@@ -214,6 +214,7 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
         sheet.list(vec![problem_row(problem)]);
     }
     let mut rows = vec![pause_row(model), app_row(model)];
+    rows.extend(why::row(model));
     rows.extend(auto_paused_rows(model));
     sheet.list(rows);
     if let Some(rival) = &model.rival {

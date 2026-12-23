@@ -2,9 +2,10 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use crate::config::patch::read;
+use crate::session::why::Quiet;
 use crate::{
     Backend, Config, ForegroundApp, Model, ModelPreset, Notice, Pause, Pauses, Setting, SkipReason,
-    Status, log,
+    Status, Why, log,
 };
 
 #[derive(Default)]
@@ -157,6 +158,16 @@ impl Preferences {
 
     pub fn status_summary(&self, model: &Model, skip: Option<SkipReason>) -> String {
         self.status(model, skip).summary()
+    }
+
+    pub fn why(&self, model: &Model, skip: Option<SkipReason>, raw_app: &str) -> Why {
+        Why::of(&Quiet {
+            status: &self.status(model, skip),
+            app: &self.foreground_app(raw_app),
+            raw_app,
+            apps_mode: self.saved.apps_mode,
+            trigger: self.saved.trigger_mode,
+        })
     }
 
     pub fn foreground_app(&self, name: &str) -> ForegroundApp {

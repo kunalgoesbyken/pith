@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use pith_core::{
     Config, Counts, ForegroundApp, HISTORY_DAYS, InferenceRuntime, MemoryKind, Model as ModelStage,
-    ModelPreset, Pause, Setting, SourceKind, Transfer, TrayCommand,
+    ModelPreset, Pause, Setting, SourceKind, Transfer, TrayCommand, Why,
 };
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -141,6 +141,7 @@ pub struct Overview {
     pub stats: StatsView,
     pub pause: Option<Pause>,
     pub app: Option<ForegroundApp>,
+    pub why: Option<Why>,
     pub auto_paused: Vec<String>,
     pub start_with_windows: bool,
     pub style: Vec<StyleLine>,
@@ -167,6 +168,7 @@ pub enum UiEvent {
     RepairConfig,
     OpenModelsFolder,
     CopyDiagnostics,
+    ReportProblem,
     DeleteData,
     DeleteModel(ModelPreset),
     StartWithWindows(bool),
