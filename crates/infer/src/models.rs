@@ -108,7 +108,9 @@ pub fn downloaded(dir: &Path) -> Vec<ModelPreset> {
 pub fn partly_downloaded(dir: &Path) -> Vec<ModelPreset> {
     ModelPreset::ALL
         .into_iter()
-        .filter(|preset| partial_path(preset.spec(), dir).is_file())
+        .filter(|preset| {
+            fs::metadata(partial_path(preset.spec(), dir)).is_ok_and(|m| m.is_file() && m.len() > 0)
+        })
         .collect()
 }
 
@@ -217,7 +219,7 @@ fn network_fault(error: ureq::Error) -> Fault {
         ureq::Error::StatusCode(code) if is_passing_status(code) => Fault::resumable(format!(
             "{BUSY_SERVER} (error {code}). Try again in a few minutes."
         )),
-        ureq::Error::StatusCode(code) => Fault::damaged(format!(
+        ureq::Error::StatusCode(code) => Fault::halted(format!(
             "Hugging Face refused the download (error {code}). The model file may have moved, so check for a newer Pith."
         )),
         ureq::Error::Rustls(_) | ureq::Error::Tls(_) => Fault::halted(UNTRUSTED),
@@ -405,8 +407,8 @@ fn accepted_start(
     let length = response.body().content_length();
     if response.status().as_u16() != PARTIAL_CONTENT {
         return match length {
-            Some(length) if length != spec.bytes => Err(Fault::damaged(WRONG_SIZE)),
-            _ => Ok(0),
+            Some(length) if length == spec.bytes => Ok(0),
+            _ => Err(Fault::halted(WRONG_SIZE)),
         };
     }
     let first = response

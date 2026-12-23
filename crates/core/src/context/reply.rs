@@ -68,7 +68,7 @@ fn first_reply<'a>(text: &'a str, prompt: &str) -> &'a str {
     for line in text.split_inclusive('\n') {
         let line_text = line.trim();
         let new_block = line_text.is_empty() && sentence_end(&text[..end]).is_some();
-        if new_block || is_header_line(line_text, prompt) {
+        if new_block || line_text.starts_with(REPLY_LEAD) || is_header_line(line_text, prompt) {
             break;
         }
         end += line.len();

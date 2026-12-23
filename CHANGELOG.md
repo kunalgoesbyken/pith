@@ -40,6 +40,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- A model download that stopped no longer loses what it had saved when Hugging Face refuses the next try (for example error 403 or 404 behind a work network) or when a sign-in page of a guest network answers instead of the file. Before, Pith deleted the saved part and started again from zero. A part with nothing saved in it is also no longer shown in Settings as "Part of it is already downloaded".
+- A reply no longer ends with a second "My reply to this message:" line that the model sometimes writes after the answer.
 - Adding a word to Windows to keep out now also removes text kept earlier, and sentences Your style learned, from windows whose title has the word after the first dash, such as `Inbox - Gmail - Google Chrome` for `gmail`. Text kept by older versions has only the part before the dash and is removed only if the word is in that part.
 - Forgetting the last hour, today or one window now also removes the sentences Your style learned in that time or window. Sentences learned by older versions have no time or window and stay until you forget them one by one.
 - When Recent work and Memory both hold the same text, Forget this item in the tray is offered again, and it removes both copies.
