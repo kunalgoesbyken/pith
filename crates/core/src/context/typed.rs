@@ -75,6 +75,9 @@ impl TypedRun {
             return true;
         }
         self.unmatched = (self.unmatched + chars).saturating_sub(moves);
+        if self.unmatched <= TYPED_STEP_CHARS {
+            self.unmatched = 0;
+        }
         self.unsettled_reads = if self.is_settled() {
             0
         } else {
