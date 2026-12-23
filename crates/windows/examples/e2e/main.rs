@@ -340,7 +340,7 @@ fn main() {
             ("typojump", typo::word_arrives_in_one_snapshot),
             ("typodismiss", typo::dismiss_and_decline),
             ("typostale", typo::stale_accept),
-            ("typofail", typo::failed_paste_keeps_the_word),
+            ("ignored", ignored_accept_is_noticed_once),
             ("typopast", typo::typed_past),
             ("typoend", typo::fix_ending_like_the_typo),
             ("typoskip", typo::skips),
@@ -370,7 +370,7 @@ fn main() {
             ("elevated", elevated_app_shows_in_the_status),
             ("tabshape", tab_ownership_follows_the_control),
             ("undone", undo_does_not_bring_the_suggestion_back),
-            ("ignored", ignored_accept_is_noticed_once),
+            ("typofail", typo::failed_paste_keeps_the_word),
         ];
         let listed = scenarios.len();
         for (position, (name, scenario)) in scenarios.into_iter().enumerate() {

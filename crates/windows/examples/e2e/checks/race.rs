@@ -32,6 +32,7 @@ const FIX_READS: [(Duration, &[&str]); 2] = [
         &["Honestly, I think the z", "Honestly, I think teh z"],
     ),
 ];
+const HELD_FIXES: [&str; 2] = ["Honestly, I think the ", "Honestly, I think teh "];
 const GAPS_MS: [u64; 2] = [15, 120];
 const HOLD_SETTLE_MS: u64 = 80;
 const HELD_REPEATS: usize = 4;
@@ -278,7 +279,7 @@ pub(crate) fn a_pending_fix_keeps_the_typed_word(rig: &mut Rig) {
     let text = get_text(field.edit);
     rig.check(
         "fix (held Tab): the auto-repeat of the accept key adds no Tab to the text",
-        FIX_READS[1].1.contains(&text.as_str()),
+        HELD_FIXES.contains(&text.as_str()),
         format!("text {text:?}"),
     );
     rig.faults.slow_reads(Duration::ZERO);
