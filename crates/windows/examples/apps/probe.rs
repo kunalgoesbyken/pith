@@ -41,6 +41,7 @@ const CONTINUED: &str = " Let me know if that works for";
 const TAIL_CHARS: usize = 40;
 const SAVED_SENTENCE: &str = "revised contract";
 const LOST_READS: u32 = 3;
+const AFTER_LOST: &str = " you, and please tell me when the printed copies are ready to";
 const SLOW_READ: Duration = Duration::from_millis(400);
 const PASTED: &str = " The garden shed needs a new roof before the rain starts in autumn. ";
 const PASTED_SENTENCE: &str = "garden shed";
@@ -863,11 +864,17 @@ fn exercise_lost_read(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &m
     if !field_ready(rig, hwnd, out, shot, row) {
         return;
     }
-    rig.faults.lose_reads(LOST_READS);
+    rig.drain();
     type_text(TYPED);
+    if rig.wait_show().1.is_none() {
+        row.fail("no suggestion before the failed reads");
+        return;
+    }
+    rig.faults.lose_reads(LOST_READS);
+    type_text(CONTINUED);
     rig.settle(SHOW_SETTLE);
     rig.drain();
-    type_text(CONTINUED);
+    type_text(AFTER_LOST);
     match rig.until_show() {
         (_, Some(latency)) => row.ghost = format!("back after {} ms", latency.as_millis()),
         (_, None) => {
