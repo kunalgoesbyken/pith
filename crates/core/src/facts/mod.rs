@@ -165,3 +165,37 @@ impl Typed {
         verdict
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Moment {
+    Weekday(u32),
+    Date {
+        month: u32,
+        day: u32,
+        year: Option<u32>,
+    },
+    Clock(u32),
+}
+
+pub(crate) fn moments(text: &str) -> Vec<(usize, Moment)> {
+    let tokens = tokenize(text);
+    scan(text, &tokens)
+        .iter()
+        .filter_map(|slot| {
+            let moment = match slot.kind {
+                Kind::Weekday => Moment::Weekday(slot.key.parse().ok()?),
+                Kind::Time => Moment::Clock(slot.key.parse().ok()?),
+                Kind::Date => {
+                    let (month, day) = slot.key.split_once('-')?;
+                    Moment::Date {
+                        month: month.parse().ok()?,
+                        day: day.parse().ok()?,
+                        year: slot.year,
+                    }
+                }
+                _ => return None,
+            };
+            Some((slot.start, moment))
+        })
+        .collect()
+}

@@ -84,7 +84,7 @@ impl Memories {
         self.fetch.finish_by(deadline);
     }
 
-    fn items(&self) -> Vec<MemoryItem> {
+    pub(super) fn items(&self) -> Vec<MemoryItem> {
         self.store
             .as_ref()
             .map_or_else(Vec::new, |store| store.fresh(now_secs()))
@@ -305,6 +305,7 @@ impl App {
 
     pub(super) fn reopen_memory(&mut self) {
         if self.memories.store.reopen(open_store) {
+            self.forget_excluded_memory();
             self.memory_changed();
         }
     }
@@ -317,6 +318,7 @@ impl App {
     fn publish_memory(&mut self) {
         self.memories.viewed_at = Instant::now();
         self.presenter.set_memory(self.memories.view());
+        self.publish_waiting();
         self.dispatch(Event::Memory(Arc::clone(&self.memories.memory)));
     }
 
@@ -329,6 +331,7 @@ impl App {
         } else {
             self.memories.viewed_at = Instant::now();
             self.presenter.set_memory(self.memories.view());
+            self.publish_waiting();
         }
     }
 

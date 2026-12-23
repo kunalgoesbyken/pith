@@ -23,7 +23,7 @@ Pith is not notarized: that needs a paid Apple developer account.
 
 ## Settings macOS does not use
 
-There is no settings window and no hot reload yet: Open settings opens `config.toml`, and edits apply the next time Pith starts. These settings do nothing on macOS yet, and Pith says so in `pith.log` and in one notice at start when you have turned any of them on: `dictation`, `ask`, `recent_work`, `about_you`, `long_memory`, `memory_meaning`, `fact_check`, `source_calendar`, `source_outlook`, `source_thunderbird`. `typo_fix`, `expand_notes` and `hide_from_capture` default to on and also do nothing here, so the suggestion is visible in screen sharing.
+There is no settings window and no hot reload yet: Open settings opens `config.toml`, and edits apply the next time Pith starts. These settings do nothing on macOS yet, and Pith says so in `pith.log` and in one notice at start when you have turned any of them on: `dictation`, `ask`, `recent_work`, `about_you`, `long_memory`, `memory_meaning`, `fact_check`, `source_calendar`, `source_outlook`, `source_thunderbird`, `waiting`. `typo_fix`, `expand_notes` and `hide_from_capture` default to on and also do nothing here, so the suggestion is visible in screen sharing.
 
 ## Input methods
 

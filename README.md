@@ -135,6 +135,7 @@ More in [Using Pith](docs/using-pith.md): the tray, the pill, typo fixes, nearby
 
 - What you type is read from the focused field and the labels around it, kept in memory, never sent.
 - Connected sources (calendar from a .ics file or secret iCal address, classic Outlook, Thunderbird) are off until you turn each on. They are read straight into this PC, kept encrypted for at most 30 days and never sent. The only network use is the one iCal address you paste.
+- Waiting for you (Windows) is off until you turn it on. It only reads sentences Memory already keeps, decides with fixed rules on this PC, and never sends or clicks anything.
 - Your style is off until you turn it on. Then the sentences stay on this PC, encrypted on Windows.
 - Dictation records from the microphone only while you hold its key (or after a tap locks it, until the next press or 60 seconds), keeps the sound in memory, never saves it, and never starts in a password field.
 - The network is used once for the model download, one more time for the 44 MB speech model if you turn on Dictation, and for update checks: when you click Check for updates, when Pith starts and once a day (switch it off in Settings, General). Only a copy installed with `pith-setup.exe` downloads and applies updates; the others show a notice.

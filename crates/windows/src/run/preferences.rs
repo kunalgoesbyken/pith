@@ -85,6 +85,7 @@ impl App {
         self.sync_meaning();
         self.sync_sources();
         self.sync_dictation();
+        self.publish_waiting();
     }
 
     pub(super) fn models_folder(&self) -> Option<PathBuf> {

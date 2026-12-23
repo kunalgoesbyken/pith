@@ -5,9 +5,10 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use pith_core::{
-    Config, Memory, PauseSpan, Profile, Recall, Recent, Setting, SourceEntry, SourceKind,
-    SourceStore, Sources, TrayCommand, Zone, civil_from_days, days_from_civil, parse_link,
-    read_calendar,
+    AppCatalog, Config, Forgetting, Memory, MemoryItem, MemoryKind, MemoryStore, Note, PauseSpan,
+    Profile, Recall, Recent, Setting, SourceEntry, SourceKind, SourceStore, Sources, TrayCommand,
+    WaitingItem, WaitingStore, Zone, civil_from_days, days_from_civil, parse_link, read_calendar,
+    waiting_items,
 };
 use pith_infer::Feed;
 use pith_windows::{
@@ -1284,6 +1285,165 @@ fn forget_rows(rig: &mut Rig, store: &Path) {
     rig.apply(Setting::Source(SourceKind::Calendar, false));
 }
 
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs())
+}
+
+fn waiting_now(config: &Config, marks: &Path, memory: &[MemoryItem]) -> Vec<WaitingItem> {
+    let at = now();
+    let marks = WaitingStore::open(marks.to_path_buf(), Box::new(DpapiVault), at)
+        .expect("open the waiting marks");
+    waiting_items(config, memory, &marks, (at, system_zone()))
+}
+
+fn promised(text: &str, app: &str, title: &str) -> Note {
+    Note {
+        kind: MemoryKind::Wrote,
+        text: text.to_string(),
+        app: app.to_string(),
+        title: title.to_string(),
+        full_title: format!("{title} - Acme takeover"),
+    }
+}
+
+fn waiting_rows(rig: &mut Rig, dir: &Path) {
+    let marks = dir.join("promise-marks.bin");
+    let at = now();
+    let mut memory = MemoryStore::open(dir.join("promises.bin"), Box::new(DpapiVault), at)
+        .expect("open the memory");
+    let kept = "I'll send the revised budget to Dana tomorrow.";
+    let split = "I'll send the deck tomorrow.";
+    memory.add(
+        vec![
+            promised(kept, "slack", "Team"),
+            promised(&format!("Thanks for waiting. {split}"), "slack", "Team"),
+            promised(
+                "I'll send the file over. The match is on Friday btw.",
+                "slack",
+                "Team",
+            ),
+            promised("I'll send the budget next Friday maybe.", "slack", "Team"),
+            promised("She'll send the revised budget tomorrow.", "slack", "Team"),
+            promised("I won't send the revised budget tomorrow.", "slack", "Team"),
+            promised(
+                "Do you think I'll send the budget tomorrow?",
+                "slack",
+                "Team",
+            ),
+            promised("Will you send the budget tomorrow?", "slack", "Team"),
+            promised("I'll take Friday off.", "slack", "Team"),
+            promised("Ich schicke dir das Budget morgen noch.", "slack", "Team"),
+            Note {
+                full_title: "Quotes - Birch".to_string(),
+                ..promised("I'll call the vendor tomorrow, ok?", "chrome", "Quotes")
+            },
+            promised(
+                "I'll call the supplier tomorrow.",
+                "notepad",
+                "Private plans",
+            ),
+        ],
+        at,
+    );
+    let items =
+        |config: &Config, memory: &MemoryStore| waiting_now(config, &marks, &memory.fresh(at));
+    let on = Config {
+        waiting: true,
+        long_memory: true,
+        ..rig_config()
+    };
+    let found = items(&on, &memory);
+    let whats: Vec<_> = found.iter().map(|item| item.what.as_str()).collect();
+    rig.check(
+        "Waiting: only first-person promises with a day in the same sentence are listed, and the row shows that sentence",
+        whats.len() == 4
+            && [kept, split].iter().all(|text| whats.contains(text))
+            && found.iter().all(|item| item.when == "tomorrow"),
+        format!("{found:?}"),
+    );
+    let quiet = [
+        Config {
+            waiting: false,
+            ..on.clone()
+        },
+        Config {
+            long_memory: false,
+            ..on.clone()
+        },
+    ];
+    rig.check(
+        "Waiting: nothing is listed while Waiting for you or Memory is off",
+        quiet.iter().all(|config| items(config, &memory).is_empty()),
+        String::new(),
+    );
+    let mut skipped = on.clone();
+    skipped.skip_memory("notepad");
+    let hidden = Config {
+        private_titles: vec!["quotes".into()],
+        ..on.clone()
+    };
+    rig.check(
+        "Waiting: an app that is Not kept and a window kept out give no promises",
+        items(&skipped, &memory).len() == 3 && items(&hidden, &memory).len() == 3,
+        format!("{:?}", items(&skipped, &memory)),
+    );
+    let hidden_later = Config {
+        private_titles: vec!["acme".into()],
+        ..on.clone()
+    };
+    let left = items(&hidden_later, &memory);
+    rig.check(
+        "Waiting: a hidden word that is only in the later part of the window title keeps its promises out",
+        left.len() == 1 && left[0].who == "chrome",
+        format!("{left:?}"),
+    );
+    let key = found
+        .iter()
+        .find(|item| item.what == kept)
+        .map(|item| item.key.clone())
+        .unwrap_or_default();
+    let mut marked =
+        WaitingStore::open(marks.clone(), Box::new(DpapiVault), at).expect("open the marks");
+    marked.mark(&key, at).expect("remember Not this");
+    rig.check(
+        "Waiting: Not this is remembered in the encrypted file and the sentence stays out",
+        !items(&on, &memory).iter().any(|item| item.what == kept)
+            && std::fs::read(&marks).is_ok_and(|bytes| !contains_bytes(&bytes, &key)),
+        String::new(),
+    );
+    memory
+        .forget_by(
+            &Forgetting::Window {
+                app: "slack".into(),
+                title: "Team".into(),
+            },
+            &AppCatalog::EMPTY,
+            at,
+        )
+        .expect("forget the window");
+    rig.check(
+        "Waiting: forgetting a window in Memory removes its promises",
+        items(&on, &memory).len() == 2
+            && items(&on, &memory).iter().all(|item| item.who != "slack"),
+        format!("{:?}", items(&on, &memory)),
+    );
+    memory
+        .forget_by(
+            &Forgetting::Last(Duration::from_secs(3600)),
+            &AppCatalog::EMPTY,
+            at,
+        )
+        .expect("forget the last hour");
+    rig.check(
+        "Waiting: forgetting the last hour in Memory removes the rest",
+        items(&on, &memory).is_empty(),
+        String::new(),
+    );
+    let _ = std::fs::remove_file(&marks);
+}
+
 pub(crate) fn connected_sources(rig: &mut Rig) {
     let dir: PathBuf = rig.out_dir.join("sources-fixture");
     let _ = std::fs::remove_dir_all(&dir);
@@ -1302,4 +1462,5 @@ pub(crate) fn connected_sources(rig: &mut Rig) {
     hung_for_good_rows(rig, &store);
     forget_rows(rig, &store);
     empty_read_rows(rig, &store);
+    waiting_rows(rig, &dir);
 }

@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use pith_core::{
     Config, Counts, ForegroundApp, HISTORY_DAYS, InferenceRuntime, MemoryKind, Model as ModelStage,
-    ModelPreset, Pause, Setting, SourceKind, Transfer, TrayCommand, Why,
+    ModelPreset, Pause, Setting, SourceKind, Transfer, TrayCommand, WaitingItem, Why,
 };
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -148,6 +148,7 @@ pub struct Overview {
     pub about: AboutView,
     pub memory: MemoryView,
     pub sources: SourcesView,
+    pub waiting: Vec<WaitingItem>,
     pub dictation: DictationView,
     pub models: ModelsView,
     pub people: Vec<PersonLine>,
@@ -182,6 +183,7 @@ pub enum UiEvent {
     KeepNoticed(String),
     DropNoticed(String),
     ForgetMemory(String),
+    ClearWaiting(String),
     ForgetMemories(Vec<String>),
     ForgetWindow { app: String, title: String },
     ForgetLast(ForgetSpan),

@@ -88,6 +88,7 @@ Only apps that pass every column go on the website and in the README's Works row
 ## 7. Settings
 
 - [ ] Every page opens: Home, General, Shortcuts, Apps, Model, About you, Memory, Privacy & data.
+- [ ] Home, Waiting for you: off by default. Turn it on with Memory on and type "I'll send it by Friday" in a text box: after Memory saves it, the sentence shows with Done and Not this, the tray shows one line with the count, and nothing pops up. Done removes the item for good, and forgetting the sentence in Memory removes it too.
 - [ ] Each change in General applies at once without a restart.
 - [ ] Model: the rows show Speed and Accuracy bars, the recommended model is marked, Download and use downloads and switches, and Delete removes a model you are not using.
 - [ ] Light and dark Windows theme both look right.

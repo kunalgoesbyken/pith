@@ -18,6 +18,7 @@ mod style;
 mod text;
 mod types;
 mod vault;
+mod waiting;
 
 pub use about::{
     MAX_LINE_CHARS, MAX_LINES, Profile, ProfileStore, SOURCE as ABOUT_SOURCE, SignOff, Tidied,
@@ -122,3 +123,6 @@ pub use types::{
     Completer, Completion, Drawn, FieldSnapshot, Rect, StopReason, TextStyle, average_logprob,
 };
 pub use vault::{PlainVault, Vault, VaultError};
+pub use waiting::{
+    Item as WaitingItem, Promise, WaitingStore, find_promise, items as waiting_items,
+};

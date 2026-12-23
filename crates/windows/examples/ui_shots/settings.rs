@@ -1,6 +1,6 @@
 use pith_core::{
     Access, Config, Fix, ForegroundApp, ModelPreset, Pause, Remedy, Setting, Transfer, TrayCommand,
-    Why,
+    WaitingItem, Why,
 };
 use pith_windows::{MeaningView, MemoryView, Overview, Page, Rival, SettingsWindow};
 
@@ -113,6 +113,27 @@ pub(crate) fn variants(theme: &str, fallback: [u8; 3]) {
             remedy: Remedy::Command(TrayCommand::ChangeApp),
         }),
     };
+    let waiting_item = |(what, who, when): (&str, &str, &str), day| WaitingItem {
+        key: format!("{what}{who}"),
+        what: what.into(),
+        who: who.into(),
+        when: when.into(),
+        day,
+    };
+    let waiting = Overview {
+        waiting: vec![
+            waiting_item(("I'll call the supplier tonight.", "Slack", "today"), 0),
+            waiting_item(
+                (
+                    "I'll send the revised budget to Priya by Friday.",
+                    "Slack",
+                    "tomorrow",
+                ),
+                1,
+            ),
+        ],
+        ..sample_overview()
+    };
     let remote = Config {
         remote_url: Some("https://api.example.com/v1".into()),
         ..Config::default()
@@ -174,6 +195,17 @@ pub(crate) fn variants(theme: &str, fallback: [u8; 3]) {
             Page::Home,
             Config::default(),
             quiet_in("Slack", Access::Off, turned_off),
+            None,
+        ),
+        (
+            "home-waiting",
+            Page::Home,
+            Config {
+                waiting: true,
+                long_memory: true,
+                ..Config::default()
+            },
+            waiting,
             None,
         ),
         (

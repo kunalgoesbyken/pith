@@ -23,6 +23,7 @@ pub struct Standing {
     unreadable: bool,
     app: Option<String>,
     recollection: Option<Recollection>,
+    waiting: usize,
 }
 
 impl Default for Standing {
@@ -43,7 +44,12 @@ impl Standing {
             unreadable: false,
             app: None,
             recollection: None,
+            waiting: 0,
         }
+    }
+
+    pub fn set_waiting(&mut self, count: usize) {
+        self.waiting = count;
     }
 
     pub fn set_model(&mut self, model: Model) -> bool {
@@ -197,6 +203,7 @@ impl Standing {
             forget: self.forget_choice(Instant::now()),
             window: self.app().is_some(),
             why: Some(self.why(prefs)),
+            waiting: self.waiting,
         }
     }
 }

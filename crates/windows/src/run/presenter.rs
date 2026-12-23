@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use pith_core::{
     Config, Counts, InferenceRuntime, KeyAction, MODEL_READY_NOTICE, ModelPreset, Preferences,
-    Standing, TrayView, log, model_failed_notice,
+    Standing, TrayView, WaitingItem, log, model_failed_notice,
 };
 use pith_infer::{Folders, downloaded, partly_downloaded};
 use windows::Win32::Foundation::HWND;
@@ -56,6 +56,7 @@ pub struct Presenter {
     about: AboutView,
     memory: MemoryView,
     sources: SourcesView,
+    waiting: Vec<WaitingItem>,
     dictation: DictationView,
     people: Vec<PersonLine>,
     folders: Option<Folders>,
@@ -102,6 +103,7 @@ impl Presenter {
             about: AboutView::default(),
             memory: MemoryView::default(),
             sources: SourcesView::default(),
+            waiting: Vec::new(),
             dictation: DictationView::default(),
             people: Vec::new(),
             folders: options.folders(),
@@ -186,6 +188,11 @@ impl Presenter {
 
     pub fn set_sources(&mut self, sources: SourcesView) {
         self.sources = sources;
+    }
+
+    pub fn set_waiting(&mut self, waiting: Vec<WaitingItem>) {
+        self.standing.set_waiting(waiting.len());
+        self.waiting = waiting;
     }
 
     pub fn set_dictation(&mut self, dictation: DictationView) {
@@ -358,6 +365,7 @@ impl Presenter {
             about: self.about.clone(),
             memory: self.memory.clone(),
             sources: self.sources.clone(),
+            waiting: self.waiting.clone(),
             dictation: self.dictation.clone(),
             models: ModelsView {
                 downloaded: disk.downloaded,

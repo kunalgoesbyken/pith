@@ -164,6 +164,15 @@ Settings, Memory, Connected sources (Windows) lets Pith use your calendar and ma
 - Limits: 30 days, at most 400 items per source, a 16 MB .ics file, a 2 MB tail of each Thunderbird folder. A bigger file, or one with too many events in the window, is refused whole and the old items stay.
 - Encrypted with your Windows account in `sources.bin`, with the saved address or file path inside it. Other programs running as you could still read it. Never sent, never in the log. Not used while Pith is paused or Pause memory is on, and not used when `remote_url` points to another computer.
 
+## Waiting for you
+
+Settings, Home (Windows) has a Waiting for you list. It is off until you turn it on, and it needs Memory (Settings, Memory, Remember what I write and work on). It quietly lists things you said you would do and may have forgotten, and the tray menu shows one line with the count. It never sends, books, replies or clicks anything, and there are no popups, badges or sounds. It works in English only: in other languages it stays quiet.
+
+- What counts: a sentence you typed that Memory kept, where you say you will do something and name a day or time in that same sentence, like "I'll send the deck by Friday" or "I will call you tomorrow at 4pm". If a message has several sentences, only the one with the promise is shown. Doubts, negatives, "if", "maybe", questions, past tense, other people's promises and sentences without a day or time are left out. It shows from the day before it is due until you mark it, and then as overdue.
+- Each item shows the sentence, the app it came from, and when. Done and Not this both take it off the list for good, and Pith remembers that. Pith does not check whether you really did it.
+- Forgetting works here too. Items are read from Memory when the list is drawn, so forgetting a sentence, a window or an app in Memory removes them. Apps set to Not kept or Private and private windows never give any item.
+- Kept: only the Done and Not this marks, as a fingerprint and a date, encrypted with your Windows account in `waiting.bin`, for 30 days.
+
 ## Ask
 
 When you turn on Ask about what is on screen in Settings, Privacy (Windows only for now) and give it a key in Settings, Shortcuts, Pith finds the places that match a question about the window in front of you and shows the sentences, with where each one came from. It does not write an answer. Both are off until you do: there is no key by default. Ctrl+Shift+F7 is a good choice. It needs Ctrl or Alt, or a function key, like the on and off key.

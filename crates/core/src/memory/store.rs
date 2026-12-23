@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Forgetting, Item, Kind, MAX_BYTES, MAX_ITEMS, Note, RETENTION, SAVED_PER_WINDOW};
 use crate::files::{
-    ASIDE_KEPT, check_version, erase_owned, expire_asides, lenient, open_sealed, owns,
+    ASIDE_KEPT, check_version, erase_owned, expire_asides, fingerprint, lenient, open_sealed, owns,
     remove_asides, save_sealed,
 };
 use crate::log::log;
@@ -12,8 +12,6 @@ use crate::vault::Vault;
 use crate::{AppCatalog, Config};
 
 const VERSION: u32 = 1;
-const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
 #[derive(Serialize, Deserialize)]
 struct Document {
@@ -28,13 +26,6 @@ struct Document {
 struct Gone {
     key: String,
     at: u64,
-}
-
-fn fingerprint(key: &str) -> String {
-    let hash = key.bytes().fold(FNV_OFFSET, |hash, byte| {
-        (hash ^ u64::from(byte)).wrapping_mul(FNV_PRIME)
-    });
-    format!("{hash:016x}")
 }
 
 pub(super) fn is_store_file(store: &Path, target: &Path) -> bool {
@@ -158,12 +149,7 @@ impl MemoryStore {
 
     pub fn forget_excluded(&mut self, config: &Config) -> Result<bool, String> {
         let changed = self.change(|items| {
-            items.retain(|item| {
-                !config.is_blocked(&item.app)
-                    && config.remembers(&item.app)
-                    && !config.hides_title(&item.title)
-                    && !config.hides_title(&item.full_title)
-            })
+            items.retain(|item| item.is_kept_by(config));
         })?;
         if changed {
             remove_asides(&self.path, false);

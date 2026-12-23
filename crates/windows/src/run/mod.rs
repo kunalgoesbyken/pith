@@ -15,6 +15,7 @@ mod sources;
 mod stats;
 mod store_slot;
 mod style;
+mod waiting;
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -59,6 +60,7 @@ use memory::Memories;
 use presenter::{Presenter, Wanted};
 use sources::Linked;
 use style::Style;
+use waiting::Waiting;
 
 const STORES_EVERY: Duration = Duration::from_secs(10);
 const CLIPBOARD_WAIT: Duration = Duration::from_secs(2);
@@ -134,6 +136,7 @@ struct App {
     about: About,
     memories: Memories,
     linked: Linked,
+    waiting: Waiting,
     dictation: Dictation,
     inbox: Inbox,
     inbound: Receiver<Inbound>,
@@ -197,6 +200,7 @@ impl App {
             about: About::open(options.data_dir.as_deref()),
             memories: Memories::open(options.data_dir.as_deref()),
             linked: Linked::open(options.data_dir.as_deref(), options.sources),
+            waiting: Waiting::open(options.data_dir.as_deref()),
             dictation: Dictation::new(options.audio),
             updates: UpdateWatch::open(options.data_dir.as_deref()),
             updater: options.updater,
@@ -229,6 +233,7 @@ impl App {
         app.memory_changed();
         app.sync_sources();
         app.sources_changed();
+        app.publish_waiting();
         app.sync_meaning();
         app.sync_dictation();
         app.say_what_happened(crashed, pause_restored);
@@ -333,6 +338,7 @@ impl App {
         self.stores_tended = Instant::now();
         self.reopen_memory();
         self.reopen_sources();
+        self.reopen_waiting();
         self.reopen_about();
         self.reopen_style();
         self.announce_set_aside();
@@ -340,6 +346,7 @@ impl App {
         self.style.expire_copies();
         self.memories.expire_copies();
         self.linked.expire_copies();
+        self.waiting.expire_copies();
         if let Some(path) = self.prefs.config_path() {
             pith_core::expire_copies(path);
         }

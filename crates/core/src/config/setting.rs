@@ -116,6 +116,7 @@ pub enum Setting {
     LongMemory(bool),
     MemoryMeaning(bool),
     Source(Kind, bool),
+    Waiting(bool),
     Dictation(bool),
     MemorySkip(String),
     MemoryUnskip(String),
@@ -186,6 +187,7 @@ impl Setting {
                 Kind::Outlook => config.source_outlook = *on,
                 Kind::Thunderbird => config.source_thunderbird = *on,
             },
+            Self::Waiting(on) => config.waiting = *on,
             Self::Dictation(on) => {
                 config.dictation = *on;
                 if *on && config.dictate_key.is_none() {

@@ -1,6 +1,6 @@
 use pith_core::{
-    AUTO_PAUSE_MINUTES, Access, AppsMode, Counts, ForegroundApp, HISTORY_DAYS, Pause, PauseSpan,
-    RESUME_LABEL, Setting, TrayCommand, duration,
+    AUTO_PAUSE_MINUTES, Access, AppCatalog, AppsMode, Counts, ForegroundApp, HISTORY_DAYS, Pause,
+    PauseSpan, RESUME_LABEL, Setting, TrayCommand, WaitingItem, duration,
 };
 
 use super::super::action::Action;
@@ -8,11 +8,20 @@ use super::super::layout::{Item, Row, Sheet, Voice};
 use super::super::model::Model;
 use super::super::page::Page;
 use super::super::{ConfigProblem, StatsView, UiEvent};
+use super::style::clipped;
 use super::{backend_name, switch, why};
 use crate::apps::APPS;
 use crate::host::rival::Rival;
 use crate::ui::number;
 use crate::ui::{Tone, key_hints};
+
+const WAITING_SHOWN: usize = 10;
+
+const WAITING: &str = "Things you said you would do, from sentences you typed that Memory keeps, like \"I'll send the deck by Friday\". English only. Pith never sends, books or clicks anything.";
+
+const WAITING_EMPTY: &str = "Nothing right now. A promise shows the day before it is due.";
+
+const WAITING_NO_MEMORY: &str = "Nothing to show while Memory is off. Turn on Remember what I write and work on in Settings, Memory.";
 
 fn command(command: TrayCommand) -> Action {
     Action::Emit(UiEvent::Command(command))
@@ -187,6 +196,59 @@ fn tiles(model: &Model, counts: &Counts) -> Vec<Item> {
     .collect()
 }
 
+fn waiting_row(apps: &AppCatalog, item: &WaitingItem) -> Row {
+    let title = clipped(&item.what);
+    let caption = format!("{}, {}", clipped(&apps.display_name(&item.who)), item.when);
+    let clear = |label: &str| {
+        Item::button(
+            label,
+            Tone::Standard,
+            Action::Emit(UiEvent::ClearWaiting(item.key.clone())),
+        )
+        .named(&format!("{label}: {title}"))
+    };
+    Row::titled(&title)
+        .caption(&caption)
+        .buttons(vec![clear("Done"), clear("Not this")])
+}
+
+fn waiting(model: &Model, sheet: &mut Sheet) {
+    sheet.heading("Waiting for you");
+    let mut rows = vec![
+        Row::titled("Show what is waiting for you")
+            .caption(WAITING)
+            .control(switch(
+                "Show what is waiting for you",
+                model.config.waiting,
+                Setting::Waiting,
+            )),
+    ];
+    if model.config.waiting {
+        let items = &model.overview.waiting;
+        if items.is_empty() {
+            let empty = if model.config.long_memory {
+                WAITING_EMPTY
+            } else {
+                WAITING_NO_MEMORY
+            };
+            rows.push(Row::titled("Nothing waiting").caption(empty));
+        }
+        rows.extend(
+            items
+                .iter()
+                .take(WAITING_SHOWN)
+                .map(|item| waiting_row(model.config.apps, item)),
+        );
+        if items.len() > WAITING_SHOWN {
+            rows.push(Row::titled(&format!(
+                "{} more not shown",
+                items.len() - WAITING_SHOWN
+            )));
+        }
+    }
+    sheet.list(rows);
+}
+
 fn activity(model: &Model, sheet: &mut Sheet) {
     let StatsView { today, total, days } = &model.overview.stats;
     sheet.heading("Today");
@@ -221,6 +283,7 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
         sheet.heading("Heads up");
         sheet.list(vec![rival_row(rival)]);
     }
+    waiting(model, sheet);
     activity(model, sheet);
     let change =
         Item::button("Change", Tone::Quiet, Action::Go(Page::Shortcuts)).named("Change shortcuts");

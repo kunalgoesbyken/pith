@@ -78,6 +78,7 @@ pub struct TrayView {
     pub forget: Option<ForgetChoice>,
     pub window: bool,
     pub why: Option<Why>,
+    pub waiting: usize,
 }
 
 impl TrayView {
@@ -90,6 +91,14 @@ impl TrayView {
             Some(Pause::Until(until)) => format!("Memory paused until {until} \u{2014} Resume"),
             Some(Pause::UntilResumed) => "Memory paused \u{2014} Resume".to_string(),
             _ => RESUME_MEMORY_LABEL.to_string(),
+        }
+    }
+
+    pub fn waiting_label(&self) -> Option<String> {
+        match self.waiting {
+            0 => None,
+            1 => Some("1 thing waiting for you".to_string()),
+            count => Some(format!("{count} things waiting for you")),
         }
     }
 

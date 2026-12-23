@@ -70,6 +70,8 @@ pub struct Tray {
     resumes: RefCell<Vec<(MenuItem, String)>>,
     icon: TrayIcon,
     status: MenuItem,
+    waiting: MenuItem,
+    waiting_shown: Cell<bool>,
     retry: MenuItem,
     pauses: Vec<(MenuItem, PauseSpan)>,
     resume: MenuItem,
@@ -108,6 +110,7 @@ impl Tray {
     pub fn create(active: bool, reach: &Reach, appearance: &Appearance) -> Option<Self> {
         let menu = Menu::new();
         let status = MenuItem::new("Starting", false, None);
+        let waiting = MenuItem::new("", true, None);
         let retry = MenuItem::new(RETRY_LABEL, false, None);
         let pauses: Vec<(MenuItem, PauseSpan)> = PauseSpan::CHOICES
             .into_iter()
@@ -169,6 +172,8 @@ impl Tray {
             resumes: RefCell::new(Vec::new()),
             icon,
             status,
+            waiting,
+            waiting_shown: Cell::new(false),
             retry,
             pauses,
             resume,
@@ -205,6 +210,28 @@ impl Tray {
         }
     }
 
+    fn show_waiting(&self, label: Option<String>) {
+        match label {
+            Some(text) => {
+                self.waiting.set_text(menu_text(&text));
+                if !self.waiting_shown.replace(true) {
+                    let after = self
+                        .menu
+                        .items()
+                        .iter()
+                        .position(|item| item.id() == self.status.id())
+                        .map_or(0, |at| at + 1);
+                    let _ = self.menu.insert(&self.waiting, after);
+                }
+            }
+            None => {
+                if self.waiting_shown.replace(false) {
+                    let _ = self.menu.remove(&self.waiting);
+                }
+            }
+        }
+    }
+
     pub fn show(&self, face: TrayFace) {
         let mut shown = self.shown.borrow_mut();
         let before = shown.as_ref();
@@ -214,6 +241,9 @@ impl Tray {
         let view = &face.view;
         if before.is_none_or(|old| old.view.status != view.status) {
             self.status.set_text(menu_text(&view.status));
+        }
+        if before.is_none_or(|old| old.view.waiting != view.waiting) {
+            self.show_waiting(view.waiting_label());
         }
         let icon_changed = before.is_none_or(|old| {
             (old.view.active, old.taskbar, old.icon_px) != (view.active, face.taskbar, face.icon_px)
@@ -345,7 +375,7 @@ impl Tray {
             Some(TrayCommand::ChangeApp)
         } else if id == self.app_timed.id() {
             Some(TrayCommand::PauseApp)
-        } else if id == self.open.id() {
+        } else if id == self.open.id() || id == self.waiting.id() {
             Some(TrayCommand::Open)
         } else if id == self.quit.id() {
             Some(TrayCommand::Quit)

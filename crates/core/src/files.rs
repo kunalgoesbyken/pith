@@ -9,6 +9,9 @@ use serde::{Deserialize, Deserializer};
 use crate::log::log;
 use crate::vault::{Vault, VaultError};
 
+const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
+
 static WRITES: Mutex<()> = Mutex::new(());
 static SET_ASIDE: Mutex<Vec<SetAside>> = Mutex::new(Vec::new());
 
@@ -57,6 +60,13 @@ pub fn set_aside_notice(set: &[SetAside]) -> Option<String> {
 pub(crate) fn exclusive<T>(work: impl FnOnce() -> T) -> T {
     let _held = WRITES.lock().unwrap_or_else(PoisonError::into_inner);
     work()
+}
+
+pub(crate) fn fingerprint(key: &str) -> String {
+    let hash = key.bytes().fold(FNV_OFFSET, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(FNV_PRIME)
+    });
+    format!("{hash:016x}")
 }
 
 pub(crate) fn check_version(found: u32, current: u32, what: &str) -> Result<(), String> {

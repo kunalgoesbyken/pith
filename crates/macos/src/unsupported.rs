@@ -13,6 +13,7 @@ const NOT_ON_MACOS: &[Setting] = &[
     ("source_calendar", |config| config.source_calendar),
     ("source_outlook", |config| config.source_outlook),
     ("source_thunderbird", |config| config.source_thunderbird),
+    ("waiting", |config| config.waiting),
 ];
 
 pub(crate) fn turned_on(config: &Config) -> Vec<&'static str> {

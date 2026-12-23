@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::Config;
 use crate::files::FUTURE_SLACK;
 
 const MINUTE: u64 = 60;
@@ -40,6 +41,13 @@ impl Item {
         let oldest = now.saturating_sub(super::RETENTION.as_secs());
         let newest = now.saturating_add(FUTURE_SLACK.as_secs());
         (oldest..=newest).contains(&self.at)
+    }
+
+    pub(crate) fn is_kept_by(&self, config: &Config) -> bool {
+        !config.is_blocked(&self.app)
+            && config.remembers(&self.app)
+            && !config.hides_title(&self.title)
+            && !config.hides_title(&self.full_title)
     }
 
     pub(crate) fn bytes(&self) -> usize {
