@@ -11,6 +11,7 @@ pub(crate) struct TypedRun {
     pub(crate) typed: String,
     inserted: bool,
     unmatched: usize,
+    spare_moves: usize,
     unsettled_reads: u32,
 }
 
@@ -27,6 +28,7 @@ impl TypedRun {
             typed: String::new(),
             inserted: false,
             unmatched: 0,
+            spare_moves: 0,
             unsettled_reads: 0,
         }
     }
@@ -38,6 +40,7 @@ impl TypedRun {
             typed: field.before.clone(),
             inserted: false,
             unmatched: 0,
+            spare_moves: 0,
             unsettled_reads: 0,
         })
     }
@@ -68,13 +71,17 @@ impl TypedRun {
 
     fn moved_with(&mut self, chars: usize, field: &FieldSnapshot) -> bool {
         let moves = field.caret_moves as usize;
-        if chars > TYPED_STEP_CHARS && moves * PASTE_CHARS_PER_MOVE < chars {
+        let spare = std::mem::replace(
+            &mut self.spare_moves,
+            moves.saturating_sub(chars + TYPED_STEP_CHARS),
+        );
+        if chars > TYPED_STEP_CHARS && moves * PASTE_CHARS_PER_MOVE + spare < chars {
             return false;
         }
         if chars <= TYPED_STEP_CHARS && self.is_settled() {
             return true;
         }
-        self.unmatched = (self.unmatched + chars).saturating_sub(moves);
+        self.unmatched = (self.unmatched + chars).saturating_sub(moves + spare);
         if self.unmatched <= TYPED_STEP_CHARS {
             self.unmatched = 0;
         }

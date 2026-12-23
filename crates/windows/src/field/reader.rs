@@ -43,6 +43,7 @@ const MAX_READ_ERRORS: u32 = 3;
 const READ_RETRY_PAUSE: Duration = Duration::from_millis(30);
 const SETTLE_READS: u32 = 40;
 const SETTLE_PAUSE: Duration = Duration::from_millis(250);
+const MOVES_FRESH: Duration = Duration::from_secs(2);
 const MOVE_GAP: Duration = Duration::from_millis(40);
 const STYLE_FRESH: Duration = Duration::from_secs(2);
 
@@ -262,6 +263,7 @@ struct Moves<'a> {
     total: &'a AtomicU32,
     counted: u32,
     earlier: u32,
+    earlier_at: Instant,
 }
 
 impl<'a> Moves<'a> {
@@ -271,14 +273,22 @@ impl<'a> Moves<'a> {
             total,
             counted: now,
             earlier: now,
+            earlier_at: Instant::now(),
         }
     }
 
     fn take(&mut self, told: bool) -> u32 {
         let now = self.total.load(Ordering::Acquire);
         let moved = now.wrapping_sub(self.counted);
-        self.counted = if told { now } else { self.earlier };
+        if told {
+            self.counted = now;
+        } else if self.earlier_at.elapsed() >= MOVES_FRESH {
+            self.counted = self.earlier;
+        } else {
+            return moved;
+        }
         self.earlier = now;
+        self.earlier_at = Instant::now();
         moved
     }
 }
