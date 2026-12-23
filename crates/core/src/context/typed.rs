@@ -3,7 +3,7 @@ use crate::FieldSnapshot;
 
 const TYPED_STEP_CHARS: usize = 8;
 const PASTE_CHARS_PER_MOVE: usize = 4;
-const SETTLE_READS: u32 = 4;
+const SETTLE_READS: u32 = 20;
 
 pub(crate) struct TypedRun {
     key: FieldKey,
