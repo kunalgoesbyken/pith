@@ -45,6 +45,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- Windows: a sentence you type while the app is slow is now saved to Memory. Edge, for example, can hand over 12 or more letters at once, and Pith took that for a paste and dropped the sentence. Pith now also counts how often the text cursor moved, so many letters with as many moves are typing and a paste still is not saved. No key is read for this.
 - A model download that stopped no longer loses what it had saved when Hugging Face refuses the next try (for example error 403 or 404 behind a work network) or when a sign-in page of a guest network answers instead of the file. Before, Pith deleted the saved part and started again from zero. A part with nothing saved in it is also no longer shown in Settings as "Part of it is already downloaded".
 - A reply no longer ends with a second "My reply to this message:" line that the model sometimes writes after the answer.
 - Adding a word to Windows to keep out now also removes text kept earlier, and sentences Your style learned, from windows whose title has the word after the first dash, such as `Inbox - Gmail - Google Chrome` for `gmail`. Text kept by older versions has only the part before the dash and is removed only if the word is in that part.

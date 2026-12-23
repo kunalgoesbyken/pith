@@ -51,6 +51,14 @@ fn layout_cases() -> Vec<Case> {
                 variant: Variant::Narrow,
             },
             Case {
+                field: Field::Textarea,
+                variant: Variant::SlowRead,
+            },
+            Case {
+                field: Field::Editable,
+                variant: Variant::SlowRead,
+            },
+            Case {
                 field: Field::Input,
                 variant: Variant::Default,
             },
@@ -141,6 +149,7 @@ pub enum Variant {
     GhostText,
     GhostMark,
     Bare,
+    SlowRead,
 }
 
 impl Variant {
@@ -149,7 +158,11 @@ impl Variant {
             Variant::Email | Variant::Compose => Some("email"),
             Variant::Chat => Some("chat"),
             Variant::Narrow => Some("narrow"),
-            Variant::Default | Variant::GhostText | Variant::GhostMark | Variant::Bare => None,
+            Variant::Default
+            | Variant::GhostText
+            | Variant::GhostMark
+            | Variant::Bare
+            | Variant::SlowRead => None,
         }
     }
 
@@ -170,7 +183,8 @@ impl Variant {
             | Variant::Chat
             | Variant::Compose
             | Variant::Narrow
-            | Variant::Bare => None,
+            | Variant::Bare
+            | Variant::SlowRead => None,
         }
     }
 }
@@ -186,6 +200,7 @@ impl fmt::Display for Variant {
             Variant::GhostText => "ghost-text",
             Variant::GhostMark => "ghost-mark",
             Variant::Bare => "bare",
+            Variant::SlowRead => "slow-read",
         })
     }
 }

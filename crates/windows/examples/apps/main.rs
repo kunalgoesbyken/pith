@@ -16,7 +16,7 @@ use std::time::Duration;
 use pith_core::{Config, ModelPreset, Observer, TrayCommand};
 use pith_infer::{Worker, resolve_backend};
 use pith_windows::{
-    APPS, AudioInput, Inbound, Inbox, InsertMode, Options, Reader, Source, Start, run,
+    APPS, AudioInput, Faults, Inbound, Inbox, InsertMode, Options, Reader, Source, Start, run,
 };
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
@@ -157,6 +157,8 @@ fn main() {
         }),
     );
     let quit = QuitOnDrop(inbox.clone());
+    let faults = Faults::default();
+    let rig_faults = faults.clone();
     let rig_config = config.clone();
     let driver = std::thread::spawn(move || {
         let _quit = quit;
@@ -169,6 +171,7 @@ fn main() {
                 probe,
                 probed,
                 probe_id: 0,
+                faults: rig_faults,
             };
             if let Some(plan) = &plan {
                 failures += usize::from(!demo::run(&rig, &target, plan, &out));
@@ -199,7 +202,7 @@ fn main() {
         updater: None,
         audio: AudioInput::Microphone,
         sources: None,
-        faults: Default::default(),
+        faults,
     };
     run(config, worker, inbox, receiver, options).expect("run");
     let failures = driver.join().unwrap_or(1);

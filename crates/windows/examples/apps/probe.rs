@@ -6,7 +6,7 @@ use pith_core::{
     Action, Config, FieldSnapshot, MemoryKind, Note, Placement, Primer, Recalled, Rect, build,
     check,
 };
-use pith_windows::Reader;
+use pith_windows::{Faults, Reader};
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
@@ -16,7 +16,7 @@ use windows::Win32::UI::Accessibility::{
     UIA_IsReadOnlyAttributeId, UIA_TextPatternId, UIA_ValuePatternId,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    VK_A, VK_BACK, VK_CONTROL, VK_ESCAPE, VK_RIGHT, VK_TAB, VK_Z,
+    VK_A, VK_BACK, VK_CONTROL, VK_ESCAPE, VK_RIGHT, VK_TAB, VK_V, VK_Z,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN, SW_MAXIMIZE, SW_RESTORE, SWP_NOACTIVATE,
@@ -40,6 +40,10 @@ const QUIET_WAIT: Duration = Duration::from_secs(10);
 const CONTINUED: &str = " Let me know if that works for";
 const TAIL_CHARS: usize = 40;
 const SAVED_SENTENCE: &str = "revised contract";
+const SLOW_READ: Duration = Duration::from_millis(400);
+const PASTED: &str = " The garden shed needs a new roof before the rain starts in autumn. ";
+const PASTED_SENTENCE: &str = "garden shed";
+const AFTER_PASTE: &str = "Thanks again for your patience with all of this. ";
 const CLIPBOARD_SENTINEL: &str = "text the harness left on the clipboard";
 const SAME_SIZE_PX: f32 = 1.0;
 const FOLLOW_SETTLE: Duration = Duration::from_millis(1500);
@@ -56,6 +60,7 @@ pub struct Rig {
     pub probe: Reader,
     pub probed: Receiver<(Option<FieldSnapshot>, Option<u64>)>,
     pub probe_id: u64,
+    pub faults: Faults,
 }
 
 impl Rig {
@@ -821,6 +826,38 @@ fn exercise(
     }
 }
 
+fn exercise_slow_read(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row) {
+    if !field_ready(rig, hwnd, out, shot, row) {
+        return;
+    }
+    rig.drain();
+    rig.faults.slow_reads(SLOW_READ);
+    type_text(TYPED);
+    let typed = rig.settle(ACCEPT_SETTLE);
+    saved_cell(row, &remembered(&typed));
+    if set_clipboard_text(PASTED) {
+        type_text(". ");
+        chord(VK_CONTROL, VK_V);
+        type_text(AFTER_PASTE);
+        let pasted = remembered(&rig.settle(ACCEPT_SETTLE));
+        if pasted
+            .iter()
+            .any(|note| note.kind == MemoryKind::Wrote && note.text.contains(PASTED_SENTENCE))
+        {
+            row.fail("pasted text was saved to Memory as typed");
+        }
+        let landed = rig.read_until(TEXT_READ_WAIT, |snapshot| {
+            snapshot.before.contains(PASTED_SENTENCE)
+        });
+        if landed.is_none() {
+            row.fail("the paste did not land");
+        }
+    } else {
+        row.fail("the harness could not put text on the clipboard");
+    }
+    rig.faults.slow_reads(Duration::ZERO);
+}
+
 pub fn run_case(rig: &mut Rig, target: &Target, case: Case, out: &Path) -> Row {
     let mut row = Row::new(target.app, case);
     let launched = match launch(target, case) {
@@ -836,6 +873,8 @@ pub fn run_case(rig: &mut Rig, target: &Target, case: Case, out: &Path) -> Row {
             let shot = format!("{}-{}-{}", target.app, case.field, case.variant);
             if case.variant.ghost().is_some() {
                 exercise_other_tool(rig, hwnd, out, &shot, &mut row, case.variant, case.field);
+            } else if case.variant == Variant::SlowRead {
+                exercise_slow_read(rig, hwnd, out, &shot, &mut row);
             } else if matches!(case.field, Field::Input) {
                 exercise_single_line(rig, hwnd, out, &shot, &mut row);
             } else {

@@ -10,6 +10,10 @@ pub(crate) struct TypedRun {
     inserted: bool,
 }
 
+fn typed_at_most(field: &FieldSnapshot) -> usize {
+    TYPED_STEP_CHARS.max(field.caret_moves as usize)
+}
+
 fn tail(text: &str, chars: usize) -> String {
     let skip = text.chars().count().saturating_sub(chars);
     text.chars().skip(skip).collect()
@@ -56,13 +60,13 @@ impl TypedRun {
 
     pub(crate) fn follow(&mut self, field: &FieldSnapshot, keep_chars: usize) -> bool {
         if let Some(delta) = field.before.strip_prefix(self.last.as_str()) {
-            if delta.chars().count() > TYPED_STEP_CHARS {
+            if delta.chars().count() > typed_at_most(field) {
                 return false;
             }
             self.typed = tail(&format!("{}{delta}", self.typed), keep_chars);
         } else if let Some(removed) = self.last.strip_prefix(field.before.as_str()) {
             let removed = removed.chars().count();
-            if removed > TYPED_STEP_CHARS || field.before.is_empty() {
+            if removed > typed_at_most(field) || field.before.is_empty() {
                 return false;
             }
             let keep = self.typed.chars().count().saturating_sub(removed);

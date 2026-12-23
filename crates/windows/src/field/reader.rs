@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -85,6 +85,7 @@ struct Flags {
     left: AtomicU64,
     blocked: AtomicBool,
     unreadable: AtomicBool,
+    caret_moves: AtomicU32,
 }
 
 #[derive(Clone)]
@@ -110,6 +111,10 @@ impl Changes {
 
     pub fn activity(&self) {
         self.coalesced(&self.flags.activity, Poke::Activity);
+    }
+
+    pub fn caret_moved(&self) {
+        self.flags.caret_moves.fetch_add(1, Ordering::AcqRel);
     }
 
     pub fn tick(&self) {
@@ -244,13 +249,48 @@ pub(crate) fn automation() -> Result<IUIAutomation> {
     }
 }
 
-#[derive(Default)]
-struct Held {
+struct Held<'a> {
+    moves: Moves<'a>,
     nearby: NearbyCache,
     style: Option<Styled>,
     shape: Option<Shaped>,
     blocked: bool,
     unreadable: bool,
+}
+
+struct Moves<'a> {
+    total: &'a AtomicU32,
+    counted: u32,
+    earlier: u32,
+    around: Option<(u32, u32)>,
+}
+
+impl<'a> Moves<'a> {
+    fn new(total: &'a AtomicU32) -> Self {
+        let now = total.load(Ordering::Acquire);
+        Self {
+            total,
+            counted: now,
+            earlier: now,
+            around: None,
+        }
+    }
+
+    fn during<T>(&mut self, read: impl FnOnce() -> T) -> T {
+        let before = self.total.load(Ordering::Acquire);
+        let text = read();
+        self.around = Some((before, self.total.load(Ordering::Acquire)));
+        text
+    }
+
+    fn take(&mut self, changed: bool) -> u32 {
+        let now = self.total.load(Ordering::Acquire);
+        let (before, after) = self.around.take().unwrap_or((now, self.counted));
+        let moved = after.wrapping_sub(self.counted);
+        self.counted = if changed { before } else { self.earlier };
+        self.earlier = before;
+        moved
+    }
 }
 
 struct Shaped {
@@ -272,7 +312,18 @@ struct Styled {
     at: Instant,
 }
 
-impl Held {
+impl<'a> Held<'a> {
+    fn new(caret_moves: &'a AtomicU32) -> Self {
+        Self {
+            moves: Moves::new(caret_moves),
+            nearby: NearbyCache::default(),
+            style: None,
+            shape: None,
+            blocked: false,
+            unreadable: false,
+        }
+    }
+
     fn shape(&mut self, field_id: u64, read: impl FnOnce() -> Shape) -> Shape {
         if let Some(held) = self
             .shape
@@ -352,7 +403,7 @@ fn serve(
     };
     let own_pid = std::process::id();
     let mut last: Option<FieldSnapshot> = None;
-    let mut held = Held::default();
+    let mut held = Held::new(&flags.caret_moves);
     let mut pace = Pace::default();
     let mut baseline: Option<Rect> = None;
     let mut follow_at = Instant::now();
@@ -446,6 +497,7 @@ fn serve(
             faults.counted_read();
             held.blocked = false;
             held.unreadable = false;
+            held.moves.around = None;
             outcome = if !current.enabled {
                 Ok(None)
             } else if served.is_some() && faults.take_failed_read() {
@@ -496,9 +548,15 @@ fn serve(
         }
         let verdict_changed = (flags.blocked.swap(held.blocked, Ordering::AcqRel) != held.blocked)
             | (flags.unreadable.swap(held.unreadable, Ordering::AcqRel) != held.unreadable);
-        if first || served.is_some() || verdict_changed || snapshot != last {
+        let changed = snapshot != last;
+        let caret_moves = held.moves.take(changed);
+        if first || served.is_some() || verdict_changed || changed {
             first = false;
             last = snapshot.clone();
+            let snapshot = snapshot.map(|field| FieldSnapshot {
+                caret_moves,
+                ..field
+            });
             on_snapshot(snapshot, served);
         }
     }
@@ -768,12 +826,14 @@ fn read(
             None
         } else {
             let lookback = config.lookback_chars();
-            let (before, after) = text_around(
-                &caret,
-                bounds.as_ref(),
-                i32::try_from(lookback).unwrap_or(i32::MAX),
-                i32::try_from(AFTER_CHARS).unwrap_or(i32::MAX),
-            )?;
+            let (before, after) = held.moves.during(|| {
+                text_around(
+                    &caret,
+                    bounds.as_ref(),
+                    i32::try_from(lookback).unwrap_or(i32::MAX),
+                    i32::try_from(AFTER_CHARS).unwrap_or(i32::MAX),
+                )
+            })?;
             Some(Surrounding { before, after })
         };
         let ahead = surrounding
