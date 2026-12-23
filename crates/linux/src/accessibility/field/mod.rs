@@ -110,9 +110,11 @@ pub(crate) async fn read(
     let target = focus.target.clone();
     let node = target.as_accessible_proxy(connection).await?;
     let role = node.get_role().await?;
-    if !node.get_state().await?.contains(State::Editable) || role == Role::Terminal {
+    let state = node.get_state().await?;
+    if !state.contains(State::Editable) || role == Role::Terminal {
         return Ok(Reading::Nothing);
     }
+    let single_line = state.contains(State::SingleLine);
     let Ok(text) = node.proxies().await?.text().await else {
         return Ok(Reading::Nothing);
     };
@@ -148,7 +150,7 @@ pub(crate) async fn read(
         let key = (field, window_title.clone());
         nearby::cues(connection, &mut focus.nearby, &target, key, before_empty).await
     };
-    let snapshot = FieldSnapshot::from_parts(
+    let mut snapshot = FieldSnapshot::from_parts(
         config,
         FieldParts {
             field_id: field,
@@ -166,5 +168,6 @@ pub(crate) async fn read(
             nearby,
         },
     );
+    snapshot.single_line = single_line;
     Ok(Reading::Field(Box::new(snapshot), element))
 }

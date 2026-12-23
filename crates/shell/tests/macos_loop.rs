@@ -340,6 +340,7 @@ fn a_mac_field_is_read_suggested_and_filled_by_tab_through_the_shared_loop() {
         keycode: TAB,
         state: 0,
         time: 1,
+        repeat: false,
     }));
     wait_for("the text to be inserted", || {
         session

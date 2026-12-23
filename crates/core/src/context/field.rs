@@ -66,6 +66,11 @@ impl FieldSnapshot {
         } else {
             title::key(&parts.window_title)
         };
+        let full_title = if redacted {
+            String::new()
+        } else {
+            title::whole(&parts.window_title)
+        };
         let nearby = if redacted || !config.uses_nearby() {
             Nearby::default()
         } else {
@@ -81,6 +86,7 @@ impl FieldSnapshot {
             app: parts.app.unwrap_or_default(),
             window_title,
             window_key,
+            full_title,
             before,
             after: After::new(normalize(surrounding.after)),
             has_selection: parts.has_selection,
@@ -95,6 +101,7 @@ impl FieldSnapshot {
             chat_with,
             bounds: None,
             tab_moves_on: false,
+            single_line: false,
         }
     }
 }

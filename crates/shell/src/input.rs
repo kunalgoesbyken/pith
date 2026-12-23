@@ -16,6 +16,7 @@ pub struct Stroke {
     pub keycode: u32,
     pub state: u32,
     pub time: u32,
+    pub repeat: bool,
 }
 
 pub trait KeyCapture: Registrar {

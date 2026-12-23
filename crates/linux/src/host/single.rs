@@ -61,6 +61,7 @@ impl Remote {
             keycode: u32::try_from(id).unwrap_or_default(),
             state: 0,
             time: 0,
+            repeat: false,
         }));
     }
 }

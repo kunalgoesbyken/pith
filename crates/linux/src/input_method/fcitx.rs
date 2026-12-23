@@ -1,5 +1,7 @@
 use pith_core::log;
 use zbus::Connection;
+use zbus::fdo::DBusProxy;
+use zbus::names::BusName;
 
 use super::Backoff;
 use crate::bounded::{DEADLINE, within};
@@ -16,6 +18,12 @@ pub(super) struct Fcitx {
     backoff: Backoff,
 }
 
+async fn running(connection: &Connection) -> Option<bool> {
+    let bus = within(DEADLINE, DBusProxy::new(connection)).await?.ok()?;
+    let name = BusName::try_from(SERVICE).ok()?;
+    within(DEADLINE, bus.name_has_owner(name)).await?.ok()
+}
+
 impl Fcitx {
     pub(super) async fn composes(&mut self) -> bool {
         if !self.backoff.open() {
@@ -28,7 +36,7 @@ impl Fcitx {
                 return false;
             }
         };
-        !name.starts_with(KEYBOARD_PREFIX)
+        !name.is_empty() && !name.starts_with(KEYBOARD_PREFIX)
     }
 
     async fn current(&mut self) -> Option<String> {
@@ -38,6 +46,9 @@ impl Fcitx {
                 .and_then(Result::ok);
         }
         let connection = self.connection.as_ref()?;
+        if !running(connection).await? {
+            return None;
+        }
         let reply = within(
             DEADLINE,
             connection.call_method(Some(SERVICE), PATH, Some(INTERFACE), CURRENT, &()),

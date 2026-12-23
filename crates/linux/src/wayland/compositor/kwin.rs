@@ -179,6 +179,7 @@ async fn listen(connection: &Connection, inbox: Inbox) -> zbus::Result<()> {
                         keycode: id,
                         state: 0,
                         time: 0,
+                        repeat: false,
                     }));
                 }
             }

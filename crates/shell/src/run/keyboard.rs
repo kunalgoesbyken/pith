@@ -69,6 +69,14 @@ impl Keyboard {
             .is_some_and(|(last, _)| last.keycode == stroke.keycode)
     }
 
+    fn repeats_waiting(&self, stroke: Stroke) -> bool {
+        stroke.repeat && self.queue.holds(|origin| origin.keycode == stroke.keycode)
+    }
+
+    pub(super) fn is_waiting(&self) -> bool {
+        !self.queue.is_empty()
+    }
+
     fn still_down(&mut self) -> bool {
         let Some((stroke, since)) = self.pressed else {
             return false;
@@ -87,6 +95,9 @@ impl App {
             self.keyboard.hold(stroke);
             self.keyboard.let_go();
             self.timers.start_key_poll(KEY_POLL);
+            return;
+        }
+        if self.keyboard.repeats_waiting(stroke) {
             return;
         }
         let binding = self

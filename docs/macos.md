@@ -27,7 +27,7 @@ There is no settings window and no hot reload yet: Open settings opens `config.t
 
 ## Input methods
 
-Pith treats a field as composing, so it shows nothing and leaves Tab to the input method, while the field reports marked text (`AXTextInputMarkedRange`), which AppKit text views and Safari do. Chromium, Electron and Java apps do not answer that question. In them Pith falls back to the selected input source: while it is an input method mode (Pinyin, Kana, Hangul and similar) other than the Roman sub-mode of a Japanese input method, Pith stays quiet for the whole time, even between words. A plain keyboard layout, including Devanagari layouts, never counts as composing.
+Pith treats a field as composing, so it shows nothing and leaves Tab to the input method, while the field reports marked text (`AXTextInputMarkedRange`), which AppKit text views and Safari do. Chromium, Electron and Java apps do not answer that question. In them Pith falls back to the selected input source: while it is an input method mode (Pinyin, Kana, Hangul and similar) or an input method that has no modes, other than the Roman sub-mode of a Japanese input method, Pith stays quiet for the whole time, even between words. A plain keyboard layout, including Devanagari layouts, never counts as composing.
 
 ## Accept key wait
 

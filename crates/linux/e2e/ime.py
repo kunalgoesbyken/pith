@@ -1,4 +1,5 @@
 import argparse
+import os
 import pathlib
 import subprocess
 import sys
@@ -34,6 +35,19 @@ def output(*command):
     return done.stdout.strip() if done.returncode == 0 else None
 
 
+def owned(name):
+    reply = output(
+        "dbus-send",
+        "--session",
+        "--print-reply",
+        "--dest=org.freedesktop.DBus",
+        "/org/freedesktop/DBus",
+        "org.freedesktop.DBus.NameHasOwner",
+        f"string:{name}",
+    )
+    return bool(reply) and reply.endswith("true")
+
+
 class IBus:
     plain = "xkb:us::eng"
 
@@ -46,21 +60,31 @@ class IBus:
     def current(self):
         return output("ibus", "engine")
 
+    def ready(self):
+        return self.current()
+
 
 class Fcitx:
+    service = "org.fcitx.Fcitx5"
     plain = "keyboard-us"
 
     def start(self):
         directory = pathlib.Path.home() / ".config" / "fcitx5"
         directory.mkdir(parents=True, exist_ok=True)
         (directory / "profile").write_text(FCITX_PROFILE)
+        os.environ.update(GTK_IM_MODULE="xim", XMODIFIERS="@im=fcitx")
         return subprocess.Popen(["fcitx5", "--replace"])
 
     def select(self, name):
         subprocess.run(["fcitx5-remote", "-s", name], check=True)
 
     def current(self):
+        if not owned(self.service):
+            return None
         return output("fcitx5-remote", "-n")
+
+    def ready(self):
+        return owned(self.service)
 
 
 METHODS = {"ibus": IBus, "fcitx": Fcitx}
@@ -81,9 +105,8 @@ def rows_for(label, method, probe_binary):
     rows = []
     process = method.start()
     try:
-        started = wait_for(lambda: method.current(), READY_SECONDS)
-        rows.append((label, "the input method starts", bool(started), f"current {started!r}"))
-        if not started:
+        if not wait_for(method.ready, READY_SECONDS):
+            rows.append((label, "the input method starts", False, "no daemon"))
             return rows
         with harness.running(
             [sys.executable, harness.GTK_FIXTURE, "3.0", "entry"], probe_binary
@@ -91,6 +114,10 @@ def rows_for(label, method, probe_binary):
             harness.find_window("pith-gtk3-entry")
             harness.type_text("Hello")
             probe.wait(lambda s: s["before"] == "Hello")
+            started = wait_for(method.current, READY_SECONDS)
+            rows.append((label, "the input method starts", bool(started), f"current {started!r}"))
+            if not started:
+                return rows
             table = harness.Table(label, probe)
             switched = switch(method, method.plain)
             table.step(

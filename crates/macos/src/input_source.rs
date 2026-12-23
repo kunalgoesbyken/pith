@@ -15,6 +15,7 @@ unsafe extern "C" {
     static kTISPropertyInputSourceType: &'static CFString;
     static kTISPropertyInputModeID: &'static CFString;
     static kTISTypeKeyboardInputMode: &'static CFString;
+    static kTISTypeKeyboardInputMethodWithoutModes: &'static CFString;
 }
 
 fn property(source: &CFRetained<CFType>, key: &CFString) -> Option<String> {
@@ -27,9 +28,13 @@ fn builds_words() -> bool {
         return false;
     };
     let source = unsafe { CFRetained::from_raw(source) };
-    let is_input_mode = property(&source, unsafe { kTISPropertyInputSourceType })
-        .is_some_and(|kind| kind == unsafe { kTISTypeKeyboardInputMode }.to_string());
-    is_input_mode
+    let Some(kind) = property(&source, unsafe { kTISPropertyInputSourceType }) else {
+        return false;
+    };
+    if kind == unsafe { kTISTypeKeyboardInputMethodWithoutModes }.to_string() {
+        return true;
+    }
+    kind == unsafe { kTISTypeKeyboardInputMode }.to_string()
         && property(&source, unsafe { kTISPropertyInputModeID }).as_deref() != Some(ROMAN_MODE)
 }
 

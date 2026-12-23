@@ -8,6 +8,10 @@ pub fn key(raw: &str) -> String {
     clean(&capped, "")
 }
 
+pub fn whole(raw: &str) -> String {
+    plain(&raw.chars().take(MAX_TITLE_CHARS).collect::<String>())
+}
+
 pub(crate) fn clean(title: &str, before: &str) -> String {
     let title = title.trim();
     let leads = SEPARATORS

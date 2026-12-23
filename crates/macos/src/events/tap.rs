@@ -97,6 +97,10 @@ unsafe extern "C-unwind" fn callback(
                 keycode,
                 state: flags,
                 time: CGEvent::timestamp(Some(event_ref)) as u32,
+                repeat: CGEvent::integer_value_field(
+                    Some(event_ref),
+                    CGEventField::KeyboardEventAutorepeat,
+                ) != 0,
             }));
             std::ptr::null_mut()
         }

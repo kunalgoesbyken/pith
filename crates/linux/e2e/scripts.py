@@ -21,6 +21,8 @@ NARROW_WIDTH = 160
 EDGE = 12
 LONG_TEXT = " thank you for your patience while we look into this and get back to you soon"
 INK_STRONG = 0.6
+INK_NOISE = 0.05
+SLACK = 2
 
 
 def darkest(window):
@@ -61,6 +63,15 @@ def render(ghost_binary, label, text, field):
         process.wait()
 
 
+def within(window, box):
+    return (
+        box["x"] - SLACK <= window["x"]
+        and window["x"] + window["width"] <= box["x"] + box["width"] + SLACK
+        and box["y"] - SLACK <= window["y"]
+        and window["y"] + window["height"] <= box["y"] + box["height"] + SLACK
+    )
+
+
 def stays_inside(ghost_binary, field):
     box = {
         "x": field["x"],
@@ -75,6 +86,7 @@ def stays_inside(ghost_binary, field):
         "height": field["height"] - 2 * EDGE,
     }
     caret = f"{field['x'] + CARET_OFFSET},{field['y'] + CARET_TOP},1,{CARET_HEIGHT}"
+    untouched = darkest(beside)
     process = subprocess.Popen(
         [
             ghost_binary,
@@ -96,9 +108,10 @@ def stays_inside(ghost_binary, field):
         return (
             "ghost stays inside the text box",
             window is not None
+            and within(window, box)
             and inside < INK_STRONG
-            and outside > INK_STRONG,
-            f"ghost {window} darkest inside {inside} beside the box {outside}",
+            and outside >= untouched - INK_NOISE,
+            f"ghost {window} box {box} darkest inside {inside} beside the box {outside} before {untouched}",
         )
     finally:
         process.kill()

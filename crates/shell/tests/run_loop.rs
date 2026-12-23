@@ -320,6 +320,7 @@ impl Session {
             keycode: u32::try_from(id).unwrap_or_default(),
             state: 0,
             time: 1,
+            repeat: false,
         }));
         pressed
     }

@@ -25,6 +25,7 @@ pub struct FieldSnapshot {
     pub app: String,
     pub window_title: String,
     pub window_key: String,
+    pub full_title: String,
     pub before: String,
     pub after: After,
     pub has_selection: bool,
@@ -39,6 +40,7 @@ pub struct FieldSnapshot {
     pub chat_with: Option<Recipient>,
     pub bounds: Option<Rect>,
     pub tab_moves_on: bool,
+    pub single_line: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

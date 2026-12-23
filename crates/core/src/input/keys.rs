@@ -268,6 +268,14 @@ impl<T> PressQueue<T> {
         self.read
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.waiting.is_empty()
+    }
+
+    pub fn holds(&self, same: impl Fn(&T) -> bool) -> bool {
+        self.waiting.iter().any(|press| same(&press.origin))
+    }
+
     pub fn latest(&self) -> u64 {
         self.read
     }

@@ -27,6 +27,7 @@ pub fn listen(
                         keycode: u32::from(press.detail),
                         state: u32::from(u16::from(press.state)),
                         time: press.time,
+                        repeat: false,
                     });
                 }
                 Ok(Event::MappingNotify(change))

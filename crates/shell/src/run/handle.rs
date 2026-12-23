@@ -44,7 +44,7 @@ impl App {
             Reading::Field(snapshot, field) => (Some(*snapshot), field),
             Reading::Nothing => (None, None),
         };
-        self.field = field;
+        self.field = field.filter(|_| snapshot.as_ref().is_none_or(|read| !read.single_line));
         self.current.set(snapshot.as_ref().map(|field| Target {
             field_id: field.field_id,
             app: field.app.clone(),
@@ -72,7 +72,9 @@ impl App {
         }
         if !self.effects.inserting(HOLD_LIMIT) {
             self.keyboard.let_go();
-            self.timers.clear_key_deadline();
+            if !self.keyboard.is_waiting() {
+                self.timers.clear_key_deadline();
+            }
         }
     }
 
