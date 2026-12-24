@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -43,6 +43,7 @@ const MAX_READ_ERRORS: u32 = 3;
 const READ_RETRY_PAUSE: Duration = Duration::from_millis(30);
 const SETTLE_READS: u32 = 40;
 const SETTLE_PAUSE: Duration = Duration::from_millis(250);
+const MOVES_FRESH: Duration = Duration::from_secs(2);
 const MOVE_GAP: Duration = Duration::from_millis(40);
 const STYLE_FRESH: Duration = Duration::from_secs(2);
 
@@ -85,6 +86,7 @@ struct Flags {
     left: AtomicU64,
     blocked: AtomicBool,
     unreadable: AtomicBool,
+    caret_moves: AtomicU32,
 }
 
 #[derive(Clone)]
@@ -110,6 +112,10 @@ impl Changes {
 
     pub fn activity(&self) {
         self.coalesced(&self.flags.activity, Poke::Activity);
+    }
+
+    pub fn caret_moved(&self) {
+        self.flags.caret_moves.fetch_add(1, Ordering::AcqRel);
     }
 
     pub fn tick(&self) {
@@ -244,13 +250,47 @@ pub(crate) fn automation() -> Result<IUIAutomation> {
     }
 }
 
-#[derive(Default)]
-struct Held {
+struct Held<'a> {
+    moves: Moves<'a>,
     nearby: NearbyCache,
     style: Option<Styled>,
     shape: Option<Shaped>,
     blocked: bool,
     unreadable: bool,
+}
+
+struct Moves<'a> {
+    total: &'a AtomicU32,
+    counted: u32,
+    earlier: u32,
+    earlier_at: Instant,
+}
+
+impl<'a> Moves<'a> {
+    fn new(total: &'a AtomicU32) -> Self {
+        let now = total.load(Ordering::Acquire);
+        Self {
+            total,
+            counted: now,
+            earlier: now,
+            earlier_at: Instant::now(),
+        }
+    }
+
+    fn take(&mut self, told: bool) -> u32 {
+        let now = self.total.load(Ordering::Acquire);
+        let moved = now.wrapping_sub(self.counted);
+        if told {
+            self.counted = now;
+        } else if self.earlier_at.elapsed() >= MOVES_FRESH {
+            self.counted = self.earlier;
+        } else {
+            return moved;
+        }
+        self.earlier = now;
+        self.earlier_at = Instant::now();
+        moved
+    }
 }
 
 struct Shaped {
@@ -272,7 +312,18 @@ struct Styled {
     at: Instant,
 }
 
-impl Held {
+impl<'a> Held<'a> {
+    fn new(caret_moves: &'a AtomicU32) -> Self {
+        Self {
+            moves: Moves::new(caret_moves),
+            nearby: NearbyCache::default(),
+            style: None,
+            shape: None,
+            blocked: false,
+            unreadable: false,
+        }
+    }
+
     fn shape(&mut self, field_id: u64, read: impl FnOnce() -> Shape) -> Shape {
         if let Some(held) = self
             .shape
@@ -352,7 +403,7 @@ fn serve(
     };
     let own_pid = std::process::id();
     let mut last: Option<FieldSnapshot> = None;
-    let mut held = Held::default();
+    let mut held = Held::new(&flags.caret_moves);
     let mut pace = Pace::default();
     let mut baseline: Option<Rect> = None;
     let mut follow_at = Instant::now();
@@ -473,6 +524,7 @@ fn serve(
         if pace.following() {
             baseline = placement_probe(&automation, source);
         }
+        let failed = outcome.is_err();
         let snapshot = match outcome {
             Ok(snapshot) => {
                 read_ms.store(started.elapsed().as_millis() as u64, Ordering::Relaxed);
@@ -496,9 +548,15 @@ fn serve(
         }
         let verdict_changed = (flags.blocked.swap(held.blocked, Ordering::AcqRel) != held.blocked)
             | (flags.unreadable.swap(held.unreadable, Ordering::AcqRel) != held.unreadable);
-        if first || served.is_some() || verdict_changed || snapshot != last {
+        let tell = first || served.is_some() || verdict_changed || snapshot != last;
+        let caret_moves = if failed { 0 } else { held.moves.take(tell) };
+        if tell {
             first = false;
             last = snapshot.clone();
+            let snapshot = snapshot.map(|field| FieldSnapshot {
+                caret_moves,
+                ..field
+            });
             on_snapshot(snapshot, served);
         }
     }

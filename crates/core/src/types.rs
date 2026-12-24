@@ -41,6 +41,7 @@ pub struct FieldSnapshot {
     pub bounds: Option<Rect>,
     pub tab_moves_on: bool,
     pub single_line: bool,
+    pub caret_moves: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

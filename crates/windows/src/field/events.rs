@@ -85,6 +85,9 @@ unsafe extern "system" fn on_event(
         {
             sender.changed();
         } else if event != EVENT_SYSTEM_CAPTURESTART {
+            if event == EVENT_OBJECT_LOCATIONCHANGE {
+                sender.caret_moved();
+            }
             sender.activity();
         }
     }

@@ -76,6 +76,11 @@ features = [
 ]
 
 [[example]]
+name = "apps"
+path = "examples/apps/main.rs"
+required-features = ["testing"]
+
+[[example]]
 name = "e2e"
 path = "examples/e2e/main.rs"
 required-features = ["testing"]

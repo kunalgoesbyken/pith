@@ -57,7 +57,7 @@ jobs:
         with:
           node-version: 22
       - name: Build the harness
-        run: cargo build --locked --release --example apps
+        run: cargo build --locked --release --features testing --example apps
       - name: Install the Electron fixture runtimes
         run: |
           npm ci --no-audit --no-fund --prefix ${{ env.FIXTURES }}\electron

@@ -102,6 +102,7 @@ impl FieldSnapshot {
             bounds: None,
             tab_moves_on: false,
             single_line: false,
+            caret_moves: 0,
         }
     }
 }
