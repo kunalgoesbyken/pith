@@ -40,6 +40,8 @@ const QUIET_WAIT: Duration = Duration::from_secs(10);
 const CONTINUED: &str = " Let me know if that works for";
 const TAIL_CHARS: usize = 40;
 const SAVED_SENTENCE: &str = "revised contract";
+const LOST_READS: u32 = 20;
+const AFTER_LOST: &str = " you, and please tell me when the printed copies are ready to";
 const SLOW_READ: Duration = Duration::from_millis(400);
 const PASTED: &str = " The garden shed needs a new roof before the rain starts in autumn. ";
 const PASTED_SENTENCE: &str = "garden shed";
@@ -858,6 +860,31 @@ fn exercise_slow_read(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &m
     rig.faults.slow_reads(Duration::ZERO);
 }
 
+fn exercise_lost_read(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: &mut Row) {
+    if !field_ready(rig, hwnd, out, shot, row) {
+        return;
+    }
+    rig.drain();
+    type_text(TYPED);
+    if rig.wait_show().1.is_none() {
+        row.fail("no suggestion before the failed reads");
+        return;
+    }
+    rig.faults.lose_reads(LOST_READS);
+    type_text(CONTINUED);
+    rig.settle(SHOW_SETTLE);
+    rig.drain();
+    type_text(AFTER_LOST);
+    match rig.until_show() {
+        (_, Some(latency)) => row.ghost = format!("back after {} ms", latency.as_millis()),
+        (_, None) => {
+            row.ghost = format!("no, nothing in {} s", SHOW_WAIT.as_secs());
+            row.fail("no suggestion after a few failed reads");
+        }
+    }
+    rig.faults.lose_reads(0);
+}
+
 pub fn run_case(rig: &mut Rig, target: &Target, case: Case, out: &Path) -> Row {
     let mut row = Row::new(target.app, case);
     let launched = match launch(target, case) {
@@ -873,6 +900,8 @@ pub fn run_case(rig: &mut Rig, target: &Target, case: Case, out: &Path) -> Row {
             let shot = format!("{}-{}-{}", target.app, case.field, case.variant);
             if case.variant.ghost().is_some() {
                 exercise_other_tool(rig, hwnd, out, &shot, &mut row, case.variant, case.field);
+            } else if case.variant == Variant::LostRead {
+                exercise_lost_read(rig, hwnd, out, &shot, &mut row);
             } else if case.variant == Variant::SlowRead {
                 exercise_slow_read(rig, hwnd, out, &shot, &mut row);
             } else if matches!(case.field, Field::Input) {

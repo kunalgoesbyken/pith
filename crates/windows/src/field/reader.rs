@@ -499,7 +499,7 @@ fn serve(
             held.unreadable = false;
             outcome = if !current.enabled {
                 Ok(None)
-            } else if served.is_some() && faults.take_failed_read() {
+            } else if faults.take_lost_read() || (served.is_some() && faults.take_failed_read()) {
                 Err(E_FAIL.into())
             } else {
                 faults.pause_read();
@@ -532,6 +532,9 @@ fn serve(
                 snapshot
             }
             Err(_) if errors + 1 < MAX_READ_ERRORS && served.is_none() => {
+                if errors == 0 {
+                    settling = SETTLE_READS;
+                }
                 errors += 1;
                 continue;
             }
@@ -545,6 +548,8 @@ fn serve(
         }
         if snapshot.is_some() {
             settling = 0;
+        } else if last.is_some() && current.enabled {
+            settling = SETTLE_READS;
         }
         let verdict_changed = (flags.blocked.swap(held.blocked, Ordering::AcqRel) != held.blocked)
             | (flags.unreadable.swap(held.unreadable, Ordering::AcqRel) != held.unreadable);
