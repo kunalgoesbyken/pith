@@ -115,6 +115,7 @@
       const span = document.getElementById("ghost");
       if (event.key === "Escape") {
         dismissed = true;
+        target.setAttribute("aria-label", "Esc received");
         clear();
       } else if (event.key === "Tab" && span) {
         event.preventDefault();
