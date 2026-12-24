@@ -13,6 +13,7 @@ impl Engine {
     pub(super) fn fact_cue(&self, field: &FieldSnapshot) -> Option<Correction> {
         let wanted = self.config.uses_fact_check()
             && !field.private_window
+            && !field.mid_line()
             && self.autosuggestible_by_check(field);
         if !wanted {
             return None;

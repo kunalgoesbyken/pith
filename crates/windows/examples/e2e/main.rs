@@ -38,7 +38,8 @@ use crate::checks::keys::{
 };
 use crate::checks::language::{prompt_matches_typed_text, reader_fidelity, scripts};
 use crate::checks::midline::{
-    ghost_keeps_off_the_next_line, midline, midline_crowded, midline_fit, text_after_caret,
+    ghost_keeps_off_the_next_line, midline, midline_crowded, midline_fit, midline_typed,
+    text_after_caret,
 };
 use crate::checks::nearby::nearby_context;
 use crate::checks::onboarding::onboarding_checks;
@@ -303,7 +304,7 @@ fn main() {
             attempts,
             faults: planned_faults,
         };
-        let scenarios: [(&str, Scenario); 67] = [
+        let scenarios: [(&str, Scenario); 68] = [
             ("basic", basic_suggestions),
             ("accept", accept_word_then_rest),
             ("undo", accept_is_one_undo_step),
@@ -312,6 +313,7 @@ fn main() {
             ("midline", midline),
             ("fit", midline_fit),
             ("crowded", midline_crowded),
+            ("typedmid", midline_typed),
             ("multiline", multi_line),
             ("fidelity", reader_fidelity),
             ("scripts", scripts),

@@ -105,7 +105,12 @@ impl Engine {
             other => other,
         };
         let mut accepted = span.take(&suggestion).to_string();
-        let rest = suggestion[accepted.len()..].to_string();
+        let mut rest = suggestion[accepted.len()..].to_string();
+        let mid_line = self.field.as_ref().is_some_and(FieldSnapshot::mid_line);
+        if mid_line && rest.trim().is_empty() {
+            accepted.push_str(&rest);
+            rest.clear();
+        }
         if let Some(field) = &self.field {
             self.ignores.accepted(&field.app);
             if self.config.smart_space && rest.is_empty() && closes_spaced_word(field, &accepted) {
@@ -132,7 +137,9 @@ impl Engine {
             self.forced = None;
             self.withdraw(out);
             self.generation += 1;
-            self.schedule(out);
+            if !mid_line {
+                self.schedule(out);
+            }
         } else {
             self.phase = Phase::Showing(Shown {
                 text: rest,

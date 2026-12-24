@@ -1,5 +1,6 @@
 mod about;
 mod cues;
+mod edits;
 mod figures;
 mod memory;
 mod personas;
@@ -24,8 +25,9 @@ use pith_core::{
 use pith_infer::{LlamaModelHandle, LlamaSession, download};
 use recall::Corpus;
 use report::{
-    Prompt, Record, Retrieval, Shown, Stats, Tab, dump, print_estimator, print_header,
-    print_positions, print_recall, print_row, print_stops, print_sweep, show, trace,
+    Prompt, Record, Retrieval, Shown, Stats, Tab, dump, print_edit_header, print_edit_row,
+    print_estimator, print_header, print_positions, print_recall, print_row, print_stops,
+    print_sweep, show, trace,
 };
 use samples::Sample;
 
@@ -56,6 +58,7 @@ struct Options {
     memory_samples: bool,
     memory_model: Option<PathBuf>,
     fill: usize,
+    edits: bool,
     remembered: pith_core::Memory,
     about: About,
     about_samples: bool,
@@ -128,6 +131,7 @@ fn options() -> Options {
         memory_samples: false,
         memory_model: None,
         fill: 0,
+        edits: false,
         remembered: pith_core::Memory::default(),
         about: About::Off,
         about_samples: false,
@@ -184,6 +188,7 @@ fn options() -> Options {
             "earlier" => options.memory_samples = parse(key, value),
             "memory_model" => options.memory_model = Some(PathBuf::from(value)),
             "fill" => options.fill = parse(key, value),
+            "edits" => options.edits = parse(key, value),
             "about" => options.about = parse(key, value),
             "facts" => options.about_samples = parse(key, value),
             "figures" => options.figure_samples = parse(key, value),
@@ -337,6 +342,7 @@ fn replay(
     options: &Options,
     (sample, style): (&Sample, &StyleMemory),
     all: &mut Vec<Record>,
+    warm: bool,
 ) -> Stats {
     let mut recall = Recall::default();
     let mut memory = Stores {
@@ -355,8 +361,8 @@ fn replay(
         .unwrap_or(sample.start)
         .min(chars.len().saturating_sub(1));
     stats.add_chars(chars.len() - position);
-    let (mut step, mut after_junk, mut cold) = (0, false, true);
-    if options.warm {
+    let (mut step, mut after_junk, mut cold) = (0, false, !warm);
+    if warm {
         let focused: String = chars[..position].iter().collect();
         let (request, _, _) = request_for(
             config,
@@ -510,6 +516,8 @@ enum Group {
     Memory,
     MemoryControl,
     Tone,
+    EditMid,
+    EditEnd,
 }
 
 struct Case {
@@ -549,6 +557,19 @@ fn cases(options: &Options) -> Vec<Case> {
             group: memory::group(&sample.name),
             sample,
         }));
+    }
+    if options.edits {
+        for middle in [true, false] {
+            cases.extend(edits::samples(middle).into_iter().map(|sample| Case {
+                sample,
+                memory: memory.clone(),
+                group: if middle {
+                    Group::EditMid
+                } else {
+                    Group::EditEnd
+                },
+            }));
+        }
     }
     if options.figure_samples {
         cases.extend(figures::samples().into_iter().map(|sample| Case {
@@ -696,6 +717,8 @@ fn main() {
     let mut earlier = Stats::default();
     let mut earlier_control = Stats::default();
     let mut overall = Stats::default();
+    let mut edit_mid = Stats::default();
+    let mut edit_end = Stats::default();
     let mut rows = Vec::new();
     let mut records = Vec::new();
     for case in cases(&options) {
@@ -707,7 +730,14 @@ fn main() {
         {
             continue;
         }
-        let stats = replay(&mut session, &options, (sample, &case.memory), &mut records);
+        let warm = options.warm || matches!(case.group, Group::EditMid | Group::EditEnd);
+        let stats = replay(
+            &mut session,
+            &options,
+            (sample, &case.memory),
+            &mut records,
+            warm,
+        );
         let group = match (case.group, sample.suffix.is_empty()) {
             (Group::Standard, true) => &mut total,
             (Group::Standard, false) => &mut midline,
@@ -720,12 +750,23 @@ fn main() {
             (Group::Memory, _) => &mut earlier,
             (Group::MemoryControl, _) => &mut earlier_control,
             (Group::Tone, _) => &mut toned,
+            (Group::EditMid, _) => &mut edit_mid,
+            (Group::EditEnd, _) => &mut edit_end,
         };
         group.merge(&stats);
         overall.merge(&stats);
         rows.push((sample.name.clone(), stats));
     }
     println!();
+    if options.edits {
+        print_edit_header();
+        for (name, stats) in rows.iter().filter(|(name, _)| name.starts_with("edit-")) {
+            print_edit_row(name, stats);
+        }
+        print_edit_row("EDIT-MID", &edit_mid);
+        print_edit_row("EDIT-EOL", &edit_end);
+        println!();
+    }
     print_header();
     for (name, stats) in &rows {
         print_row(name, stats);

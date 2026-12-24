@@ -21,6 +21,7 @@ pub(crate) struct Harvest(Option<Pending>);
 fn may_learn(field: &FieldSnapshot, config: &Config, text: &str) -> bool {
     config.uses_style()
         && config.remembers(&field.app)
+        && !field.mid_line()
         && check_forced(field, config).is_ok()
         && may_keep(field, text)
 }

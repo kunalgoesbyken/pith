@@ -49,7 +49,14 @@ impl Harness {
                 if let Some(field) = field {
                     self.declined.retain(|(app, _)| *app == field.app);
                 }
-                self.sent = field.clone();
+                let mut sent = field.clone();
+                if let (Some(sent), Some(previous)) = (&mut sent, &self.sent)
+                    && previous.field_id == sent.field_id
+                    && previous.app == sent.app
+                {
+                    sent.follow(previous);
+                }
+                self.sent = sent;
             }
             Event::SetConfig(config) => self.config = (**config).clone(),
             _ => {}

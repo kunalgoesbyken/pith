@@ -51,6 +51,7 @@ Pause while you type and Pith shows the rest of your sentence in grey at the car
 
 - **Tab** keeps the next phrase, up to a comma or full stop, and the rest stays in grey for the next Tab. **Ctrl+Right** or **Shift+Tab** keeps one word. **Esc** hides it.
 - **Ctrl+Shift+Space** asks for a suggestion right away. In an empty reply box with a message above it, it writes a short reply, and on a short line of shorthand like `mtg tmrw 3pm ok?` (Windows) it offers the line written out, to replace with Tab.
+- With words after the caret, Pith suggests words that fit between, in a pill, only while you type at that spot and never inside a word.
 - After a misspelled word it offers the fix instead (`teh → the`), and Tab applies it.
 - **Dictation** (Windows, off until you turn it on): hold Ctrl+Shift+F9, speak, let go, and the words are typed at the caret. It runs on this PC with a 44 MB English speech model, no internet and no account.
 
@@ -68,7 +69,7 @@ Pause while you type and Pith shows the rest of your sentence in grey at the car
 | | |
 |---|---|
 | **Works** | Gmail in Chrome, Windows Notepad, Discord, Teams, Slack, and text boxes, search boxes and rich text boxes in Chrome and Edge on Windows. Automated tests also cover an Electron app. |
-| **Not yet** | Google Docs. Suggestions in the middle of a line (Pith only suggests at the end of the text, or before closing punctuation). |
+| **Not yet** | Google Docs. |
 | **Never** | Password fields, password managers and sign-in screens. |
 
 <p align="center">
@@ -182,7 +183,7 @@ What the others do better:
 - **macOS.** Cotypist runs on Mac. Pith has a Mac build that runs in CI, but no release ships it yet and it has not been tried on a real Mac.
 - **More languages.** Lightkey says it works in more than 80 languages. Pith has four models and publishes what it measured in nine languages in [docs/benchmarks.md](docs/benchmarks.md); Hindi and Chinese are its weakest.
 - **Longer predictions.** Lightkey predicts up to 18 words ahead. Pith suggests up to 6 words by default and 10 with Length set to Long.
-- **More controls on the paid Cotypist plans.** Custom instructions, suggestions in the middle of a line, a list of alternatives and clipboard awareness. Pith has none of these, and only suggests before closing punctuation, not before other text.
+- **More controls on the paid Cotypist plans.** Custom instructions, a list of alternatives and clipboard awareness. Pith has none of these.
 - **Nothing to install.** Windows text suggestions is already in Windows. Settings warns you if it clashes with Pith.
 - **A different job.** Grammarly checks and rewrites your writing in many more places. Pith only finishes your sentence.
 - **A longer app list.** Cotypist publishes which apps work, which work in part and which do not. Pith's list is [above](#where-it-works) and still short. Pith's exe is also not code-signed yet.

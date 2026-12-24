@@ -3,8 +3,8 @@ use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use pith_core::{
-    Action, Config, FieldSnapshot, MemoryKind, Note, Placement, Primer, Recalled, Rect, build,
-    check,
+    Action, Config, FieldSnapshot, MemoryKind, Note, Placement, Primer, Recalled, Rect, SkipReason,
+    build, check,
 };
 use pith_windows::{Faults, Reader};
 use windows::Win32::Foundation::{HWND, RECT};
@@ -16,7 +16,7 @@ use windows::Win32::UI::Accessibility::{
     UIA_IsReadOnlyAttributeId, UIA_TextPatternId, UIA_ValuePatternId,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    VK_A, VK_BACK, VK_CONTROL, VK_ESCAPE, VK_RIGHT, VK_TAB, VK_V, VK_Z,
+    VK_A, VK_BACK, VK_CONTROL, VK_ESCAPE, VK_LEFT, VK_RIGHT, VK_TAB, VK_V, VK_Z,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN, SW_MAXIMIZE, SW_RESTORE, SWP_NOACTIVATE,
@@ -38,6 +38,9 @@ const SHOW_SETTLE: Duration = Duration::from_millis(1000);
 const ACCEPT_SETTLE: Duration = Duration::from_millis(3000);
 const QUIET_WAIT: Duration = Duration::from_secs(10);
 const CONTINUED: &str = " Let me know if that works for";
+const MIDLINE_AFTER: &str = " by Friday if anything changes";
+const MIDLINE_TYPED: &str = "me. Please let me ";
+const MIDLINE_QUIET: Duration = Duration::from_secs(3);
 const TAIL_CHARS: usize = 40;
 const SAVED_SENTENCE: &str = "revised contract";
 const LOST_READS: u32 = 20;
@@ -625,7 +628,7 @@ fn exercise_other_tool(
     let armed = seen.contains(&Action::ArmKeys);
     if showed.is_none() && !visible && !armed {
         let rule = if variant == Variant::GhostText {
-            " (skipped as text after the cursor)"
+            " (read as another tool's grey text after the cursor)"
         } else {
             ""
         };
@@ -736,6 +739,106 @@ fn exercise_single_line(rig: &mut Rig, hwnd: HWND, out: &Path, shot: &str, row: 
         ));
     } else {
         row.accept = format!("{}, Ctrl+Right accepted", row.accept);
+    }
+}
+
+fn exercise_midline(
+    rig: &mut Rig,
+    hwnd: HWND,
+    out: &Path,
+    shot: &str,
+    row: &mut Row,
+    field: Field,
+) {
+    let window = window_rect(hwnd);
+    if !field_ready(rig, hwnd, out, shot, row) {
+        return;
+    }
+    rig.drain();
+    type_typed(rig, row, window, field);
+    type_text(MIDLINE_AFTER);
+    for _ in MIDLINE_AFTER.split_whitespace() {
+        chord(VK_CONTROL, VK_LEFT);
+    }
+    let wanted_after = MIDLINE_AFTER.trim_start();
+    let placed = rig.read_until(TEXT_READ_WAIT, |snapshot| {
+        snapshot.after.text() == wanted_after
+    });
+    let verdict = placed.as_ref().map(|snapshot| check(snapshot, &rig.config));
+    if verdict != Some(Err(SkipReason::TextAfterCaret)) {
+        let got = placed.map(|snapshot| describe(&snapshot, &rig.config));
+        row.fail(format!(
+            "the caret was not read in front of the text: {got:?}"
+        ));
+        return;
+    }
+    rig.settle(SHOW_SETTLE);
+    let seen = rig.watch(MIDLINE_QUIET);
+    if latest_show(&seen).is_some() || overlay_visible() {
+        row.fail("Pith suggested after the caret was moved into the text without typing");
+    }
+    rig.drain();
+    type_text(MIDLINE_TYPED);
+    let (mut seen, shown) = rig.wait_show();
+    seen.extend(rig.settle(SHOW_SETTLE));
+    let Some((latency, first, first_placement)) = shown else {
+        row.ghost = format!("no, nothing in {} s", SHOW_WAIT.as_secs());
+        row.fail("no suggestion while typing in front of text");
+        return;
+    };
+    let visible = overlay_visible();
+    screenshot(whole_screen(), &out.join(format!("{shot}.png")));
+    let (text, placement) = latest_show(&seen).unwrap_or((first, first_placement));
+    let pill = matches!(placement, Placement::Anchored(_) | Placement::BelowCaret(_));
+    row.ghost = format!(
+        "yes `{}`, {} ms, overlay {}{}",
+        tail(&text, TAIL_CHARS),
+        latency.as_millis(),
+        if visible { "visible" } else { "not visible" },
+        if pill { ", drawn as a pill" } else { "" }
+    );
+    if !visible {
+        row.fail("overlay not visible");
+    }
+    if !pill {
+        row.fail("a suggestion in front of text was drawn inline over that text");
+    }
+    let typed = rig.read_until(TEXT_READ_WAIT, |snapshot| {
+        snapshot.before.ends_with(MIDLINE_TYPED)
+    });
+    let before = before_of(typed.as_ref());
+    rig.drain();
+    press(VK_TAB);
+    let after_accept = rig.settle(ACCEPT_SETTLE);
+    let insert = inserted(&after_accept);
+    let landed = rig.read_until(TEXT_READ_WAIT, |snapshot| {
+        snapshot.before.len() > before.len()
+    });
+    let expected = format!("{before}{insert}");
+    let kept = landed.as_ref().is_some_and(|snapshot| {
+        snapshot.before == expected
+            && snapshot.after.text() == wanted_after
+            && !format!("{}{}", snapshot.before, snapshot.after.text()).contains("  ")
+    });
+    if insert.is_empty() {
+        row.accept = "no, Pith did not insert".to_string();
+        row.fail("accept inserted nothing");
+    } else if kept {
+        row.accept = "yes, the text after the caret is kept".to_string();
+        undo_cell(rig, row, &before);
+    } else {
+        let got = landed.map(|snapshot| {
+            format!(
+                "{} | {}",
+                tail(&snapshot.before, TAIL_CHARS),
+                tail(snapshot.after.text(), TAIL_CHARS)
+            )
+        });
+        row.accept = format!(
+            "no, expected `{}` then `{wanted_after}`, got {got:?}",
+            tail(&expected, TAIL_CHARS)
+        );
+        row.fail("the accepted text did not land in front of the text after the caret");
     }
 }
 
@@ -904,6 +1007,8 @@ pub fn run_case(rig: &mut Rig, target: &Target, case: Case, out: &Path) -> Row {
                 exercise_lost_read(rig, hwnd, out, &shot, &mut row);
             } else if case.variant == Variant::SlowRead {
                 exercise_slow_read(rig, hwnd, out, &shot, &mut row);
+            } else if case.variant == Variant::Midline {
+                exercise_midline(rig, hwnd, out, &shot, &mut row, case.field);
             } else if matches!(case.field, Field::Input) {
                 exercise_single_line(rig, hwnd, out, &shot, &mut row);
             } else {
