@@ -2620,7 +2620,7 @@ dependencies = [
 
 [[package]]
 name = "pith"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "directories",
  "pith-core",
@@ -2637,7 +2637,7 @@ dependencies = [
 
 [[package]]
 name = "pith-core"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "icu_properties",
  "serde",
@@ -2648,7 +2648,7 @@ dependencies = [
 
 [[package]]
 name = "pith-infer"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "candle-core",
  "candle-transformers",
@@ -2669,7 +2669,7 @@ dependencies = [
 
 [[package]]
 name = "pith-linux"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "async-channel",
  "async-io",
@@ -2693,7 +2693,7 @@ dependencies = [
 
 [[package]]
 name = "pith-macos"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "dispatch2",
  "libc",
@@ -2709,7 +2709,7 @@ dependencies = [
 
 [[package]]
 name = "pith-shell"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "cosmic-text",
  "libc",
@@ -2720,7 +2720,7 @@ dependencies = [
 
 [[package]]
 name = "pith-windows"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "pith-core",
  "pith-infer",

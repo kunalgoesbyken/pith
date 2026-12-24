@@ -4,6 +4,8 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
 ### Added
 
 - Suggestions in the middle of a line. With words after the caret, Pith suggests words that fit between what you wrote and what follows, in the pill under the caret. It does this only while you type at that spot, never inside a word, and Tab leaves the text after the caret where it is. Clicking or arrowing into old text starts nothing, and Ctrl+Shift+Space still asks right away (not inside a word). Typo fixes, rough notes and reply drafts still work only at the end of a line, and a sentence finished this way is not added to Your style.
@@ -488,7 +490,8 @@ First release. Windows first, with an experimental Linux build.
 - Every release has `pith.exe`, a portable zip, the Linux tarball and a `SHA256SUMS` file, each with a GitHub build attestation. See [docs/verify.md](docs/verify.md).
 - `pith.exe` is not code-signed yet.
 
-[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/kunalgoesbyken/pith/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/kunalgoesbyken/pith/compare/v0.4.4...v0.5.0
 [0.4.4]: https://github.com/kunalgoesbyken/pith/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/kunalgoesbyken/pith/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/kunalgoesbyken/pith/compare/v0.4.1...v0.4.2
