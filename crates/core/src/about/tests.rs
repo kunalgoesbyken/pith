@@ -413,6 +413,18 @@ fn the_sign_off_rule_offers_the_saved_name_after_a_closing() {
         (format!("{body}Thanks,\nKu"), Some("Thanks,\nKunal")),
         (format!("{body}thanks,\nkun"), Some("thanks,\nKunal")),
         (format!("{body}Regards,\n"), Some("Regards,\nKunal")),
+        (
+            format!("{body}Cordialement,\nKu"),
+            Some("Cordialement,\nKunal"),
+        ),
+        (
+            format!("{body}Liebe Gr\u{fc}\u{df}e,\n"),
+            Some("Liebe Gr\u{fc}\u{df}e,\nKunal"),
+        ),
+        (format!("{body}all the best,"), Some("all the best,\nKunal")),
+        (format!("{body}Un saludo,\nk"), Some("Un saludo,\nKunal")),
+        (format!("{body}Cordialement"), None),
+        (format!("{body}All the best for Friday,"), None),
         (format!("{body}Thanks!"), None),
         (format!("{body}Thanks"), None),
         (format!("{body}Thanks,\nPri"), None),
@@ -489,8 +501,12 @@ fn sign_off_lines_are_read_from_the_profile_and_written_back_the_same_way() {
     let sign_off = SignOff::new("Best regards", "Kunal Roy").unwrap();
     assert_eq!(sign_off.line(), "Sign-off: Best regards, Kunal Roy");
     assert_eq!(SignOff::from_line(&sign_off.line()), Some(sign_off));
+    let french = SignOff::from_line("Sign-off: Cordialement, Marie").unwrap();
+    assert_eq!(french.line(), "Sign-off: Cordialement, Marie");
     for line in [
         "Sign-off: hello, Kunal",
+        "Sign-off: Cordialement Marie",
+        "Sign-off: Thanks for the help, Kunal",
         "Sign-off: Thanks, kunal",
         "Sign-off: Thanks,",
         "Sign-off: Thanks, A B C D",

@@ -14,6 +14,11 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 - `pith --model` with a file that does not exist now says `--model: no file at <path>`, and `pith.log` names the `config.toml` settings that were ignored.
 - A confidence threshold above 0 in `config.toml` (`min_first_word_logprob`, `min_word_end_logprob`, `min_continue_logprob`) no longer turns suggestions off without a word. Pith uses the default and says the value must be 0 or below.
+- About you now also knows closings such as `All the best,`, `Yours faithfully,`, `Liebe Grüße,`, `Un saludo,`, `Cordialement,`, `Cordiali saluti,`, `Atenciosamente,` and `Met vriendelijke groet,`, so a saved `Sign-off: Cordialement, Marie` is accepted and the name comes after the closing. Windows only.
+- Your style: with `people_memory` on, greetings such as `Bonjour Marie,`, `Lieber Max!` and `Ciao Marco!` now tell who you write to, and `Hallo Zusammen,` or `Hola Todos,` are not read as a person.
+- Windows: fact check stays quiet about sentences that name more time zones (`EET`, `MSK`, `KST`, `NZST`, `AEDT`, `HST`, `SAST` and others), and reads amounts in more currencies (`SGD 500`, `KRW 50,000`, `₩ 50,000`, `₽`, `฿`, `₺`, `₱`) and `Rs 5 cr` or `Rs 2 lacs`.
+- Windows: fact check reads times written with a dot, such as `3.30pm` and `10.15 am`, like `3:30 pm`. A number with a dot and no am or pm is still a plain number. The Waiting list reads them too.
+- Windows: connected mail (Thunderbird) now cuts quoted replies and phone signatures at the German, French, Spanish, Portuguese and Italian reply line (`Am ... schrieb ...:`, `Le ... a écrit :`, `El ... escribió:`, `Em ... escreveu:`, `Il giorno ... ha scritto:`), the original-message line and `Gesendet von meinem iPhone` style lines, as it already did in English.
 
 ## [0.5.0] - 2026-12-24
 

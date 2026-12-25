@@ -105,7 +105,9 @@ const VETO: &[&str] = &[
 
 const ZONES: &[&str] = &[
     "IST", "UTC", "GMT", "PST", "PDT", "EST", "EDT", "CST", "CDT", "MST", "MDT", "CET", "CEST",
-    "BST", "JST", "AEST", "SGT", "HKT", "PT", "ET",
+    "BST", "JST", "AEST", "SGT", "HKT", "PT", "ET", "EET", "EEST", "WET", "WEST", "MSK", "KST",
+    "NZST", "NZDT", "AEDT", "ACST", "ACDT", "AWST", "AKST", "AKDT", "HST", "SAST", "WAT", "PKT",
+    "WIB",
 ];
 
 const STOP: &[&str] = &[
