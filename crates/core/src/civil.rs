@@ -1,8 +1,8 @@
 use std::time::Duration;
 
-const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
-const SECONDS_PER_HOUR: u64 = 60 * 60;
-const SECONDS_PER_MINUTE: u64 = 60;
+pub(crate) const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
+pub(crate) const SECONDS_PER_HOUR: u64 = 60 * 60;
+pub(crate) const SECONDS_PER_MINUTE: u64 = 60;
 
 pub fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let year = if month <= 2 { year - 1 } else { year };

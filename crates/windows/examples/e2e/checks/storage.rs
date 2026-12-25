@@ -7,7 +7,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use pith_core::{
     Config, FieldSnapshot, Glimpse, Memory, MemoryKind, MemoryStore, Note, Profile, ProfileStore,
     Recall, Recent, Recovered, Setting, SourceEntry, SourceKind, SourceStore, Sources, Stats,
-    Vault, VaultError, export_json,
+    Vault, VaultError, export_json, import_json,
 };
 use pith_windows::{APPS, DpapiVault, Inbound, UiEvent};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
@@ -484,6 +484,19 @@ pub(crate) fn memory_age(rig: &mut Rig) {
         long_memory: true,
         ..rig_config()
     };
+    let mut restored = memory_store(&dir.join("restored.bin"));
+    let report = import_json(&exported)
+        .and_then(|items| restored.import(items, &config, at))
+        .ok();
+    rig.check(
+        "an exported file imports into an empty memory with the same items and times, and again adds nothing",
+        report.as_ref().is_some_and(|report| report.added == 1)
+            && export_json(restored.items()).is_ok_and(|again| again == exported)
+            && import_json(&exported)
+                .and_then(|items| restored.import(items, &config, at))
+                .is_ok_and(|second| second.added == 0 && second.duplicate == 1),
+        format!("{report:?}"),
+    );
     let with_old = Memory::default().sync(store.items());
     let stale = recalled(&with_old, &config, TRIP_QUERY);
     let young = {

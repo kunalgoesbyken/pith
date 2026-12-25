@@ -9,14 +9,45 @@ pub enum Feed {
     Unchanged,
 }
 
+const RETRY: &str = "Pith will try again in a few minutes.";
+const RECOPY: &str = "Copy the secret address again from your calendar settings.";
+
+enum Status {
+    AddressGone,
+    Busy,
+    Other,
+}
+
+fn classify(code: u16) -> Status {
+    match code {
+        401 | 403 | 404 | 410 => Status::AddressGone,
+        429 | 500..=599 => Status::Busy,
+        _ => Status::Other,
+    }
+}
+
 fn message(error: &ureq::Error) -> String {
     match error {
         ureq::Error::StatusCode(code) => {
-            format!("The calendar link answered with status {code}.")
+            let said = format!("The calendar link answered with status {code}.");
+            match classify(*code) {
+                Status::AddressGone => {
+                    format!("{said} The address may have been reset or removed. {RECOPY}")
+                }
+                Status::Busy => format!("{said} The calendar service is busy. {RETRY}"),
+                Status::Other => format!("{said} Check the address. {RECOPY}"),
+            }
         }
         ureq::Error::BodyExceedsLimit(_) => "The calendar link is too large to read.".to_string(),
-        ureq::Error::Timeout(_) => "The calendar link did not answer in time.".to_string(),
-        _ => "Pith could not reach the calendar link.".to_string(),
+        ureq::Error::Timeout(_) => format!(
+            "The calendar link did not answer in time. Check your internet connection. {RETRY}"
+        ),
+        ureq::Error::RequireHttpsOnly(_) | ureq::Error::TooManyRedirects => {
+            format!("The calendar link led somewhere Pith cannot use. {RECOPY}")
+        }
+        _ => format!(
+            "Pith could not reach the calendar link. Check your internet connection. {RETRY}"
+        ),
     }
 }
 

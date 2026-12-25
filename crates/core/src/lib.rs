@@ -58,8 +58,8 @@ pub use log::{
     log_panics, log_tail,
 };
 pub use memory::{
-    Embed, Forgetting, Item as MemoryItem, Kind as MemoryKind, Memory, MemoryStore, Note, age_text,
-    export_json, matches_query,
+    Embed, Forgetting, Imported, Item as MemoryItem, Kind as MemoryKind, Memory, MemoryStore, Note,
+    age_text, export_json, import_json, matches_query, read_export,
 };
 pub use recent::{
     Attribution, Glimpse, Hit, RAW_CHARS, RECALL_TOKENS, Recall, Recalled, Recent, Remembered,

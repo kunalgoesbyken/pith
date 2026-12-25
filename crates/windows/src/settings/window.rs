@@ -287,6 +287,15 @@ fn click(window: HWND, id: i32) {
                 dispatch(window, UiEvent::ExportMemory(file));
             }
         }
+        Action::ChooseMemoryImport => {
+            let kind = ui::FileKind {
+                label: MEMORY_EXPORT_LABEL,
+                pattern: MEMORY_EXPORT_PATTERN,
+            };
+            if let Some(file) = ui::choose_file(window, kind) {
+                dispatch(window, UiEvent::ImportMemory(file));
+            }
+        }
     }
 }
 
