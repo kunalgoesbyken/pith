@@ -6,9 +6,9 @@ permissions:
 on:
   push:
     branches: [master]
-    paths: ["site/**", .github/workflows/site.yml]
+    paths: ["site/**", crates/core/src/config/catalog.rs, README.md, CONTRIBUTING.md, .github/workflows/site.yml]
   pull_request:
-    paths: ["site/**", .github/workflows/site.yml]
+    paths: ["site/**", crates/core/src/config/catalog.rs, README.md, CONTRIBUTING.md, .github/workflows/site.yml]
   workflow_dispatch:
 
 concurrency:
@@ -32,4 +32,5 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
+      - run: npm run check
       - run: npm run build

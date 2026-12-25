@@ -2,7 +2,8 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use pith_core::{
-    Action, Completion, CompletionRequest, Correction, Setting, StopReason, TabAccepts, TriggerMode,
+    Action, Completion, CompletionRequest, Correction, MESSAGE_LEAD, Setting, StopReason,
+    TabAccepts, TriggerMode,
 };
 use pith_windows::{Inbound, KeyAction};
 use windows::Win32::Foundation::HWND;
@@ -16,7 +17,6 @@ use crate::harness::rig::Rig;
 use crate::harness::window::Field;
 
 const MODEL_WAIT: Duration = Duration::from_secs(25);
-const NOTE_LEAD: &str = "\nMessage:";
 
 const REAL_NOTES: [&str; 6] = [
     "mtg tmrw 3pm ok?",
@@ -86,13 +86,13 @@ fn answer(rig: &Rig, generation: u64, text: &str) {
 fn is_note_request(request: &CompletionRequest, line: &str) -> bool {
     request
         .prompt
-        .ends_with(&format!("Note: {line}{NOTE_LEAD}"))
+        .ends_with(&format!("Note: {line}{MESSAGE_LEAD}"))
         && request.forced_prefix.is_empty()
         && request.max_line_breaks == 0
 }
 
 fn is_plain_request(request: &CompletionRequest) -> bool {
-    !request.prompt.contains(NOTE_LEAD) && !request.prompt.contains("Rough notes")
+    !request.prompt.contains(MESSAGE_LEAD) && !request.prompt.contains("Rough notes")
 }
 
 fn offer_for(rig: &mut Rig, field: Field, text: &str, fake: &str) -> Option<Correction> {

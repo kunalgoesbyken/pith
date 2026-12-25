@@ -1,6 +1,6 @@
 use std::ffi::c_void;
 
-use pith_core::Rgb;
+use pith_core::{CHANNEL_MAX, Rgb};
 use windows::Win32::Foundation::{COLORREF, SIZE};
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateDIBSection, DIB_RGB_COLORS, DeleteObject,
@@ -12,7 +12,6 @@ use super::face::Face;
 use super::scene::Scene;
 
 const BITS_PER_PIXEL: u16 = 32;
-const CHANNEL_MASK: u32 = 0xFF;
 
 pub struct Raster<'a> {
     face: &'a Face,
@@ -101,9 +100,9 @@ impl<'a> Raster<'a> {
         let pixels = unsafe { std::slice::from_raw_parts_mut(self.bits, width * height) };
         for (row, band) in pixels.chunks_exact_mut(width).enumerate() {
             for (column, pixel) in band.iter_mut().enumerate() {
-                let coverage = ((*pixel >> 16) & CHANNEL_MASK)
-                    .max((*pixel >> 8) & CHANNEL_MASK)
-                    .max(*pixel & CHANNEL_MASK);
+                let coverage = ((*pixel >> 16) & CHANNEL_MAX)
+                    .max((*pixel >> 8) & CHANNEL_MAX)
+                    .max(*pixel & CHANNEL_MAX);
                 *pixel = scene.shade(column as i32, row as i32, coverage);
             }
         }

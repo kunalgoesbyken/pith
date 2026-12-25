@@ -5,16 +5,18 @@ use pith_core::{AppCatalog, Config, Event, PlainVault, Sample, StyleStore, log};
 
 use super::App;
 
-const STYLE_FILE: &str = "style.toml";
-
 pub(super) fn open(
     data_dir: Option<&Path>,
     config: &Config,
     apps: &'static AppCatalog,
 ) -> Option<StyleStore> {
-    let mut store = StyleStore::open(data_dir?.join(STYLE_FILE), Box::new(PlainVault), apps)
-        .inspect_err(|error| log(&format!("style not loaded, not learning: {error}")))
-        .ok()?;
+    let mut store = StyleStore::open(
+        data_dir?.join(StyleStore::PLAIN_FILE),
+        Box::new(PlainVault),
+        apps,
+    )
+    .inspect_err(|error| log(&format!("style not loaded, not learning: {error}")))
+    .ok()?;
     if let Err(error) = store.forget_excluded(config) {
         log(&format!("style not saved: {error}"));
     }

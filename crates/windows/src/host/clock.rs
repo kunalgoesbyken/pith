@@ -1,9 +1,9 @@
-use pith_core::{civil_from_days, days_from_civil};
+use pith_core::{SECONDS_PER_DAY, civil_from_days, days_from_civil};
 use windows::Win32::Foundation::SYSTEMTIME;
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::Win32::System::Time::SystemTimeToTzSpecificLocalTimeEx;
 
-pub const DAY: i64 = 86_400;
+pub const DAY: i64 = SECONDS_PER_DAY as i64;
 const FIRST_YEAR: i64 = 1601;
 const LAST_YEAR: i64 = 30_000;
 

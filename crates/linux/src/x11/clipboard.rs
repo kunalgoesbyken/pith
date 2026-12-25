@@ -16,13 +16,12 @@ use x11rb::wrapper::ConnectionExt as _;
 
 use super::display::{Display, DisplayError};
 use super::keymap::Keyboard;
-use pith_shell::{Current, PasteTarget, Paster, Target};
+use pith_shell::{Current, PASTE_FOCUS_MOVED, PASTE_FOCUS_SETTLE, PasteTarget, Paster, Target};
 
 const FETCH_WAIT: Duration = Duration::from_millis(300);
 const SAVE_WAIT: Duration = Duration::from_millis(2000);
 const FIRST_REQUEST_WAIT: Duration = Duration::from_millis(1000);
 const REQUEST_QUIET: Duration = Duration::from_millis(300);
-const FOCUS_SETTLE: Duration = Duration::from_millis(150);
 const NO_TIME: u32 = 0;
 const ATOM_BYTES: usize = 4;
 const MAX_REPLY_WORDS: u32 = u32::MAX / 4;
@@ -347,11 +346,11 @@ fn press_paste(shared: &Shared) -> Result<(), DisplayError> {
 }
 
 fn deliver(shared: &Shared, replies: &Replies, request: &Request) -> Result<bool, DisplayError> {
-    std::thread::sleep(FOCUS_SETTLE);
+    std::thread::sleep(PASTE_FOCUS_SETTLE);
     if shared.display.input_focus() != Window::try_from(request.window.0).ok()
         || shared.current.get().as_ref() != Some(&request.field)
     {
-        log("the focus moved before the paste, nothing was pasted");
+        log(PASTE_FOCUS_MOVED);
         return Ok(false);
     }
     while replies.served.try_recv().is_ok() {}

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use super::access::AppText;
 use super::patch::{patch, read};
-use super::{MAX_GHOST_OPACITY, MAX_PRIVATE_TITLES, MIN_GHOST_OPACITY};
+use super::{CONFIG_FILE, MAX_GHOST_OPACITY, MAX_PRIVATE_TITLES, MIN_GHOST_OPACITY};
 use crate::files::{exclusive, write_atomically_held};
 use crate::input::keybind::ensure_bindable;
 use crate::sources::Kind;
@@ -297,13 +297,13 @@ impl Setting {
         let recovered = Config::recover_unchecked(&source, apps);
         if let Some(reason) = &recovered.unreadable {
             return Err(format!(
-                "config.toml could not be read ({reason}), so nothing was saved"
+                "{CONFIG_FILE} could not be read ({reason}), so nothing was saved"
             ));
         }
         if recovered.locked() {
-            return Err(
-                "a privacy list in config.toml could not be read, so nothing was saved".into(),
-            );
+            return Err(format!(
+                "a privacy list in {CONFIG_FILE} could not be read, so nothing was saved"
+            ));
         }
         let before = recovered.config;
         let mut after = before.clone();

@@ -13,6 +13,10 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - `pith.log` lines now start with a readable UTC time instead of milliseconds since 1970.
 - Editors and terminals now show their real names (Visual Studio, IntelliJ IDEA, PyCharm, PowerShell, Windows Terminal, GNOME Console and more) in Settings, the tray menu and Memory, instead of the program name.
 - A shortcut in `config.toml` that Pith cannot read now names the key or modifier that is wrong and says which ones work.
+- Linux: Pith now tells you at start when settings that only work on Windows are turned on, the way it already did on macOS.
+- Linux: a portable copy keeps the remote-control permission token in its `data` folder. A token saved earlier in `~/.local/share/pith` is still read, so nobody is asked again.
+- Windows: Settings now says the calendar is read from 1 day back to 14 days ahead (it said yesterday to two weeks ahead), a calendar over 16 MB gets the same "The calendar file is larger than 16 MB" message as elsewhere, and the About page says "3 messages" instead of "three".
+- `docs/config.md` now lists `private_titles` with the settings that pause Pith when they cannot be read.
 - Windows: when Pith cannot read the calendar address you pasted, the message now says what to do. A 401, 403, 404 or 410 says the address may have been reset and to copy the secret address again, a busy calendar service or a timeout says Pith will try again in a few minutes, and the status code stays in the text.
 - Windows: pith.log now says how many calendar events were skipped because of a repeat rule Pith does not support or a time zone the file does not define. It shows no event text.
 

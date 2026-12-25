@@ -3,13 +3,15 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use crate::civil::{SECONDS_PER_DAY, SECONDS_PER_HOUR};
 use crate::files::write_atomically;
 use crate::log;
 
 const FILE: &str = "updates.toml";
-const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
-const STARTUP_GAP: Duration = Duration::from_secs(60 * 60);
-const RETRY_AFTER: Duration = Duration::from_secs(60 * 60);
+const CHECK_EVERY: Duration = Duration::from_secs(SECONDS_PER_DAY);
+pub const POLL_EVERY: Duration = Duration::from_secs(SECONDS_PER_HOUR);
+const STARTUP_GAP: Duration = POLL_EVERY;
+const RETRY_AFTER: Duration = POLL_EVERY;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CheckResult<'a> {

@@ -22,13 +22,17 @@ mod run;
 mod signals;
 mod space;
 mod support;
+mod unsupported;
 
 #[cfg(unix)]
 pub use clock::local_clock;
 pub use config_file::ensure_config;
 pub use current::Current;
 pub use fault::Fault;
-pub use field::{Fields, InsertError, Inserted, PasteTarget, Paster, Reading, Report, Target};
+pub use field::{
+    Fields, InsertError, Inserted, PASTE_FOCUS_MOVED, PASTE_FOCUS_SETTLE, PasteTarget, Paster,
+    Reading, Report, Target,
+};
 pub use focus::{
     Focused, Role, TEAR_RETRIES, around_bounds, leading_edge, trailing_edge, without_astral_fillers,
 };
@@ -40,7 +44,9 @@ pub use input::{Capture, KeyCapture, Stroke, Verdict};
 pub use keytable::{Layout, Table};
 pub use launch::LaunchAgent;
 pub use menu::{Item, items};
-pub use overlay::{Backdrop, Canvas, Monitor, Monitors, Overlay, Presenter, nearest};
+pub use overlay::{
+    Backdrop, Canvas, DARK_BACKGROUND, Monitor, Monitors, Overlay, Presenter, nearest,
+};
 pub use poll::{Accessibility, Command, Pending, PollingFields};
 pub use quit::Quit;
 pub use run::{InsertPolicy, Options, Ports, Start, run};
@@ -48,3 +54,4 @@ pub use run::{InsertPolicy, Options, Ports, Start, run};
 pub use signals::forward_signals;
 pub use space::{Area, Geometry, ScreenInfo, Space};
 pub use support::{Global, ISSUES, Requirement, refusal, unmet};
+pub use unsupported::unsupported_notice;

@@ -8,7 +8,7 @@ use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{CGWindowLevelForKey, CGWindowLevelKey};
 use objc2_foundation::{NSString, NSUserDefaults};
 use pith_core::{Point, Rect, Rgb, Size};
-use pith_shell::{Area, Backdrop, Canvas, Fault, Geometry, Monitor, Monitors};
+use pith_shell::{Area, Backdrop, Canvas, DARK_BACKGROUND, Fault, Geometry, Monitor, Monitors};
 use std::cell::RefCell;
 
 use crate::bitmap::picture;
@@ -16,7 +16,6 @@ use crate::main_thread::later;
 
 const STYLE_KEY: &str = "AppleInterfaceStyle";
 const DARK_STYLE: &str = "Dark";
-const DARK_BACKGROUND: Rgb = Rgb(0x1E_1E1E);
 
 struct Panel {
     window: Retained<NSPanel>,

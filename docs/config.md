@@ -1,6 +1,6 @@
 # Config
 
-Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` inside the `data` folder when Pith is portable (see the end of this page). An invalid value is named in Settings, Home and the diagnostics, and only that setting uses its default until you fix it. If the bad one is a privacy list (`blocked_apps`, `apps_mode`, `only_apps`, `memory_skip_apps`, `memory_unused_apps`), or the file cannot be read at all, Pith pauses instead of guessing. Reset in Settings, Home keeps the old file as a `.bad` copy.
+Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` inside the `data` folder when Pith is portable (see the end of this page). An invalid value is named in Settings, Home and the diagnostics, and only that setting uses its default until you fix it. If the bad one is a privacy list (`blocked_apps`, `apps_mode`, `only_apps`, `memory_skip_apps`, `memory_unused_apps`, `private_titles`), or the file cannot be read at all, Pith pauses instead of guessing. Reset in Settings, Home keeps the old file as a `.bad` copy.
 
 | Key | Default | Meaning |
 |---|---|---|

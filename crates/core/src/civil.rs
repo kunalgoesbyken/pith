@@ -1,8 +1,72 @@
 use std::time::Duration;
 
-pub(crate) const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
-pub(crate) const SECONDS_PER_HOUR: u64 = 60 * 60;
-pub(crate) const SECONDS_PER_MINUTE: u64 = 60;
+pub const SECONDS_PER_MINUTE: u64 = 60;
+pub const SECONDS_PER_HOUR: u64 = 60 * SECONDS_PER_MINUTE;
+pub const SECONDS_PER_DAY: u64 = 24 * SECONDS_PER_HOUR;
+pub(crate) const MINUTE: i64 = SECONDS_PER_MINUTE as i64;
+pub(crate) const HOUR: i64 = SECONDS_PER_HOUR as i64;
+pub(crate) const DAY: i64 = SECONDS_PER_DAY as i64;
+
+pub(crate) struct Weekday {
+    pub(crate) name: &'static str,
+    pub(crate) iso: &'static str,
+    pub(crate) short: &'static [&'static str],
+    pub(crate) short_is_a_word: bool,
+}
+
+pub(crate) const WEEKDAYS: [Weekday; 7] = [
+    Weekday {
+        name: "monday",
+        iso: "1",
+        short: &["mon"],
+        short_is_a_word: false,
+    },
+    Weekday {
+        name: "tuesday",
+        iso: "2",
+        short: &["tue", "tues"],
+        short_is_a_word: false,
+    },
+    Weekday {
+        name: "wednesday",
+        iso: "3",
+        short: &["wed"],
+        short_is_a_word: false,
+    },
+    Weekday {
+        name: "thursday",
+        iso: "4",
+        short: &["thu", "thur", "thurs"],
+        short_is_a_word: false,
+    },
+    Weekday {
+        name: "friday",
+        iso: "5",
+        short: &["fri"],
+        short_is_a_word: false,
+    },
+    Weekday {
+        name: "saturday",
+        iso: "6",
+        short: &["sat"],
+        short_is_a_word: true,
+    },
+    Weekday {
+        name: "sunday",
+        iso: "7",
+        short: &["sun"],
+        short_is_a_word: true,
+    },
+];
+
+pub(crate) fn days_in_month(year: i64, month: i64) -> i64 {
+    match month {
+        2 if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
+}
 
 pub fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let year = if month <= 2 { year - 1 } else { year };

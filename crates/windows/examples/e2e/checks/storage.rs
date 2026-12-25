@@ -5,9 +5,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use pith_core::{
-    Config, FieldSnapshot, Glimpse, Memory, MemoryKind, MemoryStore, Note, Profile, ProfileStore,
-    Recall, Recent, Recovered, Setting, SourceEntry, SourceKind, SourceStore, Sources, Stats,
-    Vault, VaultError, export_json, import_json,
+    CONFIG_FILE, Config, FieldSnapshot, Glimpse, Memory, MemoryKind, MemoryStore, Note, Profile,
+    ProfileStore, Recall, Recent, Recovered, Setting, SourceEntry, SourceKind, SourceStore,
+    Sources, Stats, Vault, VaultError, export_json, import_json,
 };
 use pith_windows::{APPS, DpapiVault, Inbound, UiEvent};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
@@ -386,7 +386,7 @@ fn restore(path: &Path, original: Option<Vec<u8>>) {
 }
 
 pub(crate) fn settings_notice(rig: &mut Rig) {
-    let path = rig.data_dir.join("config.toml");
+    let path = rig.data_dir.join(CONFIG_FILE);
     let original = std::fs::read(&path).ok();
     let broken = b"= [ this is not toml\n";
     std::fs::write(&path, broken).expect("write the broken file");

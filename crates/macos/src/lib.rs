@@ -14,7 +14,6 @@ mod probe;
 mod run;
 mod screens;
 mod tray;
-mod unsupported;
 
 pub use host::{Instance, hardware, notify_blocking, os_name, single_instance, translocated};
 pub use probe::probe;

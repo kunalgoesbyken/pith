@@ -1,5 +1,6 @@
 use crate::context::nearby::{Nearby, plain};
 use crate::context::title::SEPARATORS;
+use crate::text::NAME_JOINERS;
 use crate::{Config, FieldSnapshot};
 
 const GREETINGS: &[&str] = &[
@@ -110,7 +111,6 @@ const GROUP_WORDS: &[&str] = &[
     "coll\u{e8}gues",
 ];
 const TERMINATORS: [char; 3] = [',', '!', ':'];
-const NAME_JOINERS: [char; 3] = ['\'', '-', '\u{2019}'];
 const GROUP_MARKS: [char; 5] = [',', '+', '#', '@', '|'];
 const MAX_NAME_WORDS: usize = 2;
 const TO_LABEL: &str = "to";

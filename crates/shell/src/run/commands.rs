@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use pith_core::{CheckOrigin, Event, PauseSpan, TrayCommand, log};
+use pith_core::{CheckOrigin, Event, POLL_EVERY, PauseSpan, TrayCommand, log};
 use pith_infer::{UpdateCheck, check_for_update};
 
 use super::handle::Flow;
@@ -9,7 +9,6 @@ use super::{App, Start};
 use crate::inbox::Inbound;
 
 const PAUSE_CHECK: Duration = Duration::from_secs(5);
-const UPDATE_POLL: Duration = Duration::from_secs(60 * 60);
 const WELCOME_WITHOUT_TRAY: &str = "Pith is running without a tray icon because this desktop shows none. Run pith --settings to open its settings file.";
 
 impl App {
@@ -99,7 +98,7 @@ impl App {
     }
 
     pub(super) fn scheduled_update_check(&mut self) {
-        self.timers.start_update_check(UPDATE_POLL);
+        self.timers.start_update_check(POLL_EVERY);
         if self
             .updates
             .due(self.prefs.saved().check_updates, SystemTime::now())

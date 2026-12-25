@@ -27,7 +27,7 @@ mod scenarios;
 use drive::{send, wait};
 use report::Row;
 use sampler::Sampler;
-use scenarios::{Rig, SETTINGS};
+use scenarios::{MODEL_BYTES, Rig, SETTINGS};
 
 const OUT_DIR: &str = "target/flicker";
 const LEAD: u64 = 300;
@@ -39,7 +39,6 @@ const DOWNLOAD_GAP: u64 = 250;
 const DOWNLOAD_EVENTS: u64 = 40;
 const TICK_REPAINT_LIMIT: f32 = 0.2;
 const FIRST_STEADY_TICK: u64 = 2;
-const MODEL_BYTES: u64 = 397_000_000;
 const PRACTICE_TEXT: &str = " the team on friday about the new plan";
 const TYPE_GAP: u64 = 55;
 const ACTION_SCENARIOS: [&str; 5] = [

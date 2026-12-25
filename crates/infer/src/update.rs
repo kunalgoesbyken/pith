@@ -1,14 +1,10 @@
 use std::time::Duration;
 
 use pith_core::CheckResult;
+pub use pith_core::REPOSITORY;
 use semver::Version;
 use serde::Deserialize;
 
-pub const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
-const _: () = assert!(
-    !REPOSITORY.is_empty(),
-    "set repository.workspace = true in crates/infer/Cargo.toml"
-);
 const RELEASES_PER_PAGE: u32 = 30;
 const TIMEOUT: Duration = Duration::from_secs(10);
 const USER_AGENT: &str = concat!("pith/", env!("CARGO_PKG_VERSION"));

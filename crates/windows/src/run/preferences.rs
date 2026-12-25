@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-use pith_core::{Config, Event, Model, ModelPreset, PauseSpan, Preferences, Setting, log};
+use pith_core::{
+    CONFIG_FILE, Config, Event, Model, ModelPreset, PauseSpan, Preferences, Setting, log,
+};
 use pith_infer::{Failure, find_local, remove_model};
 
 use super::App;
@@ -47,8 +49,9 @@ impl App {
     pub(super) fn repair_config(&mut self) {
         let before = self.prefs.saved().clone();
         if let Err(error) = self.prefs.repair() {
-            log(&format!("config.toml not repaired: {error}"));
-            self.presenter.notify("Pith could not reset config.toml.");
+            log(&format!("{CONFIG_FILE} not repaired: {error}"));
+            self.presenter
+                .notify(&format!("Pith could not reset {CONFIG_FILE}."));
         }
         self.forget_excluded_style();
         self.forget_excluded_memory();

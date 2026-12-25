@@ -87,7 +87,6 @@ impl Layout for MacLayout {
     }
 }
 
-const MIN_ID_DOTS: usize = 2;
 const ID_PREFIX: &str = "com.";
 
 pub static APPS: AppCatalog = AppCatalog {
@@ -136,7 +135,7 @@ pub static APPS: AppCatalog = AppCatalog {
     aliases: ALIASES,
     ids: Some(AppIds {
         prefix: ID_PREFIX,
-        min_dots: MIN_ID_DOTS,
+        min_dots: AppIds::MIN_DOTS,
     }),
 };
 

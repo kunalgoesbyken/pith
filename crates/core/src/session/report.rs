@@ -1,4 +1,9 @@
-const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
+pub const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
+const _: () = assert!(
+    !REPOSITORY.is_empty(),
+    "set repository.workspace = true in crates/core/Cargo.toml"
+);
+pub const ISSUES: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/issues");
 const FORM: &str = "bug_report.yml";
 const UNRESERVED: [char; 4] = ['-', '_', '.', '~'];
 const VERSION_BYTES: usize = 40;
@@ -49,7 +54,7 @@ impl Report<'_> {
             ("app", self.app, APP_BYTES),
             ("happened", happened.as_str(), HAPPENED_BYTES),
         ];
-        let mut url = format!("{REPOSITORY}/issues/new?template={FORM}");
+        let mut url = format!("{ISSUES}/new?template={FORM}");
         for (key, value, budget) in fields {
             if !value.is_empty() {
                 url.push_str(&format!("&{key}={}", escaped(value, budget)));

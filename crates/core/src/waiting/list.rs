@@ -1,11 +1,10 @@
 use super::promise::find_promise;
 use super::store::WaitingStore;
 use crate::Config;
+use crate::civil::DAY;
 use crate::files::fingerprint;
 use crate::memory::{Item as Memory, Kind as MemoryKind};
 use crate::sources::{Zone, day_label};
-
-const DAY: i64 = 24 * 60 * 60;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item {

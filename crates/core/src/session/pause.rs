@@ -2,13 +2,13 @@ use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::civil::SECONDS_PER_MINUTE;
 use crate::files::write_atomically;
 use crate::log::log;
 use crate::{Config, app_name};
 
 const MINUTES_PER_DAY: u32 = 24 * 60;
 const MINUTES_PER_HOUR: u32 = 60;
-const SECONDS_PER_MINUTE: u64 = 60;
 pub const APP_PAUSE_MINUTES: u32 = 15;
 pub const AUTO_PAUSE_MINUTES: u32 = 60;
 

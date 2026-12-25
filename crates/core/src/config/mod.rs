@@ -24,6 +24,7 @@ use reach::{Reach, is_private_remote};
 mod tests;
 
 const MIN_CONTEXT_HEADROOM: u32 = 64;
+pub const CONFIG_FILE: &str = "config.toml";
 pub(crate) const MODEL_FILE_MISSING: &str = "model_path does not point to a file";
 const DEFAULT_REPLY_TOKENS: usize = 80;
 const LOOKBACK_WINDOWS: usize = 16;

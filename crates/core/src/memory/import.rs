@@ -11,12 +11,12 @@ use crate::Config;
 use crate::civil::{
     SECONDS_PER_DAY, SECONDS_PER_HOUR, SECONDS_PER_MINUTE, civil_from_days, days_from_civil,
 };
-use crate::files::fingerprint;
+use crate::files::{MIB, fingerprint, too_large};
 use crate::recent::{is_guarded, is_sensitive};
 
-const MIB: usize = 1024 * 1024;
 const MAX_IMPORT_BYTES: usize = 8 * MIB;
 
+const IMPORT_FILE: &str = "That file";
 const NOT_AN_EXPORT: &str =
     "That file is not a Pith memory export. Choose a JSON file that Export wrote.";
 const NOT_UTF8: &str = "That file is not saved as UTF-8 text, so Pith cannot read it.";
@@ -96,10 +96,7 @@ pub fn read_export(path: &Path) -> Result<Vec<Item>, String> {
         .read_to_end(&mut bytes)
         .map_err(|_| UNREADABLE.to_string())?;
     if bytes.len() > MAX_IMPORT_BYTES {
-        return Err(format!(
-            "That file is larger than {} MB, so Pith did not read it.",
-            MAX_IMPORT_BYTES / MIB
-        ));
+        return Err(too_large(IMPORT_FILE, MAX_IMPORT_BYTES));
     }
     let text = String::from_utf8(bytes).map_err(|_| NOT_UTF8.to_string())?;
     import_json(&text)

@@ -1,6 +1,5 @@
 use pith_core::{AppCatalog, AppIds, app_name};
 
-const MIN_ID_DOTS: usize = 2;
 pub(crate) const SNAP_PREFIX: &str = "snap.";
 
 pub static APPS: AppCatalog = AppCatalog {
@@ -99,7 +98,7 @@ pub static APPS: AppCatalog = AppCatalog {
     aliases: ALIASES,
     ids: Some(AppIds {
         prefix: SNAP_PREFIX,
-        min_dots: MIN_ID_DOTS,
+        min_dots: AppIds::MIN_DOTS,
     }),
 };
 

@@ -36,7 +36,6 @@ const ELLIPSIS: char = '\u{2026}';
 const QUESTION_NAME: &str = "Ask Pith a question about this screen";
 const COPY_NAME: &str = "Copy these sources to the clipboard";
 const TOP_DIVISOR: i32 = 4;
-const BN_CLICKED_CODE: usize = 0;
 const EN_SETFOCUS_CODE: usize = 0x100;
 const EN_KILLFOCUS_CODE: usize = 0x200;
 const KEYS_SUBCLASS_ID: usize = 0x4153_4B53;
@@ -375,7 +374,7 @@ unsafe extern "system" fn procedure(
             }
             return LRESULT(0);
         }
-        WM_COMMAND if code == BN_CLICKED_CODE => {
+        WM_COMMAND if code == BN_CLICKED as usize => {
             if let Some(event) = button_clicked(id) {
                 emit(event);
                 return LRESULT(0);

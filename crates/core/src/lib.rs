@@ -21,10 +21,13 @@ mod vault;
 mod waiting;
 
 pub use about::{
-    MAX_LINE_CHARS, MAX_LINES, Profile, ProfileStore, SOURCE as ABOUT_SOURCE, SignOff, Tidied,
+    MAX_LINE_CHARS, MAX_LINES, NOTICE_AFTER, Profile, ProfileStore, SOURCE as ABOUT_SOURCE,
+    SignOff, Tidied,
 };
 pub use apps::{Access, AppCatalog, AppIds, app_name};
-pub use civil::{civil_from_days, days_from_civil};
+pub use civil::{
+    SECONDS_PER_DAY, SECONDS_PER_HOUR, SECONDS_PER_MINUTE, civil_from_days, days_from_civil,
+};
 pub use config::access::AppText;
 pub use config::catalog::{
     ACCURACY_CUTOFFS_PCT, MEASURED_THREADS, ModelEntry, ModelSpec, SPEED_CUTOFFS_MS,
@@ -36,30 +39,36 @@ pub use config::setting::{
     Backend, IDLE_UNLOAD_CHOICES, Length, Setting, Suggestions, thread_choices,
 };
 pub use config::{
-    AppsMode, Config, InferenceRuntime, Keymap, MAX_GHOST_OPACITY, MAX_PRIVATE_TITLE_CHARS,
-    MAX_PRIVATE_TITLES, MAX_TYPO_SKIP_WORDS, MIN_GHOST_OPACITY, TabAccepts, TriggerMode,
+    AppsMode, CONFIG_FILE, Config, InferenceRuntime, Keymap, MAX_GHOST_OPACITY,
+    MAX_PRIVATE_TITLE_CHARS, MAX_PRIVATE_TITLES, MAX_TYPO_SKIP_WORDS, MIN_GHOST_OPACITY,
+    TabAccepts, TriggerMode,
 };
 pub use context::after_caret::has_text_after;
 pub use context::budget::estimate_tokens;
+pub use context::expand::MESSAGE_LEAD;
 pub use context::field::{AFTER_CHARS, FieldParts, Surrounding, is_redacted, normalize};
 pub use context::figures::{FIGURE_SURE_LOGPROB, figures, invented_figure};
 pub use context::flaws::{Flaw, flaw};
 pub use context::nearby::{CueKind, Nearby, NearbyCache, RawCue, WALK};
 pub use context::policy::{SkipReason, check};
 pub use context::prompt::{CompletionRequest, Gate, build, confident_text, suggestion};
-pub use context::reply::{Dropped, build_reply, checked_reply, reply_suggestion};
+pub use context::reply::{Dropped, REPLY_LEAD, build_reply, checked_reply, reply_suggestion};
 pub use context::title::key as window_key;
-pub use engine::{Action, AskReport, Engine, Event, MAX_ASK_HITS, SelectOutcome};
-pub use files::{SetAside, erase_owned, expire_copies, set_aside_notice, take_set_aside};
+pub use engine::{Action, AskReport, Engine, Event, LANDING_GRACE, MAX_ASK_HITS, SelectOutcome};
+pub use files::{SetAside, erase_owned, expire_copies, fnv1a, set_aside_notice, take_set_aside};
 pub use input::chord::{Chord, Key};
-pub use input::keys::{Binding, KeyAction, Keys, Press, PressQueue, Registrar};
+pub use input::keys::{
+    Binding, KeyAction, Keys, Press, PressQueue, Registrar, SHELL_HOLD_LIMIT, WINDOWS_HOLD_CEILING,
+    WINDOWS_HOLD_LIMIT, key_wait,
+};
 pub use log::{
-    after_panic, app_notes, current_log, init_log, log, log_app, log_completion, log_once,
-    log_panics, log_tail,
+    LOG_FILE, after_panic, app_notes, current_log, init_log, log, log_app, log_completion,
+    log_once, log_panics, log_tail,
 };
 pub use memory::{
     Embed, Forgetting, Imported, Item as MemoryItem, Kind as MemoryKind, Memory, MemoryStore, Note,
-    age_text, export_json, import_json, matches_query, read_export,
+    RETENTION_DAYS as MEMORY_RETENTION_DAYS, age_text, export_json, import_json, matches_query,
+    read_export,
 };
 pub use recent::{
     Attribution, Glimpse, Hit, RAW_CHARS, RECALL_TOKENS, Recall, Recalled, Recent, Remembered,
@@ -85,13 +94,13 @@ pub use render::shading::{Pill, PillStyle, Scheme, Shading};
 pub use session::crash::{CRASH_NOTICE, RUNNING_MARKER, begin_run, end_run};
 pub use session::diagnostics::Diagnostics;
 pub use session::download::duration;
-pub use session::download::{Meter, Transfer};
+pub use session::download::{Meter, Transfer, megabytes};
 pub use session::observer::Observer;
 pub use session::pause::{
     APP_PAUSE_MINUTES, AUTO_PAUSE_MINUTES, PAUSE_FILE, PAUSE_KEPT_NOTICE, Pause, PauseSpan, Pauses,
 };
 pub use session::preferences::Preferences;
-pub use session::report::Report;
+pub use session::report::{ISSUES, REPOSITORY, Report};
 pub use session::standing::Standing;
 pub use session::stats::{Counts, Day, HISTORY_DAYS, Ledger, Stats};
 pub use session::status::{
@@ -102,12 +111,13 @@ pub use session::tray::{
     PAUSE_MEMORY_LABEL, QUIT_LABEL, RESUME_LABEL, RESUME_MEMORY_LABEL, RETRY_LABEL, TrayCommand,
     TrayView, auto_paused_label, menu_line,
 };
-pub use session::updates::{CheckOrigin, CheckResult, UpdateWatch};
+pub use session::updates::{CheckOrigin, CheckResult, POLL_EVERY, UpdateWatch};
 pub use session::why::{Fix, Quiet, Remedy, Why};
 pub use sources::{
     Appointment, CALENDAR_AHEAD_DAYS, CALENDAR_BACK_DAYS, Entry as SourceEntry, Kind as SourceKind,
-    Letter, Link, MAIL_DAYS, MAX_ENTRIES, MAX_ICS_BYTES, MAX_MBOX_BYTES, SourceStore, Sources,
-    Zone, appointment_entry, letter_entry, parse_link, read_calendar, read_mbox,
+    Letter, Link, MAIL_DAYS, MAX_ENTRIES, MAX_ICS_BYTES, MAX_MBOX_BYTES,
+    RETENTION_DAYS as SOURCE_RETENTION_DAYS, SourceStore, Sources, Zone, appointment_entry,
+    calendar_too_large, letter_entry, parse_link, read_calendar, read_mbox,
 };
 pub use style::{
     PEOPLE_CAPACITY, PERSON_CAPACITY, Person, Primer, Recipient, Sample, Sentence, StyleMemory,

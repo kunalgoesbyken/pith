@@ -3,7 +3,7 @@ use std::path::Path;
 use toml_edit::{Array, DocumentMut, Item, Value, value};
 
 use super::patch::read;
-use super::{Config, MODEL_FILE_MISSING};
+use super::{CONFIG_FILE, Config, MODEL_FILE_MISSING};
 use crate::apps::AppCatalog;
 use crate::files::{expire_copies, remove_if_present, reserve_aside, write_atomically};
 use crate::log::log;
@@ -97,7 +97,7 @@ impl Recovered {
     pub fn notice(&self) -> Option<String> {
         if let Some(reason) = &self.unreadable {
             return Some(format!(
-                "config.toml could not be read ({reason}). Pith is paused until the file is fixed or reset."
+                "{CONFIG_FILE} could not be read ({reason}). Pith is paused until the file is fixed or reset."
             ));
         }
         if self.ignored.is_empty() {
@@ -114,7 +114,7 @@ impl Recovered {
             "Pith uses the default for each."
         };
         Some(format!(
-            "config.toml has settings Pith could not use: {}. {tail}",
+            "{CONFIG_FILE} has settings Pith could not use: {}. {tail}",
             list.join("; ")
         ))
     }
@@ -291,11 +291,13 @@ impl Config {
         std::fs::write(&backup, original).map_err(|error| error.to_string())?;
         if let Err(error) = write_atomically(path, &text) {
             if let Err(removed) = remove_if_present(&backup) {
-                log(&format!("config.toml copy not removed: {removed}"));
+                log(&format!("{CONFIG_FILE} copy not removed: {removed}"));
             }
             return Err(error.to_string());
         }
-        log("config.toml repaired; the earlier file is kept next to it as a .bad copy");
+        log(&format!(
+            "{CONFIG_FILE} repaired; the earlier file is kept next to it as a .bad copy"
+        ));
         let mut repaired = Self::recover(&text, apps);
         if !lost.is_empty() {
             repaired.config.enabled = false;

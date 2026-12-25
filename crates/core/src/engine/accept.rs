@@ -31,7 +31,7 @@ impl Span {
     }
 }
 
-pub(super) const LANDING_GRACE: Duration = Duration::from_millis(1500);
+pub const LANDING_GRACE: Duration = Duration::from_millis(1500);
 
 pub(super) struct Landing {
     pub(super) text: String,

@@ -11,6 +11,7 @@ pub(crate) fn is_word_like(segment: &str) -> bool {
     segment.chars().any(char::is_alphanumeric)
 }
 
+pub(crate) const NAME_JOINERS: [char; 3] = ['\'', '-', '\u{2019}'];
 pub const LINE_BREAKS: [char; 7] = [
     '\n', '\r', '\u{0B}', '\u{0C}', '\u{85}', '\u{2028}', '\u{2029}',
 ];

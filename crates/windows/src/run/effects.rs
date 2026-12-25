@@ -60,9 +60,7 @@ impl App {
     pub(super) fn dispatch(&mut self, event: Event) {
         let actions = self.engine.handle(event);
         self.apply(actions);
-        self.presenter
-            .standing
-            .set_skip(self.engine.skip(), self.engine.reading());
+        self.presenter.standing.follow(&self.engine);
         self.refresh();
     }
 
@@ -70,9 +68,7 @@ impl App {
         let actions = self.engine.lapse_pauses(Instant::now());
         if !actions.is_empty() {
             self.apply(actions);
-            self.presenter
-                .standing
-                .set_skip(self.engine.skip(), self.engine.reading());
+            self.presenter.standing.follow(&self.engine);
             self.refresh();
         }
     }

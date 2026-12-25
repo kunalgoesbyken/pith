@@ -4,12 +4,11 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::civil::days_from_civil;
+use crate::civil::{SECONDS_PER_MINUTE, days_from_civil};
 use crate::files::{file_label, set_aside, write_atomically};
 use crate::log::log;
 
 const CHARS_PER_WORD: u64 = 5;
-const SECONDS_PER_MINUTE: u64 = 60;
 const HINTED_ACCEPTS: u64 = 3;
 pub const HISTORY_DAYS: usize = 14;
 
@@ -216,6 +215,8 @@ pub struct Ledger {
 }
 
 impl Ledger {
+    pub const FILE: &str = "stats.toml";
+
     pub fn new(path: Option<PathBuf>) -> Self {
         Self {
             stats: Stats::default(),

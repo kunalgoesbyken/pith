@@ -37,6 +37,8 @@ fn render(profile: &Profile) -> Result<String, String> {
 }
 
 impl ProfileStore {
+    pub const FILE: &str = "about.bin";
+
     pub fn open(path: PathBuf, vault: Box<dyn Vault>) -> Result<Self, String> {
         let profile = open_sealed(&path, vault.as_ref(), parse)?.unwrap_or_default();
         Ok(Self {

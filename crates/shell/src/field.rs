@@ -1,4 +1,5 @@
 use std::fmt;
+use std::time::Duration;
 
 use pith_core::{Config, FieldSnapshot, Rect};
 
@@ -60,6 +61,9 @@ pub trait Fields {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PasteTarget(pub u64);
+
+pub const PASTE_FOCUS_SETTLE: Duration = Duration::from_millis(150);
+pub const PASTE_FOCUS_MOVED: &str = "the focus moved before the paste, nothing was pasted";
 
 pub trait Paster {
     fn focus(&self) -> Option<PasteTarget>;

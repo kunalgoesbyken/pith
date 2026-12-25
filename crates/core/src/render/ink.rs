@@ -1,4 +1,4 @@
-use crate::{MAX_GHOST_OPACITY, MIN_GHOST_OPACITY, Rgb};
+use crate::{CHANNEL_MAX, MAX_GHOST_OPACITY, MIN_GHOST_OPACITY, Rgb};
 
 pub const CONTRAST_FLOOR: f32 = 3.0;
 pub const MAX_ALPHA: u32 = 230;
@@ -12,7 +12,8 @@ pub struct Ink {
 }
 
 pub fn opacity_alpha(percent: u8) -> u32 {
-    (u32::from(percent.min(100)) * 255 / 100).clamp(1, MAX_ALPHA)
+    (u32::from(percent.min(MAX_GHOST_OPACITY)) * CHANNEL_MAX / u32::from(MAX_GHOST_OPACITY))
+        .clamp(1, MAX_ALPHA)
 }
 
 pub fn luminance(color: Rgb) -> f32 {

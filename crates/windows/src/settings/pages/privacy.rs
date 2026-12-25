@@ -1,4 +1,4 @@
-use pith_core::Setting;
+use pith_core::{SECONDS_PER_MINUTE, Setting, WINDOW};
 
 use super::super::UiEvent;
 use super::super::action::Action;
@@ -11,7 +11,12 @@ const OPEN: (&str, Tone) = ("Open", Tone::Standard);
 
 const READS: &str = "Reads the text around your caret to write a suggestion. Skips password fields and terminals. Keeps counts, never your text.";
 
-const RECENT: &str = "Uses text from windows you looked at in the last 45 minutes, and says where it came from. Kept in memory only, cleared when you pause, lock or quit. Skips password boxes, sign-in pages, private windows and blocked apps.";
+fn recent_caption() -> String {
+    format!(
+        "Uses text from windows you looked at in the last {} minutes, and says where it came from. Kept in memory only, cleared when you pause, lock or quit. Skips password boxes, sign-in pages, private windows and blocked apps.",
+        WINDOW.as_secs() / SECONDS_PER_MINUTE
+    )
+}
 
 const HIDE: &str = "Hides Pith's windows and suggestions from screen sharing, screenshots and the Snipping Tool. Turn off to include Pith in captures. Requires Windows 10 version 2004 or newer; older builds show an empty box.";
 const ASK: &str = "Press a key you set in Shortcuts to ask about the window in front of you. Read once, only on that key, and shown with where it was found. Skips password boxes and private windows. Nothing is saved or sent.";
@@ -50,7 +55,7 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
                 Setting::NearbyContext,
             )),
         Row::titled("Use what I worked on recently")
-            .caption(RECENT)
+            .caption(&recent_caption())
             .control(switch(
                 "Use what I worked on recently",
                 model.config.recent_work,

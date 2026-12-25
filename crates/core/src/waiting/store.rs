@@ -39,6 +39,8 @@ fn parse(source: &str) -> Result<Document, String> {
 }
 
 impl WaitingStore {
+    pub const FILE: &str = "waiting.bin";
+
     pub fn open(path: PathBuf, vault: Box<dyn Vault>, now: u64) -> Result<Self, String> {
         let document = open_sealed(&path, vault.as_ref(), parse)?;
         let mut store = Self {

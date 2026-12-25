@@ -6,11 +6,13 @@ use std::time::{Duration, SystemTime};
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Deserializer};
 
+use crate::civil::SECONDS_PER_DAY;
 use crate::log::log;
 use crate::vault::{Vault, VaultError};
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
+pub(crate) const MIB: usize = 1024 * 1024;
 
 static WRITES: Mutex<()> = Mutex::new(());
 static SET_ASIDE: Mutex<Vec<SetAside>> = Mutex::new(Vec::new());
@@ -51,7 +53,7 @@ pub fn set_aside_notice(set: &[SetAside]) -> Option<String> {
             "Pith could not read {}. It is damaged or from another version. Pith started empty and kept the old file as {} in its data folder for {} days, then deletes it.",
             names(&damaged, |aside| &aside.file),
             names(&damaged, |aside| &aside.kept),
-            ASIDE_KEPT.as_secs() / (24 * 60 * 60),
+            ASIDE_KEPT.as_secs() / SECONDS_PER_DAY,
         ));
     }
     (!parts.is_empty()).then(|| parts.join(" "))
@@ -62,11 +64,21 @@ pub(crate) fn exclusive<T>(work: impl FnOnce() -> T) -> T {
     work()
 }
 
-pub(crate) fn fingerprint(key: &str) -> String {
-    let hash = key.bytes().fold(FNV_OFFSET, |hash, byte| {
+pub fn fnv1a(bytes: impl IntoIterator<Item = u8>) -> u64 {
+    bytes.into_iter().fold(FNV_OFFSET, |hash, byte| {
         (hash ^ u64::from(byte)).wrapping_mul(FNV_PRIME)
-    });
-    format!("{hash:016x}")
+    })
+}
+
+pub(crate) fn fingerprint(key: &str) -> String {
+    format!("{:016x}", fnv1a(key.bytes()))
+}
+
+pub(crate) fn too_large(what: &str, limit_bytes: usize) -> String {
+    format!(
+        "{what} is larger than {} MB, so Pith did not read it.",
+        limit_bytes / MIB
+    )
 }
 
 pub(crate) fn check_version(found: u32, current: u32, what: &str) -> Result<(), String> {
@@ -107,8 +119,8 @@ fn beside(path: &Path, suffix: &str) -> PathBuf {
 const ASIDE: &str = ".bad";
 const LOCKED: &str = ".locked";
 const STAGING: &str = ".tmp";
-pub(crate) const ASIDE_KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
-pub(crate) const FUTURE_SLACK: Duration = Duration::from_secs(24 * 60 * 60);
+pub(crate) const ASIDE_KEPT: Duration = Duration::from_secs(30 * SECONDS_PER_DAY);
+pub(crate) const FUTURE_SLACK: Duration = Duration::from_secs(SECONDS_PER_DAY);
 
 fn numbered(rest: &str) -> bool {
     rest.is_empty()

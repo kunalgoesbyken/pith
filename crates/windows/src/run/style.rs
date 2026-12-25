@@ -9,8 +9,6 @@ use crate::apps::APPS;
 use crate::host::vault::DpapiVault;
 use crate::settings::{PersonLine, StyleLine};
 
-const STYLE_FILE: &str = "style.bin";
-
 pub struct Style(StoreSlot<StyleStore>);
 
 fn open_store(path: &Path) -> Result<StyleStore, String> {
@@ -20,7 +18,7 @@ fn open_store(path: &Path) -> Result<StyleStore, String> {
 impl Style {
     pub fn open(data_dir: Option<&Path>) -> Self {
         Self(StoreSlot::open(
-            data_dir.map(|dir| dir.join(STYLE_FILE)),
+            data_dir.map(|dir| dir.join(StyleStore::SEALED_FILE)),
             "style",
             open_store,
         ))

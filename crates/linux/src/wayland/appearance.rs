@@ -5,23 +5,21 @@ use std::sync::mpsc::{Sender, channel};
 use futures_lite::StreamExt;
 use futures_lite::future::block_on;
 use pith_core::{Rect, Rgb, log};
-use pith_shell::Backdrop;
+use pith_shell::{Backdrop, DARK_BACKGROUND};
 use zbus::message::Type;
 use zbus::zvariant::{OwnedValue, Value};
 use zbus::{Connection, MatchRule, MessageStream};
 
+use super::portal::{PATH, SERVICE};
 use crate::bounded::{DEADLINE, STARTUP_DEADLINE, within};
 use crate::host::session_bus;
 
-const SERVICE: &str = "org.freedesktop.portal.Desktop";
-const PATH: &str = "/org/freedesktop/portal/desktop";
 const INTERFACE: &str = "org.freedesktop.portal.Settings";
 const READ: &str = "Read";
 const CHANGED: &str = "SettingChanged";
 const NAMESPACE: &str = "org.freedesktop.appearance";
 const KEY: &str = "color-scheme";
 const PREFER_DARK: u32 = 1;
-const DARK_BACKGROUND: Rgb = Rgb(0x1E_1E1E);
 
 pub struct Appearance {
     dark: Arc<AtomicBool>,

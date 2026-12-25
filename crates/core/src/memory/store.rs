@@ -60,6 +60,8 @@ fn render(items: &[Item], gone: &[Gone]) -> Result<String, String> {
 }
 
 impl MemoryStore {
+    pub const FILE: &str = "memory.bin";
+
     pub fn open(path: PathBuf, vault: Box<dyn Vault>, now: u64) -> Result<Self, String> {
         let document = open_sealed(&path, vault.as_ref(), parse)?.unwrap_or(Document {
             version: VERSION,

@@ -55,6 +55,8 @@ fn empty() -> Document {
 }
 
 impl SourceStore {
+    pub const FILE: &str = "sources.bin";
+
     pub fn open(path: PathBuf, vault: Box<dyn Vault>, now: u64) -> Result<Self, String> {
         let document = open_sealed(&path, vault.as_ref(), parse)?.unwrap_or_else(empty);
         let mut store = Self {

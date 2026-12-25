@@ -2,7 +2,7 @@ use pith_core::{Config, log};
 
 type Setting = (&'static str, fn(&Config) -> bool);
 
-const NOT_ON_MACOS: &[Setting] = &[
+const WINDOWS_ONLY: &[Setting] = &[
     ("dictation", |config| config.dictation),
     ("ask", |config| config.ask),
     ("recent_work", |config| config.recent_work),
@@ -16,21 +16,17 @@ const NOT_ON_MACOS: &[Setting] = &[
     ("waiting", |config| config.waiting),
 ];
 
-pub(crate) fn turned_on(config: &Config) -> Vec<&'static str> {
-    NOT_ON_MACOS
+pub fn unsupported_notice(config: &Config, platform: &str) -> Option<String> {
+    let names: Vec<&str> = WINDOWS_ONLY
         .iter()
         .filter(|(_, is_on)| is_on(config))
         .map(|(name, _)| *name)
-        .collect()
-}
-
-pub(crate) fn notice(config: &Config) -> Option<String> {
-    let names = turned_on(config);
+        .collect();
     if names.is_empty() {
         return None;
     }
     let text = format!(
-        "These settings do nothing on macOS yet: {}.",
+        "These settings do nothing on {platform} yet: {}.",
         names.join(", ")
     );
     log(&text);

@@ -15,9 +15,12 @@ use pith_core::{Backend, Setting};
 pub use about::refused_note;
 
 use super::action::Action;
-use super::layout::{Item, Sheet, Voice};
+use super::layout::{Item, Row, Sheet, Voice};
 use super::model::Model;
 use super::page::Page;
+use crate::ui::Tone;
+
+const ROWS_PER_PAGE: usize = 6;
 
 pub fn build(model: &Model, sheet: &mut Sheet) {
     if model.page != Page::Home {
@@ -62,6 +65,16 @@ fn choice<T: Copy + PartialEq>(
         })
         .collect();
     Item::segments(options)
+}
+
+fn pager_row(page: usize, pages: usize) -> Row {
+    let turn = |label: &str, target: usize, enabled: bool| {
+        Item::button(label, Tone::Standard, Action::ListPage(target)).enabled(enabled)
+    };
+    Row::titled(&format!("Page {} of {pages}", page + 1)).buttons(vec![
+        turn("Previous", page.saturating_sub(1), page > 0),
+        turn("Next", page + 1, page + 1 < pages),
+    ])
 }
 
 fn switch(name: &str, on: bool, setting: impl Fn(bool) -> Setting) -> Item {

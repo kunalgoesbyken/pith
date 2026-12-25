@@ -8,7 +8,6 @@ use super::store_slot::StoreSlot;
 use crate::host::vault::DpapiVault;
 use crate::settings::AboutView;
 
-const ABOUT_FILE: &str = "about.bin";
 const FULL: &str = "About you is full. Remove a line, then try again.";
 const TOO_LONG: &str = "A line in About you is too long, so nothing was saved.";
 const NOT_SAVED: &str = "About you could not be saved.";
@@ -26,7 +25,7 @@ fn open_store(path: &Path) -> Result<ProfileStore, String> {
 impl About {
     pub fn open(data_dir: Option<&Path>) -> Self {
         let store = StoreSlot::open(
-            data_dir.map(|dir| dir.join(ABOUT_FILE)),
+            data_dir.map(|dir| dir.join(ProfileStore::FILE)),
             "about you",
             open_store,
         );

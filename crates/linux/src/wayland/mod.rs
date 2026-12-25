@@ -6,6 +6,7 @@ mod portal;
 mod typist;
 mod wire;
 
+use std::path::Path;
 use std::sync::Arc;
 
 use pith_core::{Config, Rect};
@@ -73,19 +74,23 @@ pub fn connect(inbox: &Inbox) -> Result<(Arc<Wire>, Arc<dyn Compositor>), Fault>
     Ok((wire, compositor))
 }
 
-pub fn keys(wire: &Arc<Wire>, compositor: &Arc<dyn Compositor>) -> Capture {
+pub fn keys(
+    wire: &Arc<Wire>,
+    compositor: &Arc<dyn Compositor>,
+    data_dir: Option<&Path>,
+) -> Capture {
     let typist: Arc<dyn Keystrokes> = compositor
         .keystrokes()
         .or_else(|| Typist::new(wire).map(|typist| Arc::new(typist) as Arc<dyn Keystrokes>))
-        .unwrap_or_else(|| Arc::new(Portal::start()));
+        .unwrap_or_else(|| Arc::new(Portal::start(data_dir.map(Path::to_path_buf))));
     Capture::new(Keys::new(compositor.clone(), typist))
 }
 
-pub fn backend(inbox: &Inbox, config: &Config) -> Result<Backend, Fault> {
+pub fn backend(inbox: &Inbox, config: &Config, data_dir: Option<&Path>) -> Result<Backend, Fault> {
     let (wire, compositor) = connect(inbox)?;
     Ok(Backend {
         presenter: Box::new(presenter(&wire, &compositor, config.ghost_opacity)),
-        capture: keys(&wire, &compositor),
+        capture: keys(&wire, &compositor, data_dir),
         paster: None,
         monitors: Box::new(wire.monitors()),
         frames: Some(Box::new(Focused(compositor))),
