@@ -2,8 +2,33 @@ use crate::context::nearby::{Nearby, plain};
 use crate::context::title::SEPARATORS;
 use crate::{Config, FieldSnapshot};
 
-const GREETINGS: [&str; 7] = ["hi", "hey", "hello", "dear", "hiya", "hola", "hallo"];
-const GROUP_WORDS: [&str; 33] = [
+const GREETINGS: &[&str] = &[
+    "hi",
+    "hey",
+    "hello",
+    "dear",
+    "hiya",
+    "hola",
+    "hallo",
+    "bonjour",
+    "salut",
+    "cher",
+    "ch\u{e8}re",
+    "liebe",
+    "lieber",
+    "servus",
+    "moin",
+    "estimado",
+    "estimada",
+    "querido",
+    "querida",
+    "ol\u{e1}",
+    "oi",
+    "ciao",
+    "hej",
+    "hei",
+];
+const GROUP_WORDS: &[&str] = &[
     "all",
     "everyone",
     "everybody",
@@ -37,6 +62,52 @@ const GROUP_WORDS: [&str; 33] = [
     "gentlemen",
     "sirs",
     "gents",
+    "zusammen",
+    "alle",
+    "allemaal",
+    "leute",
+    "kollegen",
+    "kolleginnen",
+    "freunde",
+    "gr\u{fc}\u{df}e",
+    "gr\u{fc}sse",
+    "tous",
+    "toutes",
+    "\u{e9}quipe",
+    "amis",
+    "madame",
+    "monsieur",
+    "mesdames",
+    "messieurs",
+    "todos",
+    "todas",
+    "equipo",
+    "amigos",
+    "se\u{f1}or",
+    "se\u{f1}ora",
+    "pessoal",
+    "senhor",
+    "senhora",
+    "tutti",
+    "amici",
+    "colleghi",
+    "ragazzi",
+    "signore",
+    "signora",
+    "allerseits",
+    "eltern",
+    "familie",
+    "freund",
+    "freundin",
+    "kollege",
+    "kollegin",
+    "kunde",
+    "kunden",
+    "mitarbeiter",
+    "gente",
+    "chicos",
+    "chicas",
+    "coll\u{e8}gues",
 ];
 const TERMINATORS: [char; 3] = [',', '!', ':'];
 const NAME_JOINERS: [char; 3] = ['\'', '-', '\u{2019}'];
@@ -98,12 +169,14 @@ fn discord_dm<'a>(parts: &[&'a str]) -> Option<&'a str> {
 }
 
 fn is_name_word(word: &str) -> bool {
+    let lower = word.to_lowercase();
     word.chars().count() >= MIN_WORD_CHARS
         && word
             .chars()
             .all(|c| c.is_alphabetic() || NAME_JOINERS.contains(&c))
         && word.chars().next().is_some_and(char::is_uppercase)
-        && !GROUP_WORDS.contains(&word.to_lowercase().as_str())
+        && !GROUP_WORDS.contains(&lower.as_str())
+        && !GREETINGS.contains(&lower.as_str())
 }
 
 impl Recipient {
@@ -292,6 +365,24 @@ print",
             ("Dear Recruiter,", None),
             ("Hi Priya Sharma,", some("priya sharma")),
             ("Hello Marco!", some("marco")),
+            ("Bonjour Marie,", some("marie")),
+            ("Lieber Max!", some("max")),
+            ("Ciao Marco!", some("marco")),
+            ("Hola Ana,", some("ana")),
+            ("Hej Anna,", some("anna")),
+            ("Olá Joana,", some("joana")),
+            ("Hallo Zusammen,", None),
+            ("Hola Todos,", None),
+            ("Bonjour Tous,", None),
+            ("Liebe Leute,", None),
+            ("Liebe Grüße!", None),
+            ("Bonjour Madame,", None),
+            ("Ciao Tutti!", None),
+            ("Cara Smith, please call", None),
+            ("Moin Moin,", None),
+            ("Hi Dear,", None),
+            ("Liebe Eltern,", None),
+            ("Bonjour marie,", None),
         ] {
             assert_eq!(greeted(before), expected, "{before:?}");
         }

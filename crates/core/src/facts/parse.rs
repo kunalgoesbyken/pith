@@ -8,11 +8,15 @@ const MAGNITUDES: &[(&str, i128)] = &[
     ("billion", 1_000_000_000),
     ("lakh", 100_000),
     ("lakhs", 100_000),
+    ("lac", 100_000),
+    ("lacs", 100_000),
     ("crore", 10_000_000),
     ("crores", 10_000_000),
+    ("cr", 10_000_000),
 ];
 const CODES: &[&str] = &[
-    "usd", "eur", "gbp", "inr", "jpy", "cad", "aud", "chf", "cny",
+    "usd", "eur", "gbp", "inr", "jpy", "cad", "aud", "chf", "cny", "sgd", "aed", "nzd", "brl",
+    "mxn", "krw", "sek", "nok", "dkk", "zar", "pln", "thb", "hkd", "sar", "rub",
 ];
 const SYMBOLS: &[(char, &str)] = &[
     ('$', "$"),
@@ -20,6 +24,11 @@ const SYMBOLS: &[(char, &str)] = &[
     ('\u{A3}', "gbp"),
     ('\u{20B9}', "inr"),
     ('\u{A5}', "jpy"),
+    ('\u{20A9}', "krw"),
+    ('\u{20BD}', "rub"),
+    ('\u{E3F}', "thb"),
+    ('\u{20BA}', "try"),
+    ('\u{20B1}', "php"),
 ];
 const UNITS: &[&str] = &[
     "day",
@@ -89,6 +98,7 @@ const MONTHS: &[(&str, u32)] = &[
     ("dec", 12),
 ];
 const ORDINALS: &[&str] = &["st", "nd", "rd", "th"];
+const SHARED_MERIDIEMS: &[&str] = &["am"];
 const SCALE: i128 = 1_000_000;
 const MAX_FRACTION_DIGITS: usize = 6;
 const FIRST_YEAR: u32 = 1900;
@@ -436,7 +446,11 @@ impl Scan<'_> {
             .at(at + 1)
             .filter(|next| next.is_word() && matches!(next.lower().as_str(), "am" | "pm"))
             .filter(|next| !next.gap_before || self.tokens[at + 1].start - token.end == 1);
-        let (hour, minute) = match token.text.split_once(':') {
+        let dotted = !token.text.contains(':') && token.text.contains('.');
+        if dotted && (meridiem.is_none() || self.is_shared_meridiem(at + 1)) {
+            return None;
+        }
+        let (hour, minute) = match token.text.split_once([':', '.']) {
             Some((hour, minute)) if minute.len() == 2 && !minute.contains([':', '.', ',']) => {
                 (hour.parse::<u32>().ok()?, minute.parse::<u32>().ok()?)
             }
@@ -469,6 +483,17 @@ impl Scan<'_> {
             (at, last),
         );
         Some((slot, last + 1))
+    }
+
+    fn is_shared_meridiem(&self, suffix: usize) -> bool {
+        let spaced = self.tokens[suffix].gap_before;
+        let capitalised = self.at(suffix + 1).is_some_and(|next| {
+            next.is_word()
+                && next.text.starts_with(char::is_uppercase)
+                && weekday_of(next).is_none()
+                && month_of(next).is_none()
+        });
+        SHARED_MERIDIEMS.contains(&self.tokens[suffix].lower().as_str()) && spaced && capitalised
     }
 
     fn magnitude(&self, index: usize) -> Option<i128> {
