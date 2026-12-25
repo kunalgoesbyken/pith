@@ -33,6 +33,7 @@ pub const MAX_GHOST_OPACITY: u8 = 100;
 const MAX_ACCEPT_RACE_MS: u64 = 1_000;
 const MAX_THREADS: usize = 256;
 const MAX_TYPING_WPM: u32 = 500;
+const MAX_LOGPROB: f32 = 0.0;
 const MAX_CONTEXT_TOKENS: u32 = 16_384;
 pub const MAX_TYPO_SKIP_WORDS: usize = 100;
 pub const MAX_PRIVATE_TITLES: usize = 100;
@@ -395,7 +396,7 @@ impl Config {
             .remote_url
             .map(|u| u.trim().trim_end_matches('/').to_string())
             .filter(|u| !u.is_empty());
-        let rules: Vec<(bool, Cow<str>)> = vec![
+        let mut rules: Vec<(bool, Cow<str>)> = vec![
             (self.max_words >= 1, "max_words must be at least 1".into()),
             (self.max_tokens >= 1, "max_tokens must be at least 1".into()),
             (
@@ -443,6 +444,30 @@ impl Config {
                 format!("typing_wpm must be from 1 to {MAX_TYPING_WPM}").into(),
             ),
         ];
+        let defaults = Self::default();
+        let logprobs = [
+            (
+                "min_first_word_logprob",
+                self.min_first_word_logprob,
+                defaults.min_first_word_logprob,
+            ),
+            (
+                "min_word_end_logprob",
+                self.min_word_end_logprob,
+                defaults.min_word_end_logprob,
+            ),
+            (
+                "min_continue_logprob",
+                self.min_continue_logprob,
+                defaults.min_continue_logprob,
+            ),
+        ];
+        rules.extend(logprobs.map(|(name, value, example)| {
+            (
+                value <= MAX_LOGPROB,
+                format!("{name} must be {MAX_LOGPROB} or below, for example {example:?}").into(),
+            )
+        }));
         match rules.into_iter().find(|(ok, _)| !ok) {
             Some((_, message)) => Err(message.into_owned()),
             None => Ok(self),

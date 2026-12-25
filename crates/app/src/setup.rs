@@ -134,10 +134,13 @@ pub fn load_config(path: &Path, cli: &Cli, apps: &'static AppCatalog) -> Result<
             "settings not fully read: {}; paused {}",
             recovered
                 .unreadable
-                .as_deref()
-                .unwrap_or("some keys ignored"),
+                .clone()
+                .unwrap_or_else(|| recovered.keys().join(", ")),
             recovered.locked()
         ));
+    }
+    if let Some(model) = cli.model.as_deref().filter(|model| !model.is_file()) {
+        return Err(format!("{MODEL_FLAG}: no file at {}", model.display()));
     }
     let config = recovered.config;
     let overridden = Config {
