@@ -580,6 +580,7 @@ struct Raw {
     replaces: Option<Stamp>,
     cancelled: bool,
     private: bool,
+    zone_missing: bool,
 }
 
 impl Raw {
@@ -590,7 +591,10 @@ impl Raw {
             "SUMMARY" if self.title.is_empty() => self.title = unescape(value),
             "LOCATION" if self.place.is_empty() => self.place = unescape(value),
             "DESCRIPTION" if self.notes.is_empty() => self.notes = unescape(value),
-            "DTSTART" if self.start.is_none() => self.start = stamp(value, line.params, zones),
+            "DTSTART" if self.start.is_none() => {
+                self.start = stamp(value, line.params, zones);
+                self.zone_missing = self.start.is_none() && instant(value).is_some();
+            }
             "DTEND" if self.end.is_none() => self.end = stamp(value, line.params, zones),
             "DURATION" if self.length.is_none() => self.length = duration(value),
             "RRULE" if self.rule.is_none() => self.rule = Some(value.to_string()),
@@ -631,6 +635,8 @@ struct Reader<'a> {
     window: (i64, i64),
     work: Work,
     dropped: usize,
+    unsupported: usize,
+    unzoned: usize,
     series: Vec<Series>,
     replaced: HashMap<String, Vec<Stamp>>,
 }
@@ -681,6 +687,9 @@ impl Reader<'_> {
 
     fn finish(&mut self, raw: Raw) -> Result<(), String> {
         let Some(start) = raw.start else {
+            if raw.zone_missing && !raw.cancelled && !raw.private {
+                self.unzoned += 1;
+            }
             return Ok(());
         };
         if let Some(replaces) = raw.replaces {
@@ -703,7 +712,10 @@ impl Reader<'_> {
         let (from, to) = self.window;
         let rule = match raw.rule.as_deref().map(|text| rule(text, false)) {
             Some(Some(rule)) => Some(rule),
-            Some(None) => return Ok(()),
+            Some(None) => {
+                self.unsupported += 1;
+                return Ok(());
+            }
             None => None,
         };
         let starts = match &rule {
@@ -747,6 +759,26 @@ impl Reader<'_> {
         });
         Ok(())
     }
+
+    fn skipped_line(&self) -> Option<String> {
+        let parts: Vec<String> = [
+            (
+                self.unsupported,
+                "may have been skipped, repeat rule not supported",
+            ),
+            (self.unzoned, "skipped, time zone not defined in the file"),
+        ]
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, why)| {
+            format!(
+                "{count} {} {why}",
+                if count == 1 { "event" } else { "events" }
+            )
+        })
+        .collect();
+        (!parts.is_empty()).then(|| format!("calendar: {}", parts.join("; ")))
+    }
 }
 
 fn unfolded(text: &str, mut each: impl FnMut(&str) -> Result<(), String>) -> Result<(), String> {
@@ -785,6 +817,8 @@ pub fn read_calendar(text: &str, now: i64, zone: Zone<'_>) -> Result<Vec<Entry>,
         window: (from, to),
         work: Work { steps: 0, own: 0 },
         dropped: 0,
+        unsupported: 0,
+        unzoned: 0,
         series: Vec::new(),
         replaced: HashMap::new(),
     };
@@ -825,6 +859,9 @@ pub fn read_calendar(text: &str, now: i64, zone: Zone<'_>) -> Result<Vec<Entry>,
             "calendar: {} events skipped, too many in the next two weeks",
             reader.dropped
         ));
+    }
+    if let Some(line) = reader.skipped_line() {
+        log(&line);
     }
     let mut spans: Vec<(i64, i64, usize)> = Vec::new();
     for (index, series) in reader.series.iter().enumerate() {

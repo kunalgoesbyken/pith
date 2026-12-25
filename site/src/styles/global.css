@@ -52,3 +52,16 @@ a:hover { text-decoration-color: currentColor; }
 @keyframes heading-in { from { filter: blur(var(--blur-in)); color: var(--ghost, var(--color-ghost)); } }
 @keyframes ghost-in { from { opacity: 0; filter: blur(var(--blur-in)); } }
 @keyframes rule-draw { from { transform: scaleX(0); } }
+
+@media print {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .skip, .nav, .replay__tabs, .replay__pause, .get__copy { display: none !important; }
+  .js [data-reveal], .js .tile .tile__stage > *, .js .how__step { opacity: 1 !important; }
+  .js .tile .style__row--before { opacity: 0.45 !important; }
+  .js [data-rule]::before, .js .fig .ram__fill, .js .models__table .model__bar { transform: none !important; }
+  .js .switch .switch__toggle.is-on span { translate: 18px 0 !important; }
+  .faq__item::details-content { block-size: auto !important; content-visibility: visible !important; }
+  .faq__item p { opacity: 1 !important; translate: none !important; }
+  .band { --color-on-dark: var(--color-ink); --color-on-dark-muted: var(--color-ink-2); --color-on-dark-ghost: var(--color-muted); --color-dark-rule: var(--color-rule-2); --color-cocoa-2: var(--color-paper-2); --ghost: var(--color-muted) !important; --rule-color: var(--color-rule-2) !important; background: none !important; color: var(--color-ink) !important; }
+  .band, [data-rule], .tile, .model__bar, .btn { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

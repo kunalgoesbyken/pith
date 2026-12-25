@@ -1,6 +1,7 @@
 mod capture;
 mod export;
 mod forget;
+mod import;
 mod index;
 mod item;
 mod store;
@@ -12,6 +13,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 pub(crate) use capture::{Writer, seen};
 pub use export::export_json;
 pub use forget::Forgetting;
+pub use import::{Imported, import_json, read_export};
 pub use index::{Embed, Memory};
 pub use item::{Item, Kind, Note, age_text, matches_query};
 pub use store::MemoryStore;

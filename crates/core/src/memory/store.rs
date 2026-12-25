@@ -1,8 +1,12 @@
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::{Forgetting, Item, Kind, MAX_BYTES, MAX_ITEMS, Note, RETENTION, SAVED_PER_WINDOW};
+use super::import::refusal;
+use super::{
+    Forgetting, Imported, Item, Kind, MAX_BYTES, MAX_ITEMS, Note, RETENTION, SAVED_PER_WINDOW,
+};
 use crate::files::{
     ASIDE_KEPT, check_version, erase_owned, expire_asides, fingerprint, lenient, open_sealed, owns,
     remove_asides, save_sealed,
@@ -108,6 +112,61 @@ impl MemoryStore {
             self.trim(now);
         }
         changed
+    }
+
+    pub fn import(
+        &mut self,
+        items: Vec<Item>,
+        config: &Config,
+        now: u64,
+    ) -> Result<Imported, String> {
+        let mut report = Imported::default();
+        let mut known: HashSet<String> = self.items.iter().map(Item::key).collect();
+        let forgotten: HashSet<&str> = self.gone.iter().map(|gone| gone.key.as_str()).collect();
+        let mut accepted = Vec::new();
+        for item in items {
+            let key = item.key();
+            match refusal(&item, &key, config, now, (&known, &forgotten)) {
+                Some(why) => report.skip(why),
+                None => {
+                    known.insert(key);
+                    accepted.push(item);
+                }
+            }
+        }
+        accepted.sort_by_key(|item| item.at);
+        let surplus = accepted.len().saturating_sub(MAX_ITEMS);
+        accepted.drain(..surplus);
+        report.over_limit += surplus;
+        if accepted.is_empty() {
+            return Ok(report);
+        }
+        let keys: HashSet<String> = accepted.iter().map(Item::key).collect();
+        let windows: HashSet<(String, String)> = accepted
+            .iter()
+            .filter(|item| item.kind == Kind::Saw)
+            .map(|item| (item.app.clone(), item.title.clone()))
+            .collect();
+        let offered = accepted.len();
+        let before = (self.items.clone(), self.gone.clone(), self.dirty);
+        self.items.extend(accepted);
+        self.items.sort_by_key(|item| item.at);
+        for window in &windows {
+            self.limit_window(window);
+        }
+        self.trim(now);
+        self.dirty = true;
+        if let Err(error) = self.flush() {
+            (self.items, self.gone, self.dirty) = before;
+            return Err(error);
+        }
+        report.added = self
+            .items
+            .iter()
+            .filter(|item| keys.contains(&item.key()))
+            .count();
+        report.over_limit += offered - report.added;
+        Ok(report)
     }
 
     pub fn forget(&mut self, text: &str, now: u64) -> Result<bool, String> {

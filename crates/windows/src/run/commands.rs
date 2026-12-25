@@ -69,6 +69,7 @@ impl App {
             UiEvent::ForgetLast(span) => self.forget_last(span),
             UiEvent::ForgetAllMemory => self.confirm(Confirm::ForgetMemory),
             UiEvent::ExportMemory(path) => self.export_memory(&path),
+            UiEvent::ImportMemory(path) => self.import_memory(&path),
             UiEvent::ClearWaiting(key) => self.clear_waiting(&key),
             UiEvent::RetryMeaning => self.retry_meaning(),
             UiEvent::SetCalendar(link) => self.set_calendar(&link),

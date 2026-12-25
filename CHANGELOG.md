@@ -4,11 +4,17 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- Windows: Settings, Memory has an Import button next to Export. It adds the items of a file that Export wrote, with their original times, so a new PC can start with the old notes. Items older than 30 days, ones that look private, ones from apps or windows you keep out, ones you forgot and ones already saved are skipped, and one notice says how many of each. A file that is not an Export file changes nothing.
+
 ### Changed
 
 - `pith.log` lines now start with a readable UTC time instead of milliseconds since 1970.
 - Editors and terminals now show their real names (Visual Studio, IntelliJ IDEA, PyCharm, PowerShell, Windows Terminal, GNOME Console and more) in Settings, the tray menu and Memory, instead of the program name.
 - A shortcut in `config.toml` that Pith cannot read now names the key or modifier that is wrong and says which ones work.
+- Windows: when Pith cannot read the calendar address you pasted, the message now says what to do. A 401, 403, 404 or 410 says the address may have been reset and to copy the secret address again, a busy calendar service or a timeout says Pith will try again in a few minutes, and the status code stays in the text.
+- Windows: pith.log now says how many calendar events were skipped because of a repeat rule Pith does not support or a time zone the file does not define. It shows no event text.
 
 ### Fixed
 
@@ -19,6 +25,7 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 - Windows: fact check stays quiet about sentences that name more time zones (`EET`, `MSK`, `KST`, `NZST`, `AEDT`, `HST`, `SAST` and others), and reads amounts in more currencies (`SGD 500`, `KRW 50,000`, `₩ 50,000`, `₽`, `฿`, `₺`, `₱`) and `Rs 5 cr` or `Rs 2 lacs`.
 - Windows: fact check reads times written with a dot, such as `3.30pm` and `10.15 am`, like `3:30 pm`. A number with a dot and no am or pm is still a plain number. The Waiting list reads them too.
 - Windows: connected mail (Thunderbird) now cuts quoted replies and phone signatures at the German, French, Spanish, Portuguese and Italian reply line (`Am ... schrieb ...:`, `Le ... a écrit :`, `El ... escribió:`, `Em ... escreveu:`, `Il giorno ... ha scritto:`), the original-message line and `Gesendet von meinem iPhone` style lines, as it already did in English.
+- Site: the home page now prints and saves as PDF with every section, the chart bars and the tiles visible, the dark "Made for an ordinary laptop" block readable on white, and no top bar over the text.
 
 ## [0.5.0] - 2026-12-24
 

@@ -18,6 +18,8 @@ const MEANING: &str = "Also finds notes that mean the same with different words.
 
 const EXPORT: &str = "Saves every item as a JSON file. The file is plain text, not encrypted, so anyone who opens it can read it.";
 
+const IMPORT: &str = "Adds the items of a JSON file that Export wrote, with their original times. Items that are too old, look private or were forgotten are skipped.";
+
 const SEARCH: &str = "Type words from the text, the app or the window title.";
 
 const EMPTY: &str = "Sentences you write and notes from windows you use appear here.";
@@ -174,12 +176,16 @@ pub fn build(model: &Model, sheet: &mut Sheet) {
     sheet.field((Field::Search, "Search memory"), "", 1);
     sheet.list(remembered_rows(model));
     let count = model.overview.memory.lines.len();
-    sheet.heading("Export");
+    sheet.heading("Export and import");
     sheet.list(vec![
         Row::titled("Export memory").caption(EXPORT).control(
             Item::button("Export\u{2026}", Tone::Standard, Action::ChooseMemoryExport)
                 .named("Export memory")
                 .enabled(count > 0),
+        ),
+        Row::titled("Import memory").caption(IMPORT).control(
+            Item::button("Import\u{2026}", Tone::Standard, Action::ChooseMemoryImport)
+                .named("Import memory"),
         ),
     ]);
     sheet.heading("Forget");

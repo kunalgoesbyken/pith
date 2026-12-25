@@ -16,6 +16,7 @@ pub enum Action {
     ChooseModelsFolder,
     ChooseModelFile,
     ChooseMemoryExport,
+    ChooseMemoryImport,
     ListPage(usize),
     SaveAbout,
     SaveCalendar,

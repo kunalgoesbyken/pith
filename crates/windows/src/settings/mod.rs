@@ -189,6 +189,7 @@ pub enum UiEvent {
     ForgetLast(ForgetSpan),
     ForgetAllMemory,
     ExportMemory(PathBuf),
+    ImportMemory(PathBuf),
     RetryMeaning,
     SetCalendar(String),
     ForgetSource(SourceKind),

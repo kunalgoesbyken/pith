@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use pith_core::{
     Embed, Event, Forgetting, Memory, MemoryItem, MemoryStore, Note, Setting, Sources, Transfer,
-    age_text, export_json, log, window_key,
+    age_text, export_json, log, read_export, window_key,
 };
 use pith_infer::{EMBEDDER_FOLDER, StaticEmbedder, download_embedder};
 
@@ -22,6 +22,7 @@ const SAVE_EVERY: Duration = Duration::from_secs(120);
 const AGES_EVERY: Duration = Duration::from_secs(30);
 const NOT_SAVED: &str = "Memory could not be saved.";
 const NOT_EXPORTED: &str = "Memory could not be exported.";
+const NOT_IMPORTED: &str = "Memory could not be imported.";
 const OWN_FILE: &str = "Choose another file: that is Pith's own memory file.";
 const EXPORTED: &str = "Memory exported. The file is plain text, not encrypted.";
 
@@ -283,6 +284,42 @@ impl App {
                 log(&format!("memory not exported: {error}"));
                 self.presenter.notify(NOT_EXPORTED);
             }
+        }
+    }
+
+    pub(super) fn import_memory(&mut self, path: &Path) {
+        if self
+            .memories
+            .store
+            .as_ref()
+            .is_some_and(|store| store.owns(path))
+        {
+            self.presenter.notify(OWN_FILE);
+            return;
+        }
+        let items = match read_export(path) {
+            Ok(items) => items,
+            Err(error) => {
+                self.presenter.notify(&error);
+                return;
+            }
+        };
+        let config = self.prefs.saved().clone();
+        let imported = self
+            .memories
+            .store
+            .as_mut()
+            .map(|store| store.import(items, &config, now_secs()));
+        match imported {
+            Some(Ok(imported)) => {
+                self.memory_changed();
+                self.presenter.notify(&imported.notice());
+            }
+            Some(Err(error)) => {
+                log(&format!("memory not imported: {error}"));
+                self.presenter.notify(NOT_IMPORTED);
+            }
+            None => self.presenter.notify(NOT_IMPORTED),
         }
     }
 
