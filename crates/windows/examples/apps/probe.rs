@@ -587,7 +587,7 @@ fn undo_cell(rig: &mut Rig, row: &mut Row, before: &str) {
     }
 }
 
-fn tab_goes_to_page(rig: &mut Rig, before: &str, row: &mut Row) {
+fn tab_goes_to_page(rig: &mut Rig, before: &str, row: &mut Row) -> Vec<Action> {
     rig.drain();
     press(VK_TAB);
     let after_tab = rig.settle(ACCEPT_SETTLE);
@@ -603,6 +603,7 @@ fn tab_goes_to_page(rig: &mut Rig, before: &str, row: &mut Row) {
     } else {
         row.accept = "yes, the page took Tab and Pith inserted nothing".to_string();
     }
+    after_tab
 }
 
 fn exercise_other_tool(
@@ -641,9 +642,13 @@ fn exercise_other_tool(
         row.ghost = format!("no, Pith showed {text:?}, overlay visible {visible}, armed {armed}");
         row.fail("Pith suggested while another tool's grey text was showing");
     }
+    let mut until_escape = Vec::new();
     if variant == Variant::GhostMark {
-        tab_goes_to_page(rig, &before, row);
+        until_escape = tab_goes_to_page(rig, &before, row);
     }
+    until_escape.extend(rig.actions.try_iter());
+    let armed = until_escape.contains(&Action::ArmKeys);
+    let focus_at_escape = focused_element();
     press(VK_ESCAPE);
     rig.drain();
     type_text(CONTINUED);
@@ -656,7 +661,7 @@ fn exercise_other_tool(
             let last = rig.read();
             screenshot(whole_screen(), &out.join(format!("{shot}-back.png")));
             row.fail(format!(
-                "no suggestion {} s after the other tool was gone: {} (was {focus_then}), {}",
+                "no suggestion {} s after the other tool was gone: {} (was {focus_then}, at Esc {focus_at_escape}, Pith armed its keys since Tab {armed}), {}",
                 SHOW_WAIT.as_secs(),
                 focused_element(),
                 last.map_or("nothing read".to_string(), |snapshot| describe(
