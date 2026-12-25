@@ -4,6 +4,17 @@ All notable changes to Pith are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- `pith.log` lines now start with a readable UTC time instead of milliseconds since 1970.
+- Editors and terminals now show their real names (Visual Studio, IntelliJ IDEA, PyCharm, PowerShell, Windows Terminal, GNOME Console and more) in Settings, the tray menu and Memory, instead of the program name.
+- A shortcut in `config.toml` that Pith cannot read now names the key or modifier that is wrong and says which ones work.
+
+### Fixed
+
+- `pith --model` with a file that does not exist now says `--model: no file at <path>`, and `pith.log` names the `config.toml` settings that were ignored.
+- A confidence threshold above 0 in `config.toml` (`min_first_word_logprob`, `min_word_end_logprob`, `min_continue_logprob`) no longer turns suggestions off without a word. Pith uses the default and says the value must be 0 or below.
+
 ## [0.5.0] - 2026-12-24
 
 ### Added

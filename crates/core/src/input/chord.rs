@@ -2,6 +2,26 @@ use std::fmt;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 
+const MODIFIER_NAMES: [&str; 4] = ["Ctrl", "Shift", "Alt", "Win"];
+const FUNCTION_KEYS: std::ops::RangeInclusive<u8> = 1..=24;
+
+fn keys_allowed() -> String {
+    format!(
+        "Use {}, {}, {}, {}, a letter or digit, or F{} to F{}.",
+        Key::Tab,
+        Key::Right,
+        Key::Escape,
+        Key::Space,
+        FUNCTION_KEYS.start(),
+        FUNCTION_KEYS.end()
+    )
+}
+
+fn modifiers_allowed() -> String {
+    let [ctrl, shift, alt, win] = MODIFIER_NAMES;
+    format!("Use {ctrl}, {shift}, {alt} or {win} ({win} is Command and {alt} is Option on a Mac).")
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Key {
     Tab,
@@ -41,7 +61,8 @@ impl Chord {
     pub fn parse(source: &str) -> Result<Self, String> {
         let mut parts: Vec<&str> = source.split('+').map(str::trim).collect();
         let name = parts.pop().unwrap_or_default();
-        let key = parse_key(name).ok_or_else(|| format!("unknown key \"{source}\""))?;
+        let key =
+            parse_key(name).ok_or_else(|| format!("unknown key {name:?}. {}", keys_allowed()))?;
         let mut chord = Self::plain(key);
         for part in parts {
             let flag = match part.to_ascii_lowercase().as_str() {
@@ -49,7 +70,12 @@ impl Chord {
                 "shift" => &mut chord.shift,
                 "alt" => &mut chord.alt,
                 "win" | "super" => &mut chord.win,
-                _ => return Err(format!("unknown modifier \"{source}\"")),
+                _ => {
+                    return Err(format!(
+                        "unknown modifier {part:?}. {}",
+                        modifiers_allowed()
+                    ));
+                }
             };
             if std::mem::replace(flag, true) {
                 return Err(format!("repeated modifier \"{source}\""));
@@ -60,16 +86,12 @@ impl Chord {
     }
 
     fn spell(&self, key: &str) -> String {
-        let modifiers = [
-            (self.ctrl, "Ctrl"),
-            (self.shift, "Shift"),
-            (self.alt, "Alt"),
-            (self.win, "Win"),
-        ];
-        modifiers
+        let held = [self.ctrl, self.shift, self.alt, self.win];
+        MODIFIER_NAMES
             .into_iter()
-            .filter(|(held, _)| *held)
-            .map(|(_, name)| format!("{name}+"))
+            .zip(held)
+            .filter(|(_, held)| *held)
+            .map(|(name, _)| format!("{name}+"))
             .chain([key.to_string()])
             .collect()
     }
@@ -167,7 +189,9 @@ fn parse_key(name: &str) -> Option<Key> {
         _ => {}
     }
     if let Some(number) = lower.strip_prefix('f').and_then(|n| n.parse::<u8>().ok()) {
-        return (1..=24).contains(&number).then_some(Key::Function(number));
+        return FUNCTION_KEYS
+            .contains(&number)
+            .then_some(Key::Function(number));
     }
     let mut chars = lower.chars();
     match (chars.next(), chars.next()) {

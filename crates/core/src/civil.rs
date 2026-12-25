@@ -1,3 +1,9 @@
+use std::time::Duration;
+
+const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
+const SECONDS_PER_HOUR: u64 = 60 * 60;
+const SECONDS_PER_MINUTE: u64 = 60;
+
 pub fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let year = if month <= 2 { year - 1 } else { year };
     let era = year.div_euclid(400);
@@ -19,4 +25,27 @@ pub fn civil_from_days(days: i64) -> (i64, i64, i64) {
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = yoe + era * 400 + i64::from(month <= 2);
     (year, month, day)
+}
+
+fn utc_stamp(seconds: u64) -> String {
+    let (year, month, day) = civil_from_days((seconds / SECONDS_PER_DAY) as i64);
+    let of_day = seconds % SECONDS_PER_DAY;
+    let (hour, minute, second) = (
+        of_day / SECONDS_PER_HOUR,
+        of_day % SECONDS_PER_HOUR / SECONDS_PER_MINUTE,
+        of_day % SECONDS_PER_MINUTE,
+    );
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}")
+}
+
+pub fn iso_utc(seconds: u64) -> String {
+    format!("{}Z", utc_stamp(seconds))
+}
+
+pub fn iso_utc_millis(since_epoch: Duration) -> String {
+    format!(
+        "{}.{:03}Z",
+        utc_stamp(since_epoch.as_secs()),
+        since_epoch.subsec_millis()
+    )
 }

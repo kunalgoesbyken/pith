@@ -6,6 +6,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::Completion;
+use crate::civil::iso_utc_millis;
 use crate::redact::HIDDEN;
 
 struct Sink {
@@ -116,11 +117,10 @@ pub fn log_tail(path: &Path, count: usize) -> Vec<String> {
 }
 
 fn stamped(line: &str) -> String {
-    let millis = SystemTime::now()
+    let since_epoch = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis())
         .unwrap_or_default();
-    format!("{millis} {line}\n")
+    format!("{} {line}\n", iso_utc_millis(since_epoch))
 }
 
 pub fn log(line: &str) {

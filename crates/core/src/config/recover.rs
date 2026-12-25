@@ -106,7 +106,7 @@ impl Recovered {
         let list: Vec<String> = self
             .ignored
             .iter()
-            .map(|ignored| format!("{} ({})", ignored.key, ignored.reason))
+            .map(|ignored| format!("{} ({})", ignored.key, ignored.reason.trim_end_matches('.')))
             .collect();
         let tail = if self.locked() {
             "Pith is paused until it is fixed."

@@ -97,7 +97,7 @@ jobs:
                 }
               }
             }
-            $logged = Get-Content ask-out\ask.log | Where-Object { $_ -match '^\d{10,} ' -and $_.Contains($needle) }
+            $logged = Get-Content ask-out\ask.log | Where-Object { $_ -match '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z ' -and $_.Contains($needle) }
             if ($logged) { $found += "Pith log line: $needle" }
           }
           if ($found) { $found; throw "text from the question or the page was kept" }
