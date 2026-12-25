@@ -1,3 +1,5 @@
+use crate::civil::WEEKDAYS;
+
 const MAGNITUDES: &[(&str, i128)] = &[
     ("k", 1_000),
     ("thousand", 1_000),
@@ -51,25 +53,6 @@ const UNITS: &[&str] = &[
     "page",
     "ticket",
     "room",
-];
-const WEEKDAYS: &[(&str, &str)] = &[
-    ("monday", "1"),
-    ("tuesday", "2"),
-    ("wednesday", "3"),
-    ("thursday", "4"),
-    ("friday", "5"),
-    ("saturday", "6"),
-    ("sunday", "7"),
-];
-const WEEKDAY_SHORT: &[(&str, &str)] = &[
-    ("mon", "1"),
-    ("tue", "2"),
-    ("tues", "2"),
-    ("wed", "3"),
-    ("thu", "4"),
-    ("thur", "4"),
-    ("thurs", "4"),
-    ("fri", "5"),
 ];
 const MONTHS: &[(&str, u32)] = &[
     ("january", 1),
@@ -355,9 +338,11 @@ fn weekday_of(token: &Token) -> Option<&'static str> {
     let capitalised = token.text.chars().next().is_some_and(char::is_uppercase);
     WEEKDAYS
         .iter()
-        .chain(WEEKDAY_SHORT.iter().filter(|_| capitalised))
-        .find(|(name, _)| *name == lower)
-        .map(|(_, number)| *number)
+        .find(|day| {
+            day.name == lower
+                || (capitalised && !day.short_is_a_word && day.short.contains(&lower.as_str()))
+        })
+        .map(|day| day.iso)
 }
 
 fn word_is(token: Option<&Token>, wanted: &[&str]) -> bool {

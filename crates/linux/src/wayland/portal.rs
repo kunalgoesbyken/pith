@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::fs::{DirBuilder, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -20,8 +20,8 @@ use super::keys::Keystrokes;
 use crate::bounded::within;
 use crate::keysym;
 
-const SERVICE: &str = "org.freedesktop.portal.Desktop";
-const PATH: &str = "/org/freedesktop/portal/desktop";
+pub(super) const SERVICE: &str = "org.freedesktop.portal.Desktop";
+pub(super) const PATH: &str = "/org/freedesktop/portal/desktop";
 const INTERFACE: &str = "org.freedesktop.portal.RemoteDesktop";
 const REQUEST_INTERFACE: &str = "org.freedesktop.portal.Request";
 const RESPONSE: &str = "Response";
@@ -124,13 +124,23 @@ where
     Ok(results)
 }
 
-fn token_file() -> Option<std::path::PathBuf> {
+fn legacy_token_file() -> Option<PathBuf> {
     Some(BaseDirs::new()?.data_dir().join(DIRECTORY).join(TOKEN_FILE))
 }
 
-fn saved_token() -> Option<String> {
-    let text = std::fs::read_to_string(token_file()?).ok()?;
+fn token_file(data_dir: Option<&Path>) -> Option<PathBuf> {
+    data_dir
+        .map(|dir| dir.join(TOKEN_FILE))
+        .or_else(legacy_token_file)
+}
+
+fn read_token(path: Option<PathBuf>) -> Option<String> {
+    let text = std::fs::read_to_string(path?).ok()?;
     Some(text.trim().to_string()).filter(|text| !text.is_empty())
+}
+
+fn saved_token(data_dir: Option<&Path>) -> Option<String> {
+    read_token(token_file(data_dir)).or_else(|| read_token(legacy_token_file()))
 }
 
 fn write_private(path: &Path, token: &str) -> std::io::Result<()> {
@@ -152,8 +162,10 @@ fn write_private(path: &Path, token: &str) -> std::io::Result<()> {
     std::fs::rename(staged, path)
 }
 
-fn save_token(token: &str) {
-    let Some(path) = token_file() else { return };
+fn save_token(data_dir: Option<&Path>, token: &str) {
+    let Some(path) = token_file(data_dir) else {
+        return;
+    };
     if let Err(error) = write_private(&path, token) {
         log(&format!("remote desktop token not saved: {error}"));
     }
@@ -163,7 +175,7 @@ fn text(results: &mut HashMap<String, OwnedValue>, key: &str) -> Option<String> 
     String::try_from(results.remove(key)?).ok()
 }
 
-async fn open() -> zbus::Result<Session> {
+async fn open(data_dir: Option<&Path>) -> zbus::Result<Session> {
     let connection = Connection::session().await?;
     let session_token = token();
     let created_token = token();
@@ -181,7 +193,7 @@ async fn open() -> zbus::Result<Session> {
     let handle = text(&mut created, "session_handle")
         .ok_or_else(|| zbus::Error::Failure("no session handle".into()))?;
     let session = ObjectPath::try_from(handle.as_str())?;
-    let restore = saved_token();
+    let restore = saved_token(data_dir);
     let mut extra = vec![
         ("types", Value::from(KEYBOARD)),
         ("persist_mode", Value::from(PERSIST_UNTIL_REVOKED)),
@@ -208,7 +220,7 @@ async fn open() -> zbus::Result<Session> {
     )
     .await?;
     if let Some(fresh) = text(&mut started, "restore_token") {
-        save_token(&fresh);
+        save_token(data_dir, &fresh);
     }
     Ok(Session { connection, handle })
 }
@@ -241,10 +253,10 @@ async fn tap(session: &Session, modifiers: &[i32], key: i32) -> zbus::Result<()>
 }
 
 impl Portal {
-    pub fn start() -> Self {
+    pub fn start(data_dir: Option<PathBuf>) -> Self {
         let session = Arc::new(Mutex::new(None));
         let shared = session.clone();
-        std::thread::spawn(move || match block_on(open()) {
+        std::thread::spawn(move || match block_on(open(data_dir.as_deref())) {
             Ok(opened) => *shared.lock().unwrap_or_else(PoisonError::into_inner) = Some(opened),
             Err(error) => log(&format!("remote desktop portal: {error}")),
         });

@@ -1,11 +1,12 @@
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::civil::{civil_from_days, days_from_civil};
+use crate::civil::{
+    DAY, SECONDS_PER_MINUTE, WEEKDAYS, civil_from_days, days_from_civil, days_in_month,
+};
 use crate::facts::{Moment, moments};
 use crate::sources::weekday;
 use crate::style::is_latin;
 
-const DAY: i64 = 24 * 60 * 60;
 const MAX_CHARS: usize = 300;
 const MAX_AHEAD_DAYS: i64 = 90;
 const FRIDAY: i64 = 5;
@@ -192,18 +193,6 @@ const REASSURANCES: &[&[&str]] = &[
     &["no", "worries"],
     &["no", "problem"],
 ];
-const SHORT_DAYS: &[(&str, &str)] = &[
-    ("mon", "monday"),
-    ("tue", "tuesday"),
-    ("tues", "tuesday"),
-    ("wed", "wednesday"),
-    ("thu", "thursday"),
-    ("thur", "thursday"),
-    ("thurs", "thursday"),
-    ("fri", "friday"),
-    ("sat", "saturday"),
-    ("sun", "sunday"),
-];
 const DAY_PREPOSITIONS: &[&str] = &["by", "on", "this", "next", "before"];
 const FOLLOWING_JOINS: &[&str] = &["and", "then"];
 const PAST: &[&str] = &["was", "were", "been", "had", "did", "ever"];
@@ -281,15 +270,16 @@ fn spelled_out(word: &str, previous: Option<&str>) -> Option<&'static str> {
     SPELLINGS
         .iter()
         .find(|(short, _)| *short == bare)
+        .map(|(_, full)| *full)
         .or_else(|| {
             let after_preposition =
                 previous.is_some_and(|before| DAY_PREPOSITIONS.contains(&before));
-            SHORT_DAYS
+            WEEKDAYS
                 .iter()
                 .filter(|_| after_preposition)
-                .find(|(short, _)| *short == bare)
+                .find(|day| day.short.contains(&bare))
+                .map(|day| day.name)
         })
-        .map(|(_, full)| *full)
 }
 
 fn normalised(clause: &str) -> String {
@@ -440,15 +430,6 @@ fn commitment(words: &[String], raw: &[String]) -> Option<String> {
         .any(|word| word == "going" || word == "gonna");
     let named = raw[end + at].starts_with(char::is_uppercase);
     (is_commitment(rest, at) && !(planning && named)).then(|| rest[at].clone())
-}
-
-fn days_in_month(year: i64, month: i64) -> i64 {
-    let (next_year, next_month) = if month == 12 {
-        (year + 1, 1)
-    } else {
-        (year, month + 1)
-    };
-    days_from_civil(next_year, next_month, 1) - days_from_civil(year, month, 1)
 }
 
 fn date_on_or_after(today: i64, month: i64, day: i64, year: Option<i64>) -> Option<i64> {
@@ -686,7 +667,7 @@ fn date_for(
 
 fn promises_in(sentence: &str, typed_local: i64) -> Vec<(String, i64)> {
     let today = typed_local.div_euclid(DAY);
-    let minute = typed_local.rem_euclid(DAY) / 60;
+    let minute = typed_local.rem_euclid(DAY) / SECONDS_PER_MINUTE as i64;
     if !is_latin(sentence) {
         return Vec::new();
     }

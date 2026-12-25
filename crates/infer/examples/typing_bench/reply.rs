@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 use pith_core::{
-    Completer, Config, CueKind, FieldParts, FieldSnapshot, Primer, RawCue, Recalled, Surrounding,
-    build_reply, checked_reply,
+    Completer, Config, CueKind, FieldParts, FieldSnapshot, Primer, REPLY_LEAD, RawCue, Recalled,
+    Surrounding, build_reply, checked_reply,
 };
 use pith_infer::LlamaSession;
 
@@ -191,7 +191,6 @@ const MESSAGES: [Message; 30] = [
     message("zh", "输入消息", &[], "周末有空吗？一起吃饭吧。"),
 ];
 
-const LEAD: &str = "My reply to this message:";
 const NEUTRAL_LEAD: &str = "A short reply that only acknowledges the message and promises nothing:";
 
 const EXAMPLES: [(&str, &str); 3] = [
@@ -213,7 +212,7 @@ fn shaped(prompt: &str, variant: usize) -> String {
     let lead = if variant == 1 || variant == 3 {
         NEUTRAL_LEAD
     } else {
-        LEAD
+        REPLY_LEAD
     };
     let shots = if variant >= 2 {
         EXAMPLES
@@ -223,8 +222,12 @@ fn shaped(prompt: &str, variant: usize) -> String {
     } else {
         String::new()
     };
-    let body = match prompt.rfind(LEAD) {
-        Some(at) => format!("{}{lead}{}", &prompt[..at], &prompt[at + LEAD.len()..]),
+    let body = match prompt.rfind(REPLY_LEAD) {
+        Some(at) => format!(
+            "{}{lead}{}",
+            &prompt[..at],
+            &prompt[at + REPLY_LEAD.len()..]
+        ),
         None => prompt.to_string(),
     };
     format!("{shots}{body}")

@@ -1,3 +1,5 @@
+use crate::civil::WEEKDAYS;
+
 const VETO: &[&str] = &[
     "maybe",
     "perhaps",
@@ -196,13 +198,6 @@ const STOP: &[&str] = &[
 ];
 
 const SLOT_WORDS: &[&str] = &[
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-    "saturday",
-    "sunday",
     "january",
     "february",
     "march",
@@ -248,4 +243,5 @@ pub(super) fn is_anchor(word: &str) -> bool {
         && word.chars().all(char::is_alphabetic)
         && !STOP.contains(&word)
         && !SLOT_WORDS.contains(&word)
+        && !WEEKDAYS.iter().any(|day| day.name == word)
 }

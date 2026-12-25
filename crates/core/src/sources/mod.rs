@@ -9,12 +9,12 @@ mod store;
 use serde::{Deserialize, Serialize};
 
 use crate::Config;
-use crate::civil::civil_from_days;
+use crate::civil::{DAY, HOUR, MINUTE, civil_from_days};
 use crate::recent::{Window, looks_secret};
 
 pub use calendar::{Appointment, appointment_entry};
 pub use clock::Zone;
-pub use ics::{MAX_ICS_BYTES, read_calendar};
+pub use ics::{MAX_ICS_BYTES, calendar_too_large, read_calendar};
 pub use link::{Link, parse_link};
 pub use mail::{Letter, letter_entry};
 pub use mbox::{MAX_MBOX_BYTES, read_mbox};
@@ -28,7 +28,6 @@ pub const MAX_ENTRIES: usize = 400;
 pub const MAX_TITLE_CHARS: usize = 120;
 pub const MAX_TEXT_CHARS: usize = 700;
 pub const SNIPPETS_PER_ENTRY: usize = 3;
-const DAY: i64 = 24 * 60 * 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -226,5 +225,5 @@ pub(crate) fn day_label(local_secs: i64) -> String {
 
 pub(crate) fn clock_label(local_secs: i64) -> String {
     let secs = local_secs.rem_euclid(DAY);
-    format!("{:02}:{:02}", secs / 3600, secs % 3600 / 60)
+    format!("{:02}:{:02}", secs / HOUR, secs % HOUR / MINUTE)
 }

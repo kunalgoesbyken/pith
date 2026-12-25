@@ -34,5 +34,5 @@ pub fn sources() -> Result<Sources, String> {
 
 pub fn capture(inbox: &Inbox) -> Result<Capture, String> {
     let (wire, compositor) = wayland::connect(inbox).map_err(|error| error.to_string())?;
-    Ok(wayland::keys(&wire, &compositor))
+    Ok(wayland::keys(&wire, &compositor, None))
 }

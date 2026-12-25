@@ -12,7 +12,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 pub use pith_core::Rgb;
-use pith_core::{CHANNEL_MAX, Scheme, blend};
+use pith_core::{CHANNEL_MAX, INK, ORANGE, Scheme, blend};
 
 use crate::host::registry::{apps_use_dark_theme, system_uses_dark_theme};
 
@@ -53,10 +53,10 @@ pub struct Accent {
 
 impl Accent {
     const ORANGE: Self = Self {
-        base: Rgb(0xDD6528),
+        base: ORANGE,
         hover: Rgb(0xE4743A),
         pressed: Rgb(0xD4601F),
-        on: Rgb(0x1C1814),
+        on: INK,
     };
 
     fn highlight() -> Self {

@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::{Action, Engine, Phase};
+use crate::civil::SECONDS_PER_MINUTE;
 use crate::{AUTO_PAUSE_MINUTES, FieldSnapshot, PauseSpan};
 
 pub(super) const READ_TIME: Duration = Duration::from_millis(500);
@@ -41,7 +42,7 @@ impl Engine {
 
     pub fn lapse_pauses(&mut self, now: Instant) -> Vec<Action> {
         let mut out = Vec::new();
-        let hold = Duration::from_secs(u64::from(AUTO_PAUSE_MINUTES) * 60);
+        let hold = Duration::from_secs(u64::from(AUTO_PAUSE_MINUTES) * SECONDS_PER_MINUTE);
         if self.ignores.lapse(now, hold) {
             out.push(Action::AutoPaused(self.ignores.paused()));
             self.schedule(&mut out);

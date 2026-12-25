@@ -1,4 +1,6 @@
-use pith_core::{Length, MAX_GHOST_OPACITY, Setting, Suggestions, TabAccepts, TriggerMode};
+use pith_core::{
+    Length, MAX_GHOST_OPACITY, Setting, Suggestions, TabAccepts, TriggerMode, megabytes,
+};
 
 use pith_infer::speech_bytes;
 
@@ -9,8 +11,6 @@ use super::super::{DictationView, UiEvent};
 use super::{choice, notice, switch};
 use crate::ui::Tone;
 use crate::ui::number;
-
-const MEGABYTE: u64 = 1_000_000;
 
 fn frequency_label(level: Suggestions) -> &'static str {
     match level {
@@ -185,7 +185,7 @@ fn system_rows(model: &Model) -> Vec<Row> {
 fn dictation_caption() -> String {
     format!(
         "Hold the dictation key, speak, and let go: the words appear at the caret. English only, on this PC. Downloads a {} MB speech model once. The microphone is on only while you hold the key, and the sound is never saved.",
-        (speech_bytes() + MEGABYTE / 2) / MEGABYTE
+        megabytes(speech_bytes())
     )
 }
 

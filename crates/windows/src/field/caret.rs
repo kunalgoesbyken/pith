@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::ffi::c_void;
 
-use pith_core::{Rect, Rgb, SelectOutcome, TextStyle, normalize};
+use pith_core::{Rect, Rgb, SelectOutcome, TextStyle, fnv1a, normalize};
 use unicode_segmentation::UnicodeSegmentation;
 use windows::Win32::Foundation::{E_FAIL, HWND, POINT};
 use windows::Win32::Graphics::Gdi::MapWindowPoints;
@@ -20,8 +20,6 @@ use windows::core::{BOOL, Interface, Result};
 
 const POINTS_PER_INCH: f64 = 72.0;
 const UNITS_PER_CHARACTER: i32 = 16;
-const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-const FNV_PRIME: u64 = 0x100_0000_01b3;
 
 pub fn caret_range(element: &IUIAutomationElement) -> Result<IUIAutomationTextRange> {
     unsafe {
@@ -510,11 +508,10 @@ pub fn runtime_id(element: &IUIAutomationElement) -> u64 {
         let Ok(array) = element.GetRuntimeId() else {
             return 0;
         };
-        take_safe_array::<i32>(array)
-            .iter()
-            .flat_map(|value| value.to_le_bytes())
-            .fold(FNV_OFFSET, |hash, byte| {
-                (hash ^ u64::from(byte)).wrapping_mul(FNV_PRIME)
-            })
+        fnv1a(
+            take_safe_array::<i32>(array)
+                .iter()
+                .flat_map(|value| value.to_le_bytes()),
+        )
     }
 }

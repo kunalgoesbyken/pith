@@ -1,13 +1,14 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
+use crate::civil::SECONDS_PER_MINUTE;
+
 const MEGABYTE: u64 = 1_000_000;
 const PERMILLE: u128 = 1000;
 const MILLIS_PER_SECOND: u128 = 1000;
 const SPEED_WINDOW: Duration = Duration::from_secs(5);
 const MIN_SPEED_SPAN: Duration = Duration::from_millis(500);
 const MIN_UPDATE_GAP: Duration = Duration::from_millis(250);
-const SECONDS_PER_MINUTE: u64 = 60;
 const MINUTES_PER_HOUR: u64 = 60;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -17,7 +18,7 @@ pub struct Transfer {
     pub bytes_per_second: Option<u64>,
 }
 
-fn megabytes(bytes: u64) -> u64 {
+pub fn megabytes(bytes: u64) -> u64 {
     bytes.saturating_add(MEGABYTE / 2) / MEGABYTE
 }
 

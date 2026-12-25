@@ -1,4 +1,5 @@
-use pith_core::{AppCatalog, MemoryKind, Setting, matches_query};
+use pith_core::{AppCatalog, MEMORY_RETENTION_DAYS, MemoryKind, Setting, matches_query, megabytes};
+use pith_infer::embedder_bytes;
 
 use super::super::UiEvent;
 use super::super::action::Action;
@@ -7,14 +8,21 @@ use super::super::model::Model;
 use super::super::{ForgetSpan, MeaningView, MemoryLine};
 use super::privacy::event_row;
 use super::style::clipped;
-use super::{notice, switch};
+use super::{ROWS_PER_PAGE, notice, pager_row, switch};
 use crate::ui::Tone;
 
-const ROWS_PER_PAGE: usize = 6;
+fn use_caption() -> String {
+    format!(
+        "Remembers sentences you write and short notes from windows you use, for {MEMORY_RETENTION_DAYS} days. Encrypted to your Windows account. Other programs running as you could still read it. Never sent anywhere."
+    )
+}
 
-const USE: &str = "Remembers sentences you write and short notes from windows you use, for 30 days. Encrypted to your Windows account. Other programs running as you could still read it. Never sent anywhere.";
-
-const MEANING: &str = "Also finds notes that mean the same with different words. Downloads a 31 MB model once and works on English text. Without it, search uses words only.";
+fn meaning_caption() -> String {
+    format!(
+        "Also finds notes that mean the same with different words. Downloads a {} MB model once and works on English text. Without it, search uses words only.",
+        megabytes(embedder_bytes())
+    )
+}
 
 const EXPORT: &str = "Saves every item as a JSON file. The file is plain text, not encrypted, so anyone who opens it can read it.";
 
@@ -27,7 +35,7 @@ const EMPTY: &str = "Sentences you write and notes from windows you use appear h
 fn meaning_rows(model: &Model) -> Vec<Row> {
     let mut rows = vec![
         Row::titled("Search by meaning")
-            .caption(MEANING)
+            .caption(&meaning_caption())
             .control(switch(
                 "Search by meaning",
                 model.config.memory_meaning,
@@ -88,16 +96,6 @@ fn line_row(apps: &AppCatalog, line: &MemoryLine) -> Row {
         .buttons(vec![delete, window])
 }
 
-fn pager_row(page: usize, pages: usize) -> Row {
-    let turn = |label: &str, target: usize, enabled: bool| {
-        Item::button(label, Tone::Standard, Action::ListPage(target)).enabled(enabled)
-    };
-    Row::titled(&format!("Page {} of {pages}", page + 1)).buttons(vec![
-        turn("Previous", page.saturating_sub(1), page > 0),
-        turn("Next", page + 1, page + 1 < pages),
-    ])
-}
-
 fn searching(model: &Model) -> bool {
     model.memory_query.split_whitespace().next().is_some()
 }
@@ -154,7 +152,7 @@ fn remembered_rows(model: &Model) -> Vec<Row> {
 pub fn build(model: &Model, sheet: &mut Sheet) {
     let mut switches = vec![
         Row::titled("Remember what I write and work on")
-            .caption(USE)
+            .caption(&use_caption())
             .control(switch(
                 "Remember what I write and work on",
                 model.config.long_memory,

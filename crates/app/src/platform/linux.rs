@@ -1,33 +1,21 @@
-use std::path::PathBuf;
 use std::process::ExitCode;
 
-use pith_core::{Config, Diagnostics, init_log, log, log_panics};
+use pith_core::{init_log, log, log_panics};
 use pith_linux::{
     APPS, Autostart, Consent, Options, hardware, install_gnome_extension, notify_blocking, os_name,
     run, single_instance, unsupported_session,
 };
-use pith_shell::{Inbound, Inbox, Start};
+use pith_shell::Inbox;
 
 use crate::e2e_flags;
-use crate::setup::{Cli, Extra, Paths, Roots, WorkerMessage, load_config, recommend, spawn_worker};
+use crate::setup::unix::{self, inbound};
+use crate::setup::{Cli, Extra, Paths, Roots, load_config, recommend, spawn_worker};
 
 const ALLOW_ACCESSIBILITY: &str = "--allow-accessibility";
-const OPEN_SETTINGS: &str = "--settings";
-const DIAGNOSTICS: &str = "--diagnostics";
 const INSTALL_GNOME_EXTENSION: &str = "--install-gnome-extension";
-const HOME_VARIABLE: &str = "HOME";
-const NOT_CHECKED: &str = "not checked (run from the command line)";
 const FLAGS: &[Extra] = &[
     Extra {
         name: ALLOW_ACCESSIBILITY,
-        takes_value: false,
-    },
-    Extra {
-        name: OPEN_SETTINGS,
-        takes_value: false,
-    },
-    Extra {
-        name: DIAGNOSTICS,
         takes_value: false,
     },
     Extra {
@@ -48,35 +36,6 @@ fn autostart(cli: &Cli) -> Option<Autostart> {
     Some(autostart)
 }
 
-fn diagnostics() -> Result<(), String> {
-    let roots = Roots::resolve(|_| false)?;
-    let paths = Paths::of(&roots);
-    let (config, status) = match Config::peek(&paths.config, &APPS) {
-        Ok(config) => (config, NOT_CHECKED.to_string()),
-        Err(_) => (
-            Config::with_apps(&APPS),
-            format!("{NOT_CHECKED}; config.toml has an error, defaults shown"),
-        ),
-    };
-    let private: Vec<PathBuf> = std::env::var_os(HOME_VARIABLE)
-        .map(PathBuf::from)
-        .into_iter()
-        .chain([roots.data.clone(), paths.config.clone()])
-        .collect();
-    let report = Diagnostics {
-        os: &os_name(),
-        status: &status,
-        why: None,
-        config: &config,
-        recommended: hardware().recommended_model(),
-        log: Some(&paths.log),
-        private: &private,
-    }
-    .report();
-    print!("{report}");
-    Ok(())
-}
-
 fn gnome_extension() -> Result<(), String> {
     let roots = Roots::resolve(|_| false)?;
     init_log(&Paths::of(&roots).log);
@@ -87,9 +46,9 @@ fn gnome_extension() -> Result<(), String> {
 
 fn start() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
-    let cli = Cli::parse(&args, &[FLAGS, e2e_flags::FLAGS])?;
-    if cli.has(DIAGNOSTICS) {
-        return diagnostics();
+    let cli = Cli::parse(&args, &[unix::FLAGS, FLAGS, e2e_flags::FLAGS])?;
+    if cli.has(unix::DIAGNOSTICS) {
+        return unix::diagnostics(&APPS, &os_name(), hardware().recommended_model());
     }
     if cli.has(INSTALL_GNOME_EXTENSION) {
         return gnome_extension();
@@ -128,24 +87,10 @@ fn start() -> Result<(), String> {
     } else {
         autostart(&cli)
     };
-    options.start = if cli.has(OPEN_SETTINGS) {
-        Start::Home
-    } else if paths.onboarded.exists() {
-        Start::Tray
-    } else {
-        Start::Welcome(paths.onboarded.clone())
-    };
+    options.start = unix::start_view(&cli, &paths);
     let events = inbox.clone();
     let worker = spawn_worker(&config, recommended, roots.folders(), move |message| {
-        events.post(match message {
-            WorkerMessage::Preparing(stage) => Inbound::Preparing(stage),
-            WorkerMessage::Ready(status) => Inbound::Ready(
-                status
-                    .map(|ready| ready.name)
-                    .map_err(|failure| failure.message),
-            ),
-            WorkerMessage::Done(generation, result) => Inbound::Done(generation, result),
-        });
+        events.post(inbound(message));
     });
     log("pith starting");
     run(config, Box::new(worker), inbox, receiver, options).map_err(|error| error.to_string())

@@ -11,6 +11,8 @@ use crate::fault::Fault;
 use render::{Subject, render};
 use typeset::{Font, Typesetter};
 
+pub const DARK_BACKGROUND: Rgb = Rgb(0x1E_1E1E);
+
 #[derive(Clone, Copy, Debug)]
 pub struct Monitor {
     pub work: Rect,

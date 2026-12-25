@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use pith_core::{Chord, KeyAction, Keymap, PressQueue, log_once};
+use pith_core::{Chord, KeyAction, Keymap, PressQueue, key_wait, log_once};
 use windows::Win32::Foundation::HWND;
 
 use super::{App, TIMER_KEYS, TIMER_REARM};
@@ -8,9 +8,6 @@ use crate::input::hold::{self, Token};
 use crate::input::keys::{Binding, Hotkeys, Keys, replay, send_tab_instead, virtual_key};
 
 const REARM_MS: u32 = 60;
-const KEYS_WAIT_MS: u32 = 400;
-const KEYS_WAIT_MAX_MS: u32 = 1000;
-const READS_TO_WAIT: u32 = 3;
 const NOT_PASSED: &str = "could not pass a key to the app, which may be running as administrator";
 
 fn keeps_keys_in_order(action: KeyAction) -> bool {
@@ -187,9 +184,7 @@ impl App {
     }
 
     fn keys_wait_ms(&self) -> u32 {
-        let read = u32::try_from(self.reader.read_ms()).unwrap_or(u32::MAX);
-        read.saturating_mul(READS_TO_WAIT)
-            .clamp(KEYS_WAIT_MS, KEYS_WAIT_MAX_MS)
+        u32::try_from(key_wait(self.reader.read_ms()).as_millis()).unwrap_or(u32::MAX)
     }
 
     pub(super) fn keys_unanswered(&mut self) {

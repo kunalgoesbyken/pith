@@ -12,7 +12,6 @@ use crate::host::vault::DpapiVault;
 use crate::settings::{SourceLine, SourcesView};
 use crate::sources::{self as fetch, Gateway, Live, Pull};
 
-const SOURCES_FILE: &str = "sources.bin";
 const CALENDAR_EVERY: Duration = Duration::from_secs(30 * 60);
 const MAIL_EVERY: Duration = Duration::from_secs(15 * 60);
 const RETRY_AFTER: Duration = Duration::from_secs(5 * 60);
@@ -81,7 +80,7 @@ fn flag(config: &pith_core::Config, kind: SourceKind) -> bool {
 impl Linked {
     pub fn open(data_dir: Option<&Path>, gateway: Option<Arc<dyn Gateway>>) -> Self {
         let store = StoreSlot::open(
-            data_dir.map(|dir| dir.join(SOURCES_FILE)),
+            data_dir.map(|dir| dir.join(SourceStore::FILE)),
             "connected sources",
             open_store,
         );

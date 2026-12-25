@@ -1,3 +1,5 @@
+pub use pith_core::ISSUES;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Global {
     pub interface: String,
@@ -21,8 +23,6 @@ pub fn unmet<'a>(globals: &[Global], requirements: &'a [Requirement]) -> Vec<&'a
         })
         .collect()
 }
-
-pub const ISSUES: &str = "https://github.com/kunalgoesbyken/pith/issues";
 
 pub fn refusal(compositor: &str, unmet: &[&Requirement]) -> Option<String> {
     if unmet.is_empty() {

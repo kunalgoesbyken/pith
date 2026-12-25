@@ -2,6 +2,7 @@
 import Article from '../layouts/Article.astro';
 import { links, smartAppControl } from '../content/links';
 import { linuxDesktops } from '../content/linux';
+import { models } from '../content/models';
 
 const title = 'AI autocomplete for Windows that runs offline | Pith';
 const description = 'Pith adds AI autocomplete to Windows apps. A small model on your CPU shows the rest of your sentence in grey. Free, open source, nothing leaves your PC.';
@@ -14,12 +15,14 @@ const faq = [
   { q: 'Does it work on Linux?', a: `There is an experimental build. It runs on ${linuxDesktops}. On GNOME it needs a small extension that Pith installs when you ask it to.` },
 ];
 
-const models = [
-  ['Granite 4.0 350M', 'IBM', '237 MB', '~430 MB', '30 / 53 ms', 'Very fast'],
-  ['Qwen3 0.6B', 'Alibaba Qwen', '397 MB', '~590 MB', '44 / 74 ms', 'Very fast'],
-  ['Qwen3 1.7B', 'Alibaba Qwen', '1107 MB', '~1270 MB', '98 / 184 ms', 'Fast'],
-  ['Qwen3.5 2B', 'Alibaba Qwen', '1274 MB', '~1910 MB', '162 / 228 ms', 'Moderate'],
-];
+const rows = models.map((model) => [
+  model.name,
+  model.maker,
+  `${model.downloadMb} MB`,
+  `~${model.memoryMb} MB`,
+  `${model.keystrokeMs} / ${model.p90Ms} ms`,
+  model.speed,
+]);
 ---
 
 <Article title={title} description={description} faq={faq}>
@@ -67,7 +70,7 @@ const models = [
         <tr><th scope="col">Model</th><th scope="col">Made by</th><th scope="col">Download</th><th scope="col">Memory</th><th scope="col">Median / p90 per keystroke</th><th scope="col">Speed in Settings</th></tr>
       </thead>
       <tbody>
-        {models.map(([name, maker, size, memory, latency, speed]) => (
+        {rows.map(([name, maker, size, memory, latency, speed]) => (
           <tr><th scope="row">{name}</th><td data-label="Made by">{maker}</td><td class="num" data-label="Download">{size}</td><td class="num" data-label="Memory">{memory}</td><td class="num" data-label="Median / p90 per keystroke">{latency}</td><td data-label="Speed in Settings">{speed}</td></tr>
         ))}
       </tbody>

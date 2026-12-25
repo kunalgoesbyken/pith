@@ -2,7 +2,7 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
-use pith_core::{Link, MAX_ICS_BYTES, Zone, parse_link, read_calendar};
+use pith_core::{Link, MAX_ICS_BYTES, Zone, calendar_too_large, parse_link, read_calendar};
 use pith_infer::Feed;
 
 use super::{Gateway, Pull};
@@ -11,7 +11,6 @@ const MAX_FILES: usize = 200;
 const NO_LINK: &str = "Choose a calendar file or paste a private calendar link.";
 const NOT_FOUND: &str = "Pith could not find that calendar file.";
 const UNREADABLE: &str = "Pith could not read that calendar file.";
-const TOO_LARGE: &str = "The calendar is larger than 16 MB, so Pith did not read it.";
 
 fn read_file(path: &Path, budget: &mut usize) -> Result<String, String> {
     let file = File::open(path).map_err(|_| NOT_FOUND.to_string())?;
@@ -20,7 +19,7 @@ fn read_file(path: &Path, budget: &mut usize) -> Result<String, String> {
         .read_to_end(&mut bytes)
         .map_err(|_| UNREADABLE.to_string())?;
     if bytes.len() > *budget {
-        return Err(TOO_LARGE.to_string());
+        return Err(calendar_too_large());
     }
     *budget -= bytes.len();
     Ok(String::from_utf8_lossy(&bytes).into_owned())

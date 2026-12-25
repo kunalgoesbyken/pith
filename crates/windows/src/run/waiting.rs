@@ -7,7 +7,6 @@ use super::store_slot::StoreSlot;
 use crate::host::vault::DpapiVault;
 use crate::sources::{now, zone};
 
-const WAITING_FILE: &str = "waiting.bin";
 const NOT_SAVED: &str = "Pith could not remember that.";
 
 pub struct Waiting {
@@ -26,7 +25,7 @@ impl Waiting {
     pub fn open(data_dir: Option<&Path>) -> Self {
         Self {
             store: StoreSlot::open(
-                data_dir.map(|dir| dir.join(WAITING_FILE)),
+                data_dir.map(|dir| dir.join(WaitingStore::FILE)),
                 "waiting list",
                 open_store,
             ),

@@ -1,9 +1,10 @@
 use super::clock::Zone;
 use super::mail::{Letter, letter_entry};
 use super::{DAY, Entry, Kind, MAIL_DAYS, MONTHS};
-use crate::civil::days_from_civil;
+use crate::civil::{HOUR, MINUTE, days_from_civil};
+use crate::files::MIB;
 
-pub const MAX_MBOX_BYTES: usize = 2 * 1024 * 1024;
+pub const MAX_MBOX_BYTES: usize = 2 * MIB;
 const MAX_MESSAGES: usize = 300;
 const MAX_HEADER_BYTES: usize = 64 * 1024;
 const MAX_ENCODED_WORD: usize = 256;
@@ -210,7 +211,7 @@ fn date_of(value: &str) -> Option<i64> {
         [sign @ (b'+' | b'-'), rest @ ..] if rest.len() == 4 && zone.is_ascii() => {
             let hours: i64 = zone[1..3].parse().ok()?;
             let minutes: i64 = zone[3..5].parse().ok()?;
-            let seconds = hours * 3600 + minutes * 60;
+            let seconds = hours * HOUR + minutes * MINUTE;
             if *sign == b'-' { -seconds } else { seconds }
         }
         _ => 0,
@@ -224,7 +225,7 @@ fn date_of(value: &str) -> Option<i64> {
         return None;
     }
     Some(
-        days_from_civil(year, month, day) * DAY + hour * 3600 + minute * 60 + second.min(59)
+        days_from_civil(year, month, day) * DAY + hour * HOUR + minute * MINUTE + second.min(59)
             - shift,
     )
 }

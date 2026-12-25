@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::context::typed::TypedRun;
 use crate::recent::may_keep;
+use crate::text::NAME_JOINERS;
 use crate::{Config, FieldSnapshot};
 
 const CLOSINGS: &[&str] = &[
@@ -53,11 +54,10 @@ const LABEL: &str = "Sign-off: ";
 const QUOTES: [char; 4] = ['"', '\'', '\u{201c}', '\u{201d}'];
 const MAX_NAME_WORDS: usize = 3;
 const MAX_NAME_CHARS: usize = 40;
-const NAME_JOINERS: [char; 4] = ['.', '-', '\'', '\u{2019}'];
 const STOP: char = '.';
 const MIN_STOPPED_WORD_CHARS: usize = 2;
 const TYPED_TAIL_CHARS: usize = 200;
-const NOTICE_AFTER: u32 = 3;
+pub const NOTICE_AFTER: u32 = 3;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SignOff {
@@ -83,7 +83,7 @@ fn is_name_word(word: &str) -> bool {
     chars
         .next()
         .is_some_and(|first| first.is_alphabetic() && !first.is_lowercase())
-        && chars.all(|c| c.is_alphabetic() || NAME_JOINERS.contains(&c))
+        && chars.all(|c| c.is_alphabetic() || c == STOP || NAME_JOINERS.contains(&c))
 }
 
 fn without_stop(name: &str) -> &str {

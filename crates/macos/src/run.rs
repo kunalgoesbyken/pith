@@ -8,6 +8,7 @@ use pith_shell::macos::APPS;
 use pith_shell::{
     Capture, Current, Fault, Geometry, Held, Host, Inbound, Inbox, Inference, InsertPolicy,
     LaunchAgent, Options, Overlay, PollingFields, Ports, Start, forward_signals, run as run_shell,
+    unsupported_notice,
 };
 
 use crate::ax::Ax;
@@ -19,7 +20,6 @@ use crate::paste::MacPaster;
 use crate::permission::{self, Problem};
 use crate::screens;
 use crate::tray::{self, MacTray};
-use crate::unsupported;
 
 const TRAY_PLACE: &str = "menu bar";
 const ACCESSIBILITY_NOTICE: &str = "Pith needs Accessibility access. Allow it in System Settings, Privacy & Security, Accessibility.";
@@ -90,7 +90,7 @@ pub fn run(
         Standing::Stale => permission::raise(Problem::Stale),
         Standing::Revoked => permission::raise(Problem::Revoked),
     }
-    if let Some(text) = unsupported::notice(&config) {
+    if let Some(text) = unsupported_notice(&config, "macOS") {
         MacosHost.notify(text);
     }
     let geometry = Geometry::default();

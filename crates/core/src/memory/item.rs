@@ -2,11 +2,8 @@ use serde::{Deserialize, Serialize};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::Config;
+use crate::civil::{SECONDS_PER_DAY, SECONDS_PER_HOUR, SECONDS_PER_MINUTE};
 use crate::files::FUTURE_SLACK;
-
-const MINUTE: u64 = 60;
-const HOUR: u64 = 60 * MINUTE;
-const DAY: u64 = 24 * HOUR;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -89,11 +86,11 @@ pub fn age_text(now: u64, at: u64) -> String {
         }
     };
     match seconds {
-        s if s < MINUTE => "just now".to_string(),
-        s if s < HOUR => plural(s / MINUTE, "minute"),
-        s if s < DAY => plural(s / HOUR, "hour"),
-        s if s < 2 * DAY => "yesterday".to_string(),
-        s => plural(s / DAY, "day"),
+        s if s < SECONDS_PER_MINUTE => "just now".to_string(),
+        s if s < SECONDS_PER_HOUR => plural(s / SECONDS_PER_MINUTE, "minute"),
+        s if s < SECONDS_PER_DAY => plural(s / SECONDS_PER_HOUR, "hour"),
+        s if s < 2 * SECONDS_PER_DAY => "yesterday".to_string(),
+        s => plural(s / SECONDS_PER_DAY, "day"),
     }
 }
 

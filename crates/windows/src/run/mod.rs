@@ -26,9 +26,9 @@ use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use pith_core::{
-    CRASH_NOTICE, Config, Engine, Event, ModelPreset, Observer, PAUSE_FILE, PAUSE_KEPT_NOTICE,
-    Preferences, RUNNING_MARKER, TrayCommand, UpdateWatch, begin_run, end_run, set_aside_notice,
-    take_set_aside,
+    CRASH_NOTICE, Config, Engine, Event, LANDING_GRACE, ModelPreset, Observer, PAUSE_FILE,
+    PAUSE_KEPT_NOTICE, Preferences, RUNNING_MARKER, TrayCommand, UpdateWatch, begin_run, end_run,
+    set_aside_notice, take_set_aside,
 };
 use pith_infer::{Folders, Updater, Worker};
 use windows::Win32::Foundation::HWND;
@@ -73,7 +73,8 @@ const TIMER_DICTATE_IDLE: usize = 6;
 const TIMER_ASK_FOCUS: usize = 7;
 const TIMER_KEYS: usize = 8;
 const TIMER_LANDING: usize = 9;
-const LANDING_CHECK_MS: u32 = 1600;
+const LANDING_SLACK_MS: u32 = 100;
+const LANDING_CHECK_MS: u32 = LANDING_GRACE.as_millis() as u32 + LANDING_SLACK_MS;
 const MIN_POLL_MS: u32 = 16;
 
 pub enum InsertMode {

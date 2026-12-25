@@ -8,7 +8,7 @@ use std::sync::{Mutex, PoisonError};
 use pith_core::{Config, ModelPreset, log};
 use pith_shell::{
     Current, Fault, Held, Inbound, Inbox, Inference, Ports, Quit, Reading, Report, TrayPanel,
-    forward_signals,
+    forward_signals, unsupported_notice,
 };
 
 use crate::accessibility::{Consent, Reader};
@@ -142,10 +142,13 @@ pub fn run(
     let held = Held::default();
     let current = Current::default();
     let backend = if wayland_socket() {
-        wayland::backend(&inbox, &config)?
+        wayland::backend(&inbox, &config, options.data_dir.as_deref())?
     } else {
         x11::backend(&inbox, &config, &held, &current)?
     };
+    if let Some(text) = unsupported_notice(&config, "Linux") {
+        notify(text);
+    }
     let quit = Quit::default();
     forward_signals(&inbox, Some(&quit))?;
     let reports = inbox.clone();

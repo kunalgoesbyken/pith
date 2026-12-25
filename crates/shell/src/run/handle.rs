@@ -1,10 +1,10 @@
 use pith_core::{
-    Completion, Event, FieldSnapshot, MODEL_READY_NOTICE, Model, Rect, log, model_failed_notice,
+    Completion, Event, FieldSnapshot, MODEL_READY_NOTICE, Model, Rect, SHELL_HOLD_LIMIT, log,
+    model_failed_notice,
 };
 use pith_infer::Stage;
 
 use super::App;
-use super::keyboard::HOLD_LIMIT;
 use crate::fault::Fault;
 use crate::field::{InsertError, Inserted, Reading, Report, Target};
 use crate::host::TrayPanel;
@@ -70,7 +70,7 @@ impl App {
         if failed {
             self.dispatch(Event::InsertFailed);
         }
-        if !self.effects.inserting(HOLD_LIMIT) {
+        if !self.effects.inserting(SHELL_HOLD_LIMIT) {
             self.keyboard.let_go();
             if !self.keyboard.is_waiting() {
                 self.timers.clear_key_deadline();

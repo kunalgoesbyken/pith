@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
 use pith_core::{
-    Action, AppText, Attribution, CompletionRequest, Glimpse, Primer, Recalled, Setting,
-    build_reply, estimate_tokens,
+    Action, AppText, Attribution, CompletionRequest, Glimpse, Primer, REPLY_LEAD, Recalled,
+    Setting, build_reply, estimate_tokens,
 };
 use pith_windows::{Inbound, KeyAction, UiEvent};
 use windows::Win32::Foundation::{HWND, LPARAM};
@@ -26,7 +26,6 @@ const RECENT_TEXT: &str =
     "Offsite kickoff on Thursday 14 March at 3 pm in Room B with the whole team.";
 const MEMORY_TEXT: &str =
     "Priya will ask her manager about the offsite kickoff time and room before Friday.";
-const LEAD: &str = "My reply to this message:";
 const ASK_ATTEMPTS: usize = 3;
 const ASK_WAIT: Duration = Duration::from_secs(4);
 
@@ -147,7 +146,7 @@ pub(crate) fn reply_uses_recall(rig: &mut Rig) {
     let none = ask(rig, "");
     rig.check(
         "reply recall: with nothing kept, the reply prompt is the same as before",
-        !plain.is_empty() && prompt(&none) == plain && plain.contains(LEAD),
+        !plain.is_empty() && prompt(&none) == plain && plain.contains(REPLY_LEAD),
         format!("{plain:?} / {:?}", prompt(&none)),
     );
     about(rig, &plain);
@@ -173,7 +172,7 @@ fn about(rig: &mut Rig, plain: &str) {
         "reply recall about: a matching About you fact is in the reply prompt, others are not",
         prompt(&used).contains("My manager is Priya Nair")
             && !prompt(&used).contains("Bengaluru")
-            && prompt(&used).contains(LEAD),
+            && prompt(&used).contains(REPLY_LEAD),
         format!("{:?}", prompt(&used)),
     );
     rig.check(
@@ -259,7 +258,7 @@ fn recent(rig: &mut Rig, plain: &str) {
     let used = ask(rig, "Thursday 14 March at 3 pm works for me.");
     rig.check(
         "reply recall recent: matching Recent work is in the reply prompt",
-        prompt(&used).contains("Thursday 14 March") && prompt(&used).contains(LEAD),
+        prompt(&used).contains("Thursday 14 March") && prompt(&used).contains(REPLY_LEAD),
         format!("{:?}", prompt(&used)),
     );
     rig.check(
@@ -287,7 +286,7 @@ fn memory(rig: &mut Rig, app: &str, plain: &str) {
     let used = ask(rig, "");
     rig.check(
         "reply recall memory: a matching Memory sentence is in the reply prompt",
-        prompt(&used).contains("Priya will ask her manager") && prompt(&used).contains(LEAD),
+        prompt(&used).contains("Priya will ask her manager") && prompt(&used).contains(REPLY_LEAD),
         format!("{:?}", prompt(&used)),
     );
     rig.apply(Setting::MemoryUnuse(app.to_string()));

@@ -16,7 +16,6 @@ use crate::host::clock::local_time;
 use crate::host::vault::DpapiVault;
 use crate::settings::{ForgetSpan, MeaningView, MemoryLine, MemoryView};
 
-const MEMORY_FILE: &str = "memory.bin";
 const HOUR: Duration = Duration::from_secs(60 * 60);
 const SAVE_EVERY: Duration = Duration::from_secs(120);
 const AGES_EVERY: Duration = Duration::from_secs(30);
@@ -57,7 +56,7 @@ impl Memories {
 
     pub fn open(data_dir: Option<&Path>) -> Self {
         let store = StoreSlot::open(
-            data_dir.map(|dir| dir.join(MEMORY_FILE)),
+            data_dir.map(|dir| dir.join(MemoryStore::FILE)),
             "memory",
             open_store,
         );

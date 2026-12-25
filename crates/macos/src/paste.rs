@@ -5,13 +5,15 @@ use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{NSPasteboard, NSPasteboardItem, NSPasteboardTypeString, NSPasteboardWriting};
 use objc2_foundation::{NSArray, NSData, NSString};
 use pith_core::{Chord, Key, log};
-use pith_shell::{Current, Inbound, Inbox, Layout, PasteTarget, Paster, Target};
+use pith_shell::{
+    Current, Inbound, Inbox, Layout, PASTE_FOCUS_MOVED, PASTE_FOCUS_SETTLE, PasteTarget, Paster,
+    Target,
+};
 
 use crate::events::press;
 use crate::keyboard::SystemLayout;
 
 const TRANSIENT_TYPE: &str = "org.nspasteboard.TransientType";
-const FOCUS_SETTLE: Duration = Duration::from_millis(150);
 const RESTORE_AFTER: Duration = Duration::from_millis(300);
 
 type Saved = Vec<Vec<(Retained<NSString>, Retained<NSData>)>>;
@@ -111,9 +113,9 @@ impl Paster for MacPaster {
                 inbox.post(Inbound::Unpasted);
                 return;
             };
-            std::thread::sleep(FOCUS_SETTLE);
+            std::thread::sleep(PASTE_FOCUS_SETTLE);
             if current.get().as_ref() != Some(&target) {
-                log("the focus moved before the paste, nothing was pasted");
+                log(PASTE_FOCUS_MOVED);
                 inbox.post(Inbound::Unpasted);
                 return;
             }

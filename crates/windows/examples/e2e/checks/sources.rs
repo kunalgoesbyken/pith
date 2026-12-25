@@ -1448,7 +1448,7 @@ pub(crate) fn connected_sources(rig: &mut Rig) {
     let dir: PathBuf = rig.out_dir.join("sources-fixture");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create the sources fixture folder");
-    let store = rig.data_dir.join("sources.bin");
+    let store = rig.data_dir.join(SourceStore::FILE);
     link_rows(rig);
     calendar_rows(rig, &dir, &store);
     matching_rows(rig, &store);

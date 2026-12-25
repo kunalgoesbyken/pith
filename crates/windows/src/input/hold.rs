@@ -4,7 +4,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use pith_core::log_once;
+use pith_core::{WINDOWS_HOLD_CEILING, WINDOWS_HOLD_LIMIT, log_once};
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{
@@ -25,8 +25,6 @@ use super::keys::{deselect, is_down};
 
 pub const MARK: usize = 0x5049_5448;
 
-const HOLD_LIMIT: Duration = Duration::from_millis(1000);
-const HOLD_CEILING: Duration = Duration::from_millis(3000);
 const FLUSH_GRACE: Duration = Duration::from_millis(250);
 const INSTALL_WAIT: Duration = Duration::from_millis(100);
 const START_WAIT: Duration = Duration::from_secs(2);
@@ -258,7 +256,7 @@ fn note_accept(state: &mut State, key: u16) {
 
 fn extend(key: u16) {
     if let Ok(mut state) = STATE.lock() {
-        let renewed = Instant::now() + HOLD_LIMIT;
+        let renewed = Instant::now() + WINDOWS_HOLD_LIMIT;
         state.deadline = Some(
             state
                 .ceiling
@@ -282,8 +280,8 @@ fn install(hook: &mut Option<HHOOK>, key: u16) {
                 let now = Instant::now();
                 state.events.clear();
                 state.accepting.clear();
-                state.deadline = Some(now + HOLD_LIMIT);
-                state.ceiling = Some(now + HOLD_CEILING);
+                state.deadline = Some(now + WINDOWS_HOLD_LIMIT);
+                state.ceiling = Some(now + WINDOWS_HOLD_CEILING);
                 state.swallowing = true;
                 note_accept(&mut state, key);
             }

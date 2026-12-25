@@ -1,4 +1,4 @@
-use pith_core::{MAX_LINE_CHARS, MAX_LINES, Setting, SignOff, Tidied};
+use pith_core::{MAX_LINE_CHARS, MAX_LINES, NOTICE_AFTER, Setting, SignOff, Tidied};
 
 use super::super::UiEvent;
 use super::super::action::Action;
@@ -15,7 +15,11 @@ const FACTS: &str = "One fact per line, like your name, your role, people you wr
 
 const PASTE: &str = "Ask ChatGPT or Claude: List every memory you have stored about me. Paste the answer here. You see every line before anything is saved.";
 
-const NOTICED: &str = "If you end three messages with the same closing and name, Pith offers to keep it. Pith only looks at what you type, only while this is on, and saves nothing unless you press Keep.";
+fn noticed_caption() -> String {
+    format!(
+        "If you end {NOTICE_AFTER} messages with the same closing and name, Pith offers to keep it. Pith only looks at what you type, only while this is on, and saves nothing unless you press Keep."
+    )
+}
 
 const FACT_ROWS: i32 = 6;
 const PASTE_ROWS: i32 = 4;
@@ -123,7 +127,7 @@ fn noticed_row(line: &str) -> Option<Row> {
 fn noticed_rows(lines: &[String]) -> Vec<Row> {
     let rows: Vec<Row> = lines.iter().filter_map(|line| noticed_row(line)).collect();
     if rows.is_empty() {
-        return vec![Row::titled("Nothing yet").caption(NOTICED)];
+        return vec![Row::titled("Nothing yet").caption(&noticed_caption())];
     }
     rows
 }

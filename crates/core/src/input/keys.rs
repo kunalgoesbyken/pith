@@ -1,9 +1,22 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::chord::{Chord, Key};
 use crate::config::Keymap;
 use crate::engine::{Engine, Event};
 use crate::log::log;
+
+const KEY_WAIT_FLOOR: Duration = Duration::from_millis(400);
+const KEY_WAIT_LIMIT: Duration = Duration::from_millis(1000);
+const READS_TO_WAIT: u32 = 3;
+pub const SHELL_HOLD_LIMIT: Duration = Duration::from_millis(600);
+pub const WINDOWS_HOLD_LIMIT: Duration = Duration::from_millis(1000);
+pub const WINDOWS_HOLD_CEILING: Duration = Duration::from_millis(3000);
+
+pub fn key_wait(read_ms: u64) -> Duration {
+    Duration::from_millis(read_ms)
+        .saturating_mul(READS_TO_WAIT)
+        .clamp(KEY_WAIT_FLOOR, KEY_WAIT_LIMIT)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyAction {

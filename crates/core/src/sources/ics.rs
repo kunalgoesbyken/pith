@@ -7,10 +7,12 @@ use zones::Zones;
 use super::calendar::{Appointment, appointment_entry};
 use super::clock::Zone;
 use super::{CALENDAR_AHEAD_DAYS, CALENDAR_BACK_DAYS, DAY, Entry, Kind, MAX_ENTRIES, weekday};
-use crate::civil::{civil_from_days, days_from_civil};
+use crate::civil::{HOUR, MINUTE, civil_from_days, days_from_civil, days_in_month};
+use crate::files::{MIB, too_large};
 use crate::log::log;
 
-pub const MAX_ICS_BYTES: usize = 16 * 1024 * 1024;
+pub const MAX_ICS_BYTES: usize = 16 * MIB;
+const CALENDAR_FILE: &str = "The calendar file";
 const MAX_LINE: usize = 8 * 1024;
 const MAX_STEPS: u64 = 2_000_000;
 const MAX_EVENT_STEPS: u64 = 50_000;
@@ -45,15 +47,6 @@ impl Stamp {
         } else {
             self.secs == start
         }
-    }
-}
-
-fn days_in_month(year: i64, month: i64) -> i64 {
-    match month {
-        2 if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
     }
 }
 
@@ -103,7 +96,7 @@ fn instant(value: &str) -> Option<Stamp> {
         return None;
     }
     Some(Stamp {
-        secs: midnight + hour * 3600 + minute * 60 + second.min(59),
+        secs: midnight + hour * HOUR + minute * MINUTE + second.min(59),
         all_day: false,
         clock: if utc { Clock::Utc } else { Clock::Floating },
     })
@@ -144,8 +137,8 @@ fn duration(value: &str) -> Option<i64> {
             }
             'W' => WEEK * DAY,
             'D' => DAY,
-            'H' if in_time => 3600,
-            'M' if in_time => 60,
+            'H' if in_time => HOUR,
+            'M' if in_time => MINUTE,
             'S' if in_time => 1,
             _ => return None,
         };
@@ -803,9 +796,13 @@ fn unfolded(text: &str, mut each: impl FnMut(&str) -> Result<(), String>) -> Res
     each(&line)
 }
 
+pub fn calendar_too_large() -> String {
+    too_large(CALENDAR_FILE, MAX_ICS_BYTES)
+}
+
 pub fn read_calendar(text: &str, now: i64, zone: Zone<'_>) -> Result<Vec<Entry>, String> {
     if text.len() > MAX_ICS_BYTES {
-        return Err("The calendar file is larger than 16 MB, so Pith did not read it.".into());
+        return Err(calendar_too_large());
     }
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let local = zone.to_local(now);

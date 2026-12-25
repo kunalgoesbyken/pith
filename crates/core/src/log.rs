@@ -19,6 +19,7 @@ static PATH: OnceLock<PathBuf> = OnceLock::new();
 static SEEN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 static NOTES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static ON_PANIC: OnceLock<fn()> = OnceLock::new();
+pub const LOG_FILE: &str = "pith.log";
 const MAX_DISTINCT_LINES: usize = 256;
 const MAX_APP_NOTES: usize = 128;
 const TAIL_BYTES: u64 = 64 * 1024;

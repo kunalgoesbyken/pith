@@ -30,7 +30,6 @@ const CLASS: PCWSTR = w!("PithOnboarding");
 const SCREEN_TOP_DIVISOR: i32 = 3;
 const PRACTICE_SUBCLASS_ID: usize = 0x5052_4143;
 const UNICODE_CODEPAGE: u32 = 1200;
-const BN_CLICKED_CODE: usize = 0;
 const EN_SETFOCUS_CODE: usize = 0x100;
 const EN_KILLFOCUS_CODE: usize = 0x200;
 const BN_SETFOCUS_CODE: usize = 6;
@@ -390,10 +389,10 @@ unsafe extern "system" fn procedure(
     }
     let (id, code) = (wparam.0 & 0xFFFF, (wparam.0 >> 16) & 0xFFFF);
     let command = match message {
-        WM_COMMAND if (id == DONE_ID || id == IDOK.0 as usize) && code == BN_CLICKED_CODE => {
+        WM_COMMAND if (id == DONE_ID || id == IDOK.0 as usize) && code == BN_CLICKED as usize => {
             Some(action_event())
         }
-        WM_COMMAND if id == USE_FILE_ID && code == BN_CLICKED_CODE => Some(Event::ChooseFile),
+        WM_COMMAND if id == USE_FILE_ID && code == BN_CLICKED as usize => Some(Event::ChooseFile),
         WM_COMMAND if id == IDCANCEL.0 as usize && !practice_focused(window) => Some(Event::Close),
         WM_CLOSE => Some(Event::Close),
         _ => None,
@@ -436,7 +435,7 @@ unsafe extern "system" fn procedure(
             paint_client(window, HDC(wparam.0 as _));
             return LRESULT(0);
         }
-        WM_COMMAND if id == START_ID && code == BN_CLICKED_CODE => {
+        WM_COMMAND if id == START_ID && code == BN_CLICKED as usize => {
             flip_start(window);
             return LRESULT(0);
         }

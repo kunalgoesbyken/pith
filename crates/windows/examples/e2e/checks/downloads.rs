@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use pith_core::{Config, ModelPreset, Setting, available_cores};
+use pith_core::{CONFIG_FILE, Config, ModelPreset, Setting, available_cores};
 use pith_infer::{
     Backend, Failure, ModelSpec, SPEECH_FILES, SPEECH_FOLDER, download, models_dir,
     resolve_backend, speech_ready,
@@ -20,7 +20,6 @@ use crate::harness::fixtures::PROSE;
 use crate::harness::rig::Rig;
 use crate::harness::slow::{normal_network, slow_network};
 
-const SETTINGS_FILE: &str = "config.toml";
 const DIALOG_CLASS: PCWSTR = w!("#32770");
 const PART_SUFFIX: &str = ".part";
 const PROXY_NOWHERE: &str = "http://127.0.0.1:1";
@@ -356,7 +355,7 @@ pub(crate) fn erase_during_a_download(rig: &mut Rig) {
     let complained = Cell::new(false);
     let left_behind = || {
         let mut left = names(&rig.data_dir);
-        left.retain(|name| name != SETTINGS_FILE);
+        left.retain(|name| name != CONFIG_FILE);
         left
     };
     let emptied = wait_until(ERASE_FINISHES, || {

@@ -25,6 +25,7 @@ use crate::session::stats::Counts;
 use crate::style::Harvest;
 use crate::text::typo::{Declined, Finished};
 use crate::{Config, FieldSnapshot, Memory, Profile, Recall, Recent, StyleMemory};
+pub use accept::LANDING_GRACE;
 use accept::{Landing, Span};
 pub use ask::MAX_ASK_HITS;
 use correction::Offer;

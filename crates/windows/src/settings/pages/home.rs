@@ -1,6 +1,6 @@
 use pith_core::{
-    AUTO_PAUSE_MINUTES, Access, AppCatalog, AppsMode, Counts, ForegroundApp, HISTORY_DAYS, Pause,
-    PauseSpan, RESUME_LABEL, Setting, TrayCommand, WaitingItem, duration,
+    AUTO_PAUSE_MINUTES, Access, AppCatalog, AppsMode, CONFIG_FILE, Counts, ForegroundApp,
+    HISTORY_DAYS, Pause, PauseSpan, RESUME_LABEL, Setting, TrayCommand, WaitingItem, duration,
 };
 
 use super::super::action::Action;
@@ -53,7 +53,7 @@ fn problem_row(problem: &ConfigProblem) -> Row {
     ];
     Row::titled("Settings file")
         .caption(&format!(
-            "{} Reset drops the lines Pith could not use and keeps your old file next to it as config.toml.bad.",
+            "{} Reset drops the lines Pith could not use and keeps your old file next to it as {CONFIG_FILE}.bad.",
             problem.text
         ))
         .buttons(buttons)

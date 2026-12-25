@@ -7,7 +7,7 @@ use tokenizers::Tokenizer;
 use tokenizers::models::ModelWrapper;
 
 use crate::Failure;
-use crate::models::{ModelSpec, download_files, model_file};
+use crate::models::{ModelSpec, download_files, files_bytes, model_file};
 
 pub const EMBEDDER_FOLDER: &str = "meaning-model";
 
@@ -39,6 +39,10 @@ const EMBEDDER_FILES: [ModelSpec; 3] = [
         "e10d60e7e4b2cbaafaf3282f1eec108b597047f8013088f77178aa2ef0055866",
     ),
 ];
+
+pub fn embedder_bytes() -> u64 {
+    files_bytes(&EMBEDDER_FILES)
+}
 
 pub fn download_embedder(
     dir: &Path,

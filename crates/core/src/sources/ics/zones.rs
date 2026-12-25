@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
-use super::{Clock, DAY, Stamp, Work, expand, instant, rule, split_line, unfolded};
+use super::{Clock, DAY, HOUR, MINUTE, Stamp, Work, expand, instant, rule, split_line, unfolded};
 
 const MAX_ZONES: usize = 100;
 const MAX_OBSERVANCES: usize = 256;
 const MAX_ONSETS: usize = 20_000;
-const MAX_OFFSET: i64 = 18 * 3600;
+const MAX_OFFSET: i64 = 18 * HOUR;
 
 struct Move {
     utc: i64,
@@ -131,7 +131,7 @@ fn utc_offset(value: &str) -> Option<i64> {
         return None;
     }
     let part = |range: std::ops::Range<usize>| digits.get(range)?.parse::<i64>().ok();
-    let seconds = part(0..2)? * 3600 + part(2..4)? * 60 + part(4..6).unwrap_or(0);
+    let seconds = part(0..2)? * HOUR + part(2..4)? * MINUTE + part(4..6).unwrap_or(0);
     (seconds <= MAX_OFFSET).then_some(sign * seconds)
 }
 

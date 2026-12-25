@@ -1,4 +1,6 @@
-use pith_core::{Setting, SourceKind};
+use pith_core::{
+    CALENDAR_AHEAD_DAYS, CALENDAR_BACK_DAYS, SOURCE_RETENTION_DAYS, Setting, SourceKind,
+};
 
 use super::super::UiEvent;
 use super::super::action::Action;
@@ -8,9 +10,17 @@ use super::privacy::event_row;
 use super::switch;
 use crate::ui::Tone;
 
-const INTRO: &str = "Off until you turn each one on. Read straight from the source to this PC, encrypted with your Windows account, kept 30 days at most, never sent. Details are in using-pith.md.";
+fn intro() -> String {
+    format!(
+        "Off until you turn each one on. Read straight from the source to this PC, encrypted with your Windows account, kept {SOURCE_RETENTION_DAYS} days at most, never sent. Details are in using-pith.md."
+    )
+}
 
-const CALENDAR: &str = "Events from a .ics file or a private iCal address. That address is the only network use. Reads yesterday to two weeks ahead.";
+fn calendar() -> String {
+    format!(
+        "Events from a .ics file or a private iCal address. That address is the only network use. Reads {CALENDAR_BACK_DAYS} day back to {CALENDAR_AHEAD_DAYS} days ahead."
+    )
+}
 
 const CALENDAR_LINK: &str = "Paste a secret iCal address (Google Calendar, Outlook on the web) or pick a .ics file. An address is kept encrypted and not shown again.";
 
@@ -26,11 +36,11 @@ fn title(kind: SourceKind) -> &'static str {
     }
 }
 
-fn description(kind: SourceKind) -> &'static str {
+fn description(kind: SourceKind) -> String {
     match kind {
-        SourceKind::Calendar => CALENDAR,
-        SourceKind::Outlook => OUTLOOK,
-        SourceKind::Thunderbird => THUNDERBIRD,
+        SourceKind::Calendar => calendar(),
+        SourceKind::Outlook => OUTLOOK.to_string(),
+        SourceKind::Thunderbird => THUNDERBIRD.to_string(),
     }
 }
 
@@ -54,7 +64,7 @@ fn detail(model: &Model, kind: SourceKind) -> &str {
 
 pub fn build(model: &Model, sheet: &mut Sheet) {
     sheet.heading("Connected sources");
-    let mut rows = vec![Row::titled("What this is").caption(INTRO)];
+    let mut rows = vec![Row::titled("What this is").caption(&intro())];
     for kind in SourceKind::ALL {
         let caption = format!("{} {}", description(kind), detail(model, kind));
         rows.push(

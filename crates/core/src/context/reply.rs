@@ -7,7 +7,7 @@ use crate::{
     Completion, Config, FieldSnapshot, StopReason, sentence_end, split_partial, whole_sentences,
 };
 
-const REPLY_LEAD: &str = "My reply to this message:";
+pub const REPLY_LEAD: &str = "My reply to this message:";
 const REPLY_SENTENCES: usize = 3;
 const REPLY_LINE_BREAKS: usize = 2;
 

@@ -1,15 +1,13 @@
 use std::time::{Duration, Instant};
 
-use pith_core::{Binding, Chord, KeyAction, Keymap, Keys, PressQueue, log};
+use pith_core::{
+    Binding, Chord, KeyAction, Keymap, Keys, PressQueue, SHELL_HOLD_LIMIT, key_wait, log,
+};
 
 use super::App;
 use crate::held::Held;
 use crate::input::{Capture, Stroke, Verdict};
 
-const KEY_WAIT_FLOOR: Duration = Duration::from_millis(400);
-const KEY_WAIT_LIMIT: Duration = Duration::from_millis(1000);
-const READS_TO_WAIT: u32 = 3;
-pub(super) const HOLD_LIMIT: Duration = Duration::from_millis(600);
 const KEY_POLL: Duration = Duration::from_millis(30);
 const KEY_POLL_CAP: Duration = Duration::from_millis(1500);
 
@@ -133,14 +131,9 @@ impl App {
             return;
         }
         let read = self.keyboard.queue.push(press);
-        self.timers.start_key_deadline(self.key_wait());
+        self.timers
+            .start_key_deadline(key_wait(self.fields.read_ms()));
         self.fields.request(read);
-    }
-
-    fn key_wait(&self) -> Duration {
-        Duration::from_millis(self.fields.read_ms())
-            .saturating_mul(READS_TO_WAIT)
-            .clamp(KEY_WAIT_FLOOR, KEY_WAIT_LIMIT)
     }
 
     fn consume_once(&mut self, stroke: Stroke) {
@@ -160,8 +153,8 @@ impl App {
                 self.keyboard.hold(press.origin);
                 self.timers.start_key_poll(KEY_POLL);
                 self.dispatch(event);
-                if self.effects.inserting(HOLD_LIMIT) {
-                    self.timers.start_key_deadline(HOLD_LIMIT);
+                if self.effects.inserting(SHELL_HOLD_LIMIT) {
+                    self.timers.start_key_deadline(SHELL_HOLD_LIMIT);
                 } else {
                     self.keyboard.let_go();
                 }

@@ -5,7 +5,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
-use pith_core::log;
+use pith_core::{SECONDS_PER_HOUR, log};
 use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     DeleteEnhMetaFile, GetEnhMetaFileBits, HENHMETAFILE, SetEnhMetaFileBits,
@@ -45,7 +45,7 @@ const MODIFIER_WAIT: Duration = Duration::from_secs(2);
 const READ_TIMEOUT: Duration = Duration::from_secs(10);
 const RESTORE_SETTLE: Duration = Duration::from_millis(300);
 const POLL: Duration = Duration::from_millis(5);
-const IDLE: Duration = Duration::from_secs(3600);
+const IDLE: Duration = Duration::from_secs(SECONDS_PER_HOUR);
 const OPEN_TRIES: u32 = 100;
 const SAVE_BUDGET: usize = 64 << 20;
 const SAVE_TIME: Duration = Duration::from_secs(1);

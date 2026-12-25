@@ -1,4 +1,5 @@
 use super::LINE_BREAKS;
+use crate::civil::WEEKDAYS;
 use crate::context::policy::is_prose;
 
 const MIN_WORDS: usize = 2;
@@ -31,12 +32,10 @@ const ABBREVIATIONS: &[(&str, &str)] = &[
     ("eod", "end of day"),
     ("eow", "end of week"),
     ("eta", "estimated time of arrival"),
-    ("fri", "friday"),
     ("fyi", "for your information"),
     ("idk", "i dont know"),
     ("imo", "in my opinion"),
     ("lmk", "let me know"),
-    ("mon", "monday"),
     ("msg", "message"),
     ("mtg", "meeting"),
     ("np", "no problem"),
@@ -54,15 +53,10 @@ const ABBREVIATIONS: &[(&str, &str)] = &[
     ("tbh", "to be honest"),
     ("tho", "though"),
     ("thru", "through"),
-    ("thu", "thursday"),
-    ("thur", "thursday"),
-    ("thurs", "thursday"),
     ("thx", "thank you"),
     ("tmr", "tomorrow"),
     ("tmrw", "tomorrow"),
     ("tmw", "tomorrow"),
-    ("tue", "tuesday"),
-    ("tues", "tuesday"),
     ("ty", "thank you"),
     ("u", "you"),
     ("ur", "your"),
@@ -100,6 +94,12 @@ fn abbreviation(word: &str) -> Option<&'static str> {
         .iter()
         .find(|(short, _)| *short == lowered)
         .map(|(_, long)| *long)
+        .or_else(|| {
+            WEEKDAYS
+                .iter()
+                .find(|day| !day.short_is_a_word && day.short.contains(&lowered.as_str()))
+                .map(|day| day.name)
+        })
 }
 
 fn is_clock(word: &str) -> bool {

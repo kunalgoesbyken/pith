@@ -1,4 +1,4 @@
-use pith_core::{Chord, Key, KeyAction, Setting};
+use pith_core::{Chord, Config, Key, KeyAction, Setting};
 
 use super::super::action::Action;
 use super::super::layout::{Item, Row, Sheet, Voice};
@@ -28,7 +28,7 @@ pub(super) fn describe(binding: KeyAction) -> (&'static str, &'static str) {
         ),
         KeyAction::Ask => (
             "Ask about this screen",
-            "Opens a small window to ask about what is on this screen. Turn on Ask in Privacy first. Ctrl+Shift+F7 is a good choice.",
+            "Opens a small window to ask about what is on this screen. Turn on Ask in Privacy first.",
         ),
         KeyAction::Dismiss => ("Hide the suggestion", "This key cannot be changed."),
     }
@@ -57,11 +57,20 @@ fn chip(model: &Model, binding: KeyAction, slot: usize) -> Option<Item> {
 fn binding_row(model: &Model, binding: KeyAction) -> Row {
     let (title, caption) = describe(binding);
     let recording = matches!(model.recording, Some((active, _)) if active == binding);
-    let caption = if recording { RECORDING_HINT } else { caption };
+    let caption = if recording {
+        RECORDING_HINT.to_string()
+    } else if binding == KeyAction::Ask {
+        format!(
+            "{caption} {} is a good choice.",
+            Config::SUGGESTED_ASK_KEY.label()
+        )
+    } else {
+        caption.to_string()
+    };
     let chips = (0..binding.slots())
         .filter_map(|slot| chip(model, binding, slot))
         .collect();
-    Row::titled(title).caption(caption).buttons(chips)
+    Row::titled(title).caption(&caption).buttons(chips)
 }
 
 fn escape_row() -> Row {

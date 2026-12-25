@@ -1,7 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use directories::ProjectDirs;
-use pith_core::{AppCatalog, Completion, Config, Hardware, ModelPreset, log};
+use pith_core::{
+    AppCatalog, CONFIG_FILE, Completion, Config, Hardware, LOG_FILE, ModelPreset, log,
+};
 use pith_infer::{Failure, Folders, Phase, Ready, Stage, Worker, resolve_backend};
 
 const MODEL_FLAG: &str = "--model";
@@ -55,8 +57,8 @@ pub struct Paths {
 impl Paths {
     pub fn of(roots: &Roots) -> Self {
         Self {
-            config: roots.config.join("config.toml"),
-            log: roots.data.join("pith.log"),
+            config: roots.config.join(CONFIG_FILE),
+            log: roots.data.join(LOG_FILE),
             onboarded: roots.data.join(ONBOARDED_MARKER),
         }
     }
@@ -166,6 +168,86 @@ pub enum WorkerMessage {
     Preparing(Stage),
     Ready(Result<Ready, Failure>),
     Done(u64, Result<Completion, String>),
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub mod unix {
+    use std::path::PathBuf;
+
+    use pith_core::{AppCatalog, CONFIG_FILE, Config, Diagnostics, ModelPreset};
+    use pith_shell::{Inbound, Start};
+
+    use super::{Cli, Extra, Paths, Roots, WorkerMessage};
+
+    pub const OPEN_SETTINGS: &str = "--settings";
+    pub const DIAGNOSTICS: &str = "--diagnostics";
+    pub const FLAGS: &[Extra] = &[
+        Extra {
+            name: OPEN_SETTINGS,
+            takes_value: false,
+        },
+        Extra {
+            name: DIAGNOSTICS,
+            takes_value: false,
+        },
+    ];
+    const HOME_VARIABLE: &str = "HOME";
+    const NOT_CHECKED: &str = "not checked (run from the command line)";
+
+    pub fn inbound(message: WorkerMessage) -> Inbound {
+        match message {
+            WorkerMessage::Preparing(stage) => Inbound::Preparing(stage),
+            WorkerMessage::Ready(status) => Inbound::Ready(
+                status
+                    .map(|ready| ready.name)
+                    .map_err(|failure| failure.message),
+            ),
+            WorkerMessage::Done(generation, result) => Inbound::Done(generation, result),
+        }
+    }
+
+    pub fn start_view(cli: &Cli, paths: &Paths) -> Start {
+        if cli.has(OPEN_SETTINGS) {
+            Start::Home
+        } else if paths.onboarded.exists() {
+            Start::Tray
+        } else {
+            Start::Welcome(paths.onboarded.clone())
+        }
+    }
+
+    pub fn diagnostics(
+        apps: &'static AppCatalog,
+        os: &str,
+        recommended: ModelPreset,
+    ) -> Result<(), String> {
+        let roots = Roots::resolve(|_| false)?;
+        let paths = Paths::of(&roots);
+        let (config, status) = match Config::peek(&paths.config, apps) {
+            Ok(config) => (config, NOT_CHECKED.to_string()),
+            Err(_) => (
+                Config::with_apps(apps),
+                format!("{NOT_CHECKED}; {CONFIG_FILE} has an error, defaults shown"),
+            ),
+        };
+        let private: Vec<PathBuf> = std::env::var_os(HOME_VARIABLE)
+            .map(PathBuf::from)
+            .into_iter()
+            .chain([roots.data.clone(), paths.config.clone()])
+            .collect();
+        let report = Diagnostics {
+            os,
+            status: &status,
+            why: None,
+            config: &config,
+            recommended,
+            log: Some(&paths.log),
+            private: &private,
+        }
+        .report();
+        print!("{report}");
+        Ok(())
+    }
 }
 
 pub fn spawn_worker(

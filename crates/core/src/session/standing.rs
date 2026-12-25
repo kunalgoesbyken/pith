@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
 use crate::{
-    Attribution, DOWNLOADING_TITLE, ForgetChoice, Model, Preferences, Remembered, SkipReason,
-    TrayView, Why,
+    Attribution, DOWNLOADING_TITLE, Engine, ForgetChoice, Model, Preferences, Remembered,
+    SkipReason, TrayView, Why,
 };
 
 pub const FORGET_WITHIN: Duration = Duration::from_secs(5 * 60);
@@ -99,10 +99,10 @@ impl Standing {
         ))
     }
 
-    pub fn set_skip(&mut self, skip: Option<SkipReason>, reading: bool) {
-        self.skip = skip;
+    pub fn follow(&mut self, engine: &Engine) {
+        self.skip = engine.skip();
         let now = self.shown_skip();
-        if now.is_some() || reading {
+        if now.is_some() || engine.reading() {
             self.kept = now;
         }
     }

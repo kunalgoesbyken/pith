@@ -6,11 +6,10 @@ use super::super::action::Action;
 use super::super::layout::{Item, Row, Sheet, Voice};
 use super::super::model::Model;
 use super::privacy::event_row;
-use super::switch;
+use super::{ROWS_PER_PAGE, pager_row, switch};
 use crate::settings::{PersonLine, StyleLine};
 use crate::ui::Tone;
 
-const ROWS_PER_PAGE: usize = 6;
 const TITLE_GRAPHEMES: usize = 56;
 
 const LEARN: &str = "Remembers sentences where you kept a suggestion, so new ones sound like you. Encrypted on this PC, never sent, and only used in the app they came from. Skips password boxes, blocked apps and paused time.";
@@ -69,16 +68,6 @@ fn people_rows(model: &Model) -> Vec<Row> {
         return vec![Row::titled("No one yet").caption(NO_PEOPLE)];
     }
     people.iter().map(person_row).collect()
-}
-
-fn pager_row(page: usize, pages: usize) -> Row {
-    let turn = |label: &str, target: usize, enabled: bool| {
-        Item::button(label, Tone::Standard, Action::ListPage(target)).enabled(enabled)
-    };
-    Row::titled(&format!("Page {} of {pages}", page + 1)).buttons(vec![
-        turn("Previous", page.saturating_sub(1), page > 0),
-        turn("Next", page + 1, page + 1 < pages),
-    ])
 }
 
 fn learned_rows(model: &Model) -> Vec<Row> {

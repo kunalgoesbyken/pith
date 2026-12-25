@@ -7,7 +7,6 @@ use super::App;
 use crate::host::clock::local_time;
 use crate::settings::StatsView;
 
-const STATS_FILE: &str = "stats.toml";
 const STATS_FLUSH: Duration = Duration::from_secs(60);
 
 fn today() -> Day {
@@ -27,7 +26,7 @@ pub struct Records {
 
 impl Records {
     pub fn open(data_dir: Option<&Path>) -> Self {
-        let mut ledger = Ledger::new(data_dir.map(|dir| dir.join(STATS_FILE)));
+        let mut ledger = Ledger::new(data_dir.map(|dir| dir.join(Ledger::FILE)));
         if let Err(error) = ledger.load() {
             log(&format!(
                 "stats not loaded, not saving them this session: {error}"

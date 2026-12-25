@@ -26,6 +26,10 @@ pub struct AppIds {
     pub min_dots: usize,
 }
 
+impl AppIds {
+    pub const MIN_DOTS: usize = 2;
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct AppCatalog {
     pub secure: &'static [&'static str],

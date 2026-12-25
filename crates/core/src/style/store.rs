@@ -15,6 +15,9 @@ pub struct StyleStore {
 }
 
 impl StyleStore {
+    pub const SEALED_FILE: &str = "style.bin";
+    pub const PLAIN_FILE: &str = "style.toml";
+
     pub fn open(
         path: PathBuf,
         vault: Box<dyn Vault>,
