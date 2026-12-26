@@ -31,9 +31,12 @@ body:
     attributes:
       label: Platform
       options:
-        - Windows
+        - Choose one
+        - Windows 11
+        - Windows 10
         - Linux with X11
-        - Both
-        - Something else (macOS, Wayland)
+        - Linux with Wayland
+        - macOS
+        - Other
     validations:
       required: true
