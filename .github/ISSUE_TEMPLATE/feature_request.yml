@@ -34,8 +34,8 @@ body:
         - Choose one
         - Windows 11
         - Windows 10
-        - Linux (X11)
-        - Linux (Wayland)
+        - Linux with X11
+        - Linux with Wayland
         - macOS
         - Other
     validations:
