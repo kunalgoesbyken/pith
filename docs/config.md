@@ -67,6 +67,25 @@ Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` 
 | `remote_url` | none | use an OpenAI-compatible `/v1/completions` server instead of the local model; `https`, or `http` to this computer. Give the server address with or without a trailing `/v1`. Pith never follows a redirect from the server, so what you type is not sent anywhere else |
 | `remote_model` | none | the `model` name sent to that server |
 
+## Writing a key
+
+Shortcut settings such as `accept_keys`, `force_trigger_key`, `toggle_key` and `tab_through_key` are written as text, for example `"Ctrl+Shift+Space"`.
+
+- Modifiers come first, joined with `+`: `Ctrl`, `Alt`, `Shift`, `Win` or `Super`. `Control` is accepted for `Ctrl`.
+- The last part is the key: a letter, a digit, `F1` to `F24`, or a named key such as `Tab`, `Space`, `Enter`, `Esc`, `Left`, `Right`, `Up`, `Down`, `Home`, `End`, `PageUp`, `PageDown`, `Insert` or `Delete`.
+- Letters are case insensitive, and spaces around `+` are fine.
+- `Esc` cannot be used as a shortcut key, and neither can the Windows key on its own.
+
+Rules and the messages they produce:
+
+| Rule | Message |
+| --- | --- |
+| The toggle key needs Ctrl, Alt, Win or Super, not Shift alone | `toggle_key needs Ctrl, Alt, Win or Super` |
+| The force trigger key needs a modifier | `force_trigger_key needs a modifier` |
+| A key may not repeat a modifier | `duplicate modifier` |
+| A key must end with a key name | `missing key` |
+| Unknown key names are rejected | `unknown key` |
+
 ## Portable copy
 
 Make a folder named `data` next to `pith.exe` (or next to the `pith` program on Linux) and Pith keeps everything in it: `config.toml`, the `models` folder, `pith.log`, the `onboarded` file and every other file Pith writes, such as the saved sentences, About you facts and Memory. The `data` folder has to be a folder, not a file; without it Pith uses the usual folders. A portable copy does not add the Start menu shortcut or the Start with Windows entry, and the welcome window does not offer to start Pith at sign-in, and on Linux it does not write the start-at-login entry. Delete model and data empties the `data` folder but keeps `config.toml`. Moving the `pith.exe` and `data` folder together moves your whole setup, except the saved files that Windows encrypts for your account (Memory, Your style, About you and the calendar link): on another Windows account or PC Pith cannot open them. It says so in a notice, starts empty and keeps each old file next to the new one as `<name>.bin.locked`. A `.locked` file is never deleted by Pith; only you, or Delete model and data, remove it. Files that are damaged or from another version are kept as `.bad` for 30 days and then deleted, and the notice says so. To keep the models somewhere else, set `models_dir`. The copy installed by `pith-setup.exe` ignores a `data` folder, because every update replaces the folder `pith.exe` is in. Scoop updates its copy too, so unpack the portable zip into a folder of your own for a portable copy.
