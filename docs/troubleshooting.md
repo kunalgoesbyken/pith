@@ -1,6 +1,6 @@
 # Why isn't Pith showing a suggestion?
 
-Work down this list in order. The first item that matches is almost always the cause. The tray menu's top line (hover the tray icon on Linux) is Pith's own status, and most steps below say which line to look for.
+Work down this list in order. The first item that matches is almost always the cause. The tray menu's top line (hover the tray icon on Linux) is Pith's own status, and most steps below say which line to look for. For a settings message, see [Settings ignored, or Pith paused by config.toml](#settings-ignored-or-pith-paused-by-configtoml). For a key that does nothing, see [A shortcut key does nothing](#a-shortcut-key-does-nothing).
 
 1. **The model is still loading.** The status reads `Downloading the model: 120 of 237 MB, about 40 s left` or `Loading model`. The first start downloads the model once, so wait until the status reads `Ready` (the welcome window shows `Model ready`). If the download stops, the next start or Retry continues where it stopped. If it reads `Error: ...`, the model could not start (the message says why: no internet or a company network or proxy that blocks the download, no disk space or a damaged file), and Retry in the tray menu, or in the welcome window, tries again. On Windows, Pith trusts the certificates in the Windows store, so a work network that inspects traffic works once your IT team has installed its certificate. If the message says Pith could not verify the secure connection, ask them to allow `huggingface.co`, or press Use a model file in the welcome window (Settings, Model, Choose file does the same) and pick a `.gguf` file you already have. `pith.log` in the data folder (Settings, Privacy & data, Open data folder) has the reason, and [config.md](config.md) explains `model`, `model_path` and `remote_url`.
 2. **Pith is turned off.** The status reads `Turned off`. Switch on Turn Pith on in Settings, General, or press your Turn Pith on or off key if you set `toggle_key` (see [config.md](config.md)).
@@ -23,6 +23,22 @@ If none of these matches, press Copy diagnostics in Settings, Privacy & data (on
 ## Pith closed on its own
 
 On Windows, Pith keeps a small `running` file in its data folder while it runs and removes it when it quits, also when Windows signs out or shuts down. If the file is there at the next start, the last run did not end cleanly, and Pith says so once in a notice that points to Copy diagnostics (Settings, Privacy & data). Task Manager, a power cut and a crash all leave the file. After a crash that Pith can catch (a Rust panic), every Windows copy, installed or not, starts itself once more in the tray. A copy that was started that way restarts itself again only after it has run for ten minutes, so a crash at start-up cannot loop. A crash inside the model library cannot be caught, so there is no restart then, only the notice at the next start.
+
+## Settings ignored, or Pith paused by config.toml
+
+If the status line says `Settings ignored: config.toml has settings Pith could not use: <key> (<reason>). Pith uses the default for each.`, one or more settings in `config.toml` have a value Pith cannot use. Pith keeps running and uses the default for each setting it names. Fix the named key in `config.toml`, or remove that line so the default applies. See [config.md](config.md) for the accepted values.
+
+Pith pauses instead when a bad value could change which apps or text it may read. That covers `blocked_apps`, `apps_mode`, `only_apps`, `memory_skip_apps`, `memory_unused_apps`, and `private_titles`. In that case the message ends with `Pith is paused until it is fixed.` Fix the named setting and Pith can run again. Other bad values only fall back to their defaults, as above.
+
+If Pith cannot read the file at all, it says `config.toml could not be read (...). Pith is paused until the file is fixed or reset.` Check the file for a TOML syntax error, or reset it. On Windows, the Reset button in Settings, Home drops the lines Pith could not use, keeps your other settings, and keeps the old file as `config.toml.bad`.
+
+`Settings not saved: ...` means Pith could not write `config.toml`, for example because the file is read-only. Make the file writable, then change the setting again so Pith can save it.
+
+## A shortcut key does nothing
+
+Another program may already own the key. For the Turn Pith on or off and Suggest now keys, Pith writes a `hotkey ... is taken by another program` line to `pith.log` on Windows. Pick a different key in Settings, Shortcuts, or close the program that owns the key and restart Pith.
+
+Ask and Dictation tell you on screen as well. Ask shows `Another program is using ..., so Ask does nothing. Pick another Ask key in Settings, Shortcuts.` Dictation shows `The dictation key is in use`. In both cases, choose a different key in Settings, Shortcuts. The key settings are listed in [config.md](config.md).
 
 A pause you choose is kept when Pith restarts, so a restart does not switch suggestions or memory back on by itself. Home says so, and the first notice after the restart tells you Pith is still paused.
 
