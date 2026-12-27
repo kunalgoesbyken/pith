@@ -69,22 +69,9 @@ Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` 
 
 ## Writing a key
 
-Shortcut settings such as `accept_keys`, `force_trigger_key`, `toggle_key` and `tab_through_key` are written as text, for example `"Ctrl+Shift+Space"`.
+Shortcut settings such as `accept_keys`, `force_trigger_key`, `toggle_key` and `tab_through_key` are written as one key name, like `Tab` or `F8`, or modifiers joined to a key name with `+`, like `Ctrl+Shift+Space`. The modifiers are `Ctrl`, `Alt`, `Shift` and `Win`, and `Control` is accepted for `Ctrl`. There is no `Super` modifier. The last part is the key: a letter, a digit, `F1` to `F24`, or a named key such as `Tab`, `Space`, `Enter`, `Backspace`, `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown` or an arrow key. Letters are case insensitive, and spaces around `+` are fine. `Esc` cannot be used as a shortcut key, and neither can the Windows key on its own.
 
-- Modifiers come first, joined with `+`: `Ctrl`, `Alt`, `Shift`, `Win` or `Super`. `Control` is accepted for `Ctrl`.
-- The last part is the key: a letter, a digit, `F1` to `F24`, or a named key such as `Tab`, `Space`, `Enter`, `Esc`, `Left`, `Right`, `Up`, `Down`, `Home`, `End`, `PageUp`, `PageDown`, `Insert` or `Delete`.
-- Letters are case insensitive, and spaces around `+` are fine.
-- `Esc` cannot be used as a shortcut key, and neither can the Windows key on its own.
-
-Rules and the messages they produce:
-
-| Rule | Message |
-| --- | --- |
-| The toggle key needs Ctrl, Alt, Win or Super, not Shift alone | `toggle_key needs Ctrl, Alt, Win or Super` |
-| The force trigger key needs a modifier | `force_trigger_key needs a modifier` |
-| A key may not repeat a modifier | `duplicate modifier` |
-| A key must end with a key name | `missing key` |
-| Unknown key names are rejected | `unknown key` |
+Some settings have extra rules, and Pith tells you when one is broken. The toggle key needs Ctrl, Alt or Win, not Shift alone, and the force trigger key needs a modifier. A key may not repeat a modifier, must end with a key name, and unknown key names are rejected, with messages such as `duplicate modifier`, `missing key` and `unknown key` naming the problem.
 
 ## Portable copy
 
