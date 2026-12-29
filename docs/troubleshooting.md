@@ -24,22 +24,6 @@ If none of these matches, press Copy diagnostics in Settings, Privacy & data (on
 
 On Windows, Pith keeps a small `running` file in its data folder while it runs and removes it when it quits, also when Windows signs out or shuts down. If the file is there at the next start, the last run did not end cleanly, and Pith says so once in a notice that points to Copy diagnostics (Settings, Privacy & data). Task Manager, a power cut and a crash all leave the file. After a crash that Pith can catch (a Rust panic), every Windows copy, installed or not, starts itself once more in the tray. A copy that was started that way restarts itself again only after it has run for ten minutes, so a crash at start-up cannot loop. A crash inside the model library cannot be caught, so there is no restart then, only the notice at the next start.
 
-## Settings ignored, or Pith paused by config.toml
-
-If the status line says `Settings ignored: config.toml has settings Pith could not use: <key> (<reason>). Pith uses the default for each.`, one or more settings in `config.toml` have a value Pith cannot use. Pith keeps running and uses the default for each setting it names. Fix the named key in `config.toml`, or remove that line so the default applies. See [config.md](config.md) for the accepted values.
-
-Pith pauses instead when a bad value could change which apps or text it may read. That covers `blocked_apps`, `apps_mode`, `only_apps`, `memory_skip_apps`, `memory_unused_apps`, and `private_titles`. In that case the message ends with `Pith is paused until it is fixed.` Fix the named setting and Pith can run again. Other bad values only fall back to their defaults, as above.
-
-If Pith cannot read the file at all, it says `config.toml could not be read (...). Pith is paused until the file is fixed or reset.` Check the file for a TOML syntax error, or reset it. On Windows, the Reset button in Settings, Home drops the lines Pith could not use, keeps your other settings, and keeps the old file as `config.toml.bad`.
-
-`Settings not saved: ...` means Pith could not write `config.toml`, for example because the file is read-only. Make the file writable, then change the setting again so Pith can save it.
-
-## A shortcut key does nothing
-
-Another program may already own the key. For the Turn Pith on or off and Suggest now keys, Pith writes a `hotkey ... is taken by another program` line to `pith.log` on Windows. Pick a different key in Settings, Shortcuts, or close the program that owns the key and restart Pith.
-
-Ask and Dictation tell you on screen as well. Ask shows `Another program is using ..., so Ask does nothing. Pick another Ask key in Settings, Shortcuts.` Dictation shows `The dictation key is in use`. In both cases, choose a different key in Settings, Shortcuts. The key settings are listed in [config.md](config.md).
-
 A pause you choose is kept when Pith restarts, so a restart does not switch suggestions or memory back on by itself. Home says so, and the first notice after the restart tells you Pith is still paused.
 
 ## Tab already does something else
@@ -53,3 +37,21 @@ Pith keeps the suggestion with Tab. Several tools take Tab for their own suggest
 - **Windows text suggestions:** Settings, Time & language, Typing, turn off `Show text suggestions when typing on the physical keyboard`. Pith's Settings page shows a Review button when this is on.
 
 You can also move Pith to other keys in Settings, Shortcuts, or in `accept_keys` ([config.md](config.md)). When a suggestion is showing and you need a real Tab, press Esc and then Tab, or set a Tab pass-through key with `tab_through_key`.
+
+## Settings ignored, or Pith paused by config.toml
+
+If the status line says `Settings ignored: config.toml has settings Pith could not use: <key> (<reason>). Pith uses the default for each.`, one or more settings in `config.toml` have a value Pith cannot use. Pith keeps running and uses the default for each setting it names. Fix the named key in `config.toml`, or remove that line so the default applies. See [config.md](config.md) for the accepted values.
+
+Pith pauses instead when a bad value could change which apps or text it may read. That covers `blocked_apps`, `apps_mode`, `only_apps`, `memory_skip_apps`, `memory_unused_apps`, and `private_titles`. In that case the message ends with `Pith is paused until it is fixed.` Fix the named setting and Pith can run again. Other bad values only fall back to their defaults, as above.
+
+If Pith cannot read the file at all, it says `config.toml could not be read (...). Pith is paused until the file is fixed or reset.` Check the file for a TOML syntax error, or reset it.
+
+On Windows, the Reset button in Settings, Home drops the lines Pith could not use and keeps your other settings. If the whole file could not be read, every setting goes back to its default. If Reset could not keep one of the lists above in full, it also turns Pith off, so check your lists before you turn it on again. Either way your old file stays next to the new one as `config.toml.bad` for 30 days, so you can copy settings back.
+
+`Settings not saved: ...` means your last change did not reach `config.toml`, and the rest of the message says why. If the file could not be written, for example because it is read-only, make it writable. If the file, or a privacy list in it, could not be read, fix or reset it as described above. Then change the setting again.
+
+## A shortcut key does nothing
+
+Another program may already own the key. On Windows, Pith writes a `hotkey ... is taken by another program` line to `pith.log` for each shortcut it could not get. Pick a different key in Settings, Shortcuts, or close the program that owns the key and restart Pith.
+
+Ask and dictation also tell you in a notice: `Another program is using ..., so Ask does nothing. Pick another Ask key in Settings, Shortcuts.`, and the same for dictation. While the dictation key is taken, Settings, General also shows `The dictation key is in use`. In both cases, choose a different key in Settings, Shortcuts. The key settings are listed in [config.md](config.md).
