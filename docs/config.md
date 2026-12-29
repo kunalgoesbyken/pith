@@ -1,6 +1,6 @@
 # Config
 
-Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` inside the `data` folder when Pith is portable (see the end of this page). An invalid value is named in Settings, Home and the diagnostics, and only that setting uses its default until you fix it. If the bad one is a privacy list (`blocked_apps`, `apps_mode`, `only_apps`, `memory_skip_apps`, `memory_unused_apps`, `private_titles`), or the file cannot be read at all, Pith pauses instead of guessing. Reset in Settings, Home keeps the old file as a `.bad` copy.
+Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` inside the `data` folder when Pith is portable (see the end of this page). A value outside its range is ignored and named in the status line. An invalid value is named in Settings, Home and the diagnostics, and only that setting uses its default until you fix it. If the bad one is a privacy list (`blocked_apps`, `apps_mode`, `only_apps`, `memory_skip_apps`, `memory_unused_apps`, `private_titles`), or the file cannot be read at all, Pith pauses instead of guessing. Reset in Settings, Home keeps the old file as a `.bad` copy.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -8,17 +8,17 @@ Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` 
 | `model` | recommended for your PC | one of `granite4-350m`, `standard`, `large` or `qwen3.5-2b` (the list is in [README.md](../README.md#models)); the removed `small` and `lfm2.5-350m` load as `granite4-350m`, `lfm2.5-1.2b` as `standard` and `qwen3.5-0.8b` as `large`; absent until you choose one in Settings. A name that is not on the list makes Pith ignore the settings file and say so, like any other bad value |
 | `model_path` | none | any GGUF file; overrides `model`. Settings, Model, Choose file sets it, and Use the built-in models removes it |
 | `models_dir` | none | the folder the built-in models are downloaded to and read from. An absolute path is used as it is; a relative path is relative to the folder that holds `config.toml`; an empty value means none, which is the `models` folder inside Pith's data folder. Settings, Model, Models folder, Change sets it. Changing it does not move the models already downloaded, and a folder that does not exist yet is created by the next download. Delete model and data does not remove a folder you chose. Ignored while `model_path` or `remote_url` is set |
-| `threads` | 0 | 0 = half the logical cores, at most 4 |
+| `threads` | 0 | 0 = half the logical cores, at most 4; the highest value you can set is 256 |
 | `context_tokens` | 1024 | model context; at most 16384 and at least `max_tokens` + 64 |
 | `inference_runtime` | `"cpu"` | `"cpu"` or `"gpu"` for local text suggestions. On Windows, a build made with the `vulkan` feature (see [GPU inference](architecture.md#gpu-inference)) shows it in Settings → Model → Performance; the releases are not built with it, and there `"gpu"` stops the model from loading with the error "this build does not include GPU support". In a GPU build, GPU falls back to CPU if it cannot start. On Linux, edit this setting in `config.toml` and restart Pith. |
-| `context_chars` | 1200 | characters before the caret used as the prompt; at most 20000 |
-| `min_context_chars` | 12 | characters of text before the caret needed before suggesting automatically |
-| `debounce_ms` | 120 | pause before asking the model |
-| `max_words` | 6 | longest suggestion; set by Suggestion length |
-| `max_tokens` | 16 | token budget for one suggestion; set by Suggestion length |
+| `context_chars` | 1200 | characters before the caret used as the prompt; at least 1 and at most 20000 |
+| `min_context_chars` | 12 | characters of text before the caret needed before suggesting automatically; set by Suggestions, see the [benchmarks table](benchmarks.md) for the Fewer, Normal and More values |
+| `debounce_ms` | 120 | pause before asking the model; from 0 to 5000 |
+| `max_words` | 6 | longest suggestion, at least 1; set by Suggestion length: Short is 3 words, Normal is 6 and Long is 10 |
+| `max_tokens` | 16 | token budget for one suggestion, at least 1; set by Suggestion length: Short is 8 tokens, Normal is 16 and Long is 27 |
 | `reply_max_tokens` | 80 | token budget for a reply written with the force-trigger key, at most three sentences; at least 1. It is cut to `context_tokens` minus 64 when the model context is small |
-| `min_first_word_logprob` | -1.0 | confidence the model needs in the next word before it suggests one: after a space, or right after a word you finished. Raise it toward 0 for fewer, safer suggestions; set by Suggestions. A remote server that returns no logprobs has unknown confidence, so this gate lets its suggestions through |
-| `min_word_end_logprob` | -1.2 | confidence the model needs in the rest of a word you are typing, judged only among words that start with the letters you typed; set by Suggestions. Scripts written without spaces (Chinese, Japanese, Thai, Lao, Khmer, Myanmar) always use `min_first_word_logprob`. A remote server's confidence is its first token's logprob |
+| `min_first_word_logprob` | -1.0 | confidence the model needs in the next word before it suggests one: after a space, or right after a word you finished. Raise it toward 0 for fewer, safer suggestions; set by Suggestions, see the [benchmarks table](benchmarks.md) for the Fewer, Normal and More values. A remote server that returns no logprobs has unknown confidence, so this gate lets its suggestions through |
+| `min_word_end_logprob` | -1.2 | confidence the model needs in the rest of a word you are typing, judged only among words that start with the letters you typed; set by Suggestions, see the [benchmarks table](benchmarks.md) for the Fewer, Normal and More values. Scripts written without spaces (Chinese, Japanese, Thai, Lao, Khmer, Myanmar) always use `min_first_word_logprob`. A remote server's confidence is its first token's logprob |
 | `min_continue_logprob` | -0.8 | a suggestion stops at the first later token below this, so it ends before the model starts guessing |
 | `hide_from_capture` | true | keep Pith's suggestion, pill and source label out of screen sharing (Zoom, Meet, Teams), screenshots, the Snipping Tool and screen recordings. You still see them. Applies at once when you change it in Settings, Privacy. Windows 10 version 2004 (build 19041) or newer; an older build can only show an empty box in a capture, and a Windows without desktop composition may not hide anything, in which case Pith writes one line to `pith.log`. Linux and macOS have no way to exclude a window from a capture, so there the setting does nothing and the suggestion shows in screen sharing, screenshots and recordings. Settings and the welcome window are hidden as well |
 | `ghost_opacity` | 50 | ghost text strength, 10 to 100 percent; raised automatically to keep 3:1 contrast |
@@ -26,7 +26,7 @@ Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` 
 | `tab_accepts` | phrase | what `accept_keys` take: `phrase` keeps the suggestion up to the next comma, semicolon, colon, full stop or similar mark (the whole suggestion when it has none) and leaves the rest showing for the next press; `all` keeps everything. A reply written with the force-trigger key is always kept whole. Set by Tab keeps in Settings |
 | `accept_keys` | ["Tab"] | keys that accept a phrase or the whole suggestion, as `tab_accepts` says, e.g. `["Tab", "Right"]` (Right accepts only at the end of the text) |
 | `accept_word_keys` | ["Shift+Tab", "Ctrl+Right"] | keys that accept one word |
-| `accept_race_ms` | 150 | a key pressed this soon after a suggestion appears goes to the app, so a Tab you were already typing is not swallowed |
+| `accept_race_ms` | 150 | a key pressed this soon after a suggestion appears goes to the app, so a Tab you were already typing is not swallowed; from 0 to 1000 |
 | `force_trigger` | true | register the force-trigger key |
 | `force_trigger_key` | Ctrl+Shift+Space | asks for a suggestion now, even where short or non-prose text is skipped. In an empty box, or one with under `min_context_chars` of text, that has a message nearby, it writes a whole reply instead (see `reply_max_tokens`), using matching Recent work, About you and Memory as normal suggestions do. On a short line of shorthand (see `expand_notes`) it offers the line written out |
 | `toggle_key` | none | a key that turns Pith on or off from any app, e.g. `"Ctrl+Shift+F8"`. It needs Ctrl or Alt, or a function key, because it works everywhere and a plain key would stop you typing. Turning on also ends a pause you started. Pith shows a notice with the new state |
@@ -66,6 +66,12 @@ Every setting lives in `%APPDATA%\Pith\config\config.toml`, or in `config.toml` 
 | `typing_wpm` | 40 | your typing speed, used for the time-saved estimate (1 to 500) |
 | `remote_url` | none | use an OpenAI-compatible `/v1/completions` server instead of the local model; `https`, or `http` to this computer. Give the server address with or without a trailing `/v1`. Pith never follows a redirect from the server, so what you type is not sent anywhere else |
 | `remote_model` | none | the `model` name sent to that server |
+
+## Writing a key
+
+Shortcut settings such as `accept_keys`, `force_trigger_key`, `toggle_key` and `tab_through_key` are written as one key name, like `Tab` or `F8`, or modifiers joined to a key name with `+`, like `Ctrl+Shift+Space`. The modifiers are `Ctrl`, `Alt`, `Shift` and `Win`, and `Control` is accepted for `Ctrl`. The parser also reads `Super`, but every shortcut that uses Win or Super is then refused with `Windows keys are reserved by Windows. Pick another key.` The key itself can only be `Tab`, `Right`, `Esc` or `Escape`, `Space`, `F1` to `F24`, or one letter or digit. `Enter`, `Backspace`, `Left`, `Up`, `Down`, `Home`, `End`, `PageUp`, `PageDown`, `Insert` and `Delete` are not supported. Letters are case insensitive, and spaces around `+` are fine.
+
+Some settings have extra rules, and Pith tells you when one is broken. `toggle_key`, `dictate_key` and `ask_key` need Ctrl or Alt, or a function key; Win does not count, and the message ends with `works in every app, so it needs Ctrl or Alt, or a function key.` The force trigger key does not always need a modifier, so `F5` is fine, but for all shortcuts a letter, digit or Space needs Ctrl or Alt, otherwise a key like `J` would swallow typing, and Pith says to add Ctrl, Alt or Win. Ctrl and Alt together with a letter, digit or Space are refused because that collides with AltGr typing on many layouts. `tab_through_key` cannot use Alt or Win, and two shortcuts cannot share a key, which gives a message ending `is already used by another shortcut`, as does plain `Esc`. A repeated modifier gives `repeated modifier "Ctrl+Ctrl+Tab"`, and a missing or wrong key gives `unknown key` followed by the allowed keys. A bad key is named in Settings and that setting uses its default until it is fixed.
 
 ## Portable copy
 
